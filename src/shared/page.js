@@ -17,7 +17,7 @@ function rikiPage(BOOT) {
   ask({ hi: 1 });
   const here = (path) => location.hostname.replace(/^www\./, '') + (path || location.pathname).replace(/\/+$/, '');
   return {
-    id: BOOT.id, version: BOOT.version, page: false, settings: false,
+    id: BOOT.id, version: BOOT.version, url: BOOT.url, page: false, settings: false,
     val: (k) => clone(vals[k]),
     on(k, f, now) { (subs[k] = subs[k] || []).push(f); if (now) f(clone(vals[k])); },
     command: (name) => ask({ menu: name }),                        // пункт меню Violentmonkey; нажатие: on('cmd:' + name)

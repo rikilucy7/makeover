@@ -6,13 +6,19 @@
   // for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
   // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE.
   const ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>';
+  // ends: что значат 0 и 100 у ползунка силы, line: зачем его двигать. Те же слова в настройках (tools/build-player-sound.py)
   const FEATS = [
-    { k: 'night', name: 'Ночной режим', sl: 'Сила', hint: 'Выравнивает громкость, гасит резкие пики, лимитер −1 дБ' },
-    { k: 'speech', name: 'Разборчивая речь', sl: 'Сила', hint: 'Центр 1–4 кГц громче, боковые тише' },
-    { k: 'quiet', name: 'Тихий режим', sl: 'Сила', hint: 'Басы и верха подтягиваются, когда громкость плеера мала' },
-    { k: 'space', name: 'Шире звучание', sl: 'Сила', hint: '' },
-    { k: 'bass', name: 'Бас для слабых динамиков', sl: 'Сила', hint: 'Для динамиков ноутбука' },
+    { k: 'night', name: 'Ровная громкость (ночной режим)', hint: 'Громкое тише, а при силе от 40 и тихое громче. Тембр не меняется', ends: ['почти как в фильме', 'почти всё одной громкости'],
+      line: 'Насколько сглаживать разницу между тихим и громким. При малой силе только прижимает громкое, тихое поднимает примерно с 40. Не слышно разговоров или орут взрывы: прибавьте. Звук стал плоским: убавьте' },
+    { k: 'speech', name: 'Разборчивая речь', short: 'Голоса громче и чётче', ends: ['почти как в фильме', 'голоса заметно впереди'], line: 'Поднимает частоты голоса, приглушает то, что по бокам, и гул' },
+    { k: 'quiet', name: 'Тихий режим', short: 'Басы и верха слышны на малой громкости', ends: ['как в фильме', 'больше баса и верхов'], line: 'Работает, только когда громкость плеера ниже 80%: на малой громкости басы и верха слышны хуже' },
+    { k: 'space', name: 'Звук как из колонок', short: ' ' },
+    { k: 'bass', name: 'Бас для слабых динамиков', short: 'Больше баса на маленьких динамиках', ends: ['как в фильме', 'баса заметно больше'], line: 'Добавляет призвуки, с которыми маленькие динамики звучат басовитее' },
   ];
+  const SPACE = {
+    hp: { name: 'Звук как из колонок', short: 'Левое и правое не так резко разделены', ends: ['слабое смешивание', 'сильное смешивание'], line: 'Подмешивает каналы друг к другу, как бывает при колонках: левое и правое не так резко разделены' },
+    tv: { name: 'Шире звучание', short: 'Стерео шире', ends: ['как в фильме', 'стерео заметно шире'], line: 'Раздвигает стерео: то, что звучит по бокам, громче' },
+  };
   let ui = null;
   let curVideo = null;
 
@@ -31,13 +37,15 @@
         ${FEATS.map((f) => `
           <div class="ka-feat" data-feat="${f.k}" data-see="${f.k}">
             <div class="ka-ft"><span data-name>${f.name}</span>${switchHtml(`data-on="${f.k}"`)}</div>
-            <div class="ka-sl" data-see="${f.k}.str ${f.k}"><div class="ka-lab"><span>${f.sl}</span><b data-v="${f.k}"></b></div>
-              <input type="range" min="0" max="100" step="1" data-str="${f.k}"></div>
-            ${f.k === 'space' ? '<div class="ka-note" data-space-note></div>' : (f.hint ? `<div class="ka-note">${f.hint}</div>` : '')}
+            ${f.hint ? `<div class="ka-note">${f.hint}</div>` : ''}${f.short ? `<div class="ka-note ka-short" data-short>${f.short}</div>` : ''}
+            <div class="ka-sl" data-see="${f.k}.str ${f.k}"><div class="ka-lab"><span>Сила</span><b data-v="${f.k}"></b></div>
+              <input type="range" min="0" max="100" step="1" data-str="${f.k}">
+              <div class="ka-ends"><span data-end0>${f.ends ? f.ends[0] : ''}</span><span data-end1>${f.ends ? f.ends[1] : ''}</span></div>
+              <div class="ka-note" data-line>${f.line || ''}</div></div>
             ${f.k === 'night' ? `<div class="ka-sub" data-see="night.scream night"><span>Смягчать резкие всплески</span>${switchHtml('data-scream')}</div>` : ''}
           </div>`).join('')}
         <button type="button" class="ka-hold" data-hold data-see="hold">Удерживать: слушать оригинал</button>
-        <div class="ka-note" style="margin-top:6px" data-see="keys"><kbd>${MOD}N</kbd> ночной режим · <kbd>${MOD}X</kbd> весь звук вкл/выкл</div>
+        <div class="ka-note" style="margin-top:6px" data-see="keys"><kbd>${MOD}N</kbd> ровная громкость · <kbd>${MOD}X</kbd> весь звук вкл/выкл</div>
       </div>
       <div class="ka-foot" data-see-box><div data-meter data-see="stat"></div><div data-state data-see="stat"></div><button type="button" class="ka-reset" data-reset data-see="reset">Сбросить этот профиль</button></div>`;
 
@@ -57,7 +65,7 @@
     const setHold = (v) => { holdOrig(v); hold.classList.toggle('on', v); };
     hold.addEventListener('pointerdown', (e) => { hold.setPointerCapture && e.pointerId != null && hold.setPointerCapture(e.pointerId); setHold(true); });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) hold.addEventListener(ev, () => setHold(false));
-    SEE.watch(pop, 'hp');
+    SEE.watch(pop, () => activeProfile());
     return pop;
   }
 
@@ -84,11 +92,14 @@
     }
     pop.querySelector('[data-scream]').checked = !!P.night.scream;
     const sf = pop.querySelector('[data-feat="space"]');
-    sf.querySelector('[data-name]').textContent = prof === 'hp' ? 'Шире звучание: кроссфид' : 'Шире звучание: расширение стерео';
-    sf.querySelector('[data-space-note]').textContent = prof === 'hp'
-      ? 'Часть левого канала подмешивается в правый и наоборот, как у колонок'
-      : 'Боковой канал +2…+4 дБ выше 300 Гц';
+    const sp = SPACE[prof];
+    sf.querySelector('[data-name]').textContent = sp.name;
+    sf.querySelector('[data-end0]').textContent = sp.ends[0];
+    sf.querySelector('[data-end1]').textContent = sp.ends[1];
+    sf.querySelector('[data-line]').textContent = sp.line;
+    sf.querySelector('[data-short]').textContent = sp.short;
     btn.classList.toggle('is-on', S.master);
+    btn.title = S.master ? `Звук (${MOD}X вкл/выкл, ${MOD}N ровная громкость)` : `Улучшение звука выключено. Включить: ${MOD}X`;
     btn.classList.toggle('is-err', !!(curEngine() && curEngine().chainErr));
     updateFoot();
   }
@@ -117,7 +128,7 @@
       const c = e.ctx;
       rows.push(['На выходе', `${chanName(c.destination.channelCount)} · ${String(c.sampleRate / 1000).replace('.', ',')} кГц`]);
       rows.push(['Задержка', `${e.latencyMs().out.toFixed(0)} мс`]);
-      rows.push(['Где слушаете', `${activeProfile() === 'hp' ? 'Наушники' : 'Телевизор'} · ночь ${p.night.on ? 'вкл' : 'выкл'}`]);
+      rows.push(['Где слушаете', `${activeProfile() === 'hp' ? 'Наушники' : 'Телевизор'} · ровная громкость ${p.night.on ? 'вкл' : 'выкл'}`]);
     } else rows.push(['Улучшение звука', 'выключено']);
     box.textContent = '';
     for (const [k, v] of rows) {
@@ -146,7 +157,7 @@
     }
     const lv = e.meter(), lt = e.latencyMs();
     m.innerHTML = `Вход: ${fmt(lv.inp[0])} / пик ${fmt(lv.inp[1])} дБ<br>Выход: ${fmt(lv.out[0])} / пик ${fmt(lv.out[1])} дБ<br>` +
-      `Ночь: выравнивание ${fmt(lv.gr.lev)} дБ, лимитер ${fmt(lv.gr.lim)} дБ`;
+      `Ровная громкость: выравнивание ${fmt(lv.gr.lev)} дБ, лимитер ${fmt(lv.gr.lim)} дБ`;
     const src = e.kind === 'page' ? 'перехвачен источник плеера' : (e.bridge ? 'свой источник + мост к странице' : 'создан наш источник');
     const err = e.chainErr ? `<span class="err">обход: ${e.chainErr}</span><br>` : '';
     const mode = e.chain ? (e.chain.mode === 'worklet' ? 'AudioWorklet' : `запасной режим (компрессоры): ${e.chain.fallbackReason}`) : 'цепочка собирается';

@@ -52,7 +52,9 @@ function rikiSee(R) {
       style();
       for (const w of all) if (!w.pop.isConnected) all.delete(w);      // панели, убранные вместе с допом
       const more = document.createElement('a');
-      more.className = 'rk-more'; more.target = '_blank'; more.rel = 'noopener'; more.href = R.url + '#riki/' + R.id + '/' + section;
+      more.className = 'rk-more'; more.target = '_blank'; more.rel = 'noopener'; // раздел может зависеть от выбранного в панели (наушники или телевизор): адрес берётся в момент нажатия
+      const link = () => { more.href = R.url + '#riki/' + R.id + '/' + (typeof section === 'function' ? section() : section); };
+      link(); for (const e of ['pointerdown', 'focus']) more.addEventListener(e, link);
       pop.appendChild(more);
       const w = { pop, more }; all.add(w); paint(w);
     },

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HDRezka
 // @namespace    riki.hdrezka
-// @version      1.3.4
+// @version      1.3.5
 // @description  HDRezka: видео не встаёт на паузу, когда вы переключились на другую вкладку или окно. Настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1210,7 +1210,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "HDRezka", version: "1.3.4" }, {
+const R = rikiInit(Object.assign({ name: "HDRezka", version: "1.3.5" }, {
     id: 'hdrezka', icon: 'M4 7h16v12H4zM8 3l4 4 4-4', order: 4, shared: [],
     sections: [
       { title: 'Плеер', items: [
@@ -1257,7 +1257,7 @@ function rikiBridge(R, code, o) {
   const gm = {};
   for (const k of G.GM_listValues()) if (allowed(k)) gm[k] = G.GM_getValue(k);
   for (const k of o.keys) if (!k.endsWith('*')) R.listen(k, (v) => send({ gm: k, v }));
-  const boot = { id: R.id, version: R.version, ch, vals: vals(), gm, kinopub: R.isKinopub(location.hostname), native: R.nativePages() };
+  const boot = { id: R.id, version: R.version, url: R.url, ch, vals: vals(), gm, kinopub: R.isKinopub(location.hostname), native: R.nativePages() };
   // плеер, вернувшийся из bfcache, держит старые настройки и записал бы их поверх новых: загружаем страницу заново. Только если плеер
   // на ней строился (data-up-used): список с ожидающим плеером не перезагружаем, а помечаем, и мягкий переход с него выключается
   if (o.reload) window.addEventListener('pageshow', (e) => { if (!e.persisted) return; if (D.documentElement.hasAttribute('data-up-used')) location.reload(); else D.documentElement.setAttribute('data-up-stale', '1'); });
@@ -1292,7 +1292,7 @@ function rikiPage(BOOT) {
   ask({ hi: 1 });
   const here = (path) => location.hostname.replace(/^www\./, '') + (path || location.pathname).replace(/\/+$/, '');
   return {
-    id: BOOT.id, version: BOOT.version, page: false, settings: false,
+    id: BOOT.id, version: BOOT.version, url: BOOT.url, page: false, settings: false,
     val: (k) => clone(vals[k]),
     on(k, f, now) { (subs[k] = subs[k] || []).push(f); if (now) f(clone(vals[k])); },
     command: (name) => ask({ menu: name }),                        // пункт меню Violentmonkey; нажатие: on('cmd:' + name)

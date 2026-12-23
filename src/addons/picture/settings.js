@@ -3,11 +3,11 @@
   // Настройки
   // ======================================================================
   const DEFAULTS = {
-    on: true, auto: true, deband: true, detail: 30, radius: 1, sharp: 30, shadows: 30, grain: 10, split: false,
+    on: true, auto: true, deband: true, detail: 20, radius: 1, sharp: 20, shadows: 20, grain: 20, split: false,
     chroma: true, chromaK: 100,          // чёткий цвет (joint bilateral по яркости)
-    vibr: true, vibrance: 25,            // живые цвета
+    vibr: true, vibrance: 20,            // живые цвета
     dehazeOn: false, dehaze: 50,         // дымка (dark channel prior)
-    ml: false, volume: 50,               // «Объём»: крупная яркость (середина между объектами)
+    ml: true, volume: 20,               // «Объём»: крупная яркость (середина между объектами)
     fineOn: false, fine: 50,             // «Фактура»: мелкая текстура 3×3 («Тонкая настройка»)
     sharpMode: 0,                        // 0 = RCAS, 1 = Adaptive Sharpen
     more: false,                         // раскрыт ли раздел «Ещё»
@@ -18,7 +18,7 @@
     bypass: true,                        // если все эффекты по нулям, показывать исходное видео, а не холст
     scaler: 2,                           // 0 = билинейное (как в браузере), 1 = бикубическое (Catmull-Rom), 2 = Lanczos-2 (приведение обработанного кадра к размеру экрана)
     scalerK: 100,                        // сила фильтра масштабирования (смесь с билинейным)
-    tone: false, bgamma: 0, bcontrast: 0, bsat: 0,   // гамма / контраст / насыщенность базы, -100..100, 0 = без изменений
+    tone: true, bgamma: 5, bcontrast: 5, bsat: 5,    // «Свет и контраст»: яркость (гамма) / контраст / насыщенность, -100..100, 0 = без изменений
     autoEase: true,                      // авто-облегчение: при просадках по шагам отключает тяжёлое (Adaptive → RCAS, Фактура, дымка)
     // HDR: блики и источники света выше диффузного белого (белая точка = 1.0, кожа/стены/небо/субтитры не меняются)
     hdr: false,                          // выключено по умолчанию: холст остаётся в обычном формате
@@ -109,7 +109,7 @@
     const full = saved.hdrV !== undefined;
     const had = (k) => k in saved && saved[k] !== DEFAULTS[k];
     if (!('fineOn' in saved)) o.fineOn = !!saved.ml && saved.fine > 0; if (!(saved.fine > 0)) o.fine = DEFAULTS.fine;
-    if (!(saved.volume > 0)) { if (full || saved.fine > 0) o.ml = false; o.volume = DEFAULTS.volume; }
+    if (!(saved.volume > 0)) { if (full || saved.fine > 0) o.ml = false; o.volume = full ? 50 : DEFAULTS.volume; }
     if (full && !('scaler' in saved) && !Object.keys(saved).some((k) => /^g[A-Z]/.test(k))) o.scaler = 0;   // раньше по умолчанию было 0
     const flag = (k, v) => { if (!(k in saved)) o[k] = v; };
     flag('gFine', o.fineOn || o.scaler === 1 || ['radius', 'sharpMode', 'chroma', 'chromaK', 'deband', 'scalerK', 'snap', 'pf', 'bypass'].some(had));
@@ -119,7 +119,11 @@
     if (!o.gNets && ['zn', 'zb', 'nnFire', 'nnText', 'nnFace'].some((k) => saved[k])) hiddenNow.push('Нейросети и зоны');
     return o;
   }
-  const RAW = migrate({ ...DEFAULTS, ...saved, hdrV: DEFAULTS.hdrV });   // сохранённое
+  // До 1.5.4 умолчания были другими. Кто уже пользовался «Картинкой» (она пишет настройки вместе с hdrV), нового не получает:
+  // чего нет в его сохранённом, берётся по-прежнему
+  const BEFORE = { detail: 30, sharp: 30, shadows: 30, grain: 10, vibrance: 25, ml: false, volume: 50, tone: false, bgamma: 0, bcontrast: 0, bsat: 0 };
+  const used = saved.hdrV !== undefined;
+  const RAW = migrate({ ...DEFAULTS, ...(used ? BEFORE : null), ...saved, hdrV: DEFAULTS.hdrV });   // сохранённое
   const S = {};                                    // действующее: заполняет apply() из groups.js
   if (!saved.gV) GM_setValue('settings3', RAW);    // перенос записываем сразу: повторный запуск ничего не меняет
   let saveTimer = null;

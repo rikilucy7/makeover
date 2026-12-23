@@ -34,7 +34,7 @@ function rikiBridge(R, code, o) {
   const gm = {};
   for (const k of G.GM_listValues()) if (allowed(k)) gm[k] = G.GM_getValue(k);
   for (const k of o.keys) if (!k.endsWith('*')) R.listen(k, (v) => send({ gm: k, v }));
-  const boot = { id: R.id, version: R.version, ch, vals: vals(), gm, kinopub: R.isKinopub(location.hostname), native: R.nativePages() };
+  const boot = { id: R.id, version: R.version, url: R.url, ch, vals: vals(), gm, kinopub: R.isKinopub(location.hostname), native: R.nativePages() };
   // плеер, вернувшийся из bfcache, держит старые настройки и записал бы их поверх новых: загружаем страницу заново. Только если плеер
   // на ней строился (data-up-used): список с ожидающим плеером не перезагружаем, а помечаем, и мягкий переход с него выключается
   if (o.reload) window.addEventListener('pageshow', (e) => { if (!e.persisted) return; if (D.documentElement.hasAttribute('data-up-used')) location.reload(); else D.documentElement.setAttribute('data-up-stale', '1'); });

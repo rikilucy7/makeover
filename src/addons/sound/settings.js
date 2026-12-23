@@ -8,16 +8,16 @@
     mode: 'hp',
     tv: {
       night: { on: true, str: 62, scream: true },
-      speech: { on: true, str: 60 },
-      quiet: { on: true, str: 100 },
+      speech: { on: false, str: 60 },
+      quiet: { on: false, str: 100 },
       space: { on: false, str: 50 },    // у ТВ это расширение стерео
       bass: { on: false, str: 50 },
     },
     hp: {
-      night: { on: true, str: 35, scream: true },
-      speech: { on: true, str: 50 },
-      quiet: { on: true, str: 100 },
-      space: { on: true, str: 50 },     // у наушников это кроссфид
+      night: { on: true, str: 55, scream: true },
+      speech: { on: false, str: 50 },
+      quiet: { on: false, str: 100 },
+      space: { on: false, str: 50 },    // у наушников это кроссфид
       bass: { on: false, str: 50 },
     },
   };

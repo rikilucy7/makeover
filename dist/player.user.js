@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.11.2
+// @version      3.11.3
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «осталось до HH:MM», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1290,7 +1290,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.11.2" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.11.3" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1318,18 +1318,18 @@ const R = rikiInit(Object.assign({ name: "Плеер", version: "3.11.2" }, {
         { key: 'frame', type: 'bool', def: true, live: true, label: 'Работать с полосами и подсветкой', hint: 'Выключено: кнопка и обработка исчезают целиком.' },
         { key: 'zoom', gm: 'settings', path: 'zoom', type: 'bool', def: true, live: true, needs: 'frame', see: 'kf.zoom', main: true, label: 'Убирать чёрные полосы увеличением кадра', hint: 'Края фильма по бокам при этом обрезаются. На ходу: ⌥Z (Alt+Z).' },
         { key: 'kf.mode', gm: 'settings', path: 'mode', type: 'choice', def: "bars", live: true, see: true, needs: 'zoom', label: "Как убирать полосы", options: [["bars", "Убрать полосы"], ["fill", "Заполнить экран"]] },
-        { key: 'kf.maxCrop', gm: 'settings', path: 'maxCrop', type: 'range', def: 25, live: true, see: true, needs: 'zoom', label: "Обрезать по краям не больше", min: 0, max: 40, unit: "%" },
+        { key: 'kf.maxCrop', gm: 'settings', path: 'maxCrop', type: 'range', def: 10, live: true, see: true, needs: 'zoom', label: "Обрезать по краям не больше", min: 0, max: 40, unit: "%" },
         { key: 'kf.extra', gm: 'settings', path: 'extra', type: 'range', def: 100, live: true, see: true, needs: 'zoom', label: "Увеличить ещё", min: 100, max: 150, unit: "%" },
         { key: 'ambi', gm: 'settings', path: 'ambi', type: 'bool', def: true, live: true, needs: 'frame', see: 'kf.ambi', main: true, label: 'Подсветка вокруг кадра' },
-        { key: 'kf.bright', gm: 'settings', path: 'bright', type: 'range', def: 60, live: true, see: true, needs: 'ambi', label: "Яркость подсветки", min: 0, max: 100, unit: "%", main: true },
-        { key: 'kf.blur', gm: 'settings', path: 'blur', type: 'range', def: 50, live: true, see: true, needs: 'ambi', label: "Размытие", min: 10, max: 120, unit: " px" },
-        { key: 'kf.cont', gm: 'settings', path: 'cont', type: 'bool', def: true, live: true, see: true, needs: 'ambi', label: "Продолжение кадра", hint: "Картинка продолжается за край и дальше расплывается." },
+        { key: 'kf.bright', gm: 'settings', path: 'bright', type: 'range', def: 20, live: true, see: true, needs: 'ambi', label: "Яркость подсветки", min: 0, max: 100, unit: "%", main: true },
+        { key: 'kf.blur', gm: 'settings', path: 'blur', type: 'range', def: 30, live: true, see: true, needs: 'ambi', label: "Размытие", min: 10, max: 120, unit: " px" },
+        { key: 'kf.cont', gm: 'settings', path: 'cont', type: 'bool', def: false, live: true, see: true, needs: 'ambi', label: "Продолжение кадра", hint: "Картинка продолжается за край и дальше расплывается." },
         { key: 'kf.fall', gm: 'settings', path: 'fall', type: 'range', def: 60, live: true, see: true, needs: 'kf.cont', label: "Как быстро гаснет к краю", min: 0, max: 100, unit: "%" },
         { key: 'kf.motion', gm: 'settings', path: 'motion', type: 'bool', def: true, live: true, see: true, needs: 'kf.cont', label: "Движение в полосах", hint: "Подсветка смещается вслед за камерой." },
         { key: 'kf.soft', gm: 'settings', path: 'soft', type: 'bool', def: true, live: true, see: true, needs: 'ambi', label: "Мягкая, как на YouTube" },
         { key: 'kf.adapt', gm: 'settings', path: 'adapt', type: 'bool', def: true, live: true, see: true, needs: 'ambi', label: "Тусклее в тёмных сценах" },
         { key: 'kf.spill', gm: 'settings', path: 'spill', type: 'bool', def: true, live: true, see: true, needs: 'ambi', label: "Свет от ярких мест", hint: "Окна, лампы и взрывы светят в соседнюю полосу." },
-        { key: 'kf.spillK', gm: 'settings', path: 'spillK', type: 'range', def: 60, live: true, see: true, needs: 'kf.spill', label: "Сила света", min: 0, max: 100, unit: "%" },
+        { key: 'kf.spillK', gm: 'settings', path: 'spillK', type: 'range', def: 30, live: true, see: true, needs: 'kf.spill', label: "Сила света", min: 0, max: 100, unit: "%" },
         { key: 'kf.seam', gm: 'settings', path: 'seam', type: 'bool', def: false, live: true, see: true, needs: 'ambi', label: "Плавный переход от кадра к подсветке", hint: "Край кадра переходит в подсветку без резкой линии, но сам край фильма темнеет." },
         { key: 'kf.seamW', gm: 'settings', path: 'seamW', type: 'range', def: 3, live: true, see: true, needs: 'kf.seam', label: "Ширина перехода", min: 0, max: 8, unit: "%" },
       ] },
@@ -1372,6 +1372,10 @@ const R = rikiInit(Object.assign({ name: "Плеер", version: "3.11.2" }, {
 // прежняя галочка «готовить видео» на Kinopub стала выбором из трёх: true = скачивать начало, false = выключено
 { const id = 'player/prewarm.kinopub', x = R._.doc.items[id], old = x && typeof x.v === 'boolean' ? x.v : R.gm('').GM_getValue('hoverPrewarm:kinopub');
   if (typeof old === 'boolean') R._.merge({ [id]: { v: old ? 'full' : 'off', t: ((x && x.t) || 1) + 1 } }); }
+for (const [k, was, now] of [['maxCrop', 25, 10], ['cont', true, false], ['bright', 60, 20], ['blur', 50, 30], ['spillK', 60, 30]]) {
+  const id = 'player/kf.' + k, x = R._.doc.items[id];
+  if (x && x.t === 1 && x.v === was) R._.merge({ [id]: { v: now, t: 2 } });
+}
 R.menu();
 if (R.off) return;   // выключен на странице настроек: дальше ни стилей, ни слушателей, ни запросов
 if (R.page) return;
@@ -1411,7 +1415,7 @@ function rikiBridge(R, code, o) {
   const gm = {};
   for (const k of G.GM_listValues()) if (allowed(k)) gm[k] = G.GM_getValue(k);
   for (const k of o.keys) if (!k.endsWith('*')) R.listen(k, (v) => send({ gm: k, v }));
-  const boot = { id: R.id, version: R.version, ch, vals: vals(), gm, kinopub: R.isKinopub(location.hostname), native: R.nativePages() };
+  const boot = { id: R.id, version: R.version, url: R.url, ch, vals: vals(), gm, kinopub: R.isKinopub(location.hostname), native: R.nativePages() };
   // плеер, вернувшийся из bfcache, держит старые настройки и записал бы их поверх новых: загружаем страницу заново. Только если плеер
   // на ней строился (data-up-used): список с ожидающим плеером не перезагружаем, а помечаем, и мягкий переход с него выключается
   if (o.reload) window.addEventListener('pageshow', (e) => { if (!e.persisted) return; if (D.documentElement.hasAttribute('data-up-used')) location.reload(); else D.documentElement.setAttribute('data-up-stale', '1'); });
@@ -1446,7 +1450,7 @@ function rikiPage(BOOT) {
   ask({ hi: 1 });
   const here = (path) => location.hostname.replace(/^www\./, '') + (path || location.pathname).replace(/\/+$/, '');
   return {
-    id: BOOT.id, version: BOOT.version, page: false, settings: false,
+    id: BOOT.id, version: BOOT.version, url: BOOT.url, page: false, settings: false,
     val: (k) => clone(vals[k]),
     on(k, f, now) { (subs[k] = subs[k] || []).push(f); if (now) f(clone(vals[k])); },
     command: (name) => ask({ menu: name }),                        // пункт меню Violentmonkey; нажатие: on('cmd:' + name)
@@ -1537,7 +1541,9 @@ function rikiSee(R) {
       style();
       for (const w of all) if (!w.pop.isConnected) all.delete(w);      // панели, убранные вместе с допом
       const more = document.createElement('a');
-      more.className = 'rk-more'; more.target = '_blank'; more.rel = 'noopener'; more.href = R.url + '#riki/' + R.id + '/' + section;
+      more.className = 'rk-more'; more.target = '_blank'; more.rel = 'noopener'; // раздел может зависеть от выбранного в панели (наушники или телевизор): адрес берётся в момент нажатия
+      const link = () => { more.href = R.url + '#riki/' + R.id + '/' + (typeof section === 'function' ? section() : section); };
+      link(); for (const e of ['pointerdown', 'focus']) more.addEventListener(e, link);
       pop.appendChild(more);
       const w = { pop, more }; all.add(w); paint(w);
     },
@@ -1716,7 +1722,7 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
       cover: null, coverMode: store.get('cover', 'dark') === 'blur' ? 'blur' : 'dark', coverGuard: false,
       adapter: null, art: null, video: null, media: null, engine: null, engineType: null, loadToken: 0,
       host: null, armed: true, parked: false, gen: 0, dying: null, started: false, lastSave: 0, fsPending: null, destroyed: false,
-      pending: null, warm: null, played: false, sourceIdx: 0, refreshTries: 0, refreshAt: 0, refreshLog: [], gotChunk: false, startAt: 0, wantPlay: false, seekT: 0, seekAt: -1e9, onSeek: null, rate: 1, quality: store.get('q', 'best'), subId: null, menus: {}, startedAt: 0, headEl: null, headKey: '',
+      pending: null, warm: null, played: false, sourceIdx: 0, refreshTries: 0, refreshAt: 0, refreshLog: [], gotChunk: false, startAt: 0, wantPlay: false, seekT: 0, seekAt: -1e9, onSeek: null, rate: 1, quality: store.get('q', 'auto'), subId: null, menus: {}, startedAt: 0, headEl: null, headKey: '',
     };
 
     const el = (tag, attrs, html) => {
@@ -1770,8 +1776,12 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
    overflow родителя её не срежет) и повторяет скругление; isolation: её слой не поднимается над шапкой сайта. В полном экране не видна *∕
 .up-root{isolation:isolate}
 .up-root::after{content:"";position:absolute;inset:0;border:1px solid rgba(0,0,0,.28);border-radius:inherit;pointer-events:none;z-index:99}
-html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{border-color:rgba(255,255,255,.2)}
+html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{border-color:rgba(255,255,255,.12)}
 .up-root:fullscreen::after{display:none}
+/* Kinopub: блок сайта .kp-player скруглён и режет всё за дугой, прямую рамку тоже — плеер повторяет его углы. --up-ui гасит встречный zoom
+   темы; !important сильнее радиуса, перенесённого с родной оболочки. В полном экране углы прямые *∕
+.kp-player .up-root:not(:fullscreen){border-radius:calc(var(--kp-radius,16px) * var(--up-ui,1))!important}
+.up-root:fullscreen{border-radius:0!important}
 .up-root .art-video-player{--art-font-color:#ececf1;--art-widget-background:rgba(20,21,26,.94);--art-tip-background:rgba(20,21,26,.9);
   --art-control-height:calc(44px * var(--up-ui,1));--art-padding:calc(12px * var(--up-ui,1));--art-progress-height:calc(16px * var(--up-ui,1));--art-progress-top-gap:4px;--art-bottom-gap:0px;
   --art-progress-color:rgba(255,255,255,.24);--art-loaded-color:rgba(255,255,255,.5);--art-hover-color:rgba(255,255,255,.2);--art-indicator-size:calc(16px * var(--up-ui,1));
@@ -2052,7 +2062,7 @@ function injectCss() {
       const shaka = libs.shaka;   // именно наш Shaka 5, а не window.shaka страницы
       let player = null;
       let video = null;
-      let mode = 'best';     // 'best' | 'auto' | число (nominal)
+      let mode = 'auto';     // 'best' | 'auto' | число (nominal)
       let curAudio = null;
       const eng = {
         name: 'shaka',
@@ -2065,7 +2075,7 @@ function injectCss() {
             await player.attach(video);
             player.addEventListener('error', (ev) => onEngineError(ev.detail));
           }
-          mode = o.quality || 'best';
+          mode = o.quality || 'auto';
           curAudio = o.audio || null;
           player.configure(configFor(o.audio, mode, true));
           // прогрет по наведению: к «Играть» может успеть один кусок; начинаем с ним, а не ждём 2 с запаса (Shaka добирает раз в секунду)
@@ -2258,7 +2268,7 @@ function injectCss() {
       const Hls = libs.hls;
       let hls = null;
       let video = null;
-      let mode = 'best';      // 'best' | 'auto' | число (nominal)
+      let mode = 'auto';      // 'best' | 'auto' | число (nominal)
       let curAudio = null;    // NAME выбранной озвучки
       let netRetry = 0, mediaRetry = 0, mediaAt = 0, netTimer = 0, broken = '';   // broken: чья загрузка сорвалась ('main', 'audio', '?')
       let detour = -1, bad = null;      // временный уровень и кусок, ради которого он взят
@@ -2323,7 +2333,7 @@ function injectCss() {
           video = v;
           return new Promise((resolve, reject) => {
             if (hls) { try { hls.destroy(); } catch (e) { /* ignore *∕ } hls = null; }
-            mode = o.quality || 'best';
+            mode = o.quality || 'auto';
             curAudio = o.audio || null;
             held = !!o.hold; waiting = [];
             netRetry = 0; mediaRetry = 0; broken = ''; detour = -1; bad = null; autoTop = MAX_NOMINAL; aqReset(); clearTimeout(netTimer); netTimer = 0;
@@ -2372,7 +2382,9 @@ function injectCss() {
               }
               const idx = wanted();
               h.autoLevelCapping = idx;
-              if (mode === 'auto') h.loadLevel = -1; else if (idx >= 0) { h.startLevel = idx; h.currentLevel = idx; }
+              // «авто»: если пробный замер не находит уровня, который успеет за 4 с, hls.js берёт первую строку плейлиста (у нас это 1080p:
+              // на 3 Мбит кадр через 19 с). Запасным делаем самый низкий; где 1080p проходит проверку, запасной не нужен
+              if (mode === 'auto') { h.firstLevel = nominalIdx(0); h.loadLevel = -1; } else if (idx >= 0) { h.startLevel = idx; h.currentLevel = idx; }
               if (curAudio) {
                 // ключ озвучки может прийти в формате сайта (id:N / lang:xx / index:N) или как готовое имя
                 const all = (h.audioTracks && h.audioTracks.length) ? h.audioTracks : (h.allAudioTracks || []);   // как родной: дорожки текущей группы
@@ -5463,9 +5475,9 @@ MODULES.frame = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
   // Настройки
   // ======================================================================
   const DEFAULTS = {
-    zoom: true, mode: 'bars', maxCrop: 25, extra: 100,
-    ambi: true, cont: true, soft: true, adapt: true, bright: 60, blur: 50, fall: 60,
-    spill: true, spillK: 60, motion: true, seam: false, seamW: 3,
+    zoom: true, mode: 'bars', maxCrop: 10, extra: 100,
+    ambi: true, cont: false, soft: true, adapt: true, bright: 20, blur: 30, fall: 60,
+    spill: true, spillK: 30, motion: true, seam: false, seamW: 3,
   };
   const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌥' : 'Alt+';
   const TICK_MS = 100;          // шаг выборки кадра (для подсветки)

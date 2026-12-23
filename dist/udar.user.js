@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Удар
 // @namespace    rikilucy7.udar
-// @version      1.4.8
+// @version      1.4.9
 // @description  Дополнение к Плееру, эксперимент: в тёмных сценах пламя из фильма выходит на чёрные полосы и мягко освещает кадр. Срабатывает редко, без огня картинка не меняется. После установки выключен: включить на странице настроек https://example.com/RikiLucy7, тогда появятся кнопка в плеере и ⌥U. При первом включении скачивает модель глубины (99 МБ). Считается на WebGPU поверх фильма, работает и без дополнения «Плеер: картинка»
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1285,8 +1285,8 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Удар", version: "1.4.8" }, {
-    id: 'udar', icon: 'M13 2L4 14h7l-1 8 9-12h-7z', name: 'Удар', version: '1.4.8', order: 5.5, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
+const R = rikiInit(Object.assign({ name: "Удар", version: "1.4.9" }, {
+    id: 'udar', icon: 'M13 2L4 14h7l-1 8 9-12h-7z', name: 'Удар', version: '1.4.9', order: 5.5, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
     { key: 'kinopub.skip', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Где вы ответили «Не здесь»', move: 'kinopub.hosts', moveLabel: 'Включить',
@@ -1389,7 +1389,7 @@ function rikiBridge(R, code, o) {
   const gm = {};
   for (const k of G.GM_listValues()) if (allowed(k)) gm[k] = G.GM_getValue(k);
   for (const k of o.keys) if (!k.endsWith('*')) R.listen(k, (v) => send({ gm: k, v }));
-  const boot = { id: R.id, version: R.version, ch, vals: vals(), gm, kinopub: R.isKinopub(location.hostname), native: R.nativePages() };
+  const boot = { id: R.id, version: R.version, url: R.url, ch, vals: vals(), gm, kinopub: R.isKinopub(location.hostname), native: R.nativePages() };
   // плеер, вернувшийся из bfcache, держит старые настройки и записал бы их поверх новых: загружаем страницу заново. Только если плеер
   // на ней строился (data-up-used): список с ожидающим плеером не перезагружаем, а помечаем, и мягкий переход с него выключается
   if (o.reload) window.addEventListener('pageshow', (e) => { if (!e.persisted) return; if (D.documentElement.hasAttribute('data-up-used')) location.reload(); else D.documentElement.setAttribute('data-up-stale', '1'); });
@@ -1424,7 +1424,7 @@ function rikiPage(BOOT) {
   ask({ hi: 1 });
   const here = (path) => location.hostname.replace(/^www\./, '') + (path || location.pathname).replace(/\/+$/, '');
   return {
-    id: BOOT.id, version: BOOT.version, page: false, settings: false,
+    id: BOOT.id, version: BOOT.version, url: BOOT.url, page: false, settings: false,
     val: (k) => clone(vals[k]),
     on(k, f, now) { (subs[k] = subs[k] || []).push(f); if (now) f(clone(vals[k])); },
     command: (name) => ask({ menu: name }),                        // пункт меню Violentmonkey; нажатие: on('cmd:' + name)
@@ -1501,7 +1501,9 @@ function rikiSee(R) {
       style();
       for (const w of all) if (!w.pop.isConnected) all.delete(w);      // панели, убранные вместе с допом
       const more = document.createElement('a');
-      more.className = 'rk-more'; more.target = '_blank'; more.rel = 'noopener'; more.href = R.url + '#riki/' + R.id + '/' + section;
+      more.className = 'rk-more'; more.target = '_blank'; more.rel = 'noopener'; // раздел может зависеть от выбранного в панели (наушники или телевизор): адрес берётся в момент нажатия
+      const link = () => { more.href = R.url + '#riki/' + R.id + '/' + (typeof section === 'function' ? section() : section); };
+      link(); for (const e of ['pointerdown', 'focus']) more.addEventListener(e, link);
       pop.appendChild(more);
       const w = { pop, more }; all.add(w); paint(w);
     },

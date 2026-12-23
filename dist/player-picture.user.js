@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.5.3
+// @version      1.5.4
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1284,7 +1284,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.5.3" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.5.4" }, {
     id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1296,11 +1296,11 @@ const R = rikiInit(Object.assign({ name: "Плеер: картинка", version
         { key: 'on', type: 'bool', def: true, live: true, label: 'Включена', hint: 'Выключено: кнопки и обработка исчезают целиком. Сравнить с оригиналом на ходу: ⌥E или шторка ⌥C в плеере.' },
         { key: "pic", gm: 'settings3', path: "on", type: 'bool', def: true, live: true, needs: 'on', label: "Улучшать картинку", hint: "Быстро сравнить с исходным: ⌥E" },
         { key: "auto", gm: 'settings3', path: "auto", type: 'bool', def: true, live: true, needs: 'on', label: "Подстраиваться под сцену", hint: "Сама подбирает силу теней и чёткости под каждую сцену: тёмную, светлую, туманную.", see: true },
-        { key: "detail", gm: 'settings3', path: "detail", type: 'range', def: 30, live: true, needs: 'on', label: "Чёткость", hint: "Делает крупные детали и контуры выразительнее. Много может выглядеть неестественно.", min: 0, max: 100, unit: "%", see: true, main: true },
-        { key: "sharp", gm: 'settings3', path: "sharp", type: 'range', def: 30, live: true, needs: 'on', label: "Резкость", hint: "Подчёркивает мелкие детали: волосы, ткань, буквы. На слабом видео вместе с ними заметнее и помехи.", min: 0, max: 100, unit: "%", see: true, main: true },
-        { key: "shadows", gm: 'settings3', path: "shadows", type: 'range', def: 30, live: true, needs: 'on', label: "Тени", hint: "Осветляет тёмные места, чтобы в них было видно детали.", min: 0, max: 100, unit: "%", see: true, main: true },
+        { key: "detail", gm: 'settings3', path: "detail", type: 'range', def: 20, live: true, needs: 'on', label: "Чёткость", hint: "Делает крупные детали и контуры выразительнее. Много может выглядеть неестественно.", min: 0, max: 100, unit: "%", see: true, main: true },
+        { key: "sharp", gm: 'settings3', path: "sharp", type: 'range', def: 20, live: true, needs: 'on', label: "Резкость", hint: "Подчёркивает мелкие детали: волосы, ткань, буквы. На слабом видео вместе с ними заметнее и помехи.", min: 0, max: 100, unit: "%", see: true, main: true },
+        { key: "shadows", gm: 'settings3', path: "shadows", type: 'range', def: 20, live: true, needs: 'on', label: "Тени", hint: "Осветляет тёмные места, чтобы в них было видно детали.", min: 0, max: 100, unit: "%", see: true, main: true },
         { key: "vibr", gm: 'settings3', path: "vibr", type: 'bool', def: true, live: true, needs: 'on', label: "Живые цвета", hint: "Усиливает бледные цвета сильнее, чем и так яркие. Кожу старается не трогать.", see: true, main: true },
-        { key: "vibrance", gm: 'settings3', path: "vibrance", type: 'range', def: 25, live: true, needs: 'vibr', label: "Живые цвета: сила", min: 0, max: 100, unit: "%", see: true },
+        { key: "vibrance", gm: 'settings3', path: "vibrance", type: 'range', def: 20, live: true, needs: 'vibr', label: "Живые цвета: сила", min: 0, max: 100, unit: "%", see: true },
         { key: "split", gm: 'settings3', path: "split", type: 'bool', def: false, live: true, needs: 'on', label: "Шторка: слева оригинал", hint: "Слева картинка до обработки, справа после. Клавиши ⌥C.", see: true },
         { key: "autoEase", gm: 'settings3', path: "autoEase", type: 'bool', def: true, live: true, needs: 'on', label: "Облегчать, если компьютер не успевает", hint: "Если компьютер не успевает, временно убирает тяжёлые эффекты и потом возвращает. Настройки не меняются.", see: true },
       ] },
@@ -1313,15 +1313,15 @@ const R = rikiInit(Object.assign({ name: "Плеер: картинка", version
         { key: "gNets", gm: 'settings3', path: "gNets", type: 'bool', def: false, live: true, needs: 'on', label: "Нейросети и зоны", hint: "Почти не видно, нагрузка заметная. Для опытов.", see: false },
       ] },
       { id: 'more', title: "Картинка: ещё", fold: true, more: true, when: { on: 'on' }, items: [
-        { key: "ml", gm: 'settings3', path: "ml", type: 'bool', def: false, live: true, needs: 'on', label: "Объём", hint: "Усиливает крупные переходы света, кадр выглядит объёмнее.", see: true },
-        { key: "volume", gm: 'settings3', path: "volume", type: 'range', def: 50, live: true, needs: 'ml', label: "Объём: сила", min: 0, max: 100, unit: "%", see: true },
+        { key: "ml", gm: 'settings3', path: "ml", type: 'bool', def: true, live: true, needs: 'on', label: "Объём", hint: "Усиливает крупные переходы света, кадр выглядит объёмнее.", see: true },
+        { key: "volume", gm: 'settings3', path: "volume", type: 'range', def: 20, live: true, needs: 'ml', label: "Объём: сила", min: 0, max: 100, unit: "%", see: true },
         { key: "dehazeOn", gm: 'settings3', path: "dehazeOn", type: 'bool', def: false, live: true, needs: 'on', label: "Убирать дымку", hint: "Возвращает контраст в тумане и дымке. Сильно меняет картинку, в тёмных сценах отключается сама.", see: true },
         { key: "dehaze", gm: 'settings3', path: "dehaze", type: 'range', def: 50, live: true, needs: 'dehazeOn', label: "Дымка: сила", min: 0, max: 100, unit: "%", see: true },
-        { key: "tone", gm: 'settings3', path: "tone", type: 'bool', def: false, live: true, needs: 'on', label: "Свет и контраст", hint: "Своя яркость, контраст и насыщенность поверх остальных настроек.", see: true },
-        { key: "bgamma", gm: 'settings3', path: "bgamma", type: 'range', def: 0, live: true, needs: 'tone', label: "Яркость", hint: "Делает средние тона светлее или темнее. Чёрное и белое остаются на месте.", min: -100, max: 100, unit: "", see: true },
-        { key: "bcontrast", gm: 'settings3', path: "bcontrast", type: 'range', def: 0, live: true, needs: 'tone', label: "Контраст", hint: "Разница между светлым и тёмным.", min: -100, max: 100, unit: "", see: true },
-        { key: "bsat", gm: 'settings3', path: "bsat", type: 'range', def: 0, live: true, needs: 'tone', label: "Насыщенность", hint: "Делает все цвета сразу ярче или бледнее.", min: -100, max: 100, unit: "", see: true },
-        { key: "grain", gm: 'settings3', path: "grain", type: 'range', def: 10, live: true, needs: 'on', label: "Зерно", hint: "Добавляет мелкий шум, похожий на плёнку. На малых значениях почти не виден.", min: 0, max: 100, unit: "%", see: true },
+        { key: "tone", gm: 'settings3', path: "tone", type: 'bool', def: true, live: true, needs: 'on', label: "Свет и контраст", hint: "Своя яркость, контраст и насыщенность поверх остальных настроек.", see: true },
+        { key: "bgamma", gm: 'settings3', path: "bgamma", type: 'range', def: 5, live: true, needs: 'tone', label: "Яркость", hint: "Делает средние тона светлее или темнее. Чёрное и белое остаются на месте.", min: -100, max: 100, unit: "", see: true },
+        { key: "bcontrast", gm: 'settings3', path: "bcontrast", type: 'range', def: 5, live: true, needs: 'tone', label: "Контраст", hint: "Разница между светлым и тёмным.", min: -100, max: 100, unit: "", see: true },
+        { key: "bsat", gm: 'settings3', path: "bsat", type: 'range', def: 5, live: true, needs: 'tone', label: "Насыщенность", hint: "Делает все цвета сразу ярче или бледнее.", min: -100, max: 100, unit: "", see: true },
+        { key: "grain", gm: 'settings3', path: "grain", type: 'range', def: 20, live: true, needs: 'on', label: "Зерно", hint: "Добавляет мелкий шум, похожий на плёнку. На малых значениях почти не виден.", min: 0, max: 100, unit: "%", see: true },
         { key: "scaler", gm: 'settings3', path: "scaler", type: 'choice', def: 2, live: true, needs: 'on', label: "Увеличение", hint: "Как растянуть видео на весь экран. Чем резче, тем больше нагрузка.", see: true, warn: [1, "gFine", "Для «Среднего» включите «Тонкую настройку»"], options: [[0, "Как в браузере"], [1, "Среднее (бикубическое)"], [2, "Чёткое (Lanczos)"], [4, "Самое резкое (RAVU)"]] },
       ] },
       { id: 'fine', title: "Тонкая настройка", fold: true, more: true, hint: "Эти настройки меняют картинку мало.", when: [{ on: 'on' }, { on: 'gFine', why: 'Сначала включите «Тонкая настройка» в разделе «Дополнительные возможности»' }], items: [
@@ -1449,7 +1449,7 @@ function rikiBridge(R, code, o) {
   const gm = {};
   for (const k of G.GM_listValues()) if (allowed(k)) gm[k] = G.GM_getValue(k);
   for (const k of o.keys) if (!k.endsWith('*')) R.listen(k, (v) => send({ gm: k, v }));
-  const boot = { id: R.id, version: R.version, ch, vals: vals(), gm, kinopub: R.isKinopub(location.hostname), native: R.nativePages() };
+  const boot = { id: R.id, version: R.version, url: R.url, ch, vals: vals(), gm, kinopub: R.isKinopub(location.hostname), native: R.nativePages() };
   // плеер, вернувшийся из bfcache, держит старые настройки и записал бы их поверх новых: загружаем страницу заново. Только если плеер
   // на ней строился (data-up-used): список с ожидающим плеером не перезагружаем, а помечаем, и мягкий переход с него выключается
   if (o.reload) window.addEventListener('pageshow', (e) => { if (!e.persisted) return; if (D.documentElement.hasAttribute('data-up-used')) location.reload(); else D.documentElement.setAttribute('data-up-stale', '1'); });
@@ -1484,7 +1484,7 @@ function rikiPage(BOOT) {
   ask({ hi: 1 });
   const here = (path) => location.hostname.replace(/^www\./, '') + (path || location.pathname).replace(/\/+$/, '');
   return {
-    id: BOOT.id, version: BOOT.version, page: false, settings: false,
+    id: BOOT.id, version: BOOT.version, url: BOOT.url, page: false, settings: false,
     val: (k) => clone(vals[k]),
     on(k, f, now) { (subs[k] = subs[k] || []).push(f); if (now) f(clone(vals[k])); },
     command: (name) => ask({ menu: name }),                        // пункт меню Violentmonkey; нажатие: on('cmd:' + name)
@@ -1561,7 +1561,9 @@ function rikiSee(R) {
       style();
       for (const w of all) if (!w.pop.isConnected) all.delete(w);      // панели, убранные вместе с допом
       const more = document.createElement('a');
-      more.className = 'rk-more'; more.target = '_blank'; more.rel = 'noopener'; more.href = R.url + '#riki/' + R.id + '/' + section;
+      more.className = 'rk-more'; more.target = '_blank'; more.rel = 'noopener'; // раздел может зависеть от выбранного в панели (наушники или телевизор): адрес берётся в момент нажатия
+      const link = () => { more.href = R.url + '#riki/' + R.id + '/' + (typeof section === 'function' ? section() : section); };
+      link(); for (const e of ['pointerdown', 'focus']) more.addEventListener(e, link);
       pop.appendChild(more);
       const w = { pop, more }; all.add(w); paint(w);
     },
@@ -1636,11 +1638,11 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
   // Настройки
   // ======================================================================
   const DEFAULTS = {
-    on: true, auto: true, deband: true, detail: 30, radius: 1, sharp: 30, shadows: 30, grain: 10, split: false,
+    on: true, auto: true, deband: true, detail: 20, radius: 1, sharp: 20, shadows: 20, grain: 20, split: false,
     chroma: true, chromaK: 100,          // чёткий цвет (joint bilateral по яркости)
-    vibr: true, vibrance: 25,            // живые цвета
+    vibr: true, vibrance: 20,            // живые цвета
     dehazeOn: false, dehaze: 50,         // дымка (dark channel prior)
-    ml: false, volume: 50,               // «Объём»: крупная яркость (середина между объектами)
+    ml: true, volume: 20,               // «Объём»: крупная яркость (середина между объектами)
     fineOn: false, fine: 50,             // «Фактура»: мелкая текстура 3×3 («Тонкая настройка»)
     sharpMode: 0,                        // 0 = RCAS, 1 = Adaptive Sharpen
     more: false,                         // раскрыт ли раздел «Ещё»
@@ -1651,7 +1653,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     bypass: true,                        // если все эффекты по нулям, показывать исходное видео, а не холст
     scaler: 2,                           // 0 = билинейное (как в браузере), 1 = бикубическое (Catmull-Rom), 2 = Lanczos-2 (приведение обработанного кадра к размеру экрана)
     scalerK: 100,                        // сила фильтра масштабирования (смесь с билинейным)
-    tone: false, bgamma: 0, bcontrast: 0, bsat: 0,   // гамма / контраст / насыщенность базы, -100..100, 0 = без изменений
+    tone: true, bgamma: 5, bcontrast: 5, bsat: 5,    // «Свет и контраст»: яркость (гамма) / контраст / насыщенность, -100..100, 0 = без изменений
     autoEase: true,                      // авто-облегчение: при просадках по шагам отключает тяжёлое (Adaptive → RCAS, Фактура, дымка)
     // HDR: блики и источники света выше диффузного белого (белая точка = 1.0, кожа/стены/небо/субтитры не меняются)
     hdr: false,                          // выключено по умолчанию: холст остаётся в обычном формате
@@ -1742,7 +1744,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     const full = saved.hdrV !== undefined;
     const had = (k) => k in saved && saved[k] !== DEFAULTS[k];
     if (!('fineOn' in saved)) o.fineOn = !!saved.ml && saved.fine > 0; if (!(saved.fine > 0)) o.fine = DEFAULTS.fine;
-    if (!(saved.volume > 0)) { if (full || saved.fine > 0) o.ml = false; o.volume = DEFAULTS.volume; }
+    if (!(saved.volume > 0)) { if (full || saved.fine > 0) o.ml = false; o.volume = full ? 50 : DEFAULTS.volume; }
     if (full && !('scaler' in saved) && !Object.keys(saved).some((k) => /^g[A-Z]/.test(k))) o.scaler = 0;   // раньше по умолчанию было 0
     const flag = (k, v) => { if (!(k in saved)) o[k] = v; };
     flag('gFine', o.fineOn || o.scaler === 1 || ['radius', 'sharpMode', 'chroma', 'chromaK', 'deband', 'scalerK', 'snap', 'pf', 'bypass'].some(had));
@@ -1752,7 +1754,11 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     if (!o.gNets && ['zn', 'zb', 'nnFire', 'nnText', 'nnFace'].some((k) => saved[k])) hiddenNow.push('Нейросети и зоны');
     return o;
   }
-  const RAW = migrate({ ...DEFAULTS, ...saved, hdrV: DEFAULTS.hdrV });   // сохранённое
+  // До 1.5.4 умолчания были другими. Кто уже пользовался «Картинкой» (она пишет настройки вместе с hdrV), нового не получает:
+  // чего нет в его сохранённом, берётся по-прежнему
+  const BEFORE = { detail: 30, sharp: 30, shadows: 30, grain: 10, vibrance: 25, ml: false, volume: 50, tone: false, bgamma: 0, bcontrast: 0, bsat: 0 };
+  const used = saved.hdrV !== undefined;
+  const RAW = migrate({ ...DEFAULTS, ...(used ? BEFORE : null), ...saved, hdrV: DEFAULTS.hdrV });   // сохранённое
   const S = {};                                    // действующее: заполняет apply() из groups.js
   if (!saved.gV) GM_setValue('settings3', RAW);    // перенос записываем сразу: повторный запуск ничего не меняет
   let saveTimer = null;

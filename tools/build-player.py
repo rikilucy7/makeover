@@ -4,7 +4,7 @@
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '3.11.2'
+VERSION = '3.11.3'
 NAME = 'Плеер'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player.user.js')   # адрес публикации: L.PUBLISH
 
@@ -104,10 +104,16 @@ rikiAddon(R, { api: %d, key: 'frame', run(life) { LIFE = life; run('frame'); } }
 """ % L.CONTRACT[1]
 # 3.3.0: «Мягкий шов» по умолчанию выключен. Прежнее true лежало в объекте settings само (он пишется целиком) и попадает в настройки
 # со временем 1; кто включал шов сам, у того время настоящее, его не трогаем
+# 3.11.3: новые умолчания «Кадра». Прежние значения лежали в объекте settings вместе со всем остальным и попали в настройки со временем 1:
+# человек их не выбирал, меняем на новые. Выбранное им самим имеет настоящее время и не трогается
 init = """{ const id = 'player/kf.seam', x = R._.doc.items[id]; if (x && x.t === 1 && x.v === true) R._.merge({ [id]: { v: false, t: 2 } }); }
 // прежняя галочка «готовить видео» на Kinopub стала выбором из трёх: true = скачивать начало, false = выключено
 { const id = 'player/prewarm.kinopub', x = R._.doc.items[id], old = x && typeof x.v === 'boolean' ? x.v : R.gm('').GM_getValue('hoverPrewarm:kinopub');
   if (typeof old === 'boolean') R._.merge({ [id]: { v: old ? 'full' : 'off', t: ((x && x.t) || 1) + 1 } }); }
+for (const [k, was, now] of [['maxCrop', 25, 10], ['cont', true, false], ['bright', 60, 20], ['blur', 50, 30], ['spillK', 60, 30]]) {
+  const id = 'player/kf.' + k, x = R._.doc.items[id];
+  if (x && x.t === 1 && x.v === was) R._.merge({ [id]: { v: now, t: 2 } });
+}
 """
 L.write('player.user.js', L.bundle(head, comment, schema, [('player', L.uniplayer()), ('frame', fr)], runner,
         early=L.early_exit(L.KRASVIEW), frame=L.FRAME, prelude=L.LIBS_JS + 'R.buttons = %s;\n' % js([[k, s] for k, s, _ in buttons]) + L.addon_js(),

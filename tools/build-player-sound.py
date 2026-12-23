@@ -4,7 +4,7 @@ import re
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '1.3.6'
+VERSION = '1.3.7'
 NAME = 'Плеер: звук'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player-sound.user.js')
 
@@ -27,18 +27,27 @@ au = L.before_end(au, '\n' + read('addons/sound/as-addon.js'))
 
 d = L.defaults(src)
 item = lambda path, label, def_, needs='', **kw: "        { key: %s, gm: 'audio1', path: %s, live: true,%s label: %s, def: %s, %s }," % (js(path), js(path), " needs: '%s'," % needs if needs else '', js(label), js(def_), ', '.join('%s: %s' % (k, js(v)) for k, v in kw.items()))
-FEATS = [('night', 'Ночной режим', 'Выравнивает громкость и гасит резкие пики.'), ('speech', 'Разборчивая речь', 'Голоса громче остального.'),
-         ('quiet', 'Тихий режим', 'Басы и верха подтягиваются, когда громкость мала.'), ('space', 'Шире звучание', ''), ('bass', 'Бас для слабых динамиков', '')]
+# (ключ, название, пояснение, что значат 0 и 100, зачем двигать): те же слова в панели плеера (src/addons/sound/panel.js)
+FEATS = [('night', 'Ровная громкость (ночной режим)', 'Громкое тише, а при силе от 40 и тихое громче. Тембр не меняется', ('почти как в фильме', 'почти всё одной громкости'),
+          'Насколько сглаживать разницу между тихим и громким. При малой силе только прижимает громкое, тихое поднимает примерно с 40. Не слышно разговоров или орут взрывы: прибавьте. Звук стал плоским: убавьте'),
+         ('speech', 'Разборчивая речь', 'Голоса громче и чётче', ('почти как в фильме', 'голоса заметно впереди'), 'Поднимает частоты голоса, приглушает то, что по бокам, и гул'),
+         ('quiet', 'Тихий режим', 'Басы и верха слышны на малой громкости', ('как в фильме', 'больше баса и верхов'), 'Работает, только когда громкость плеера ниже 80%: на малой громкости басы и верха слышны хуже'),
+         ('space', None, '', None, None),
+         ('bass', 'Бас для слабых динамиков', 'Больше баса на маленьких динамиках', ('как в фильме', 'баса заметно больше'), 'Добавляет призвуки, с которыми маленькие динамики звучат басовитее')]
+SPACE_HINT = {'hp': 'Левое и правое не так резко разделены', 'tv': 'Стерео шире'}
+SPACE = {'hp': ('Звук как из колонок', ('слабое смешивание', 'сильное смешивание'), 'Подмешивает каналы друг к другу, как бывает при колонках: левое и правое не так резко разделены'),
+         'tv': ('Шире звучание', ('как в фильме', 'стерео заметно шире'), 'Раздвигает стерео: то, что звучит по бокам, громче')}
 
 MAIN = ('night', 'speech')      # «Только главное» в панели плеера
 
 
 def profile(p, title):
     rows = []
-    for k, name, hint in FEATS:
+    for k, name, hint, ends, line in FEATS:
         x = d[p][k]
+        if k == 'space': (name, ends, line), hint = SPACE[p], SPACE_HINT[p]
         rows.append(item('%s.%s.on' % (p, k), name, x['on'], 'on', type='bool', see=k, **({'main': True} if k in MAIN else {}), **({'hint': hint} if hint else {})))
-        rows.append(item('%s.%s.str' % (p, k), name + ': сила', x['str'], '%s.%s.on' % (p, k), type='range', min=0, max=100, unit='%', see=k + '.str'))
+        rows.append(item('%s.%s.str' % (p, k), name + ': сила', x['str'], '%s.%s.on' % (p, k), type='range', min=0, max=100, unit='%', see=k + '.str', hint='0: %s. 100: %s. %s' % (ends[0], ends[1], line)))
         if 'scream' in x: rows.append(item('%s.%s.scream' % (p, k), 'Смягчать резкие всплески', x['scream'], '%s.%s.on' % (p, k), type='bool', see=k + '.scream'))
     return "      { id: '%s', title: %s, use: ['mode', '%s'], items: [\n%s\n      ] },\n" % (p, js(title), p, '\n'.join(rows))
 
@@ -64,12 +73,19 @@ schema = """{
                      item('mode', 'Где слушаете', d['mode'], 'on', type='choice', see=True, main=True, options=[['hp', 'Наушники'], ['tv', 'Телевизор']])]),
           profile('hp', 'Настройки для наушников'), profile('tv', 'Настройки для телевизора'))
 head = L.header(NAME, 'riki.player.sound', VERSION,
-  'Дополнение к Плееру: ночной режим, разборчивая речь, тихий режим, объём и бас, отдельно для наушников и телевизора. ⌥X звук вкл/выкл, ⌥N ночной режим. После установки один раз откройте настройки: ' + L.PAGE,
+  'Дополнение к Плееру: ровная громкость (ночной режим), разборчивая речь, тихий режим, объём и бас, отдельно для наушников и телевизора. ⌥X звук вкл/выкл, ⌥N ровная громкость. После установки один раз откройте настройки: ' + L.PAGE,
   L.player_matches(), inject='content', noframes=False, author=L.AUTHOR, update=UPDATE_URL, download=DOWNLOAD_URL)
 comment = "%s: собрано tools/build-player-sound.py из kinopub-audio %s; не править руками. Без «Плеера» ничего не делает." % (NAME, ver(src))
 runner = """
 let LIFE = null;
 rikiAddon(R, { api: %d, key: 'on', buttons: [['btn', '.art-control-a-ka']], run(life) { LIFE = life; run('audio'); } });
 """ % L.CONTRACT[1]
+# 1.3.7: новые умолчания. Прежние значения лежали в объекте audio1 вместе со всем остальным и попали в настройки со временем 1:
+# человек их не выбирал, меняем на новые. Выбранное им самим имеет настоящее время и не трогается
+init = """for (const [k, was, now] of [['hp.night.str', 35, 55], ['hp.speech.on', true, false], ['tv.speech.on', true, false], ['hp.quiet.on', true, false], ['tv.quiet.on', true, false], ['hp.space.on', true, false]]) {
+  const id = 'player-sound/' + k, x = R._.doc.items[id];
+  if (x && x.t === 1 && x.v === was) R._.merge({ [id]: { v: now, t: 2 } });
+}
+"""
 L.write('player-sound.user.js', L.bundle(head, comment, schema, [('audio', au)], runner, early=L.early_exit(L.KRASVIEW), frame=L.FRAME, prelude=L.addon_js(),
-        page=dict(keys=['audio1'], reload=True)))
+        page=dict(keys=['audio1'], reload=True), init=init))

@@ -4,7 +4,7 @@
       cover: null, coverMode: store.get('cover', 'dark') === 'blur' ? 'blur' : 'dark', coverGuard: false,
       adapter: null, art: null, video: null, media: null, engine: null, engineType: null, loadToken: 0,
       host: null, armed: true, parked: false, gen: 0, dying: null, started: false, lastSave: 0, fsPending: null, destroyed: false,
-      pending: null, warm: null, played: false, sourceIdx: 0, refreshTries: 0, refreshAt: 0, refreshLog: [], gotChunk: false, startAt: 0, wantPlay: false, seekT: 0, seekAt: -1e9, onSeek: null, rate: 1, quality: store.get('q', 'best'), subId: null, menus: {}, startedAt: 0, headEl: null, headKey: '',
+      pending: null, warm: null, played: false, sourceIdx: 0, refreshTries: 0, refreshAt: 0, refreshLog: [], gotChunk: false, startAt: 0, wantPlay: false, seekT: 0, seekAt: -1e9, onSeek: null, rate: 1, quality: store.get('q', 'auto'), subId: null, menus: {}, startedAt: 0, headEl: null, headKey: '',
     };
 
     const el = (tag, attrs, html) => {

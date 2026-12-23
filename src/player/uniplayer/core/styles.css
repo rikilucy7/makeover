@@ -6,8 +6,12 @@
    overflow родителя её не срежет) и повторяет скругление; isolation: её слой не поднимается над шапкой сайта. В полном экране не видна */
 .up-root{isolation:isolate}
 .up-root::after{content:"";position:absolute;inset:0;border:1px solid rgba(0,0,0,.28);border-radius:inherit;pointer-events:none;z-index:99}
-html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{border-color:rgba(255,255,255,.2)}
+html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{border-color:rgba(255,255,255,.12)}
 .up-root:fullscreen::after{display:none}
+/* Kinopub: блок сайта .kp-player скруглён и режет всё за дугой, прямую рамку тоже — плеер повторяет его углы. --up-ui гасит встречный zoom
+   темы; !important сильнее радиуса, перенесённого с родной оболочки. В полном экране углы прямые */
+.kp-player .up-root:not(:fullscreen){border-radius:calc(var(--kp-radius,16px) * var(--up-ui,1))!important}
+.up-root:fullscreen{border-radius:0!important}
 .up-root .art-video-player{--art-font-color:#ececf1;--art-widget-background:rgba(20,21,26,.94);--art-tip-background:rgba(20,21,26,.9);
   --art-control-height:calc(44px * var(--up-ui,1));--art-padding:calc(12px * var(--up-ui,1));--art-progress-height:calc(16px * var(--up-ui,1));--art-progress-top-gap:4px;--art-bottom-gap:0px;
   --art-progress-color:rgba(255,255,255,.24);--art-loaded-color:rgba(255,255,255,.5);--art-hover-color:rgba(255,255,255,.2);--art-indicator-size:calc(16px * var(--up-ui,1));

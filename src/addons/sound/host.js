@@ -45,7 +45,7 @@
     const btn = document.createElement(h.up ? 'div' : 'button');
     if (!h.up) { btn.type = 'button'; btn.className = 'control-button ka-btn'; } else btn.className = 'ka-btn';
     btn.setAttribute('aria-label', 'Звук');
-    btn.title = `Звук (${MOD}X вкл/выкл, ${MOD}N ночной режим)`;
+    btn.title = `Звук (${MOD}X вкл/выкл, ${MOD}N ровная громкость)`;
     btn.innerHTML = ICON;
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick']) btn.addEventListener(ev, (e) => e.stopPropagation());
     btn.addEventListener('click', (e) => { e.stopPropagation(); openPop(!ui.pop.classList.contains('open')); });
@@ -78,10 +78,11 @@
     if (e.code === 'Escape' && ui && ui.pop.classList.contains('open')) { openPop(false); return; }
     if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
     if (e.code === 'KeyX') { S.master = !S.master; onAnyChange(); if (S.master) resumeOwn(); toast(S.master ? 'Звук: обработка вкл' : 'Звук: оригинал'); }
+    else if (e.code === 'KeyN' && !S.master) toast(`Сначала включите улучшение звука: ${MOD}X`);
     else if (e.code === 'KeyN') {
       const n = S[activeProfile()].night;
       n.on = !n.on;
-      onAnyChange(); toast(n.on ? 'Ночной режим: вкл' : 'Ночной режим: выкл');
+      onAnyChange(); toast(n.on ? 'Ровная громкость: вкл' : 'Ровная громкость: выкл');
     } else return;
     e.preventDefault();
     e.stopImmediatePropagation();

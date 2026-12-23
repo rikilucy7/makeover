@@ -8,7 +8,7 @@
       const shaka = lib.shaka;   // именно наш Shaka 5, а не window.shaka страницы
       let player = null;
       let video = null;
-      let mode = 'best';     // 'best' | 'auto' | число (nominal)
+      let mode = 'auto';     // 'best' | 'auto' | число (nominal)
       let curAudio = null;
       const eng = {
         name: 'shaka',
@@ -21,7 +21,7 @@
             await player.attach(video);
             player.addEventListener('error', (ev) => onEngineError(ev.detail));
           }
-          mode = o.quality || 'best';
+          mode = o.quality || 'auto';
           curAudio = o.audio || null;
           player.configure(configFor(o.audio, mode, true));
           // прогрет по наведению: к «Играть» может успеть один кусок; начинаем с ним, а не ждём 2 с запаса (Shaka добирает раз в секунду)

@@ -3,9 +3,9 @@
   // Настройки
   // ======================================================================
   const DEFAULTS = {
-    zoom: true, mode: 'bars', maxCrop: 25, extra: 100,
-    ambi: true, cont: true, soft: true, adapt: true, bright: 60, blur: 50, fall: 60,
-    spill: true, spillK: 60, motion: true, seam: false, seamW: 3,
+    zoom: true, mode: 'bars', maxCrop: 10, extra: 100,
+    ambi: true, cont: false, soft: true, adapt: true, bright: 20, blur: 30, fall: 60,
+    spill: true, spillK: 30, motion: true, seam: false, seamW: 3,
   };
   const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌥' : 'Alt+';
   const TICK_MS = 100;          // шаг выборки кадра (для подсветки)

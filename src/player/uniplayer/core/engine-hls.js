@@ -34,7 +34,7 @@
       const Hls = lib.hls;
       let hls = null;
       let video = null;
-      let mode = 'best';      // 'best' | 'auto' | число (nominal)
+      let mode = 'auto';      // 'best' | 'auto' | число (nominal)
       let curAudio = null;    // NAME выбранной озвучки
       let netRetry = 0, mediaRetry = 0, mediaAt = 0, netTimer = 0, broken = '';   // broken: чья загрузка сорвалась ('main', 'audio', '?')
       let detour = -1, bad = null;      // временный уровень и кусок, ради которого он взят
@@ -99,7 +99,7 @@
           video = v;
           return new Promise((resolve, reject) => {
             if (hls) { try { hls.destroy(); } catch (e) { /* ignore */ } hls = null; }
-            mode = o.quality || 'best';
+            mode = o.quality || 'auto';
             curAudio = o.audio || null;
             held = !!o.hold; waiting = [];
             netRetry = 0; mediaRetry = 0; broken = ''; detour = -1; bad = null; autoTop = MAX_NOMINAL; aqReset(); clearTimeout(netTimer); netTimer = 0;
@@ -148,7 +148,9 @@
               }
               const idx = wanted();
               h.autoLevelCapping = idx;
-              if (mode === 'auto') h.loadLevel = -1; else if (idx >= 0) { h.startLevel = idx; h.currentLevel = idx; }
+              // «авто»: если пробный замер не находит уровня, который успеет за 4 с, hls.js берёт первую строку плейлиста (у нас это 1080p:
+              // на 3 Мбит кадр через 19 с). Запасным делаем самый низкий; где 1080p проходит проверку, запасной не нужен
+              if (mode === 'auto') { h.firstLevel = nominalIdx(0); h.loadLevel = -1; } else if (idx >= 0) { h.startLevel = idx; h.currentLevel = idx; }
               if (curAudio) {
                 // ключ озвучки может прийти в формате сайта (id:N / lang:xx / index:N) или как готовое имя
                 const all = (h.audioTracks && h.audioTracks.length) ? h.audioTracks : (h.allAudioTracks || []);   // как родной: дорожки текущей группы

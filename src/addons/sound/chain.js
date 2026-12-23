@@ -30,7 +30,7 @@
     const mL = gainNode(ctx, 0.5), mR = gainNode(ctx, 0.5), sL = gainNode(ctx, 0.5), sR = gainNode(ctx, -0.5);
     spl.connect(mL, 0); spl.connect(mR, 1); spl.connect(sL, 0); spl.connect(sR, 1);
     mL.connect(midBus); mR.connect(midBus); sL.connect(sideBus); sR.connect(sideBus);
-    const midHp = biquad(ctx, 'highpass', 10, BW);
+    const midHp = biquad(ctx, 'highpass', 0, BW);   // 0 Гц = пропускает без изменений, и фазу тоже
     const midPres = biquad(ctx, 'peaking', 2000, 0.7, 0);
     const sideWide = biquad(ctx, 'highshelf', 300, 0.7, 0);
     const sideGain = gainNode(ctx, 1);
@@ -111,7 +111,7 @@
     function update(e) {
       const now = ctx.currentTime;
       // речь
-      ramp(midHp.frequency, e.speech.on ? e.speech.hp : 10, ctx);
+      ramp(midHp.frequency, e.speech.on ? e.speech.hp : 0, ctx);
       ramp(midPres.gain, e.speech.on ? e.speech.pres : 0, ctx);
       ramp(sideGain.gain, Math.pow(10, (e.speech.on ? e.speech.side : 0) / 20), ctx);
       ramp(sideWide.gain, e.wide.on ? e.wide.db : 0, ctx);
