@@ -1,0 +1,223 @@
+//! стили сайдбара, шапки, вкладок, карточек и пагинации каталога (${…} подставляет JS)
+  html[data-kvs] #kvs-top, html[data-kvs] #kvs-side, html[data-kvs] #kvs-tabs, html[data-kvs] #kvs-panel, html[data-kvs] #kvs-fbar { display: none; }
+  html[data-kvs] { --kvs-rail: ${RAIL}px; --kvs-open: ${OPEN}px; --kvs-h: 56px; --kvs-w: var(--kvs-rail); }
+  html[data-kvs].kvs-pinned { --kvs-w: var(--kvs-open); }
+  /* размеры как на Kinopub: без масштабирования страницы темой (оно сдвигало все px) */
+  html[data-kvs-side][data-kvt] { --kvz: 1; }
+  .kvs-hide { display: none !important; }
+
+  /* пагинация как на Kinopub: по центру, gap 8, кнопки от 44x44, radius 12, 16/600, без теней */
+  html[data-kvs] div.pager { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 24px 0 16px; padding: 0; background: none; font-family: var(--kl-font); }
+  html[data-kvs] div.pager a, html[data-kvs] div.pager span, html[data-kvs] div.pager em {
+    box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 6px 12px; margin: 0;
+    border: 1px solid var(--kv-line); border-radius: 12px; font-size: 16px; font-weight: 600; font-style: normal; line-height: 24px; text-decoration: none; box-shadow: none;
+    background: var(--kv-surface); color: var(--kv-text) !important; transition: background .15s;
+  }
+  html[data-kvs][data-kvt=light] div.pager a, html[data-kvs][data-kvt=light] div.pager span { background: #fff; color: #101013 !important; border-color: rgba(0,0,0,.1); }
+  html[data-kvs] div.pager a:hover { background: var(--kv-surface-2); text-decoration: none; }
+  html[data-kvs][data-kvt=light] div.pager a:hover { background: var(--kv-surface-2); }
+  html[data-kvs] div.pager span.kvs-cur, html[data-kvs][data-kvt] div.pager span.kvs-cur { background: var(--kl-accent); border-color: var(--kl-accent); color: var(--kl-on-accent) !important; }
+  html[data-kvs] div.pager em { border-color: transparent; background: none; min-width: 0; padding: 6px 4px; color: var(--kv-text-3) !important; }
+  html[data-kvs] div.pager span.kvs-dis, html[data-kvs][data-kvt=light] div.pager span.kvs-dis { opacity: .45; pointer-events: none; }
+
+  @media (min-width: 992px) {
+    html[data-kvs-side] #navigation, html[data-kvs-side] #content-sidebar, html[data-kvs-side] table.main td.middle { display: none !important; }
+    html[data-kvs-side] table.main, html[data-kvs-side] table.main > tbody, html[data-kvs-side] table.main > tbody > tr, html[data-kvs-side] table.main td.left { display: block; width: 100%; box-sizing: border-box; padding: 0; }
+    html[data-kvs-side] #align {
+      box-sizing: border-box; width: auto !important; max-width: none !important; margin: 0 !important; min-height: 100vh; background: var(--kv-bg); font-family: var(--kl-font);
+      padding: calc(var(--kvs-h) + 24px) 32px 24px calc(var(--kvs-w) + 12px);
+    }
+    html[data-kvs-side] #align #content, html[data-kvs-side] #align .content2, html[data-kvs-side] #align table#content-table {
+      width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: none !important; border-spacing: 0;
+    }
+    html[data-kvs-side].kvs-anim #align { transition: padding-left ${ANIM}ms ease; }
+
+    /* шапка: логотип по ширине полоски, поиск от левого края контента */
+    html[data-kvs-side] #kvs-top {
+      display: flex; align-items: center; position: fixed; z-index: 1002; top: 0; left: 0; right: 0; height: var(--kvs-h); box-sizing: border-box; padding: 0 12px 0 0;
+      background: var(--kv-surface); border-bottom: 1px solid var(--kv-line); font-family: var(--kl-font);
+    }
+    #kvs-top .kvs-brand { flex: none; display: flex; align-items: center; justify-content: center; width: var(--kvs-rail); height: 100%; text-decoration: none !important; }
+    #kvs-top .kvs-logo { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--kv-text); color: var(--kv-surface); font-size: 16px; font-weight: 800; line-height: 1; }
+    /* в покое незаметный и узкий, при фокусе растёт вправо (как на Kinopub); значок лупы стоит на линии содержимого */
+    #kvs-search { position: relative; left: -13.6px; flex: 1 1 auto; max-width: 210px; min-width: 0; margin: 0 0 0 calc(var(--kvs-w) - var(--kvs-rail) + 12px); transition: max-width .18s ease; }
+    #kvs-search:is(:focus-within, :has(input:not(:placeholder-shown)), :has(.kvs-smart[aria-pressed=true])) { max-width: 560px; }
+    #kvs-search input[type=text] {
+      box-sizing: border-box; display: block; width: 100%; height: 40px; padding: 0 8px 0 42px; margin: 0; border-radius: 10px; font: inherit; font-size: 16px; line-height: 24px;
+      background-color: transparent; border: 1px solid transparent; color: var(--kv-text); outline: none; box-shadow: none; transition: background-color .18s ease;
+    }
+    #kvs-search:hover input[type=text] { background-color: color-mix(in srgb, var(--kv-text) 5%, transparent); }
+    #kvs-search:is(:focus-within, :has(input:not(:placeholder-shown)), :has(.kvs-smart[aria-pressed=true])) input[type=text] { padding-right: 104px; background-color: var(--kv-bg); }
+    #kvs-search input[type=text]:focus { border-color: var(--kl-accent); box-shadow: 0 0 0 4px rgba(var(--kl-accent-rgb), .25); }
+    #kvs-search input::placeholder { color: var(--kv-text-3); }
+    #kvs-search:is(:focus-within, :has(input:not(:placeholder-shown)), :has(.kvs-smart[aria-pressed=true])) input::placeholder, #kvs-search:is(:focus-within, :has(input:not(:placeholder-shown)), :has(.kvs-smart[aria-pressed=true])) .kvs-si { color: var(--kv-text-2); }
+    #kvs-search .kvs-si { position: absolute; left: 13.6px; top: 50%; width: 16.8px; height: 16.8px; margin-top: -8.4px; color: var(--kv-text-3); pointer-events: none; fill: currentColor; }
+    #kvs-search input::-webkit-search-cancel-button, #kvs-search input::-webkit-search-decoration { display: none; -webkit-appearance: none; }
+    #kvs-search .kvs-clear { position: absolute; right: 70px; top: 6px; display: none; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--kv-text-3); cursor: pointer; }
+    #kvs-q:not(:placeholder-shown) ~ .kvs-clear { display: flex; }
+    #kvs-search .kvs-clear:hover { background: var(--kv-surface-2); color: var(--kv-text); }
+    #kvs-search .kvs-clear svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    #kvs-search .kvs-smart { position: absolute; right: 6px; top: 6px; height: 28px; padding: 0 10px; border-radius: 999px; border: 0; display: none; cursor: pointer; font: inherit; font-size: 12.5px; background: transparent; color: var(--kv-text-3); }
+    #kvs-search .kvs-smart:hover { background: var(--kv-surface-2); color: var(--kv-text); }
+    #kvs-search .kvs-smart[aria-pressed=true] { background: rgba(var(--kl-accent-rgb), .12); color: var(--kl-accent); }
+    #kvs-search:is(:focus-within, :has(input:not(:placeholder-shown)), :has(.kvs-smart[aria-pressed=true])) .kvs-smart { display: block; }
+    @media (prefers-reduced-motion: reduce) { #kvs-search, #kvs-search input[type=text] { transition: none; } }
+    #kvs-theme { margin-left: auto; display: flex; align-items: center; }
+    #kvs-theme a { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 10px; color: var(--kv-text) !important; cursor: pointer; }
+    #kvs-theme a:hover { background: var(--kv-surface-2); text-decoration: none; }
+    #kvs-theme svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* меню слева: полоска 56 px, иконки; при наведении раскрывается и становится непрозрачной (как kinopub-sidebar 1.5) */
+    html[data-kvs-side] #kvs-side {
+      display: flex; flex-direction: column; position: fixed; z-index: 1001; top: var(--kvs-h); bottom: 0; left: 0; width: var(--kvs-w); box-sizing: border-box; padding: 8px; overflow: hidden auto; scrollbar-width: none;
+      background: color-mix(in srgb, var(--kv-surface) 62%, transparent); backdrop-filter: blur(14px) saturate(1.35); -webkit-backdrop-filter: blur(14px) saturate(1.35); border-right: 1px solid var(--kv-line);
+      font-family: var(--kl-font); transition: width ${ANIM}ms cubic-bezier(.4, 0, .2, 1), background-color 170ms ease, box-shadow ${ANIM}ms ease;
+    }
+    html[data-kvs-side] #kvs-side.kvs-open { width: var(--kvs-open); background: var(--kv-surface); box-shadow: 8px 0 24px rgba(0,0,0,.28); transition: width ${ANIM}ms cubic-bezier(.4, 0, .2, 1), background-color 150ms ease, box-shadow ${ANIM}ms ease; }
+    html.kvs-pinned[data-kvs-side] #kvs-side { background: var(--kv-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+    #kvs-side::-webkit-scrollbar { display: none; }
+    #kvs-side .kvs-it {
+      position: relative; display: flex; align-items: center; gap: 12px; flex: none; width: 100%; height: 36px; box-sizing: border-box; padding: 0 10px; margin: 0 0 2px; border: 0; border-radius: 10px; background: none;
+      font: inherit; font-size: 15px; font-weight: 400; text-align: left; white-space: nowrap; color: var(--kv-text) !important; text-decoration: none; cursor: pointer;
+    }
+    #kvs-side .kvs-it:hover { background: var(--kv-surface-2); text-decoration: none; }
+    #kvs-side .kvs-it.on { background: rgba(var(--kl-accent-rgb), .12); color: var(--kl-accent) !important; }
+    #kvs-side .kvs-ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; color: var(--kv-text-2); transition: opacity 170ms ease; }
+    #kvs-side .kvs-it.on .kvs-ic { color: var(--kl-accent); }
+    html:not(.kvs-pinned) #kvs-side:not(.kvs-open) .kvs-ic { opacity: .7; }
+    html:not(.kvs-pinned) #kvs-side:not(.kvs-open) .kvs-it.on .kvs-ic { opacity: .85; }
+    #kvs-side .kvs-lbl { min-width: 0; opacity: 0; overflow: hidden; text-overflow: ellipsis; transition: opacity ${ANIM}ms ease; }
+    #kvs-side.kvs-open .kvs-lbl, html.kvs-pinned #kvs-side .kvs-lbl { opacity: 1; }
+    #kvs-side .kvs-sep { flex: none; height: 1px; margin: 8px 4px; background: var(--kv-line); }
+    #kvs-side .kvs-bot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--kv-line); }
+    #kvs-side .kvs-bot .kvs-it { margin: 0; }
+
+    /* выезжающая панель (фильтр, облако тегов) */
+    html[data-kvs-side] #kvs-panel.show {
+      display: block; position: fixed; z-index: 1000; top: var(--kvs-h); bottom: 0; left: var(--kvs-w); width: 380px; max-width: 80vw; box-sizing: border-box; overflow: auto; padding: 18px 20px 30px;
+      background: var(--kv-surface); border-right: 1px solid var(--kv-line); box-shadow: var(--kv-shadow); font-family: var(--kl-font);
+    }
+    #kvs-panel .kvs-ptitle { margin: 0 0 16px; font-size: 18px; font-weight: 700; color: var(--kv-text); }
+    #kvs-panel .block-side { border: 0 !important; background: none !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; }
+    #kvs-panel .block-side > h2 { display: none; }
+    #kvs-panel #filter-tag { display: block !important; }
+    #kvs-panel .tags { line-height: 2; }
+    #kvs-panel .tags a { color: var(--kl-accent) !important; }
+    #kvs-panel .kvs-ctool { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; }
+    #kvs-panel .kvs-cq { flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: 36px; margin: 0; padding: 0 12px; border-radius: 10px; border: 1px solid var(--kv-line); background: var(--kv-bg); color: var(--kv-text); font: inherit; font-size: 14px; outline: none; box-shadow: none; }
+    #kvs-panel .kvs-cq:focus { border-color: var(--kl-accent); }
+    #kvs-panel .kvs-cq::placeholder { color: var(--kv-text-3); }
+    #kvs-panel .kvs-cseg { display: flex; flex: none; border: 1px solid var(--kv-line); border-radius: 10px; overflow: hidden; }
+    #kvs-panel .kvs-cseg button { height: 34px; margin: 0; padding: 0 10px; border: 0; border-radius: 0; background: var(--kv-surface); color: var(--kv-text-2); font: inherit; font-size: 13px; cursor: pointer; }
+    #kvs-panel .kvs-cseg button + button { border-left: 1px solid var(--kv-line); }
+    #kvs-panel .kvs-cseg button:hover { color: var(--kv-text); }
+    #kvs-panel .kvs-cseg button[aria-pressed=true] { background: rgba(var(--kl-accent-rgb), .12); color: var(--kl-accent); }
+    /* облако текстом: слова без рамок, размер и вес по весу тега (логарифм), цвет от серого к основному, топ-10% акцентом */
+    #kvs-panel .kvs-cloud { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; line-height: 1.15; }
+    #kvs-panel .kvs-cloud a.kvs-chip { display: inline; padding: 0; border: 0; background: none; font-size: var(--ts, 14px); font-weight: var(--tw, 400); color: var(--tc, var(--kv-text-2)) !important; text-decoration: none; white-space: nowrap; }
+    #kvs-panel .kvs-cloud a.kvs-chip.top { color: var(--kl-accent) !important; }
+    #kvs-panel .kvs-cloud a.kvs-chip:hover { color: var(--kl-accent) !important; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+    #kvs-panel .kvs-cnone { padding: 8px 0; font-size: 14px; color: var(--kv-text-3); }
+    #kvs-panel .kvs-cnone a { color: var(--kl-accent) !important; }
+
+    /* активный фильтр по тегам: полоса под вкладками, чипы с × и «Сбросить всё» */
+    html[data-kvs-side] #kvs-fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 16px; font-family: var(--kl-font); }
+    #kvs-fbar .kvs-flbl { margin-right: 2px; font-size: 14px; color: var(--kv-text-3); }
+    #kvs-fbar .kvs-fch { gap: 2px; padding-right: 4px; }
+    #kvs-fbar .kvs-fch.ex { color: var(--kl-danger) !important; border-color: color-mix(in srgb, var(--kl-danger) 35%, transparent); background: color-mix(in srgb, var(--kl-danger) 8%, transparent); }
+    html[data-kvs-side] #kvs-fbar button.kvs-fx { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin: 0 0 0 2px; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; color: inherit; opacity: .7; cursor: pointer; }
+    html[data-kvs-side] #kvs-fbar button.kvs-fx:hover { opacity: 1; background: color-mix(in srgb, currentColor 16%, transparent); }
+    #kvs-fbar .kvs-fx svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    html[data-kvs-side] #kvs-fbar button.kvs-freset { margin: 0 0 0 4px; padding: 4px 10px; border: 0; border-radius: 8px; background: none; box-shadow: none; color: var(--kv-text-2); font: inherit; font-size: 14px; cursor: pointer; }
+    html[data-kvs-side] #kvs-fbar button.kvs-freset:hover { background: var(--kv-surface-2); color: var(--kv-text); }
+    #kvs-side .kvs-badge { position: absolute; left: 22px; top: 2px; min-width: 15px; height: 15px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: var(--kl-accent); color: var(--kl-on-accent); font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; pointer-events: none; }
+    #kvs-side .kvs-badge[hidden] { display: none; }
+
+    /* вкладки подраздела: nav-tabs Kinopub */
+    html[data-kvs-side] #kvs-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0; margin: 0 0 16px; padding: 0; background: none !important; border-bottom: 1px solid var(--kv-line); font-family: var(--kl-font); }
+    /* сортировка раздела (Сегодня / За всё время / Кинопоиск) вместо ссылок из заголовка списка: родной заголовок прячется, пока она есть */
+    #kvs-tabs .kvs-sort { margin: 0 0 2px auto; }
+    #kvs-tabs .kvs-sort + .kvl-seg { margin-left: 16px; }
+    #kvs-tabs .kvs-sort a { flex: none; margin: 0; padding: 3px 12px; border: 0; border-radius: 8px; background: none; font-size: 14px; line-height: 22px; font-weight: 400; color: var(--kv-text-2) !important; text-decoration: none; white-space: nowrap; }
+    #kvs-tabs .kvs-sort a:hover { color: var(--kv-text) !important; background: none; }
+    #kvs-tabs .kvs-sort a.on { background: var(--kv-surface); color: var(--kv-text) !important; box-shadow: 0 0 0 1px var(--kv-line); font-weight: 600; }
+    /* вкладки каталога (Новинки, Ожидаемые, Обсуждаемые, Топ...): заголовок блока («Новые фильмы», счётчик) убран, сетка сразу под строкой вкладок */
+    html[data-kvs-side].kvs-nt #channels > .block-title { display: none; }
+    #kvs-tabs::-webkit-scrollbar { display: none; }
+    #kvs-tabs a { flex: none; margin-bottom: -1px; padding: 8px 16px; border: 1px solid transparent; border-radius: 10px 10px 0 0; font-size: 16px; line-height: 24px; color: var(--kv-text-2) !important; text-decoration: none; white-space: nowrap; }
+    #kvs-tabs a:hover { color: var(--kv-text) !important; }
+    #kvs-tabs a.on { color: var(--kv-text) !important; background: var(--kv-surface); border-color: var(--kv-line); border-bottom-color: var(--kv-surface); font-weight: 400; }
+    #kvs-tabs .pink { color: var(--kv-pink); }
+    html[data-kvs-side] #channels > .block-title { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 0 16px; margin: 0; }
+    html[data-kvs-side] #channels > .block-title h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.01em; color: var(--kv-text); }
+    html[data-kvs-side] #channels-content { padding: 0; }
+    html.kvl-soft #channels { opacity: .55; transition: opacity .15s; cursor: progress; }
+
+    /* родные заголовки блоков: kp-section-title (18px 700) без полос и рамок */
+    html[data-kvs-side] #align :where(.block-title:not(.video, .block-center-pale)) {
+      display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 20px 0 12px; border: 0 !important; border-radius: 0; box-shadow: none; background: none !important;
+      font-size: 18px; font-weight: 700; line-height: 1.2; color: var(--kv-text);
+    }
+    html[data-kvs-side] #align :where(.block-title:not(.video, .block-center-pale)) :where(h1, h2, h3) { margin: 0; font-size: inherit; font-weight: inherit; color: inherit; line-height: inherit; }
+    html[data-kvs-side] #align :where(.block-title:not(.video, .block-center-pale)) > .right { margin-left: auto; float: none; font-size: 13.5px; font-weight: 400; }
+    html[data-kvs-side] #align .block-title:not(.video):not(.block-center-pale) > :is(h1, h2, h3) { font-size: inherit !important; font-weight: inherit !important; color: inherit !important; line-height: inherit !important; }
+    html[data-kvs-side] #align .block-title .expander { display: none !important; }
+    html[data-kvs-side] #align .block-content { padding: 0 !important; background: none !important; }
+
+    /* ---- выдача поиска: родное поле и список типов (td.right) → вкладки, каталожные вкладки прячутся ---- */
+    html[data-kvs-side]:has(td.right > ul.thread-type-list) #kvs-tabs { display: none; }
+    html[data-kvs-side] table.main > tbody > tr:has(> td.right > ul.thread-type-list) { display: flex; flex-direction: column; }
+    html[data-kvs-side] td.right:has(> ul.thread-type-list) { order: -1; display: block; width: 100%; box-sizing: border-box; padding: 0; background: none; border: 0; }
+    html[data-kvs-side] td.right > #search-form, html[data-kvs-side] td.right > #vector-search-form, html[data-kvs-side] td.right > #search-additional { display: none !important; }
+    html[data-kvs-side] ul.thread-type-list { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 0 16px; padding: 0; list-style: none; border-bottom: 1px solid var(--kv-line); border-radius: 0; background: none !important; font-family: var(--kl-font); }
+    html[data-kvs-side] ul.thread-type-list::-webkit-scrollbar { display: none; }
+    html[data-kvs-side] ul.thread-type-list > li { float: none; display: block; flex: none; margin: 0; padding: 0; list-style: none; background: none; border: 0; }
+    html[data-kvs-side] ul.thread-type-list > li:has(> a[data-section=kino]) { order: -4; }
+    html[data-kvs-side] ul.thread-type-list > li:has(> a[data-section=movie]) { order: -3; }
+    html[data-kvs-side] ul.thread-type-list > li:has(> a[data-section=series]) { order: -2; }
+    html[data-kvs-side] ul.thread-type-list > li:has(> a[data-section=anime]) { order: -1; }
+    html[data-kvs-side] ul.thread-type-list > li:has(> a[data-section=audio]), html[data-kvs-side] ul.thread-type-list > li:has(> a[data-section=radio]),
+    html[data-kvs-side] ul.thread-type-list > li:has(> a[data-section=people]), html[data-kvs-side] ul.thread-type-list > li:has(> a[data-section=set]) { display: none; }
+    html[data-kvs-side] ul.thread-type-list > li > a {
+      display: block; margin: 0 0 -1px; padding: 8px 16px; border: 1px solid transparent; border-radius: 10px 10px 0 0; background: none !important; box-shadow: none;
+      font-size: 16px; line-height: 24px; font-weight: 400; color: var(--kv-text-2) !important; text-decoration: none; white-space: nowrap;
+    }
+    html[data-kvs-side] ul.thread-type-list > li > a:hover { color: var(--kv-text) !important; background: none !important; }
+    html[data-kvs-side] ul.thread-type-list > li > a.selected { color: var(--kv-text) !important; background: var(--kv-surface) !important; border-color: var(--kv-line); border-bottom-color: var(--kv-surface); }
+    /* заголовок результатов: число найденного приглушено */
+    html[data-kvs-side] #align td.left .block-title h1 > span, html[data-kvs-side] #align td.left .block-title > span { font-weight: 600; }
+    html[data-kvs-side] #align td.left .block-title h1 > span { margin-left: 6px; font-size: 14px; color: var(--kv-text-3); }
+    /* ничего не найдено / «возможно, вы имели в виду» */
+    html[data-kvs-side] #align .box-info { margin: 8px 0 24px; padding: 56px 16px; border: 0 !important; border-radius: 16px; background: var(--kv-surface) !important; background-image: none !important; box-shadow: inset 0 0 0 1px var(--kv-line); text-align: center; color: var(--kv-text-2); font-family: var(--kl-font); font-size: 16px; line-height: 24px; }
+    html[data-kvs-side] #align .box-info > div { padding: 0 !important; margin: 0 !important; background: none !important; background-image: none !important; color: inherit; }
+    html[data-kvs-side] #align .box-info :is(i, img, svg) { display: none; }
+    html[data-kvs-side] #align .box-info a { color: var(--kl-accent) !important; }
+    /* люди в выдаче: плашки, а не голый текст */
+    html[data-kvs-side] #align ul.video-gallery:not(.carusel):has(> li[data-id]) { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 12px; }
+    html[data-kvs-side] #align ul.video-gallery > li[data-id] > div > a { padding: 10px 14px; border: 1px solid var(--kv-line); border-radius: 12px; background: var(--kv-surface); transition: background .15s; }
+    html[data-kvs-side] #align ul.video-gallery > li[data-id] > div > a:hover { background: var(--kv-surface-2); }
+    html[data-kvs-side] #align ul.video-gallery > li[data-id] .title { font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--kv-text); overflow-wrap: anywhere; }
+    html[data-kvs-side] #align ul.video-gallery > li[data-id] .title small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--kv-text-3); }
+
+    /* мелкая пагинация (люди, комментарии) */
+    html[data-kvs] div.pager-tiny { display: flex; flex-wrap: wrap; align-items: center; gap: 0; margin: 6px 0 14px; padding: 0; background: none; font-family: var(--kl-font); }
+    html[data-kvs] div.pager-tiny.kvs-moved { margin: 8px 0 14px; }
+    html[data-kvs] div.pager-tiny a, html[data-kvs] div.pager-tiny span, html[data-kvs] div.pager-tiny em {
+      box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 10px; margin: 0 0 0 -1px; border-radius: 0;
+      font-size: 14px; font-style: normal; line-height: 1; text-decoration: none; border: 1px solid var(--kv-line); background: var(--kv-surface); color: var(--kv-text) !important;
+    }
+    html[data-kvs] div.pager-tiny > :first-child { margin-left: 0; border-radius: 10px 0 0 10px; }
+    html[data-kvs] div.pager-tiny > :last-child { border-radius: 0 10px 10px 0; }
+    html[data-kvs] div.pager-tiny a:hover { background: var(--kv-surface-2); }
+    html[data-kvs] div.pager-tiny span { background: var(--kl-accent); border-color: var(--kl-accent); color: var(--kl-on-accent) !important; font-weight: 600; }
+    html[data-kvs] div.pager-tiny em { color: var(--kv-text-3) !important; }
+
+    /* галереи видео (главная хаба, каналы): сетка 16:9 */
+    html[data-kvs-side] #align ul.video-gallery:not(.carusel) { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px 16px; list-style: none; margin: 0; padding: 0 0 12px; }
+    html[data-kvs-side] #align ul.video-gallery:not(.carusel) > li { float: none !important; width: auto !important; margin: 0 !important; padding: 0 !important; min-width: 0; }
+    html[data-kvs-side] #align ul.video-gallery:not(.carusel) > li > div, html[data-kvs-side] #align ul.video-gallery:not(.carusel) > li a { display: block; width: auto !important; text-decoration: none; }
+    html[data-kvs-side] #align ul.video-gallery:not(.carusel) .image { position: relative; width: 100% !important; height: auto !important; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: var(--kv-surface-2); box-shadow: var(--kl-pimg); }
+    html[data-kvs-side] #align ul.video-gallery:not(.carusel) .image img { display: block; width: 100% !important; height: 100% !important; object-fit: cover; }
+    html[data-kvs-side] #align ul.video-gallery:not(.carusel) .text { margin-top: 8px; font-size: 14px; line-height: 1.3; font-weight: 700; letter-spacing: -.01em; color: var(--kv-text); }
+    html[data-kvs-side] #align ul.video-gallery:not(.carusel) .text small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--kv-text-2); }
+  }

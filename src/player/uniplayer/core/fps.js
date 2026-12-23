@@ -1,0 +1,182 @@
+//! панель в правом верхнем углу: кадры, видео, сеть, звук. Счёт кадров даёт журнал, остальное autoState() и пробы допов
+    // ---------- панель ----------
+    // Видна ровно тогда же, когда нижняя панель; пока не видна, ничего не считаем и DOM не трогаем. Показываем только измеренное:
+    // чего не знаем, того в строке нет. На узком плеере остаётся главное (второстепенное помечено ext).
+    // «Показано / должно»: кадры за секунду настоящего времени против частоты фильма × выбранную скорость. Частоту берём из кадров на секунду
+    // САМОГО фильма: когда видео замедляется вслед за звуком, браузер пропусков не считает, а первое число падает.
+    const FPS_N = 3, FPS_NARROW = 600;
+    const FPS_LINE = 46, FPS_LINE_MID = 39, FPS_LINE_NARROW = 23, FPS_MID = 680;   // длиннее строка не влезает в блок: переносим целыми значениями
+    const FPS = { on: store.get('fps', true) !== false, el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE };
+    function fpsSample(ms, shown, tot, drop, run) {
+      if (FPS.skip) { FPS.skip = false; return; }      // секунда, в которую начали, перемотали или сменили скорость, неполная
+      if (run > 0 && run < ms * (S.rate || 1) / 500) { FPS.frames += tot; FPS.secs += run; }
+      FPS.win.push([ms, shown, drop]);
+      if (FPS.win.length > FPS_N) FPS.win.shift();
+      // первые секунды после паузы и перемотки кадры декодируются наперёд: в пропуски не берём. Разница в 1 кадр: граница секунды, а не пропуск
+      if (++FPS.n > 1) FPS.lost += Math.max(drop, tot - shown > 1 ? tot - shown : 0);
+      fpsPaint();
+    }
+    function fpsGap() { FPS.cv.length = 0; FPS.win.length = 0; FPS.n = 0; FPS.skip = true; }
+    const fpsVisible = () => {
+      if (!FPS.el || !FPS.on || S.destroyed) return false;
+      const c = S.art.template.$player.classList;
+      const h = S.host.classList;
+      return (c.contains('art-control-show') || c.contains('art-hover') || h.contains('up-menu-open')) && !h.contains('up-cv-on') && !h.contains('up-idle');
+    };
+    // частота экрана: короткий замер при каждом появлении панели (окно могли перенести на другой экран)
+    function fpsScreen() {
+      if (FPS.timing) return;
+      FPS.timing = true;
+      const t = [];
+      const step = (now) => {
+        t.push(now);
+        if (t.length < 21) return W.requestAnimationFrame(step);
+        const d = t.slice(1).map((x, i) => x - t[i]).sort((a, b) => a - b)[10];
+        if (d > 0) FPS.hz = Math.round(1000 / d);
+        FPS.timing = false;
+      };
+      W.requestAnimationFrame(step);
+    }
+    // холст «Картинки» виден: на экране его кадры, а не кадры видео (старая «Картинка» счётчика не отдаёт)
+    function fpsCanvas(pic) {
+      if (!pic || !pic['холст'] || typeof pic['кадров_холста'] !== 'number') { FPS.cv.length = 0; return null; }
+      const t = performance.now();
+      FPS.cv = FPS.cv.filter((x) => t - x[0] < 5000);
+      const last = FPS.cv[FPS.cv.length - 1];
+      if (!last || t - last[0] >= 900) FPS.cv.push([t, pic['кадров_холста']]);      // чаще окно сжалось бы до долей секунды
+      if (FPS.cv.length > FPS_N + 1) FPS.cv.shift();
+      const [t0, n0] = FPS.cv[0], [t1, n1] = FPS.cv[FPS.cv.length - 1];
+      return t1 - t0 > 500 ? (n1 - n0) * 1000 / (t1 - t0) : null;
+    }
+    const signed = (x) => (x < 0 ? '−' : '+') + Math.abs(Math.round(x));
+    const main = (text) => text && { text };
+    const ext = (text) => text && { text, ext: true };          // на узком плеере не показываем
+    // groups: значения по смыслу. Влезает в одну строку: пишем одной, иначе каждая группа с новой строки; split: всегда с новой
+    function fpsLines(groups, split) {
+      const max = FPS.max;
+      let gs = groups.map((g) => g.filter((x) => x && !(FPS.narrow && x.ext)).map((x) => x.text)).filter((g) => g.length);
+      if (!split && gs.length > 1 && gs.flat().join(' · ').length <= max) gs = [gs.flat()];
+      const lines = [];
+      for (const g of gs) {
+        g.forEach((text, i) => {
+          const joined = i ? lines[lines.length - 1] + ' · ' + text : text;
+          if (!i) lines.push(text); else if (joined.length <= max) lines[lines.length - 1] = joined; else lines.push(text);
+        });
+      }
+      return lines.join('\n');
+    }
+    function fpsRows() {
+      const out = { кадры: '', видео: '', сеть: '', звук: '' };
+      let low = false;
+      let pic = null, snd = null;
+      try { const f = JR.probes.get('картинка'); pic = f && f(); } catch (x) { /* доп ошибся: без его данных */ }
+      try { const f = JR.probes.get('звук'); snd = f && f(true); } catch (x) { /* то же */ }
+      const canvas = fpsCanvas(pic);
+      if (FPS.win.length && (JR.fd || FPS.secs >= 1)) {
+        let ms = 0, shown = 0, drop = 0;
+        for (const x of FPS.win) { ms += x[0]; shown += x[1]; drop += x[2]; }
+        const film = Math.min(60, (JR.fd ? 1 / JR.fd : FPS.frames / FPS.secs) * (S.rate || 1));   // выше частоты экрана не показать
+        // на экране может быть больше кадров, чем в фильме (плавность): пишем как есть, а просадку тогда ищем по самому видео
+        const on = canvas != null && !S.video.paused, more = on && canvas > film * 1.1;
+        const now = on && !more ? canvas : shown * 1000 / ms;
+        low = now < film * 0.85 || drop >= 3;
+        const count = more ? Math.round(canvas) + ' к/с · фильм ' + Math.round(film) : Math.round(now) + ' / ' + Math.round(film);
+        out.кадры = fpsLines([[main(count), main('пропущено ' + FPS.lost)], [ext(FPS.hz ? 'экран ' + FPS.hz + ' Гц' : '')]]);
+      }
+      const st = S.engine && S.engine.autoState && S.engine.autoState();
+      const q = (st && st.shown) || (S.engine && S.engine.currentQuality()) || S.video.videoHeight;
+      const w = aqWidth(), v = S.video;
+      out.видео = fpsLines([
+        [main(q ? q + 'p' : ''), main(pic && pic['облегчено'] ? 'облегчено' : ''), ext(w && v.videoWidth ? '→ ' + Math.round(w) + '×' + Math.round(w * v.videoHeight / v.videoWidth) : '')],
+        [ext(st && codecName(st.codec)), ext(st && st.bitrate ? mbit(st.bitrate) + ' Мбит/с' : ''), ext(pic && pic.gpu > 0 ? 'ГП ' + pic.gpu.toFixed(1).replace('.', ',') + ' мс' : '')],
+      ]);
+      if (st) {
+        const need = st.need.find((n) => n.id === st.shown), k = need && need.keep > 0 && st.speedFrom !== 'default' ? st.speed / need.keep : 0;
+        // сеть всегда в две строки: что идёт сейчас и чем это обеспечено. Не влезающее переходит целым значением
+        const max = FPS.max, speed = speedText(st), age = speed.length > max ? speed.indexOf(' (') : -1;
+        const now = (age < 0 ? [speed] : [speed.slice(0, age), speed.slice(age + 2, -1)]).concat(st.buffer >= 0 ? 'буфер ' + Math.round(st.buffer) + ' с' : []);
+        const mode = st.mode === 'auto' ? 'Авто' : 'вручную', fits = now.concat(mode).join(' · ').length <= max;
+        out.сеть = fpsLines([
+          (fits ? now.concat(mode) : now).map(main),
+          [fits ? null : main(mode), ext(k ? 'запас ×' + (k >= 9.5 ? Math.round(k) : k.toFixed(1).replace('.', ',')) : ''), ext(st.ttfb > 0 ? 'ответ ' + Math.round(st.ttfb) + ' мс' : ''), ext(serverText())],
+        ], true);
+      }
+      const a = st && st.audio, track = a ? [codecName(a.codec), chanName(a.channels)].filter(Boolean).join(' ') : '';
+      let proc = [];
+      if (snd && snd['вкл']) {
+        const db = typeof snd['дб'] === 'number' && Math.abs(snd['дб']) >= 0.5 ? (snd['дб'] < 0 ? 'громкое ' : 'тихое ') + signed(snd['дб']) + ' дБ' : '';
+        proc = !snd['обработка'] ? ['без обработки'] : [snd['что'], db].filter(Boolean);
+        if (!proc.length) proc = ['обработка'];
+      }
+      out.звук = fpsLines([[main(track)], proc.map(main)]);
+      return { out, low };
+    }
+    function fpsPaint(now) {
+      if (!fpsVisible()) return;
+      const t = performance.now();
+      if (!now && t - FPS.at < 900) return;            // не чаще раза в секунду
+      FPS.at = t;
+      if (!FPS.hz) fpsScreen();
+      const { out, low } = fpsRows();
+      for (const k in FPS.rows) {
+        const r = FPS.rows[k], text = out[k];
+        if (r.text.textContent !== text) r.text.textContent = text;
+        if (r.row.hidden !== !text) r.row.hidden = !text;
+        // ширина блока только растёт: цифры меняются каждую секунду, а блок не должен ходить туда-сюда
+        const w = Math.max(...text.split('\n').map((l) => l.length));
+        if (w > FPS.w) { FPS.w = w; FPS.el.style.setProperty('--up-fps-w', w + 'ch'); }
+      }
+      FPS.el.classList.toggle('up-low', low);
+      S.host.classList.add('up-fps-on');
+    }
+    // Artplayer на паузе панель не прячет, а цифры без движения мыши не нужны: общий признак покоя .up-idle на паузе
+    const IDLE_MS = 3000;
+    function bindIdle(art, woke) {
+      const v = S.video, h = S.host.classList;
+      let t = 0;
+      const rest = () => { clearTimeout(t); t = 0; h.remove('up-idle'); };
+      const poke = () => { const was = h.contains('up-idle'); rest(); if (v.paused) t = setTimeout(() => h.add('up-idle'), IDLE_MS); if (was) woke(); };
+      v.addEventListener('pause', poke);
+      v.addEventListener('seeked', poke);
+      v.addEventListener('play', rest);
+      art.on('mousemove', poke);
+      art.on('control', (on) => { if (on !== false && h.contains('up-idle')) poke(); });
+      art.on('hover', (on) => { if (on) poke(); else if (v.paused) { rest(); h.add('up-idle'); } });
+    }
+    function bindFps(art) {
+      FPS.el = el('div', { class: 'up-fps', 'aria-hidden': 'true' });
+      FPS.rows = {};
+      for (const k of ['кадры', 'видео', 'сеть', 'звук']) {
+        const row = el('div', { class: 'up-fps-row up-fps-' + ({ кадры: 'f', видео: 'v', сеть: 'n', звук: 'a' })[k] }), text = el('span');
+        row.hidden = true;
+        row.append(el('b', null, k), text);
+        FPS.el.appendChild(row);
+        FPS.rows[k] = { row, text };
+      }
+      art.template.$player.appendChild(FPS.el);
+      FPS.el.style.display = FPS.on ? '' : 'none';
+      // control приходит на каждое движение мыши: сразу рисуем только при появлении, дальше раз в секунду по таймеру
+      const wake = (on) => { if (on !== false && FPS.on) { if (!UI.timer) { if (fpsVisible()) fpsScreen(); fpsPaint(true); } uiWake(); } };
+      bindIdle(art, () => wake(true));
+      art.on('control', wake);
+      art.on('hover', wake);
+      for (const ev of ['seeking', 'ratechange', 'play']) S.video.addEventListener(ev, fpsGap);
+      S.video.addEventListener('pause', () => wake(true));
+      S.video.addEventListener('emptied', () => {
+        fpsGap(); FPS.lost = FPS.frames = FPS.secs = FPS.w = 0; S.host.classList.remove('up-fps-on');
+        for (const k in FPS.rows) FPS.rows[k].row.hidden = true;
+      });
+      // узкий плеер: только главное. Ширину отдаёт сам наблюдатель, вёрстку не читаем
+      try { new W.ResizeObserver((l) => {
+        const width = l[0].contentRect.width, n = width < FPS_NARROW, max = n ? FPS_LINE_NARROW : width < FPS_MID ? FPS_LINE_MID : FPS_LINE;
+        if (max !== FPS.max) { FPS.narrow = n; FPS.max = max; FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w'); }
+        S.host.classList.toggle('up-narrow', n);
+      }).observe(S.host); } catch (x) { /* без наблюдателя показываем всё */ }
+    }
+    function setFps(on) {
+      FPS.on = !!on;
+      store.set('fps', FPS.on);
+      if (!FPS.el) return;
+      FPS.el.style.display = FPS.on ? '' : 'none';
+      if (!FPS.on) S.host.classList.remove('up-fps-on'); else { fpsPaint(true); uiWake(); }
+    }

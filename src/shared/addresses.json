@@ -1,0 +1,52 @@
+{
+  "krasview": {
+    "imageHost": "image.krasview.ru",
+    "hosts": [
+      { "host": "zseek.ru", "player": true },
+      { "host": "smartkino.ru", "player": true },
+      { "host": "sersoap.ru", "player": true },
+      { "host": "hlamer.ru", "player": true },
+      { "host": "krasview.ru", "player": true },
+      { "host": "qanime.ru", "player": true }
+    ],
+    "sections": { "/movie": "zseek.ru", "/series": "zseek.ru", "/anime": "zseek.ru" },
+    "filmSections": { "/movie": "smartkino.ru", "/series": "sersoap.ru", "/anime": "qanime.ru" },
+    "paths": {
+      "video": "/video/",
+      "videoSrc": "/ajax/video_src",
+      "serieNext": "/ajax/serie_next",
+      "videoNext": "/ajax/video_next",
+      "search": "https://hlamer.ru/#search/video/"
+    }
+  },
+  "external": {
+    "kpRating": { "base": "https://rating.kinopoisk.ru/", "connect": "rating.kinopoisk.ru" },
+    "kpImages": { "base": "https://st.kp.yandex.net/images/", "big": "film_big/", "card": "film_iphone/iphone360_", "connect": "st.kp.yandex.net" },
+    "avatars": { "host": "avatars.mds.yandex.net", "connect": "avatars.mds.yandex.net" },
+    "kpFilm": "https://www.kinopoisk.ru/film/",
+    "imdbFind": "https://www.imdb.com/find/?q="
+  },
+  "kinopub": {
+    "apiHost": "api.kinopub.link",
+    "paths": {
+      "view": "/item/view/",
+      "search": "/item/search",
+      "playlist": "/item/playlist",
+      "marktime": "/item/media-marktime",
+      "updateWatching": "/item/update-watching"
+    },
+    "softPages": "popular new hot movie 3d serial anime concert documovie docuserial tvshow sport favorites award plugin telegram selection kinoblog history",
+    "softDeep": ["favorites/view*", "selection/*", "history/*", "watchlist/*", "kinoblog/*", "media/new-serial-episodes*", "item/search*"],
+    "soft": [
+      "^\\/(popular|new|hot|movie|3d|serial|anime|concert|documovie|docuserial|tvshow|sport|favorites|award|plugin|telegram|selection)\\/?$",
+      "^\\/favorites\\/view\\/?$",
+      "^\\/selection\\/(top|views|categories|subscribe)\\/?$",
+      "^\\/selection\\/view\\/\\d+(\\/[^\\/]*)?\\/?$",
+      "^\\/kinoblog(\\/(index|search))?\\/?$",
+      "^\\/history(\\/search(\\/[^\\/]+)?|\\/index(\\/[^\\/]+){1,2})?\\/?$",
+      "^\\/watchlist\\/[^\\/]+\\/?$",
+      "^\\/media\\/new-serial-episodes\\/?$",
+      "^\\/item\\/search\\/?$"
+    ]
+  }
+}

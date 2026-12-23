@@ -1,0 +1,7214 @@
+// ==UserScript==
+// @name         Плеер
+// @namespace    riki.player
+// @version      3.11.2
+// @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «осталось до HH:MM», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
+// @author       RikiLucy7
+// @homepageURL  https://example.com/RikiLucy7
+// @match        *://*/item/view/*
+// @match        *://*/popular
+// @match        *://*/popular/
+// @match        *://*/popular?*
+// @match        *://*/new
+// @match        *://*/new/
+// @match        *://*/new?*
+// @match        *://*/hot
+// @match        *://*/hot/
+// @match        *://*/hot?*
+// @match        *://*/movie
+// @match        *://*/movie/
+// @match        *://*/movie?*
+// @match        *://*/3d
+// @match        *://*/3d/
+// @match        *://*/3d?*
+// @match        *://*/serial
+// @match        *://*/serial/
+// @match        *://*/serial?*
+// @match        *://*/anime
+// @match        *://*/anime/
+// @match        *://*/anime?*
+// @match        *://*/concert
+// @match        *://*/concert/
+// @match        *://*/concert?*
+// @match        *://*/documovie
+// @match        *://*/documovie/
+// @match        *://*/documovie?*
+// @match        *://*/docuserial
+// @match        *://*/docuserial/
+// @match        *://*/docuserial?*
+// @match        *://*/tvshow
+// @match        *://*/tvshow/
+// @match        *://*/tvshow?*
+// @match        *://*/sport
+// @match        *://*/sport/
+// @match        *://*/sport?*
+// @match        *://*/favorites
+// @match        *://*/favorites/
+// @match        *://*/favorites?*
+// @match        *://*/award
+// @match        *://*/award/
+// @match        *://*/award?*
+// @match        *://*/plugin
+// @match        *://*/plugin/
+// @match        *://*/plugin?*
+// @match        *://*/telegram
+// @match        *://*/telegram/
+// @match        *://*/telegram?*
+// @match        *://*/selection
+// @match        *://*/selection/
+// @match        *://*/selection?*
+// @match        *://*/kinoblog
+// @match        *://*/kinoblog/
+// @match        *://*/kinoblog?*
+// @match        *://*/history
+// @match        *://*/history/
+// @match        *://*/history?*
+// @match        *://*/favorites/view*
+// @match        *://*/selection/*
+// @match        *://*/history/*
+// @match        *://*/watchlist/*
+// @match        *://*/kinoblog/*
+// @match        *://*/media/new-serial-episodes*
+// @match        *://*/item/search*
+// @match        https://zseek.ru/*
+// @match        https://*.zseek.ru/*
+// @match        https://smartkino.ru/*
+// @match        https://*.smartkino.ru/*
+// @match        https://sersoap.ru/*
+// @match        https://*.sersoap.ru/*
+// @match        https://hlamer.ru/*
+// @match        https://*.hlamer.ru/*
+// @match        https://krasview.ru/*
+// @match        https://*.krasview.ru/*
+// @match        https://qanime.ru/*
+// @match        https://*.qanime.ru/*
+// @match        https://example.com/*
+// @resource     artplayer https://cdn.jsdelivr.net/npm/artplayer@5.4.0/dist/artplayer.js
+// @resource     shaka https://cdn.jsdelivr.net/npm/shaka-player@5.3.9/dist/shaka-player.compiled.js
+// @resource     hls https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_listValues
+// @grant        GM_deleteValue
+// @grant        GM_addValueChangeListener
+// @grant        GM_registerMenuCommand
+// @grant        GM_openInTab
+// @grant        GM_getResourceText
+// @inject-into  content
+// @run-at       document-start
+// @updateURL    https://raw.githubusercontent.com/rikilucy7/makeover/main/dist/player.user.js
+// @downloadURL  https://raw.githubusercontent.com/rikilucy7/makeover/main/dist/player.user.js
+// ==/UserScript==
+
+/*
+ * Плеер: собрано tools/build-player.py из uniplayer 0.3.4 и kinopub-frame 2.4.1; не править руками.
+ * Забирает страницу у любого старого экземпляра Uniplayer при любом порядке загрузки. Допы подключаются через window.__uniplayer, интерфейс 1–1
+ * (описание в src/player/addon.js).
+ */
+
+(function () {
+  const CODE = function () {/*
+// ======================================================================================================================
+// RIKI: общие настройки всех скриптов. Источник: src/shared/settings/, сборщики вставляют его в каждый скрипт (tools/rikilib.py).
+// Страница настроек: PAGE из tools/rikilib.py, по-старому https://example.com/#riki. Рисует её один из установленных скриптов, остальные присылают описания своих разделов.
+//
+// ХРАНЕНИЕ. У каждого скрипта своё хранилище GM, каждая настройка в нём отдельным ключом:
+//   'riki:i:<скрипт>/<ключ>' | 'riki:i:shared/<ключ>' = { v: значение, t: время изменения, мс }
+// Пишется только изменённая настройка. Целиком документ писать нельзя: страница, возвращённая кнопкой «Назад» (bfcache), видит старые
+// значения GM и откатила бы все остальные. Вместе (на странице настроек и в строке переноса) это документ { schema: 1, items: { ключ: { v, t } } }.
+// Скрипт хранит и видит только свои настройки и те общие, что назвал в shared. Полную копию держит одна «Панель» (def.panel).
+// Слияние копий: у каждого ключа побеждает более позднее время.
+// Раньше всё лежало одним ключом riki:doc: при запуске он раскладывается по новым, чужие записи ждут в riki:rest, пока их не заберёт «Панель».
+// Настройка с полем gm привязана к родному ключу модуля (gm: 'cover'; path: 'zoom' = поле внутри объекта): модули читают и пишут
+// свои ключи как раньше, а обёртки R.gm() отмечают изменение.
+//
+// ПРОТОКОЛ (события на document, detail = строка JSON: скрипты живут в разных мирах, общие у них только DOM и строки):
+//   riki:who               «представьтесь»
+//   riki:announce {proto, ui, id, name, version, def, doc}
+//   riki:set {items, keep} принять значения (побеждает более позднее время); ответ riki:ack {id, n}
+//   riki:action {id, key}  выполнить действие; ответ riki:done {id, key, text}
+// Хозяин страницы: скрипт с наибольшим ui (у «Панели» он больше на 1000), при равенстве с меньшим id. Захват: атрибут data-riki-host на <html>.
+// Пока хозяин не нарисовал страницу, чужое содержимое example.com скрыто (veil в page.js), не дольше 2 с.
+// Меняя протокол, поля только добавлять: на странице встречаются скрипты с разными версиями этого файла.
+//
+// ОПИСАНИЕ (def): { id, name, version, order, when, icon: 'd контура 24×24', sections: [{ id, title, hint, when, fold: true (свёрнут), items: [ПУНКТ] }], shared: [ПУНКТ], roles: [{ id, title, rank, on }],
+//                   was: ['старый id'] (настройки скрипта с прежним id переезжают сюда), provides: { api: [min, v] } (какие допы понимает),
+//                   tabs: [{ id, title, icon, draw(api), search(api, fits), foot(api, peer) }] (свои вкладки, рисуются, только если этот
+//                   скрипт хозяин; search добавляет находки в общий поиск, foot дописывает внизу страницы скрипта), panel: true (это «Панель») }
+// ПУНКТ: { key, type: 'bool' | 'choice' | 'range' (min, max, step, unit, div) | 'color' ('#rrggbb') | 'text' | 'hosts' | 'urls' | 'list' | 'checks' | 'action' | 'view', def, label, hint, options: [[значение, подпись]],
+//          'checks' = строка с выключателем на каждый пункт options [[значение, подпись, пояснение]]; значение = список выключенных; empty = что писать без options,
+//          gm, path, live: true (действует без перезагрузки вкладки),
+//          when: УСЛОВИЕ, needs: 'ключ' (короткая запись when: { on: 'ключ' }),
+//          see: true | 'ключ' (пункт есть и в панели плеера, см. ниже), main: true (входит в «Только главное»),
+//          run() (для action, возвращает текст ответа), placeholder }
+// ВЫКЛЮЧАТЕЛЬ скрипта = настройка '<скрипт>/on'. У допов это обычный пункт с key: 'on' (действует сразу), остальным его добавляет этот модуль
+//   (POWER, в announce поле power: true), у «Панели» его нет. Выключенный скрипт на сайтах заканчивается сразу после rikiInit (см. bundle в
+//   tools/rikilib.py), а на example.com отвечает как обычно. Нет значения или оно испорчено = включён.
+// ПОКАЗЫВАТЬ В ПЛЕЕРЕ. Пункт с see можно убрать из панели допа в плеере. Скрытые ключи лежат списком в '<скрипт>/hide' (HIDE, добавляется сам),
+//   само значение и работа не меняются. Нет списка или он испорчен = видно всё. Пункт без своего выключателя (needs / when.on того же скрипта)
+//   скрывается вместе с ним. type: 'view' = пункта в настройках нет, в плеере есть (кнопка, строка состояния). В панели: rikiSee в src/player/addon.js.
+// Адрес страницы: PAGE (первая вкладка) и PAGE#<вкладка>/<id раздела>; на старом адресе #riki/<вкладка>/<id раздела>. Без id у раздела вместо него номер.
+// Пока грузится, на PAGE стоит #riki/…: по нему просыпаются скрипты прежних версий.
+// УСЛОВИЕ (when у скрипта, раздела или пункта; массив = нужны все):
+//   { set: 'shared/kinopub.hosts', why }  задано непустое значение. На странице это поле показано прямо в разделе
+//   { on: 'ключ' }                        включена другая настройка этого скрипта ('скрипт/ключ' для чужого)
+//   { on: 'ключ', eq: значение }          у неё выбрано именно это значение
+//   { script: 'id', name: 'Название', api: 1 }  установлен другой скрипт, и он понимает этот номер интерфейса (provides.api). Знает только
+//                                         страница настроек, на сайтах считается выполненным. Условие у всего скрипта = доп: в списке он под главным
+// Пока условие не выполнено, пункт неактивен, страница пишет причину (why или готовая фраза), а R.val() для bool возвращает false.
+// ======================================================================================================================
+function rikiInit(def) {
+  'use strict';
+  const UI = 7 + (def.panel ? 1000 : 0), PROTO = 1, SCHEMA = 1, DOC_KEY = 'riki:doc', REST_KEY = 'riki:rest', ITEM = 'riki:i:', PAGE = "https://example.com/RikiLucy7", AUTHOR = "RikiLucy7", REPO = "rikilucy7/makeover";
+  const D = document;
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+  const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const rawGet = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch (e) { return d; } };
+  const rawDel = (k) => { try { GM_deleteValue(k); } catch (e) { /* ignore *∕ } };
+  const rawSet = (k, v) => { try { GM_setValue(k, v); return true; } catch (e) { return false; } };
+
+  // ---------- документ ----------
+  // MIGRATIONS[n] переводит документ со схемы n на n + 1
+  const MIGRATIONS = {};
+  function normDoc(d) {
+    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = null; } }
+    if (!isObj(d) || !isObj(d.items)) return { schema: SCHEMA, items: {} };
+    let s = +d.schema || 1;
+    while (s < SCHEMA && MIGRATIONS[s]) { d = MIGRATIONS[s](d); s++; }
+    const items = {};
+    for (const k in d.items) { const it = d.items[k]; if (isObj(it) && has(it, 'v')) items[k] = { v: it.v, t: +it.t || 1 }; }
+    return { schema: Math.max(s, SCHEMA), items };
+  }
+  const newer = (a, b) => !b || a.t > b.t || (a.t === b.t && !same(a.v, b.v) && JSON.stringify(a.v) > JSON.stringify(b.v));
+
+  const text = {
+    id: 'string',
+    encode(doc) { const b = new TextEncoder().encode(JSON.stringify(doc)); let s = ''; for (const c of b) s += String.fromCharCode(c); return 'riki1:' + btoa(s); },
+    decode(str) {
+      const m = /riki1:([A-Za-z0-9+/=\s]+)/.exec(String(str || ''));
+      if (!m) return null;
+      try {
+        const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/\s+/g, '')), (c) => c.charCodeAt(0))));
+        return isObj(d) && isObj(d.items) ? normDoc(d) : null;
+      } catch (e) { return null; }
+    },
+  };
+
+  // ---------- проверка значений ----------
+  const hostOf = (s) => {
+    s = String(s || '').trim();
+    if (!s) return '';
+    try { const h = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : 'https://' + s).hostname.toLowerCase().replace(/^www\./, '').replace(/\.$/, ''); return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h) ? h : ''; } catch (e) { return ''; }
+  };
+  // адрес файла или каталога: только https или этот компьютер
+  const urlOf = (s) => {
+    try { const u = new URL(String(s || '').trim()); return !u.username && !u.password && (u.protocol === 'https:' || (u.protocol === 'http:' && u.hostname === '127.0.0.1')) ? u.href : ''; } catch (e) { return ''; }
+  };
+  // годное значение или undefined
+  function check(it, v) {
+    if (it.type === 'bool') return typeof v === 'boolean' ? v : undefined;
+    if (it.type === 'choice') return it.options.some((o) => o[0] === v) ? v : undefined;
+    if (it.type === 'range') return typeof v === 'number' && isFinite(v) ? Math.min(it.max, Math.max(it.min, v)) : undefined;
+    if (it.type === 'color') return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : undefined;
+    if (it.type === 'text') return typeof v === 'string' ? v.trim().slice(0, 500) : undefined;
+    if (it.type === 'hosts') return Array.isArray(v) ? [...new Set(v.map(hostOf).filter(Boolean))].slice(0, 50) : undefined;
+    if (it.type === 'urls') return Array.isArray(v) ? [...new Set(v.map(urlOf).filter((u) => u && !(it.omit || []).includes(u)))].slice(0, 20) : undefined;
+    if (it.type === 'list' || it.type === 'checks') return Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === 'string').map((x) => x.trim()).filter(Boolean))].slice(0, 200) : undefined;
+    return undefined;
+  }
+
+  // ---------- условия ----------
+  // look(полный ключ) -> { it, sec, def, v } или null; hasScript(id) -> bool. Возвращает { text, set? } или null, если всё выполнено
+  const conds = (o) => [].concat((o && o.when) || [], (o && o.needs) ? { on: o.needs } : []);
+  function blocked(sid, d, sec, it, look, hasScript, depth) {
+    for (const c of [...conds(d), ...conds(sec), ...conds(it)]) {
+      if (c.script) { const r = hasScript(c.script, c); if (r !== true) return { text: r || c.why || 'Нужен скрипт «' + (c.name || c.script) + '»' }; continue; }
+      const key = c.set || c.on; if (!key) continue;
+      const id = key.includes('/') ? key : sid + '/' + key, x = look(id);
+      if (!x) { if (hasScript(id.split('/')[0])) continue; return { text: c.why || 'Нужен другой скрипт' }; }
+      if (c.set) { if (Array.isArray(x.v) ? !x.v.length : !x.v) return { text: c.why || 'Заполните «' + x.it.label + '»', set: id }; continue; }
+      const up = depth < 8 && x.def ? blocked(id.split('/')[0], x.def, x.sec, x.it, look, hasScript, depth + 1) : null;
+      if (up) return up;
+      if (has(c, 'eq') ? x.v !== c.eq : !x.v) return { text: c.why || 'Сначала включите «' + x.it.label + '»', on: id };
+    }
+    return null;
+  }
+
+  // ---------- свои настройки ----------
+  const own = {};      // полный ключ документа -> пункт
+  const byGm = {};     // родной ключ GM -> [полный ключ]
+  for (const s of def.sections || []) for (const it of s.items) if (it.type !== 'action' && it.type !== 'view') { const id = def.id + '/' + it.key; own[id] = it; if (it.gm) (byGm[it.gm] = byGm[it.gm] || []).push(id); }
+  for (const it of def.shared || []) own['shared/' + it.key] = it;
+  // выключатель всего скрипта: у допа свой пункт 'on', остальным добавляем
+  const POWER = { key: 'on', type: 'bool', def: true, label: 'Скрипт включён', hint: 'Выключено: на сайтах скрипт ничего не делает, настройки сохраняются. В Violentmonkey он останется включённым.' };
+  def.power = !def.panel && !has(own, def.id + '/on');
+  if (def.power) own[def.id + '/on'] = POWER;
+  // список скрытого в панели плеера ('<скрипт>/hide'): появляется сам, если в описании есть пункты с see
+  const HIDE = { key: 'hide', type: 'list', def: [], live: true };
+  def.see = (def.sections || []).some((s) => s.items.some((it) => it.see));
+  if (def.see) own[def.id + '/hide'] = HIDE;
+  const mineId = (id) => def.panel || has(own, id) || id === 'shared/ui.theme';   // что этот скрипт хранит
+
+  // запись скрипта с прежним id -> её новое имя здесь ('' = не наша)
+  const renamed = (id, d) => { const i = id.indexOf('/'), k = d.id + '/' + id.slice(i + 1); return (d.was || []).includes(id.slice(0, i)) ? k : ''; };
+
+  // ---------- хранилище ----------
+  const normItem = (x) => (isObj(x) && has(x, 'v') ? { v: x.v, t: +x.t || 1 } : null);
+  const putItem = (id, x) => rawSet(ITEM + id, x);
+  const rest = () => normDoc(rawGet(REST_KEY, null)).items;
+  function loadItems() {
+    const items = {};
+    let ids = [...Object.keys(own), 'shared/ui.theme'];
+    if (def.panel) { try { ids = GM_listValues().filter((k) => k.startsWith(ITEM)).map((k) => k.slice(ITEM.length)); } catch (e) { /* ignore *∕ } }
+    for (const id of ids) { const x = normItem(rawGet(ITEM + id)); if (x) items[id] = x; }
+    return { schema: SCHEMA, items };
+  }
+  (function split() {
+    const old = rawGet(DOC_KEY, null); if (!old) return;
+    const items = normDoc(old).items, r = rest(); let more = false;
+    for (const id in items) {
+      if (!mineId(id)) { if (newer(items[id], r[id])) { r[id] = items[id]; more = true; } continue; }
+      if (newer(items[id], normItem(rawGet(ITEM + id)))) putItem(id, items[id]);
+    }
+    if (more) rawSet(REST_KEY, { schema: SCHEMA, items: r });
+    rawDel(DOC_KEY);
+  })();
+  if (def.was) (function moved() {   // скрипт обновился на месте прежнего: берём его настройки
+    const from = Object.assign({}, rest()); let ids = [];
+    try { ids = GM_listValues().filter((k) => k.startsWith(ITEM)).map((k) => k.slice(ITEM.length)); } catch (e) { /* ignore *∕ }
+    for (const id of ids) if (renamed(id, def)) from[id] = normItem(rawGet(ITEM + id));
+    for (const id in from) {
+      const k = renamed(id, def); if (!k || !from[id] || !has(own, k)) continue;
+      if (newer(from[id], normItem(rawGet(ITEM + k)))) putItem(k, from[id]);
+      rawDel(ITEM + id);
+    }
+  })();
+  const full = (key) => (has(own, def.id + '/' + key) ? def.id + '/' + key : 'shared/' + key);
+
+  const getPath = (o, p) => { for (const k of p.split('.')) { if (!isObj(o)) return undefined; o = o[k]; } return o; };
+  const setPath = (o, p, v) => { const a = p.split('.'); const l = a.pop(); for (const k of a) o = isObj(o[k]) ? o[k] : (o[k] = {}); o[l] = v; };
+  const native = (it) => { const v = rawGet(it.gm); return it.path ? getPath(v, it.path) : v; };
+  function writeNative(it, v) {
+    if (!it.gm) return;
+    if (!it.path) { if (!same(rawGet(it.gm), v)) rawSet(it.gm, v); return; }
+    const o = clone(rawGet(it.gm)); const r = isObj(o) ? o : {};
+    if (!same(getPath(r, it.path), v)) { setPath(r, it.path, v); rawSet(it.gm, r); }
+  }
+
+  let doc = loadItems();
+  const stamp = (id) => Math.max(Date.now(), ((doc.items[id] && doc.items[id].t) || 0) + 1);
+  const subs = {}, known = {};   // known: что подписчики видели в последний раз (родной ключ приходит раньше документа, по нему судить нельзя)
+  const fire = (id, v) => { if (same(known[id], v)) return; known[id] = clone(v); for (const f of subs[id] || []) { try { f(v); } catch (e) { console.error('[настройки]', id, e); } } };
+
+  // документ и родные ключи сходятся: значение из старой версии скрипта попадает в документ с самым ранним временем
+  (function reconcile() {
+    const put = (id, x) => { doc.items[id] = x; putItem(id, x); };
+    for (const id in own) {
+      const it = own[id];
+      if (!it.gm) continue;
+      const n = check(it, native(it)), d = doc.items[id], dv = d ? check(it, d.v) : undefined;
+      if (n === undefined) { if (dv !== undefined) writeNative(it, dv); }
+      else if (dv === undefined) { if (!same(n, it.def)) put(id, { v: n, t: 1 }); }
+      // поле внутри объекта: модуль пишет объект целиком и мог вернуть старое значение соседнего поля, верим документу
+      else if (!same(n, dv)) { if (it.path) writeNative(it, dv); else put(id, { v: n, t: stamp(id) }); }
+    }
+  })();
+
+  function value(id) {
+    const it = own[id]; if (!it) return undefined;
+    const d = doc.items[id], v = d ? check(it, d.v) : undefined;
+    if (v !== undefined) return v;
+    const n = it.gm ? check(it, native(it)) : undefined;
+    return n !== undefined ? n : it.def;
+  }
+  for (const id in own) known[id] = clone(value(id));
+  // принять чужую копию; возвращает число изменений
+  function merge(items) {
+    doc = loadItems();   // соседняя вкладка могла записать своё
+    let n = 0, bad = false; const ch = [];
+    for (const id in items) {
+      const x = items[id];
+      if (!mineId(id) || !normItem(x) || !newer(x, doc.items[id])) continue;
+      const it = own[id]; let v = x.v;
+      if (it) { v = check(it, v); if (v === undefined) continue; }
+      doc.items[id] = { v, t: +x.t || 1 }; n++;
+      if (!putItem(id, doc.items[id])) bad = true;
+      if (it) { writeNative(it, v); ch.push([id, v]); }
+    }
+    for (const [id, v] of ch) fire(id, v);
+    return bad ? -1 : n;
+  }
+  // модуль записал родной ключ: отметить изменения в документе
+  function touched(key) {
+    doc = loadItems();
+    for (const id of byGm[key] || []) {
+      const it = own[id], n = check(it, native(it)); if (n === undefined) continue;
+      const d = doc.items[id], cur = d ? d.v : it.def;
+      if (!same(cur, n)) { doc.items[id] = { v: n, t: stamp(id) }; putItem(id, doc.items[id]); fire(id, n); }
+    }
+  }
+  let onRemote = null;   // страница настроек: значения поменяли в другой вкладке
+  const listen = (k, f) => { try { GM_addValueChangeListener(k, (n, o, v, remote) => { if (remote) f(v); }); } catch (e) { /* ignore *∕ } };
+  for (const id of Object.keys(own).concat(has(own, 'shared/ui.theme') ? [] : ['shared/ui.theme'])) listen(ITEM + id, (v) => {
+    const x = normItem(v); if (x) doc.items[id] = x; else delete doc.items[id];
+    if (own[id]) fire(id, value(id));
+    if (onRemote) onRemote();
+  });
+
+  // ---------- обёртки GM для модулей ----------
+  // Объект с настройками модуль хранит целиком, и давно открытая вкладка затёрла бы новые значения своими старыми:
+  // пишем только те поля, которые модуль изменил сам (сравнение с тем, что он видел в прошлый раз).
+  const seen = {};
+  const paths = (k) => (byGm[k] || []).filter((id) => own[id].path);
+  function modGet(k, d) { const v = rawGet(k); if (paths(k).length && !has(seen, k)) seen[k] = clone(v); return v === undefined ? d : v; }
+  function modSet(k, v) {
+    const ps = paths(k);
+    if (ps.length && isObj(v)) {
+      const base = has(seen, k) ? seen[k] : rawGet(k), cur = rawGet(k), out = clone(v);
+      seen[k] = clone(v);
+      for (const id of ps) {
+        const it = own[id], b = getPath(base, it.path), c = getPath(cur, it.path);
+        if (c !== undefined && same(getPath(v, it.path), b === undefined ? it.def : b)) setPath(out, it.path, clone(c));
+      }
+      rawSet(k, out);
+    } else rawSet(k, v);
+    if (byGm[k]) touched(k);
+  }
+  const noop = () => {};
+  function gm(p) {
+    p = p || '';
+    return {
+      GM_getValue: (k, d) => modGet(p + k, d),
+      GM_setValue: (k, v) => modSet(p + k, v),
+      GM_listValues: () => { try { return GM_listValues().filter((k) => k.startsWith(p) && !k.startsWith('riki:')).map((k) => k.slice(p.length)); } catch (e) { return []; } },
+      GM_deleteValue: (k) => { try { GM_deleteValue(p + k); } catch (e) { /* ignore *∕ } },
+      GM_addValueChangeListener: (k, f) => { try { return GM_addValueChangeListener(p + k, (n, o, v, r) => f(k, o, v, r)); } catch (e) { return 0; } },
+      GM_registerMenuCommand: noop, GM_unregisterMenuCommand: noop,   // меню модулей заменяет страница настроек
+    };
+  }
+
+  // ---------- адреса ----------
+  const under = (h, base) => h === base || h.endsWith('.' + base);
+  const kpHosts = () => value('shared/kinopub.hosts') || [];
+  const isKinopub = (h) => { h = String(h || '').toLowerCase(); return kpHosts().some((x) => under(h, x)); };   // только адреса из настроек
+  const here = () => location.hostname.replace(/^www\./, '') + location.pathname.replace(/\/+$/, '');
+
+  const top = (() => { try { return window.top === window.self; } catch (e) { return false; } })();
+  const onExample = location.hostname === 'example.com' && top;
+  const onPath = () => location.pathname.replace(/\/$/, '').toLowerCase() === new URL(PAGE).pathname.toLowerCase();
+  const hashed = () => /^#riki(?![\w-])/.test(location.hash);
+  const isRiki = () => hashed() || onPath();
+
+  const secOf = {}; for (const s of def.sections || []) for (const it of s.items) secOf[def.id + '/' + it.key] = s;
+  const ownLook = (id) => (own[id] ? { it: own[id], sec: secOf[id], def: secOf[id] ? def : null, v: value(id) } : null);
+  const ownBlocked = (id) => (secOf[id] ? blocked(def.id, def, secOf[id], own[id], ownLook, () => true, 0) : null);
+
+  const R = {
+    id: def.id, version: def.version, power: def.power, url: PAGE,
+    off: !!def.power && value(def.id + '/on') === false,      // выключен целиком: на сайте не делать ничего
+    // доп включается на ходу: f зовётся один раз, сразу или когда его включат
+    whenOn(f) { if (def.power || R.val('on') !== false) { f(); return; } let done = false; R.on('on', (v) => { if (v && !done) { done = true; f(); } }); },
+    page: onExample,                                         // мы на example.com
+    settings: onExample && isRiki(),                         // и открыта страница настроек
+    val(key) { const id = full(key), v = value(id); return v === true && ownBlocked(id) ? false : v; },
+    why: (key) => { const b = ownBlocked(full(key)); return b ? b.text : ''; },   // причина, почему настройка неактивна
+    on(key, f, now) { const id = full(key); (subs[id] = subs[id] || []).push(f); if (now) f(value(id)); },
+    gm, rawGet, rawSet, isKinopub, urlOf, listen,
+    tab(t) { (def.tabs = def.tabs || []).push(t); },     // своя вкладка на странице настроек
+    kinopub: () => kpHosts()[0] || '',                       // основной адрес для ссылок
+    nativePage: () => (value('shared/native.pages') || []).includes(here()),
+    nativePages: () => (value('shared/native.pages') || []).filter((x) => x.split('/')[0] === location.hostname.replace(/^www\./, '')),
+    menu() {
+      if (!top || typeof GM_registerMenuCommand !== 'function') return;
+      try { GM_registerMenuCommand('Настройки', () => {
+        const u = PAGE + '#riki' + (location.protocol.startsWith('http') && !onExample ? '?from=' + encodeURIComponent(here()) : '');
+        try { GM_openInTab(u, { active: true, insert: true }); } catch (e) { window.open(u, '_blank', 'noopener'); }
+      }); } catch (e) { /* ignore *∕ }
+    },
+    _: { text, merge, normDoc, own, get doc() { return doc; } },
+  };
+
+  // ======================================================================================================================
+  // Страница настроек
+  // ======================================================================================================================
+  if (onExample) startPage();
+  return R;
+
+  function startPage() {
+    const TITLE = 'Панель скриптов';
+    const send = (type, o) => D.dispatchEvent(new CustomEvent('riki:' + type, { detail: JSON.stringify(o || {}) }));
+    const hear = (type, f) => D.addEventListener('riki:' + type, (e) => { let o; try { o = JSON.parse(e.detail); } catch (x) { return; } if (isObj(o)) f(o); });
+    const strip = (it) => { const o = {}; for (const k in it) if (typeof it[k] !== 'function') o[k] = it[k]; return o; };
+    const pub = { order: def.order, panel: !!def.panel, power: def.power, see: def.see, icon: def.icon, was: def.was, provides: def.provides, when: def.when, roles: def.roles || [], shared: (def.shared || []).map(strip), sections: (def.sections || []).map((s) => ({ id: s.id, fold: s.fold, use: s.use, quiet: s.quiet, more: s.more, with: s.with, into: s.into, title: s.title, hint: s.hint, when: s.when, items: s.items.map(strip) })) };
+    const peers = {};
+    let host = null, on = false;
+    const announce = () => { doc = loadItems(); const all = Object.assign({}, doc.items), r = rest(); for (const k in r) if (newer(r[k], all[k])) all[k] = r[k]; send('announce', { proto: PROTO, ui: UI, id: def.id, name: def.name, version: def.version, def: pub, doc: { schema: SCHEMA, items: all } }); };
+
+    // Пока страница не нарисована, чужое содержимое не видно: тело спрятано, фон по теме, заголовок свой. Снимается, когда любой хозяин
+    // (в том числе старой версии) пометил <html>, и в любом случае через 2 с, чтобы не остаться с пустой страницей
+    function veil() {
+      const H = D.documentElement;
+      if (!H || H.hasAttribute('data-riki-host') || D.querySelector('style[data-riki-veil]')) return;
+      const x = rawGet(ITEM + 'shared/ui.theme'), v = x && x.v, dark = v === 'dark' || (v !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      const s = D.createElement('style'); s.setAttribute('data-riki-veil', '');
+      s.textContent = 'html{color-scheme:' + (dark ? 'dark' : 'light') + ';background:' + (dark ? '#121214' : '#fff') + '!important}body{visibility:hidden!important}';
+      H.append(s);
+      const name = () => { if (D.title !== TITLE) D.title = TITLE; };
+      const titles = new MutationObserver(name), hosted = new MutationObserver(() => { if (H.hasAttribute('data-riki-host')) lift(); });
+      let timer = 0;
+      function lift() { clearTimeout(timer); hosted.disconnect(); titles.disconnect(); s.remove(); }
+      hosted.observe(H, { attributes: true, attributeFilter: ['data-riki-host'] });
+      timer = setTimeout(lift, 2000);
+      name();
+      if (D.readyState === 'loading') { titles.observe(H, { childList: true, subtree: true }); D.addEventListener('DOMContentLoaded', () => { name(); titles.disconnect(); }, { once: true }); }
+    }
+
+    function go() {
+      if (on || !isRiki()) return;
+      on = true;
+      veil();
+      hear('announce', (p) => {
+        if (!p.id || !isObj(p.def)) return;
+        p.doc = normDoc(p.doc);
+        const first = !peers[p.id]; peers[p.id] = p;
+        if (host) host.join(p, first);
+      });
+      hear('who', announce);
+      let rq = 0; onRemote = () => { clearTimeout(rq); rq = setTimeout(announce, 20); };
+      hear('set', (o) => { const n = merge(isObj(o.items) ? o.items : {}); if (o.keep && !def.panel && n >= 0) rawDel(REST_KEY); send('ack', { id: def.id, n }); });
+      hear('action', (o) => {
+        if (o.id !== def.id) return;
+        for (const s of def.sections) for (const it of s.items) if (it.key === o.key && it.type === 'action') {
+          let t; try { t = it.run() || 'Готово'; } catch (e) { t = 'Не получилось: ' + e.message; }
+          doc = loadItems(); send('done', { id: def.id, key: o.key, text: t });
+        }
+      });
+      send('who');          // отзовутся все, кто уже слушает, и мы сами
+      const claim = () => { if (!D.documentElement.hasAttribute('data-riki-host')) { D.documentElement.setAttribute('data-riki-host', def.id); host = drawPage(peers, send, hear); } };
+      const elect = () => {
+        const best = Object.values(peers).sort((a, b) => b.ui - a.ui || (a.id < b.id ? -1 : 1))[0];
+        if (!best || best.id === def.id) claim(); else setTimeout(claim, 800);   // избранный не справился: рисуем сами
+      };
+      // «Панели» ждать некого (её ui больше всех), ей хватает такта, чтобы подключить свои вкладки. Остальные дают ей и соседям отозваться
+      const ready = () => setTimeout(elect, def.panel ? 0 : 250);
+      if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', ready, { once: true }); else ready();
+    }
+    // Новый адрес живёт без «#riki», а скрипты прежних версий просыпаются только от него: ставим на время загрузки, draw.js убирает
+    if (onPath() && !D.documentElement.hasAttribute('data-riki-clean')) {
+      if (!hashed()) {
+        veil();
+        const st = history.state;
+        location.replace('#riki' + (location.hash ? '/' + location.hash.slice(1) : ''));
+        if (st) history.replaceState(st, '');
+      } else if (location.hash === '#riki') {
+        // скрипт версии 1.5.0 успел раньше и заменил «#вкладка» на «#riki»: куда шли, помнит запись о загрузке
+        const nav = performance.getEntriesByType('navigation')[0], m = /#(?!riki(?![\w-]))([\w-]+(?:\/[\w-]+)?)$/.exec((nav && nav.name) || '');
+        if (m) history.replaceState(history.state, '', '#riki/' + m[1]);
+      }
+    }
+    go();
+    window.addEventListener('pageshow', (e) => { if (e.persisted && on) location.reload(); });   // после «Назад» значения GM здесь старые
+    window.addEventListener('hashchange', () => { if (on && !isRiki()) location.reload(); else go(); });
+  }
+
+  function drawPage(peers, send, hear) {
+    // клавиши в подписях: на Mac ⌥ ⇧ ⌘, на остальных Alt, Shift, Ctrl (или Win, где пары с Ctrl нет)
+    const MAC = /Mac|iP(hone|ad)/.test(navigator.platform);
+    const keys = (s) => { s = String(s).replace(/ \(Alt\+[^)]*\)/g, ''); return MAC ? s.replace(/ или Ctrl\+\w+/g, '') : s.replace(/⌘\w+ или (?=Ctrl\+)/g, '').replace(/⌥/g, 'Alt+').replace(/⇧/g, 'Shift+').replace(/⌘/g, 'Win+'); };
+    const el = (tag, cls, txt) => { const n = D.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = keys(txt); return n; };
+    const btn = (cls, txt, f) => { const b = el('button', cls, txt); b.type = 'button'; b.addEventListener('click', f); return b; };
+    const low = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+    let items = {};                      // общий документ страницы
+    let cur = null, at = '', query = '', toastT = 0;   // открытая вкладка, раздел в ней, строка поиска
+    const from = (() => { const m = /[?&]from=([^&]+)/.exec(location.hash); try { return m ? decodeURIComponent(m[1]) : String((onPath() && history.state && history.state.rikiFrom) || ''); } catch (e) { return ''; } })();
+
+    // ---------- каркас ----------
+    const css = `
+:root{color-scheme:light;--bg:#fff;--side:#f5f5f7;--tx:#17171a;--tx2:#5d5e67;--ln:#e6e6ea;--field:#f3f3f6;--off:#8a8b95;--sel:#e7e7ec;--bad:#b3261e;--ac:#c75a00;--on:#fff}
+:root[data-th=dark]{color-scheme:dark;--bg:#121214;--side:#18181b;--tx:#ececf0;--tx2:#a2a3ad;--ln:#29292e;--field:#1f1f23;--off:#71727b;--sel:#2a2a30;--bad:#ff8a80}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;width:auto;background:var(--bg)}
+html{scrollbar-gutter:stable;scroll-padding-top:76px}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tx);opacity:1}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+main:focus{outline:none}
+h1,h2,h3,h4,p{margin:0}
+.app{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--side);border-right:1px solid var(--ln);padding:20px 12px 0;scrollbar-width:thin;display:flex;flex-direction:column}
+.side>*{flex:none}
+.side>nav{flex:1 0 auto}
+.foot{position:sticky;bottom:0;display:grid;gap:8px;margin-top:12px;padding:10px 10px 14px;border-top:1px solid var(--ln);background:var(--side);font-size:12px;color:var(--tx2)}
+.themes{display:flex;gap:2px;width:max-content;padding:2px;border:1px solid var(--ln);border-radius:10px}
+.themes button{display:inline-flex;align-items:center;justify-content:center;width:40px;height:30px;border:0;border-radius:7px;background:none;cursor:pointer}
+.themes button[aria-pressed=true]{background:var(--sel)}
+.themes .ico{width:18px;height:18px}
+.themes [aria-pressed=true] .ico{color:var(--ac)}
+.by a{color:var(--tx2);text-underline-offset:3px}
+.by a:hover{color:var(--tx)}
+h1{font-size:17px;line-height:32px;font-weight:650;padding:0 10px;margin-bottom:12px}
+nav button{display:flex;align-items:center;gap:11px;width:100%;border:0;background:none;padding:7px 10px;min-height:36px;border-radius:8px;text-align:left;cursor:pointer}
+nav button:hover{background:color-mix(in srgb,var(--sel) 55%,transparent)}
+nav button[aria-current=true]{background:var(--sel);font-weight:600}
+nav button .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav button.dep{padding-left:28px}
+nav hr{border:0;border-top:1px solid var(--ln);margin:10px}
+.ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;color:var(--tx2);font-weight:600;font-size:13px}
+.ico svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+[aria-current=true] .ico{color:var(--ac)}
+.state{flex:none;font-size:12px;font-weight:400;color:var(--tx2)}
+.state.wait{width:18px;height:18px;border-radius:50%;text-align:center;font:700 12px/18px system-ui,sans-serif;background:var(--ac);color:var(--on)}
+nav button.isoff .nm,nav button.isoff .ico{color:var(--tx2)}
+nav button{position:relative}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.top{position:sticky;top:0;z-index:5;display:flex;gap:10px;padding:14px 40px;background:var(--bg);border-bottom:1px solid var(--ln)}
+.fbox{position:relative;flex:1;max-width:560px}
+.find{width:100%;height:36px;padding:0 40px 0 12px;border:1px solid transparent;border-radius:8px;background:var(--field)}
+::placeholder{color:var(--tx2);opacity:1}
+.fbox kbd{position:absolute;right:9px;top:8px;width:20px;height:20px;border:1px solid var(--ln);border-radius:5px;text-align:center;font:12px/18px system-ui,sans-serif;color:var(--tx2);pointer-events:none;background:var(--bg)}
+.find:focus+kbd,.find:not(:placeholder-shown)+kbd{display:none}
+.burger{display:none;padding:0 9px;align-items:center}
+.body{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:56px;padding:28px 40px 96px;align-items:start}
+.body.solo{grid-template-columns:minmax(0,1fr)}
+.head{display:flex;align-items:center;gap:14px;max-width:1360px;margin-bottom:24px}
+.head>.ico{width:28px;height:28px;color:var(--ac);font-size:20px}
+.ht{flex:1;min-width:0}
+h2{font-size:24px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
+.sub{color:var(--tx2);font-size:14px;margin-top:2px}
+.lead{margin:-12px 0 24px}
+.pw{display:flex;align-items:center;flex:none}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));column-gap:64px;max-width:1360px;align-items:start}
+main.one .head,.cols.one,main>section,main>details{max-width:820px}
+.cols>div:empty{display:none}
+section,details{margin:0 0 32px}
+.sh{display:flex;align-items:center;gap:10px;min-height:32px;border-bottom:1px solid var(--ln);padding-bottom:6px}
+h3{font-size:16px;line-height:1.35;font-weight:650;flex:1;min-width:0}
+.sh small{font-size:12px;color:var(--tx2)}
+summary.sh{cursor:pointer;list-style:none}
+summary.sh::-webkit-details-marker{display:none}
+summary.sh h3::before{content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;border:solid var(--tx2);border-width:0 1.75px 1.75px 0;transform:rotate(-45deg);transition:transform .15s}
+details[open]>summary h3::before{transform:rotate(45deg)}
+summary.sh:hover h3{color:var(--ac)}
+details:not([open]){margin-bottom:14px}
+.sh+.hint{margin:8px 0 2px}
+.hit>.sh{border-color:var(--ac)}
+h4{font-size:13px;font-weight:600;margin-bottom:8px}
+.hint{color:var(--tx2);font-size:13px;line-height:1.4}
+.row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:9px 0;min-height:50px;border-bottom:1px solid var(--ln)}
+.row:last-child{border-bottom:0}
+.row.col{flex-wrap:wrap;gap:0}
+.row.col>.l{flex:1 1 60%}
+.row.in{padding-left:22px}
+.l{min-width:0;max-width:620px}
+.c{display:flex;align-items:center;gap:10px;flex:none}
+.lab{display:block}
+.ch .lab::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ac);margin:0 0 2px 8px}
+.dis .lab{color:var(--tx2)}
+.dis .sw,.dis .rng input,.dis .clr{opacity:.45}
+.dis select,.dis output{color:var(--tx2);opacity:1}
+.why{color:var(--tx2);font-size:13px;line-height:1.4;margin-top:1px}
+.hid .why{font-style:normal}
+.note{padding:10px 14px;margin:8px 0;border-radius:8px;background:var(--field);font-weight:600}
+.sw{appearance:none;flex:none;width:40px;height:24px;border-radius:12px;background:var(--off);position:relative;cursor:pointer;margin:0;transition:background .15s}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw:checked{background:var(--ac)}
+.sw:checked::after{transform:translateX(16px);background:var(--kn)}
+.sw:disabled{cursor:default}
+.rng{display:flex;align-items:center;gap:10px}
+.rng input{appearance:none;width:160px;height:20px;margin:0;background:none;cursor:pointer}
+.rng input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--ac) var(--p),var(--sel) var(--p))}
+.rng input::-webkit-slider-thumb{appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:var(--ac)}
+.rng input::-moz-range-track{height:4px;border-radius:2px;background:var(--sel)}
+.rng input::-moz-range-progress{height:4px;border-radius:2px;background:var(--ac)}
+.rng input::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--ac)}
+.rng output{min-width:44px;text-align:right;color:var(--tx2);font-size:14px;font-variant-numeric:tabular-nums}
+.clr{width:48px;height:32px;padding:2px;border:1px solid var(--ln);border-radius:8px;background:none}
+select,input[type=text],textarea{background:var(--field);border:1px solid var(--ln);border-radius:8px;padding:5px 10px;min-height:34px}
+select{max-width:240px;cursor:pointer}
+input[type=text]{width:220px}
+textarea{width:100%;min-height:84px;resize:vertical;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;margin:4px 0 0}
+.b{border:1px solid var(--ln);background:var(--field);border-radius:8px;padding:5px 14px;min-height:34px;cursor:pointer;white-space:nowrap}
+.b:hover{border-color:var(--off)}
+.b:disabled{opacity:.5;cursor:default;border-color:var(--ln)}
+.b.p{background:var(--ac);border-color:var(--ac);color:var(--on);font-weight:600}
+a.b{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
+a.b.p{color:var(--on)}
+.eye,.undo,.eye0{flex:none;width:30px;height:30px;padding:5px;border:0;border-radius:7px;background:none;cursor:pointer}
+.eye .ico,.undo .ico{color:inherit}
+.eye,.undo{color:var(--tx2)}
+.eye:hover,.undo:hover{background:var(--field);color:var(--tx)}
+.eye[aria-pressed=false]{color:var(--off)}
+.eye:disabled{opacity:.5;cursor:default;background:none}
+.eye0{cursor:default}
+.lnk{border:0;background:none;padding:0;color:var(--tx2);text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:13px}
+.lnk:hover{color:var(--tx)}
+.crumb{flex:1;border:0;background:none;padding:0;text-align:left;font-weight:600;cursor:pointer}
+.crumb:hover{color:var(--ac)}
+.tools{position:sticky;top:92px;display:grid;gap:28px;max-height:calc(100vh - 110px);overflow-y:auto;scrollbar-width:thin;padding:2px}
+.toc{display:grid;gap:2px}
+.toc .lnk{text-decoration:none;font-size:14px;padding:4px 0}
+.cnt{font-size:14px}
+.see .hint{margin-top:10px}
+.beta{font-weight:400;font-size:12px;color:var(--tx2);margin-left:6px}
+.all{display:flex;gap:8px;flex-wrap:wrap;flex:none}
+.add{display:flex;gap:8px;margin-top:10px;width:100%}
+.row.col>.add+.hint{margin-top:12px;width:100%}
+.add.wr{flex-wrap:wrap}
+.add input{flex:1;min-width:0;width:auto}
+.lst{width:100%}
+.li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 0 4px 12px;margin-top:8px;border-radius:8px;background:var(--field);overflow-wrap:anywhere}
+.li button{border:0;background:none;cursor:pointer;color:var(--tx2);padding:4px 12px;font-size:13px}
+.li button:hover{color:var(--tx)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;width:100%}
+.err:empty{display:none}
+.scr{display:grid;grid-template-columns:20px minmax(0,1fr) 128px 112px 40px;align-items:center;gap:4px 16px;padding:8px 0;min-height:56px;border-bottom:1px solid var(--ln)}
+.scr:last-child{border-bottom:0}
+.scr.dep{padding-left:24px}
+.scr .nm{border:0;background:none;padding:0;font-weight:600;text-align:left;cursor:pointer}
+.scr div.nm{cursor:default}
+.scr button.nm:hover{color:var(--ac)}
+.scr .d{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.scr[data-on="0"] .nm{color:var(--tx2)}
+.scr .st{font-size:13px;color:var(--tx2);font-variant-numeric:tabular-nums}
+.scr .b{width:100%;padding:5px 8px}
+.pws{display:flex;justify-content:flex-end}
+main>.wide{max-width:1360px}
+.news{max-width:820px;padding:0 0 12px}
+.wide .row.col{max-width:820px}
+.t{position:fixed;left:50%;bottom:24px;z-index:20;transform:translate(-50%,16px);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;max-width:calc(100vw - 32px)}
+.t.s{opacity:1;transform:translate(-50%,0)}
+:root[data-th=dark] .t{background:var(--sel);color:var(--tx);border:1px solid var(--ln)}
+.row.hit{background:var(--field)}
+.feat h4{margin:14px 0 2px}
+.feat.absent h3,.feat.absent .rows{color:var(--tx2)}
+.ft{display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--ln)}
+.ft>:first-child{flex:1;min-width:0}
+.ftl{border:0;background:none;padding:0;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--off);text-underline-offset:3px}
+.ftl:hover{color:var(--ac)}
+.key,.defoff{flex:none;border:1px solid var(--ln);border-radius:5px;padding:0 6px;font:12px/18px system-ui,sans-serif;color:var(--tx2);white-space:nowrap}
+.defoff{border-style:dashed}
+.ver{margin:0;border-bottom:1px solid var(--ln)}
+.ver>summary{cursor:pointer;padding:8px 0;font-weight:600}
+.ver>summary small{font-weight:400;color:var(--tx2);margin-left:10px}
+.notes{padding:0 0 10px;max-width:760px}
+.notes h4{margin:8px 0 4px}
+.notes ul{margin:0;padding-left:20px}
+.newlog{padding:2px 0 6px 36px;border-bottom:1px solid var(--ln)}
+.newlog[hidden]{display:none}
+.scr .go{display:flex;flex-direction:column;align-items:center;gap:4px}
+.veil{display:none}
+@media(max-width:1220px){.body{grid-template-columns:minmax(0,1fr);gap:0}.tools{position:static;max-height:none;gap:16px;margin-bottom:28px;max-width:820px}.tools:empty,.toc h4{display:none}.toc{display:flex;flex-wrap:wrap;gap:4px 18px}.see{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:center;padding:12px 0;border:solid var(--ln);border-width:1px 0}.see h4{margin:0}.see .add{margin:0;justify-content:flex-end;width:auto;grid-area:1/2/3/3}.see .hint{grid-column:1/-1;margin:4px 0 0}.rst{display:flex;gap:14px;align-items:baseline}.rst h4{margin:0}}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.side{position:fixed;z-index:15;left:0;width:280px;visibility:hidden;transform:translateX(-100%);transition:transform .18s,visibility .18s}.menu .side{visibility:visible;transform:none}.menu .veil{display:block;position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.45)}.burger{display:inline-flex}.top{padding:12px 20px}.body{padding:20px 20px 80px}.scr{grid-template-columns:20px minmax(0,1fr) 112px 40px}.scr .st{grid-column:2;grid-row:2}.scr .txt{grid-row:1}.scr .go{grid-column:3;grid-row:1/3}.scr .pws{grid-column:4;grid-row:1/3}.scr .ico{grid-row:1/3}.scr .go>.cfg{display:none}.scr button.nm::after{content:" ›";color:var(--tx2)}}
+@media(max-width:560px){.toc{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.toc .lnk{white-space:nowrap}.row:not(.col){flex-wrap:wrap;gap:6px 12px}.row>.l{flex:1 1 200px}.row>.c{margin-left:auto}.head{flex-wrap:wrap}.ht{flex:1 1 200px}.see{grid-template-columns:1fr}.see .add{grid-area:auto;justify-content:flex-start}.scr{grid-template-columns:20px minmax(0,1fr) 40px;gap:4px 12px}.scr .go{grid-column:2;grid-row:3}.scr .pws{grid-column:3;grid-row:1}.scr .d{-webkit-line-clamp:4}.scr .b{width:auto;padding:5px 14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.more{margin:0 0 28px}`;
+    for (const n of [...D.head.querySelectorAll('style,link,title')]) n.remove();
+    const st = el('style'), title = el('title', '', 'Панель скриптов'); st.textContent = css; D.head.append(st, title);
+    if (!D.head.querySelector('meta[name=viewport]')) { const m = el('meta'); m.name = 'viewport'; m.content = 'width=device-width,initial-scale=1'; D.head.append(m); }
+    D.documentElement.lang = 'ru';
+    const app = el('div', 'app'), side = el('div', 'side'), nav = el('nav'), page = el('div', 'page'), top = el('header', 'top'), body = el('div', 'body'), main = el('main'), tools = el('aside', 'tools'), veil = el('div', 'veil'), toast = el('div', 't');
+    nav.setAttribute('aria-label', 'Разделы'); toast.setAttribute('role', 'status'); main.tabIndex = -1;
+    const find = el('input', 'find'), burger = btn('b burger', '', () => drawer(!app.classList.contains('menu')));
+    find.type = 'search'; find.id = 'riki-find'; find.placeholder = 'Поиск по всем настройкам'; find.autocomplete = 'off'; find.spellcheck = false; find.setAttribute('aria-label', 'Поиск по всем настройкам'); find.setAttribute('aria-keyshortcuts', '/');
+    const box = el('div', 'fbox'); box.append(find, el('kbd', '', '/'));
+    top.append(burger, box); body.append(main, tools); page.append(top, body);
+    // низ меню: тема (та же настройка, что «Общее» → «Вид») и титры
+    const foot = el('div', 'foot'), themes = el('div', 'themes'), by = el('div', 'by', 'сделано '), me = el('a', '', AUTHOR);
+    themes.setAttribute('role', 'group'); themes.setAttribute('aria-label', 'Тема');
+    me.href = 'https://t.me/' + AUTHOR; me.target = '_blank'; me.rel = 'noopener noreferrer'; by.append(me);
+    const code = el('a', '', 'Исходный код'); code.href = 'https://github.com/' + REPO; code.target = '_blank'; code.rel = 'noopener noreferrer';
+    by.append(' · ', code); foot.append(themes, by);
+    side.append(el('h1', '', 'Настройки'), nav, foot); app.append(side, veil, page);
+    D.body.replaceChildren(app, toast);
+    const say = (t, ms) => { toast.textContent = t; toast.classList.add('s'); clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('s'), ms || 2600); };
+    function drawer(v) { app.classList.toggle('menu', v); burger.setAttribute('aria-expanded', String(v)); if (v) { const b = nav.querySelector('[aria-current=true]'); if (b) b.focus(); } }
+    drawer(false);
+    veil.addEventListener('click', () => drawer(false));
+
+    // ---------- значения ----------
+    const list = () => Object.values(peers).sort((a, b) => (a.def.order || 99) - (b.def.order || 99) || (a.id < b.id ? -1 : 1));
+    const get = (id, it) => { const x = items[id], v = x ? check(it, x.v) : undefined; return v !== undefined ? v : it.def; };
+    let acks = [];
+    hear('ack', (a) => acks.push(a));
+    function push(changes, note, before) {
+      const now = Date.now(), out = {};
+      for (const id in changes) { out[id] = { v: changes[id], t: Math.max(now, ((items[id] && items[id].t) || 0) + 1) }; items[id] = out[id]; }
+      if (before) before(out);
+      deliver(out, note);
+    }
+    const failed = () => !acks.length || acks.some((a) => a.n < 0);
+    function deliver(out, note) {
+      acks = []; send('set', { items: out });      // ответы приходят сразу: события синхронные
+      const bad = acks.filter((a) => a.n < 0);
+      if (failed()) say('Не сохранилось' + (bad.length ? ': ' + bad.map((a) => (peers[a.id] || a).name || a.id).join(', ') : ': скрипты не отвечают, обновите страницу'), 6000);
+      else if (note !== null) say(note || 'Сохранено');
+    }
+    const set = (id, it, v) => { push({ [id]: v }, it.live ? 'Сохранено, уже действует' : 'Сохранено. Открытые вкладки сайта обновите'); theme(); };
+
+    // ---------- условия ----------
+    let index = {};
+    function reindex() {
+      index = {};
+      for (const p of list()) {
+        for (const sec of p.def.sections || []) for (const it of sec.items) index[p.id + '/' + it.key] = { it, sec, def: p.def };
+        if (p.def.power) index[p.id + '/on'] = { it: POWER, sec: null, def: null };   // от условий скрипта не зависит
+        for (const it of p.def.shared || []) { const k = 'shared/' + it.key; if (!index[k] || p.ui > index[k].ui) index[k] = { it, sec: null, def: null, ui: p.ui }; }
+      }
+    }
+    const look = (id) => { const x = index[id]; return x ? { it: x.it, sec: x.sec, def: x.def, v: get(id, x.it) } : null; };
+    // выключатель скрипта: пункт или null (у «Панели» и у версий без выключателя)
+    const powerOf = (p) => { if (p.def.panel) return null; if (p.def.power) return POWER; for (const s of p.def.sections || []) for (const it of s.items) if (it.key === 'on' && it.type === 'bool') return it; return null; };
+    const isOff = (p) => { const it = powerOf(p); return !!it && get(p.id + '/on', it) === false; };
+    const hasScript = (id, c) => {
+      const p = has(peers, id) ? peers[id] : null; if (!p) return '';
+      if (isOff(p)) return '«' + p.name + '» выключен';
+      const a = c && c.api && p.def.provides && p.def.provides.api;
+      return !c || !c.api || (a && c.api >= a[0] && c.api <= a[1]) ? true : 'Версии не подходят друг к другу. Обновите «' + p.name + '» и этот скрипт';
+    };
+    const why = (sid, d, sec, it) => blocked(sid, d, sec, it, look, hasScript, 0);
+    const blockedAt = (id) => { const x = index[id]; return x && x.def ? why(id.split('/')[0], x.def, x.sec, x.it) : null; };
+
+    // ---------- тема и цвет ----------
+    const UI_ITEM = { key: 'ui.theme', type: 'choice', def: 'auto', label: 'Тема этой страницы', options: [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']], live: true };
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    const ACCENTS = { orange: '#ff7a1a', blue: '#7ab0ff', green: '#2fc277', red: '#ef4136', white: '#ffffff' };   // как в плеере (core/look.js)
+    const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const lum = (c) => { const [r, g, b] = c.map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    function theme() {
+      const v = get('shared/ui.theme', UI_ITEM), dark = v === 'auto' ? mq.matches : v === 'dark', root = D.documentElement;
+      const a = index['player/accent'] ? get('player/accent', index['player/accent'].it) : 'orange', o = index['player/accentOwn'];
+      let c = rgb((a === 'own' && o ? get('player/accentOwn', o.it) : ACCENTS[a]) || ACCENTS.orange);
+      // цвет плеера рассчитан на тёмный фон: сдвигаем, пока переключатель не станет виден на этой странице (контраст 3:1)
+      const bg = dark ? [18, 18, 20] : [255, 255, 255], to = dark ? 255 : 0;
+      for (let i = 0; i < 40 && ratio(c, bg) < 3; i++) c = c.map((x) => Math.round(x + (to - x) * 0.06));
+      root.dataset.th = dark ? 'dark' : 'light';
+      root.style.setProperty('--ac', 'rgb(' + c.join() + ')');
+      root.style.setProperty('--kn', ratio(c, [255, 255, 255]) >= 2.9 ? '#fff' : '#121212');
+      root.style.setProperty('--on', ratio(c, [18, 18, 18]) >= ratio(c, [255, 255, 255]) ? '#121212' : '#fff');
+      for (const b of themes.children) b.setAttribute('aria-pressed', String(b.dataset.theme === v));
+    }
+    function themeButtons() {
+      for (const [v, name] of UI_ITEM.options) {
+        const b = btn('', '', () => { set('shared/ui.theme', UI_ITEM, v); keep(b.id); });
+        b.id = 'riki-th-' + v; b.dataset.theme = v; b.title = 'Тема: ' + name.toLowerCase(); b.setAttribute('aria-label', b.title); b.append(glyph(ICONS[v])); themes.append(b);
+      }
+    }
+    mq.addEventListener('change', theme);
+
+    // ---------- значки: контур 24×24, строка d. Из описания скрипта (icon) берём только координаты ----------
+    const ICONS = {
+      common: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+      eye: 'M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.500-10 6.500S2 12 2 12zM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0', eyeOff: 'M4 4l16 16M9.500 5.800A9.800 9.800 0 0 1 12 5.500c6.400 0 10 6.500 10 6.500a17 17 0 0 1-3 3.700M6 7.500A17 17 0 0 0 2 12s3.600 6.500 10 6.500a10 10 0 0 0 4.500-1',
+      auto: 'M3 5h18v11H3zM9 20h6M12 16v4', light: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5', dark: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
+      undo: 'M4 9h10a5 5 0 0 1 0 10H9M4 9l4-4M4 9l4 4', menu: 'M4 7h16M4 12h16M4 17h16',
+    };
+    function glyph(d, name) {
+      const g = el('span', 'ico'); g.setAttribute('aria-hidden', 'true');
+      if (typeof d !== 'string' || !/^[MLHVCSQTAZ\d\s,.-]{4,600}$/i.test(d)) { g.textContent = String(name || '?').charAt(0); return g; }
+      const s = D.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = D.createElementNS('http://www.w3.org/2000/svg', 'path');
+      s.setAttribute('viewBox', '0 0 24 24'); p.setAttribute('d', d); s.append(p); g.append(s); return g;
+    }
+    burger.append(glyph(ICONS.menu));
+
+    burger.setAttribute('aria-label', 'Меню'); themeButtons();
+
+    const uidOf = (id) => 'i-' + id.replace(/[^\w]/g, '-');
+    function goTo(id) {
+      const x = index[id], sid = id.split('/')[0]; if (x && x.sec && x.sec.more) opened.add(sid + '/all'); open(sid === 'shared' ? 'common' : def.panel && sid === def.id ? def.tabs[0].id : sid);
+      const n = D.getElementById(uidOf(id)) || D.querySelector('[data-id="' + id + '"]'); if (!n) return;
+      const d = n.closest('details'); if (d) d.open = true;
+      if (x) n.scrollIntoView({ block: 'center' }); n.focus({ preventScroll: true });
+      const r = n.closest('.row'); if (r) { r.classList.add('hit'); setTimeout(() => r.classList.remove('hit'), 1500); }
+    }
+
+    // ---------- «показывать в плеере» ----------
+    // Пункт с полем see стоит и в панели плеера. Скрытые ключи лежат списком в '<скрипт>/hide' (HIDE). Без своего выключателя пункт там
+    // не нужен, поэтому скрывается вместе с ним (needs / when.on того же скрипта).
+    const seeKey = (it) => (it.see === true ? it.key : it.see || '');
+    const seen = (p) => (p.def.sections || []).flatMap((s) => s.items).filter(seeKey);
+    const hidden = (p) => new Set(get(p.id + '/hide', HIDE));
+    function hiddenBy(p, it, h, depth) {      // '' = виден, 'self' = скрыт сам, иначе название того, с кем скрыт
+      if (h.has(seeKey(it))) return 'self';
+      if ((depth || 0) < 6) for (const c of conds(it)) {
+        const x = c.on && !c.on.includes('/') && index[p.id + '/' + c.on]; if (!x || !seeKey(x.it) || x.it === it) continue;
+        const u = hiddenBy(p, x.it, h, (depth || 0) + 1); if (u) return u === 'self' ? x.it.label : u;
+      }
+      return '';
+    }
+    function setHidden(p, f) { fresh(); const h = hidden(p); f(h); push({ [p.id + '/hide']: [...h] }, 'Панель в плеере обновилась'); }
+    function eye(id, off, label, f, locked) {
+      const b = btn('eye', '', f); b.id = id; b.append(glyph(off ? ICONS.eyeOff : ICONS.eye)); b.setAttribute('aria-pressed', String(!off));
+      b.setAttribute('aria-label', 'Показывать в плеере: ' + label); b.title = locked ? 'Скрыт вместе с «' + locked + '»' : off ? 'Скрыт в плеере. Показать' : 'Виден в плеере. Скрыть'; b.disabled = !!locked;
+      return b;
+    }
+
+    // ---------- строка ----------
+    const show1 = (it, v) => {
+      if (it.type === 'bool') return v ? 'включено' : 'выключено';
+      if (it.type === 'choice') { const o = it.options.find((x) => x[0] === v); return o ? o[1] : ''; }
+      if (it.type === 'range') return it.div ? '×' + (v / it.div).toFixed(1).replace('.', ',') : v + (it.unit || '');
+      return Array.isArray(v) ? (v.length ? v.join(', ') : 'пусто') : String(v || 'пусто');
+    };
+    const plain = (it) => it.type !== 'action' && it.type !== 'view';
+    const changed = (id, it) => plain(it) && !same(get(id, it), it.def);
+    // «Живые цвета: сила» под «Живыми цветами» = «Сила»; в поиске название полное
+    const shortLabel = (label, parent) => {
+      const m = parent && /^([^:]+): (.+)$/.exec(label), stem = m && m[1].toLowerCase().slice(0, m[1].length > 4 ? -1 : undefined);
+      return m && parent.toLowerCase().includes(stem) ? m[2].charAt(0).toUpperCase() + m[2].slice(1) : label;
+    };
+    // depth: название пункта, от которого зависит этот (отступ); muted: причина уже написана выше
+    function row(prefix, it, redraw, muted, depth) {
+      if (it.type === 'checks' && Array.isArray(it.options)) return checks(prefix, it, redraw);
+      const id = prefix + '/' + it.key, uid = uidOf(id), r = el('div', 'row'), l = el('div', 'l'), end = el('div', 'c'), lab = el(plain(it) ? 'label' : 'div', 'lab', shortLabel(it.label, depth));
+      if (plain(it)) lab.htmlFor = uid;
+      r.dataset.id = id; l.append(lab); if (it.hint) l.append(el('div', 'hint', it.hint)); r.append(l, end);
+      if (depth) r.classList.add('in');
+      const b = blockedAt(id), off = !!b;
+      if (off) {
+        r.classList.add('dis'); r.title = b.text;
+        if (!muted && !depth) { const w = el('div', 'why', b.text); if (b.set) w.append(' ', btn('lnk', 'Перейти', () => goTo(b.set))); l.append(w); }
+      }
+      if (changed(id, it) && !(prefix === 'shared')) {
+        const u = btn('undo', '', () => { set(id, it, clone(it.def)); redraw(uid); }); u.append(glyph(ICONS.undo)); u.title = 'Изменено. Вернуть: ' + show1(it, it.def); u.setAttribute('aria-label', 'Вернуть исходное, «' + it.label + '»: ' + show1(it, it.def));
+        r.classList.add('ch'); end.append(u);
+      }
+      if (it.warn && !off && get(id, it) === it.warn[0] && !get(prefix + '/' + it.warn[1], { type: 'bool', def: false })) l.append(el('div', 'why', it.warn[2]));
+      const put = (c) => { c.id = uid; if (off) c.disabled = true; end.append(c); return c; };
+      if (it.type === 'bool') {
+        const c = put(el('input', 'sw')); c.type = 'checkbox'; c.setAttribute('role', 'switch'); c.checked = get(id, it);
+        c.addEventListener('change', () => { set(id, it, c.checked); redraw(uid); });
+      } else if (it.type === 'choice') {
+        const c = put(el('select')); it.options.forEach((o, i) => { const x = el('option', '', o[1]); x.value = i; x.selected = o[0] === get(id, it); c.append(x); });
+        c.addEventListener('change', () => { set(id, it, it.options[c.value][0]); redraw(uid); });
+      } else if (it.type === 'range') {
+        const g = el('div', 'rng'), out = el('output'), c = el('input'), fill = () => { out.textContent = show1(it, +c.value); c.style.setProperty('--p', (100 * (c.value - it.min)) / (it.max - it.min) + '%'); };
+        c.type = 'range'; c.min = it.min; c.max = it.max; c.step = it.step || 1; c.value = get(id, it); fill(); c.id = uid; if (off) c.disabled = true;
+        c.addEventListener('input', fill);
+        c.addEventListener('change', () => { set(id, it, +c.value); redraw(uid); });
+        g.append(c, out); end.append(g);
+      } else if (it.type === 'color') {
+        const c = put(el('input', 'clr')); c.type = 'color'; c.value = get(id, it); c.addEventListener('change', () => { set(id, it, c.value); redraw(uid); });
+      } else if (it.type === 'text') {
+        const c = put(el('input')); c.type = 'text'; c.value = get(id, it); c.placeholder = it.placeholder || String(it.def || '');
+        c.addEventListener('change', () => { const v = c.value.trim() || it.def; set(id, it, v); c.value = v; });
+      } else if (['hosts', 'urls', 'list'].includes(it.type)) {
+        r.classList.add('col');
+        const v = get(id, it), li0 = el('div', 'lst'); r.append(li0);
+        for (const x of v) {
+          const li = el('div', 'li'); li.append(el('span', '', x));
+          if (it.move) li.append(btn('', it.moveLabel, () => { fresh(); const to = 'shared/' + it.move; set(to, it, [x, ...get(to, it).filter((y) => y !== x)]); set(id, it, get(id, it).filter((y) => y !== x)); redraw(uid); }));
+          li.append(btn('', 'Убрать', () => { fresh(); set(id, it, get(id, it).filter((y) => y !== x)); redraw(uid); })); li0.append(li); }
+        if (it.move) return r;   // сюда адрес попадает только кнопкой «Не здесь»
+        const f = el('form', 'add'), c = el('input'), err = el('div', 'err'); c.type = 'text'; c.id = uid; c.placeholder = it.placeholder || ''; c.autocomplete = 'off'; c.spellcheck = false; err.setAttribute('role', 'alert');
+        const a = el('button', 'b', 'Добавить'); a.type = 'submit'; f.append(c, a); r.append(f, err);
+        f.addEventListener('submit', (e) => {
+          e.preventDefault(); if (!c.value.trim()) return;
+          const x = it.type === 'hosts' ? hostOf(c.value) : it.type === 'urls' ? urlOf(c.value) : c.value.trim();
+          if (!x) { err.textContent = it.type === 'urls' ? 'Нужна ссылка, которая начинается с https://' : 'Это не похоже на адрес сайта. Пример: ' + (it.type === 'hosts' ? 'example.org' : it.placeholder); return; }
+          fresh(); set(id, it, check(it, [...get(id, it), x])); redraw(uid);
+        });
+      } else if (it.type === 'action') {
+        const name = it.button || 'Выполнить'; let armed = 0;
+        const b = btn('b', name, () => {
+          if (it.confirm && Date.now() - armed > 4000) { armed = Date.now(); b.textContent = it.confirm; setTimeout(() => { if (b.isConnected) b.textContent = name; }, 4000); return; }
+          armed = 0; b.textContent = name; send('action', { id: prefix, key: it.key });
+        });
+        end.append(b);
+      }
+      else if (it.type === 'view') end.append(el('span', 'hint', 'только в плеере'));
+      else end.append(el('span', 'hint', 'Обновите скрипты: эта страница не знает такой настройки'));   // пункт из более новой версии модуля
+      const p = has(peers, prefix) && peers[prefix].def.see ? peers[prefix] : null;
+      if (p) {
+        const k = seeKey(it);
+        if (!k) end.append(el('span', 'eye0'));
+        else {
+          const by = hiddenBy(p, it, hidden(p)), eid = 'e-' + uid;
+          end.append(eye(eid, !!by, it.label, () => { setHidden(p, (h) => { if (h.has(k)) h.delete(k); else h.add(k); }); redraw(eid); }, by && by !== 'self' ? by : ''));
+          // подпись только там, где скрытое действует: включено или изменено; у остальных хватает перечёркнутого глаза
+          if (by) { const act = !off && plain(it) && (it.type === 'bool' ? get(id, it) : changed(id, it)); r.classList.add('hid'); if (act) l.append(el('div', 'why', it.type === 'bool' ? 'Скрыт в плеере, но включён и работает' : 'Скрыт в плеере, ваше значение действует')); }
+        }
+      }
+      return r;
+    }
+    // список с выключателями: своя строка на каждый пункт, в значении лежат выключенные
+    function checks(prefix, it, redraw) {
+      const id = prefix + '/' + it.key, uid = uidOf(id), off = !!blockedAt(id), out = D.createDocumentFragment(), hid = new Set(get(id, it));
+      const line = (label, hint, ctl) => { const r = el('div', off ? 'row dis' : 'row'), l = el('div', 'l'), c = el('div', 'c'); r.dataset.id = id; l.append(label); if (hint) l.append(el('div', 'hint', hint)); if (ctl) c.append(ctl); r.append(l, c); out.append(r); };
+      if (!it.options.length) { line(el('div', 'hint', (off && it.emptyOff) || it.empty || 'Пока пусто'), '', null); return out; }
+      const all = btn('b', 'Показать все', () => { set(id, it, []); redraw(uid + '-0'); });
+      all.id = uid; all.disabled = off || !hid.size;
+      line(el('div', 'lab', it.label), it.hint, all);
+      it.options.forEach(([v, name, note], i) => {
+        const lab = el('label', 'lab', name), c = el('input', 'sw');
+        c.type = 'checkbox'; c.setAttribute('role', 'switch'); c.id = lab.htmlFor = uid + '-' + i; c.checked = !hid.has(v); c.disabled = off;
+        c.addEventListener('change', () => { fresh(); const now = get(id, it).filter((x) => x !== v); set(id, it, c.checked ? now : [...now, v]); redraw(c.id); });
+        line(lab, note, c);
+      });
+      return out;
+    }
+    hear('done', (o) => say(o.text || 'Готово', 4000));
+
+    // ---------- разделы ----------
+    let flow = [];      // разделы текущей вкладки: columns() раскладывает их в одну или две колонки
+    const opened = (() => { try { return new Set(JSON.parse(sessionStorage.getItem('riki:open')) || []); } catch (e) { return new Set(); } })();
+    // <details> помнит, открыт ли он; open = открыт, пока пользователь не закрыл
+    function folding(s, key, open) {
+      const k = (open ? '!' : '') + key;
+      s.open = open ? !opened.has(k) : opened.has(k);
+      s.addEventListener('toggle', () => { if (s.open !== !!open) opened.add(k); else opened.delete(k); try { sessionStorage.setItem('riki:open', JSON.stringify([...opened])); } catch (e) { /* ignore *∕ } });
+    }
+    // раздел: заголовок, подсказка, строки. o.fold = свёрнут, o.id = имя в адресе, o.extra = справа от заголовка, o.wide = во всю ширину, мимо колонок
+    function sect(title, hint, o) {
+      o = o || {};
+      const s = el(o.fold ? 'details' : 'section'), c = el('div', 'rows');
+      if (o.id) s.id = 's-' + o.id;
+      if (title || o.extra) {
+        const h = el(o.fold ? 'summary' : 'div', 'sh'); if (title) h.append(el('h3', '', title)); if (o.note) h.append(el('small', '', o.note)); if (o.extra) h.append(o.extra); s.append(h);
+      }
+      if (o.fold) folding(s, cur + '/' + o.id);
+      if (hint) s.append(el('div', 'hint', hint)); s.append(c); main.append(s); if (o.wide) s.className = 'wide'; else flow.push(s); return c;
+    }
+    // две колонки на широком окне: порядок чтения сверху вниз, разрез там, где половина строк
+    function columns() {
+      main.classList.toggle('one', flow.length === 1);
+      if (flow.length < 2) return;
+      const w = flow.map((s) => 2 + (s.tagName === 'DETAILS' && !s.open ? 0 : s.querySelectorAll('.row').length)), all = w.reduce((a, b) => a + b, 0), two = el('div', 'cols'), a = el('div'), b = el('div');
+      flow[0].before(two); two.append(a, b);
+      let sum = 0; flow.forEach((s, i) => { (i && sum + w[i] / 2 > all / 2 ? b : a).append(s); sum += w[i]; });
+      if (!b.childNodes.length) { two.classList.add('one'); main.classList.add('one'); }
+    }
+    function head(icon, name, sub) { const h = el('div', 'head'), t = el('div', 'ht'); t.append(el('h2', '', name)); if (sub) t.append(el('p', 'sub', sub)); if (icon) h.append(glyph(icon, name)); h.append(t); main.append(h); return h; }
+    function banner(c, b) { const r = el('div', 'note'); r.setAttribute('role', 'note'); r.append(el('div', '', 'Не работает: ' + low(b.text))); c.append(r); }
+    // поля, от которых зависит раздел или весь скрипт: показываем их прямо здесь
+    // рядом со «Своим адресом Kinopub» — домены, где ответили «Не здесь», если такие есть
+    const SKIP = 'shared/kinopub.skip';
+    const fields = (o) => conds(o).filter((c) => c.set && index[c.set]).map((c) => c.set)
+      .flatMap((id) => (id === 'shared/kinopub.hosts' && index[SKIP] && get(SKIP, index[SKIP].it).length ? [id, SKIP] : [id]));
+
+    function common() {
+      head('', 'Общее', 'Действует во всех скриптах сразу. Сохраняется само.');
+      const m = /^([^/]+)(\/.*)?$/.exec(from);
+      const all = Object.keys(index).filter((k) => k.startsWith('shared/')).map((k) => index[k].it);
+      const nat = all.find((x) => x.key === 'native.pages');
+      const mainOff = has(peers, 'player') && isOff(peers.player);
+      if (nat && !mainOff && m && /^\/(item\/view|video)\//.test(m[2] || '')) {
+        const c = sect('Страница, с которой вы пришли'), v = get('shared/native.pages', nat), isN = v.includes(from), r = el('div', 'row'), l = el('div', 'l'), e = el('div', 'c');
+        l.append(el('div', 'lab', from), el('div', 'hint', isN ? 'Здесь работает плеер сайта' : 'Здесь работает Плеер'));
+        e.append(btn('b', isN ? 'Вернуть Плеер' : 'Показать плеер сайта', () => { fresh(); const w = get('shared/native.pages', nat); set('shared/native.pages', nat, isN ? w.filter((x) => x !== from) : [...w.filter((x) => x !== from), from]); draw(); })); r.append(l, e); c.append(r);
+      }
+      const groups = [];
+      for (const it of all) { let g = groups.find((x) => x.t === (it.group || '')); if (!g) groups.push(g = { t: it.group || '', a: [] }); g.a.push(it); }
+      for (const g of groups) { const c = sect(g.t); for (const it of g.a) c.append(row('shared', it, keep)); }
+      sect('Вид').append(row('shared', UI_ITEM, keep));
+      const roles = {};
+      for (const p of list()) if (!isOff(p)) for (const r of p.def.roles || []) { const k = p.id + '/' + r.on, o = r.on && index[k]; if (o ? get(k, o.it) && !blockedAt(k) : !why(p.id, p.def)) (roles[r.id] = roles[r.id] || []).push({ r, p }); }
+      const dup = Object.values(roles).filter((a) => a.length > 1);
+      if (dup.length) {
+        const c = sect('Одинаковые скрипты', 'Мешать друг другу они не будут: работает один, остальные уступают ему. Лишний можно выключить в Violentmonkey.');
+        for (const a of dup) { const s = a.slice().sort((x, y) => (y.r.rank || 0) - (x.r.rank || 0)), r = el('div', 'row'), l = el('div', 'l'); l.append(el('div', 'lab', a[0].r.title), el('div', 'hint', 'Работает «' + s[0].p.name + '», уступает: ' + s.slice(1).map((x) => '«' + x.p.name + '»').join(', '))); r.append(l); c.append(r); }
+      }
+      move();
+    }
+
+    // ---------- второй компьютер ----------
+    // Едет весь документ: значения, адреса, выключатели и скрытые пункты всех скриптов. Панель хранит и то, чьего скрипта здесь пока нет
+    const MOVE = 'Второй компьютер';
+    let strBox = null;   // поле для строки: null = скрыто, иначе { paste, v }; перерисовка страницы набранное не стирает
+    // Две функции без кнопок и буфера: собрать всё и применить чужое. К ним же потом можно подключить любое хранилище
+    function snapshot() { fresh(); return { schema: SCHEMA, items }; }
+    // force: вставка руками, присланное важнее здешнего. Иначе слияние по времени: у каждой настройки побеждает более позднее.
+    // Возвращает число изменённых настроек
+    function applyDoc(d, force) {
+      fresh();
+      const now = Date.now(), out = {};
+      for (const id in d.items) {
+        const x = d.items[id];
+        if (force) out[id] = { v: x.v, t: Math.max(now, ((items[id] && items[id].t) || 0) + 1) };
+        else if (newer(x, items[id])) out[id] = x;
+      }
+      Object.assign(items, out); deliver(out, null);
+      return Object.keys(out).length;
+    }
+    function move() {
+      const c = sect(MOVE, 'Копируются настройки всех скриптов: что включено, все значения и адреса сайтов. Нажмите «Скопировать настройки» здесь, отправьте себе строку, на другом компьютере откройте эту же страницу и нажмите «Вставить настройки». Сами скрипты там должны быть уже установлены.', { id: 'move', wide: true });
+      const r = el('div', 'row col'), bar = el('div', 'add wr'); c.append(r);
+      const exp = btn('b', 'Скопировать настройки', async () => {
+        const str = text.encode(snapshot()); let ok = false;
+        try { await navigator.clipboard.writeText(str); ok = true; } catch (e) {
+          const t = el('textarea'); t.value = str; D.body.append(t); t.select(); try { ok = D.execCommand('copy'); } catch (x) { /* ignore *∕ } t.remove();
+        }
+        strBox = ok ? null : { paste: false, v: str }; keep('riki-exp');
+        if (!ok) { const t = D.getElementById('riki-str'); t.focus(); t.select(); }
+        say(ok ? 'Настройки скопированы. Откройте эту страницу на другом компьютере и нажмите «Вставить настройки»' : 'Буфер обмена недоступен: скопируйте строку из поля сами', 5000);
+      });
+      const imp = btn('b', 'Вставить настройки', () => { strBox = { paste: true, v: '' }; keep('riki-str'); });
+      exp.id = 'riki-exp'; imp.id = 'riki-imp'; bar.append(exp, imp); r.append(bar);
+      if (!strBox) return;
+      const ta = el('textarea'); ta.id = 'riki-str'; ta.spellcheck = false; ta.value = strBox.v; ta.readOnly = !strBox.paste; ta.setAttribute('aria-label', 'Строка настроек');
+      ta.placeholder = 'Вставьте сюда скопированное: строка начинается с riki1:'; ta.addEventListener('input', () => { strBox.v = ta.value; }); r.append(ta);
+      if (!strBox.paste) return;
+      const apply = btn('b p', 'Применить', () => {
+        const d = text.decode(ta.value); if (!d) { say('Это не настройки: строка начинается с riki1:', 5000); return; }
+        const n = applyDoc(d, true); strBox = null; draw(); if (!failed()) say('Настройки применены: ' + n + '. Открытые вкладки обновите', 5000);
+      });
+      apply.id = 'riki-apply'; const b2 = el('div', 'add'); b2.append(apply); r.append(b2);
+    }
+
+    // ---------- страница скрипта ----------
+    const secId = (s, i) => s.id || String(i + 1);
+    // отступ: пункт зависит от другого, который стоит выше в этом же разделе
+    const depthIn = (s, it) => conds(it).some((c) => c.on && c.on !== 'on' && s.items.slice(0, s.items.indexOf(it)).some((x) => x.key === c.on));
+    const parentOf = (s, it) => { const c = conds(it).find((c) => c.on && c.on !== 'on'), x = c && s.items.find((x) => x.key === c.on); return x ? x.label : ' '; };
+    function script(p) {
+      const secs = p.def.sections || [], pw = powerOf(p), whole = why(p.id, p.def), h = head(p.def.icon || 'x', p.name, (pw && isOff(p) ? 'Выключен' : whole ? 'Не работает' : 'Работает') + ' · версия ' + p.version);
+      if (pw) {
+        const r = el('div', 'pw'), c = el('input', 'sw'), id = p.id + '/on'; r.dataset.id = id; c.type = 'checkbox'; c.id = uidOf(id); c.checked = !isOff(p); c.setAttribute('role', 'switch'); c.setAttribute('aria-label', '«' + p.name + '» включён');
+        c.addEventListener('change', () => { set(id, pw, c.checked); keep(c.id); });
+        r.append(c); h.append(r); if (isOff(p)) main.append(el('p', 'hint lead', 'Скрипт выключен. Включите его справа вверху.' + (pw.hint ? ' ' + pw.hint : '')));
+      }
+      const need = (c, o, b) => { if (b) banner(c, b); for (const id of fields(o)) c.append(row('shared', index[id].it, keep)); };
+      if ((whole && !(pw && isOff(p))) || fields(p.def).length) need(sect(''), p.def, whole);
+      const left = [], down = !!pw && isOff(p);
+      // раздел с with виден, пока тот пункт включён; иначе его пункты уезжают в раздел into
+      const moved = {}, away = (s) => !!(s.with && index[p.id + '/' + s.with]) && !get(p.id + '/' + s.with, index[p.id + '/' + s.with].it);
+      for (const s of secs) if (away(s)) (moved[s.into] = moved[s.into] || []).push(...s.items);
+      // разделы с more лежат под одной кнопкой «Все настройки»
+      const key = p.id + '/all', tail = secs.filter((s) => s.more), box = tail.length ? el('div', 'allsec') : null;
+      if (tail.some((s, i) => at && at === secId(s, secs.indexOf(s)))) opened.add(key);
+      secs.forEach((s, i) => {
+        if (away(s) || (s.more && !opened.has(key))) return;
+        const its = [...s.items, ...(moved[s.id] || [])].filter((it) => !(it.key === 'on' && it === pw)); if (!its.length) return;
+        const b = whole ? null : why(p.id, p.def, s), ks = [...new Set(its.map(seeKey).filter(Boolean))], h0 = hidden(p), n = its.filter((it) => changed(p.id + '/' + it.key, it)).length, sid = secId(s, i);
+        let extra = null;
+        if (p.def.see && ks.length) {
+          const none = ks.every((k) => h0.has(k)), eid = 'e-s-' + sid;
+          extra = eye(eid, none, 'весь раздел «' + s.title + '»', (e) => { e.preventDefault(); setHidden(p, (x) => { for (const k of ks) if (none) x.delete(k); else x.add(k); }); keep(eid); });
+          extra.title = none ? 'Раздел скрыт в плеере. Показать' : 'Скрыть весь раздел в плеере';
+        }
+        const u = s.use && index[p.id + '/' + s.use[0]], used = !!u && get(p.id + '/' + s.use[0], u.it) === s.use[1], fold = u ? !used : s.fold;
+        const c = sect(s.title, s.hint, { id: sid, fold, extra, note: used ? 'действует сейчас' : fold && n ? 'изменено ' + n : '' });
+        need(c, s, down ? null : b);
+        for (const it of its) c.append(row(p.id, it, keep, !!(whole || b || down || s.quiet), depthIn(s, it) && parentOf(s, it)));
+        if (down) for (const r of c.querySelectorAll('.row.dis')) r.title = 'Скрипт выключен';
+        left.push([sid, s.title]);
+        if (s.more) box.append(flow.pop());
+      });
+      if (box) {
+        const n = tail.flatMap((s) => s.items).filter((it) => changed(p.id + '/' + it.key, it)).length, on = opened.has(key);
+        const b = btn('b', on ? 'Свернуть остальные настройки' : 'Все настройки' + (n ? ' · изменено ' + n : ''), () => { if (on) opened.delete(key); else opened.add(key); at = ''; writeUrl(false); keep('riki-all'); });
+        b.id = 'riki-all'; b.setAttribute('aria-expanded', String(on));
+        const bar = el('div', 'wide more'); bar.append(b); main.append(bar, box);
+      }
+      aside(p, left);
+      for (const t of def.tabs || []) if (t.foot) t.foot(api, p);   // «Изменения» от «Панели»
+    }
+    // справа: разделы, панель в плеере, сброс
+    function aside(p, left) {
+      if (left.length > 2) {
+        const n = el('div', 'toc'); n.append(el('h4', '', 'Разделы'));
+        for (const [id, t] of left) n.append(btn('lnk', t, () => { at = id; writeUrl(false); show(id); })); tools.append(n);
+      }
+      const its = seen(p);
+      if (p.def.see && its.length) {
+        const h = hidden(p), keys = new Map(); for (const it of its) keys.set(seeKey(it), (keys.get(seeKey(it)) || !!hiddenBy(p, it, h)));
+        const vis = [...keys.values()].filter((x) => !x).length, top1 = new Set(its.filter((it) => it.main).map(seeKey)), rest0 = [...keys.keys()].filter((k) => !top1.has(k));
+        const b = el('div', 'see'); b.append(el('h4', '', 'Панель в плеере'), el('div', 'cnt', 'Видно ' + vis + ' из ' + keys.size));
+        const all = btn('b', 'Показать всё', () => { setHidden(p, (x) => x.clear()); keep('riki-see-all'); }), few = btn('b', 'Только главное', () => { setHidden(p, (x) => { x.clear(); for (const k of rest0) x.add(k); }); keep('riki-see-main'); });
+        all.id = 'riki-see-all'; few.id = 'riki-see-main'; all.disabled = !h.size; few.disabled = h.size === rest0.length && rest0.every((k) => h.has(k));
+        const bar = el('div', 'add wr'); bar.append(few, all);
+        b.append(bar, el('div', 'hint', 'Глаз у пункта убирает его из панели плеера. Настройка при этом работает как работала.')); tools.append(b);
+      }
+      const all = (p.def.sections || []).flatMap((s) => s.items).filter((it) => it.key !== 'on' && changed(p.id + '/' + it.key, it));
+      if (!all.length) return;
+      const r = el('div', 'rst'), T0 = 'Вернуть всё к исходному'; r.append(el('h4', '', 'Изменено настроек: ' + all.length));
+      let armed = 0;
+      const b = btn('lnk', T0, () => {
+          if (Date.now() - armed > 4000) { armed = Date.now(); b.textContent = 'Точно вернуть? Нажмите ещё раз'; setTimeout(() => { if (b.isConnected) b.textContent = T0; }, 4000); return; }
+          const ch = {}; for (const it of all) ch[p.id + '/' + it.key] = it.def;
+          push(ch, 'Исходные настройки вернулись. Открытые вкладки обновите'); draw();
+      });
+      r.append(b); tools.append(r);
+    }
+
+    const norm = (s) => String(s || '').toLowerCase().replaceAll('ё', 'е').replace(/[^a-zа-я0-9⌥⌘⇧]+/g, ' ').trim();
+    // только с начала слова: «ночной» не должен находить «плёночные»
+    const starts = (t, w) => (' ' + t).includes(' ' + w);
+    // у длинных слов отбрасываем окончание: «яркость» находит и «яркости»
+    function search() {
+      const words = norm(query).split(' ').filter(Boolean).map((w) => (w.length > 5 ? w.slice(0, -2) : w.length > 4 ? w.slice(0, -1) : w)), MAX = 60; let n = 0, more = 0;
+      const fits = (s) => { const t = norm(s + ' ' + keys(s)); return words.length > 0 && words.every((w) => starts(t, w)); };
+      const h = head('', 'Поиск'), sub = el('p', 'sub'); h.firstChild.append(sub);
+      const group = (crumb, go, rows, make) => {
+        if (!rows.length) return;
+        const fit = rows.slice(0, Math.max(0, MAX - n)); n += rows.length; more += rows.length - fit.length; if (!fit.length) return;
+        const c = sect('', '', { extra: btn('crumb', crumb, go) }); for (const x of fit) c.append(make ? make(x) : row(x[0], x[1], keep));
+      };
+      const names = list().filter((p) => !p.def.panel && fits(p.name));
+      if (names.length) { const c = sect('Скрипты'); for (const p of names) { const r = el('div', 'row'), l = el('div', 'l'), e = el('div', 'c'); l.append(el('div', 'lab', p.name)); e.append(btn('b', 'Открыть', () => open(p.id))); r.append(l, e); c.append(r); n++; } }
+      if (fits(MOVE + ' настройки, перенос настроек на другой компьютер, копия, скопировать, вставить, экспорт, импорт')) { const r = el('div', 'row'), e = el('div', 'c'); r.append(el('div', 'lab', MOVE)); e.append(btn('b', 'Открыть', () => open('common', 'move'))); r.append(e); sect('').append(r); n++; }
+      const words1 = (it) => [it.label, it.hint, it.find, ...(it.options || []).map((o) => o[1])].join(' ');
+      for (const p of list()) (p.def.sections || []).forEach((s, i) => group(p.name + ' › ' + s.title, () => (p.def.panel ? open(def.tabs[0].id) : open(p.id, secId(s, i))), s.items.filter((it) => fits(p.name + ' ' + s.title + ' ' + words1(it)) && fits1(it, s, p)).map((it) => [p.id, it])));
+      // слова только из названия скрипта: его строка уже показана, все настройки подряд не вываливаем
+      function fits1(it, s, p) { const own1 = norm(s.title + ' ' + words1(it)), name = norm(p.name); return words.some((w) => starts(own1, w) && !starts(name, w)) || words.every((w) => starts(own1, w)); }
+      group('Общее', () => open('common'), [...Object.keys(index).filter((k) => k.startsWith('shared/')).map((k) => index[k].it), UI_ITEM].filter((it) => fits((it.group || '') + ' ' + words1(it))).map((it) => ['shared', it]));
+      for (const t of def.tabs || []) if (t.search) for (const g of t.search(api, fits)) group(g.crumb, g.go, g.rows, g.make);   // «Что умеют» и «Изменения»
+      sub.textContent = n ? 'Найдено: ' + n + (more ? '. Показаны первые ' + MAX + ', уточните запрос' : '') : 'Ничего не нашлось. Попробуйте другое слово, например «резкость» или «громкость».';
+    }
+
+    // ---------- адрес: #riki/<вкладка>/<раздел> ----------
+    const tabs = def.tabs || [], tabOf = (id) => tabs.find((t) => t.id === id);
+    const known = (id) => id === 'common' || !!tabOf(id) || (has(peers, id) && !peers[id].def.panel);
+    function readUrl() { const m = /^#riki\/([\w-]+)(?:\/([\w-]+))?/.exec(location.hash) || (onPath() && !hashed() && /^#([\w-]+)(?:\/([\w-]+))?/.exec(location.hash)); cur = m ? m[1] : null; at = (m && m[2]) || ''; if (cur === 'move') { cur = 'common'; at = 'move'; } }
+    // на новом адресе после загрузки: PAGE — первая вкладка, PAGE#<вкладка>/<раздел> — остальные. На старом всегда #riki/…
+    const clean = () => onPath() && D.documentElement.hasAttribute('data-riki-clean');
+    const short = (tail) => (tabs[0] && tail === tabs[0].id ? '' : '#' + tail);
+    const bare = () => location.pathname + location.search;
+    function writeUrl(add) {
+      const tail = cur + (at ? '/' + at : ''), u = clean() ? short(tail) : '#riki/' + tail;
+      if (location.hash !== u) history[add ? 'pushState' : 'replaceState'](add ? null : history.state, '', u || bare());
+    }
+    // «Назад» и ручная правка адреса: за popstate идёт hashchange, а прежние версии на нём без «#riki» перезагружают страницу
+    function hold() {
+      if (!hashed()) history.replaceState(history.state, '', '#riki' + (location.hash ? '/' + location.hash.slice(1) : ''));
+      setTimeout(settle, 50);
+    }
+    function settle() {
+      D.documentElement.setAttribute('data-riki-clean', '');
+      const m = /^#riki(?:\/([\w\/-]+))?(?=\?|$)/.exec(location.hash);
+      if (m) history.replaceState(from ? { rikiFrom: from } : history.state, '', short(m[1] || cur + (at ? '/' + at : '')) || bare());
+    }
+    function open(id, sec) { cur = id; at = sec || ''; query = find.value = ''; drawer(false); draw(); writeUrl(true); if (at) show(at); else window.scrollTo(0, 0); }
+    window.addEventListener('popstate', () => { if (!isRiki()) return; readUrl(); query = find.value = ''; draw(); if (clean()) hold(); if (at) show(at); });
+    // показать раздел: раскрыть, прокрутить
+    function show(id) {
+      const s = D.getElementById('s-' + id); if (!s) return;
+      if (s.tagName === 'DETAILS') { s.open = true; s.dispatchEvent(new Event('toggle')); }   // сразу: своё событие приходит позже, а перерисовка до него закрыла бы раздел
+      s.scrollIntoView({ block: 'start' }); s.classList.add('hit'); setTimeout(() => s.classList.remove('hit'), 1200);
+    }
+
+    // ---------- вся страница ----------
+    function menu() {
+      nav.replaceChildren();
+      const tab = (id, name, icon, state, note) => {
+        const b = btn('', '', () => open(id)); b.dataset.tab = id; b.setAttribute('aria-current', String(cur === id && !query));
+        b.append(glyph(icon, name), el('span', 'nm', name));
+        // отметка только там, где что-то не так: выключен или не работает. Состояние читалке с экрана говорится всегда
+        if (state) {
+          if (state !== 'on') { const s = el('small', 'state ' + state, state === 'off' ? 'выкл' : '!'); s.setAttribute('aria-hidden', 'true'); b.append(s); b.classList.add('is' + state); b.title = note.charAt(0).toUpperCase() + note.slice(1); }
+          b.append(el('span', 'sr', ', ' + note));
+        }
+        nav.append(b); return b;
+      };
+      for (const t of tabs) tab(t.id, t.title, t.icon);   // свои вкладки хозяина («Скрипты» и «Что умеют» у «Панели»)
+      tab('common', 'Общее', ICONS.common); nav.append(el('hr'));
+      const boss = (p) => { const c = conds(p.def).find((x) => x.script); return c ? c.script : ''; }, ps = list().filter((p) => !p.def.panel);
+      const one = (p) => { const b = why(p.id, p.def); return isOff(p) ? tab(p.id, p.name, p.def.icon, 'off', 'выключен') : tab(p.id, p.name, p.def.icon, b ? 'wait' : 'on', b ? 'не работает: ' + low(b.text) : 'включён'); };
+      for (const p of ps) if (!has(peers, boss(p))) { one(p); for (const q of ps) if (boss(q) === p.id) one(q).classList.add('dep'); }
+    }
+    function draw() {
+      const y = window.scrollY;
+      reindex(); theme();
+      if (!cur && !from && !onPath()) { try { cur = sessionStorage.getItem('riki:tab'); } catch (e) { /* ignore *∕ } }
+      if (!known(cur)) { cur = tabs.length && !from ? tabs[0].id : 'common'; at = ''; }
+      try { sessionStorage.setItem('riki:tab', cur); } catch (e) { /* ignore *∕ }
+      menu(); main.replaceChildren(); tools.replaceChildren(); flow = [];
+      let name;
+      if (query) { search(); name = 'Поиск'; }
+      else if (tabOf(cur)) { tabOf(cur).draw(api); name = tabOf(cur).title; }
+      else if (cur === 'common') { common(); name = 'Общее'; }
+      else { script(peers[cur]); name = peers[cur].name; }
+      columns(); place(); body.classList.toggle('solo', !tools.childNodes.length);
+      title.textContent = name + ' · Панель скриптов';
+      window.scrollTo(0, y);
+    }
+    // узкое окно: боковая колонка встаёт под заголовком скрипта
+    const slim = matchMedia('(max-width:1220px)'), place = () => { const h = main.querySelector('.head'); if (slim.matches && h) h.after(tools); else body.append(tools); };
+    slim.addEventListener('change', place);
+    const keep = (uid) => { draw(); const n = uid && D.getElementById(uid); if (n) n.focus({ preventScroll: true }); };
+
+    // ---------- клавиатура ----------
+    find.addEventListener('input', () => { const q = find.value.trim(); if (q === query) return; query = q; draw(); window.scrollTo(0, 0); });
+    D.addEventListener('keydown', (e) => {
+      const a = D.activeElement, field = a && (/^(TEXTAREA|SELECT)$/.test(a.tagName) || (a.tagName === 'INPUT' && !/^(checkbox|range|color)$/.test(a.type)));
+      if ((e.key === '/' || e.code === 'Slash') && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !field) { e.preventDefault(); find.focus(); find.select(); return; }
+      if (e.key === 'Escape') {
+        if (app.classList.contains('menu')) { drawer(false); burger.focus(); }
+        else if (a === find || query) { query = find.value = ''; draw(); if (a === find) find.blur(); }
+        return;
+      }
+      if (e.key === 'ArrowDown' && a === find && query) { const n = main.querySelector('.row input:not(:disabled),.row select:not(:disabled),.row button:not(:disabled)'); if (n) { e.preventDefault(); n.focus(); } return; }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && nav.contains(a)) { const l = [...nav.querySelectorAll('button')], n = l[l.indexOf(a) + (e.key === 'ArrowDown' ? 1 : -1)]; e.preventDefault(); if (n) n.focus(); }
+    });
+
+    // ---------- сбор и раздача копий ----------
+    function collect() {
+      let n = 0; const take = (k, x) => { if (newer(x, items[k])) { items[k] = x; n++; } };
+      for (const p of Object.values(peers)) for (const k in p.doc.items) take(k, p.doc.items[k]);
+      // настройки скриптов с прежними id: новый берёт их, пока у него нет более свежих
+      for (const p of Object.values(peers)) if (p.def.was) for (const k of Object.keys(items)) { const to = renamed(k, Object.assign({ id: p.id }, p.def)); if (to && index0(p, to)) take(to, items[k]); }
+      return n;
+    }
+    const index0 = (p, id) => (p.def.sections || []).some((s) => s.items.some((it) => p.id + '/' + it.key === id));
+    function gather() {
+      const n = collect(); send('set', { items, keep: Object.values(peers).some((p) => p.def.panel) });
+      return n;
+    }
+    function fresh() { send('who'); collect(); }   // перед изменением списка: в другой вкладке могли добавить своё
+    // пишут прямо сейчас: перерисовка стёрла бы набранное (строка поиска живёт отдельно, ей не мешает)
+    const typing = () => { const a = D.activeElement; return !!a && a !== find && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox' && !!a.value; };
+    // для своей вкладки хозяина
+    const api = {
+      main, el, btn, sect, head, say, urlOf, glyph, low, peers: () => peers, open,
+      why: (p) => why(p.id, p.def),
+      // выключатель: null (нет) или { on, live }
+      power(p) { const it = powerOf(p); return it && { on: !isOff(p), live: !!it.live }; },
+      push, fresh, item: (id) => items[id], draw: keep, listen, folding, goTo,
+      has: (id) => has(peers, id), setting: (id) => has(index, id),
+      row: (key) => row(def.id, index[def.id + '/' + key].it, keep),
+      redraw: () => { if (!query && !typing()) keep((D.activeElement || {}).id); },
+    };
+    gather(); readUrl();
+    // вкладка скрипта, который ещё не отозвался: адрес не переписываем, join() откроет её, когда он появится. Любое действие человека это отменяет
+    let wait = cur && !known(cur) ? cur : null;
+    for (const t of ['pointerdown', 'click', 'keydown', 'input']) window.addEventListener(t, () => { if (wait) { wait = null; writeUrl(false); } }, true);
+    window.addEventListener('popstate', () => { wait = null; });
+    draw(); if (!from && !wait) writeUrl(false); if (at) show(at);
+    // секунда после load: скрипты прежних версий к этому времени запустились и увидели «#riki»
+    if (onPath()) { const later = () => setTimeout(settle, 1000); if (D.readyState === 'complete') later(); else window.addEventListener('load', later, { once: true }); }
+    let q = 0;
+    // скрипт загрузился позже остальных или настройки поменяли в другой вкладке
+    let isNew = false;
+    return { join(p, first) {
+      if (!first && !Object.keys(p.doc.items).some((k) => newer(p.doc.items[k], items[k]))) return;
+      isNew = isNew || first; clearTimeout(q);
+      q = setTimeout(() => { gather(); if (isNew) { readUrl(); if (!cur) isNew = false; } if (isNew || !typing()) keep((D.activeElement || {}).id); if (isNew && (at === 'move' || (wait && cur === wait))) show(at); if (wait && known(wait)) wait = null; isNew = false; }, 30);
+    } };
+  }
+}
+
+// ---------------------------------------------------------------------- настройки этого скрипта
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.11.2" }, {
+    id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
+    roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
+    shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
+      hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
+    { key: 'kinopub.skip', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Где вы ответили «Не здесь»', move: 'kinopub.hosts', moveLabel: 'Включить',
+      hint: '«Включить» переносит адрес в список выше. «Убрать»: скрипты снова спросят на этом сайте.' }, { key: 'native.pages', group: 'Плеер', type: 'list', def: [], label: 'Страницы, где оставить плеер сайта', placeholder: 'адрес страницы без https://',
+      hint: 'На этих страницах Плеер не включается. Чтобы добавить страницу, откройте на ней меню Violentmonkey и нажмите «Настройки».' }],
+    sections: [
+      { id: 'look', title: 'Вид', items: [
+        { key: 'accent', gm: 'accent', type: 'choice', def: 'orange', live: true, label: 'Цвет плеера', hint: 'Полоса, отметки в меню и включённые кнопки дополнений.',
+          options: [['orange', 'Оранжевый'], ['blue', 'Синий'], ['green', 'Зелёный'], ['red', 'Красный'], ['white', 'Белый'], ['own', 'Свой цвет']] },
+        { key: 'accentOwn', gm: 'accentOwn', type: 'color', def: '#ff7a1a', live: true, when: { on: 'accent', eq: 'own', why: 'Выберите выше «Свой цвет»' }, label: 'Свой цвет' },
+        { key: 'bar', gm: 'bar', type: 'choice', def: 'normal', live: true, label: 'Толщина полосы', options: [['thin', 'Тонкая'], ['normal', 'Обычная'], ['thick', 'Толстая']] },
+      ] },
+      { id: 'control', title: 'Управление', items: [
+        { key: 'wheel', gm: 'wheel', type: 'choice', def: 'quarter', live: true, label: 'Громкость колесом', find: 'мышь, прокрутка', hint: 'Где колесо меняет громкость. В остальных местах оно листает страницу, в полном экране работает по всему кадру.',
+          options: [['quarter', 'Правая нижняя четверть'], ['half', 'Правая половина'], ['full', 'Весь плеер'], ['off', 'Выключено']] },
+        { key: 'mediaKeys', gm: 'mediaKeys', type: 'bool', def: true, label: 'Кнопки на наушниках и клавиши паузы на клавиатуре' },
+        { key: 'lazy', gm: 'lazy', type: 'bool', def: true, label: 'Загружать видео только после «Играть»', hint: 'Выключено: видео готовится сразу при открытии страницы.' },
+        { key: 'pausehide', gm: 'pausehide', type: 'bool', def: true, live: true, label: 'Прятать большой значок на паузе' },
+        { key: 'timeLeft', gm: 'timeLeft', type: 'bool', def: true, live: true, label: 'Сколько осталось и во сколько закончится' },
+        { key: 'fps', gm: 'fps', type: 'bool', def: true, live: true, label: 'Сведения о видео в углу', hint: 'Кадры, качество, сеть и звук. Видны вместе с кнопками. Жёлтая строка: кадры теряются.' },
+      ] },
+      { id: 'frame', title: 'Полосы и подсветка', items: [
+        { key: 'frame', type: 'bool', def: true, live: true, label: 'Работать с полосами и подсветкой', hint: 'Выключено: кнопка и обработка исчезают целиком.' },
+        { key: 'zoom', gm: 'settings', path: 'zoom', type: 'bool', def: true, live: true, needs: 'frame', see: 'kf.zoom', main: true, label: 'Убирать чёрные полосы увеличением кадра', hint: 'Края фильма по бокам при этом обрезаются. На ходу: ⌥Z (Alt+Z).' },
+        { key: 'kf.mode', gm: 'settings', path: 'mode', type: 'choice', def: "bars", live: true, see: true, needs: 'zoom', label: "Как убирать полосы", options: [["bars", "Убрать полосы"], ["fill", "Заполнить экран"]] },
+        { key: 'kf.maxCrop', gm: 'settings', path: 'maxCrop', type: 'range', def: 25, live: true, see: true, needs: 'zoom', label: "Обрезать по краям не больше", min: 0, max: 40, unit: "%" },
+        { key: 'kf.extra', gm: 'settings', path: 'extra', type: 'range', def: 100, live: true, see: true, needs: 'zoom', label: "Увеличить ещё", min: 100, max: 150, unit: "%" },
+        { key: 'ambi', gm: 'settings', path: 'ambi', type: 'bool', def: true, live: true, needs: 'frame', see: 'kf.ambi', main: true, label: 'Подсветка вокруг кадра' },
+        { key: 'kf.bright', gm: 'settings', path: 'bright', type: 'range', def: 60, live: true, see: true, needs: 'ambi', label: "Яркость подсветки", min: 0, max: 100, unit: "%", main: true },
+        { key: 'kf.blur', gm: 'settings', path: 'blur', type: 'range', def: 50, live: true, see: true, needs: 'ambi', label: "Размытие", min: 10, max: 120, unit: " px" },
+        { key: 'kf.cont', gm: 'settings', path: 'cont', type: 'bool', def: true, live: true, see: true, needs: 'ambi', label: "Продолжение кадра", hint: "Картинка продолжается за край и дальше расплывается." },
+        { key: 'kf.fall', gm: 'settings', path: 'fall', type: 'range', def: 60, live: true, see: true, needs: 'kf.cont', label: "Как быстро гаснет к краю", min: 0, max: 100, unit: "%" },
+        { key: 'kf.motion', gm: 'settings', path: 'motion', type: 'bool', def: true, live: true, see: true, needs: 'kf.cont', label: "Движение в полосах", hint: "Подсветка смещается вслед за камерой." },
+        { key: 'kf.soft', gm: 'settings', path: 'soft', type: 'bool', def: true, live: true, see: true, needs: 'ambi', label: "Мягкая, как на YouTube" },
+        { key: 'kf.adapt', gm: 'settings', path: 'adapt', type: 'bool', def: true, live: true, see: true, needs: 'ambi', label: "Тусклее в тёмных сценах" },
+        { key: 'kf.spill', gm: 'settings', path: 'spill', type: 'bool', def: true, live: true, see: true, needs: 'ambi', label: "Свет от ярких мест", hint: "Окна, лампы и взрывы светят в соседнюю полосу." },
+        { key: 'kf.spillK', gm: 'settings', path: 'spillK', type: 'range', def: 60, live: true, see: true, needs: 'kf.spill', label: "Сила света", min: 0, max: 100, unit: "%" },
+        { key: 'kf.seam', gm: 'settings', path: 'seam', type: 'bool', def: false, live: true, see: true, needs: 'ambi', label: "Плавный переход от кадра к подсветке", hint: "Край кадра переходит в подсветку без резкой линии, но сам край фильма темнеет." },
+        { key: 'kf.seamW', gm: 'settings', path: 'seamW', type: 'range', def: 3, live: true, see: true, needs: 'kf.seam', label: "Ширина перехода", min: 0, max: 8, unit: "%" },
+      ] },
+      { id: 'kinopub', title: 'Kinopub', when: { set: 'shared/kinopub.hosts', why: 'Укажите адрес Kinopub' }, items: [
+        { key: 'kinopub', gm: 'kp-enabled', type: 'bool', def: true, label: 'Включать Плеер вместо плеера сайта' },
+        { key: 'prewarm.kinopub', gm: 'hoverPrewarm:kinopub', type: 'choice', def: 'prepare', needs: 'kinopub', label: 'Когда курсор на плеере, ещё до «Играть»', hint: '«Только подготовка» берёт списки кусков, это несколько килобайт. «Скачивать начало фильма» может занять несколько мегабайт.', options: [['off', 'Выключено'], ['prepare', 'Только подготовка'], ['full', 'Скачивать начало фильма']] },
+        { key: 'autonext', type: 'choice', def: 'site', live: true, needs: 'kinopub', label: 'Следующая серия сама', find: 'автопереход, автовоспроизведение', options: [['site', 'Как в настройках сайта'], ['on', 'Включать'], ['off', 'Не включать']] },
+      ] },
+      { id: 'krasview', title: 'Krasview', items: [
+        { key: 'krasview', gm: 'enabled', type: 'bool', def: true, label: 'Включать Плеер вместо плеера сайта' },
+        { key: 'prewarm.krasview', gm: 'hoverPrewarm:krasview', type: 'bool', def: true, needs: 'krasview', label: 'Готовить видео, когда навели курсор на плеер', hint: 'Начало фильма скачивается, когда курсор задержался на плеере, ещё до «Играть». Запуск быстрее, обычно до 1–2 МБ тратится и без просмотра.' },
+      ] },
+      { id: 'cover', title: 'Обложка до запуска', items: [
+        { key: 'cover', gm: 'cover', type: 'choice', def: 'dark', live: true, label: 'Вид', options: [['dark', 'Узор'], ['blur', 'Размытый постер']] },
+        { key: 'coverTheme', gm: 'coverTheme', type: 'choice', def: 'auto', live: true, label: 'Тема', options: [['auto', 'Как у сайта'], ['dark', 'Тёмная'], ['light', 'Светлая']] },
+        { key: 'coverPat', gm: 'coverPat', type: 'choice', def: 'velvet', live: true, label: 'Рисунок узора', options: [['velvet', 'Замша'], ['linen', 'Лён'], ['diamond', 'Ромбы']] },
+      ] },
+      { id: 'buttons', title: 'Кнопки в плеере', fold: true, hint: 'Спрятанная кнопка исчезает только с панели: функция и её клавиши работают. Кнопки дополнений прячутся в их настройках.', items: [
+        { key: 'btn.prev', type: 'bool', def: true, live: true, label: "Предыдущая серия" },
+        { key: 'btn.next', type: 'bool', def: true, live: true, label: "Следующая серия" },
+        { key: 'btn.skip', type: 'bool', def: true, live: true, label: "Назад и вперёд на 15 секунд" },
+        { key: 'btn.volume', type: 'bool', def: true, live: true, label: "Громкость" },
+        { key: 'btn.time', type: 'bool', def: true, live: true, label: "Время" },
+        { key: 'btn.speed', type: 'bool', def: true, live: true, label: "Скорость" },
+        { key: 'btn.audio', type: 'bool', def: true, live: true, label: "Озвучка" },
+        { key: 'btn.subs', type: 'bool', def: true, live: true, label: "Субтитры" },
+        { key: 'btn.quality', type: 'bool', def: true, live: true, label: "Качество" },
+        { key: 'btn.pip', type: 'bool', def: true, live: true, label: "Картинка в картинке" },
+        { key: 'btn.airplay', type: 'bool', def: true, live: true, label: "AirPlay" },
+        { key: 'btn.fullscreen', type: 'bool', def: true, live: true, label: "Во весь экран" },
+        { key: 'btn.kf', type: 'bool', def: true, live: true, needs: 'frame', label: "Кадр: полосы и подсветка" }
+      ] },
+      { id: 'more', title: 'Что ещё показывать в меню плеера', fold: true, items: [
+        { key: 'kf.stat', type: 'view', see: true, label: 'Строка состояния' },
+        { key: 'kf.reset', type: 'view', see: true, label: 'Кнопка «Сбросить»' },
+      ] },
+    ],
+  }));
+{ const id = 'player/kf.seam', x = R._.doc.items[id]; if (x && x.t === 1 && x.v === true) R._.merge({ [id]: { v: false, t: 2 } }); }
+// прежняя галочка «готовить видео» на Kinopub стала выбором из трёх: true = скачивать начало, false = выключено
+{ const id = 'player/prewarm.kinopub', x = R._.doc.items[id], old = x && typeof x.v === 'boolean' ? x.v : R.gm('').GM_getValue('hoverPrewarm:kinopub');
+  if (typeof old === 'boolean') R._.merge({ [id]: { v: old ? 'full' : 'off', t: ((x && x.t) || 1) + 1 } }); }
+R.menu();
+if (R.off) return;   // выключен на странице настроек: дальше ни стилей, ни слушателей, ни запросов
+if (R.page) return;
+// ======================================================================================================================
+// МОСТ: модули, которым нужен мир страницы (плееры, перехват функций сайта), работают в нём БЕЗ функций GM.
+// Скрипт стоит в мире расширения (@inject-into content): там проверка адреса, настройки и хранилище, страница туда не дотягивается.
+// В мир страницы уходит inline-<script> с кодом модулей и снимком их собственных настроек (rikiPage в page.js). Обратно по событиям
+// DOM (detail = строка JSON) приходят только четыре просьбы:
+//   { set: ключ, v }   записать родной ключ модуля: только из списка keys (точное имя или «начало*»), не больше 1 МБ
+//   { del: ключ }      удалить такой же ключ
+//   { lib: имя }       текст библиотеки из @resource, объявленной этим скриптом
+//   { menu: имя }      показать пункт меню Violentmonkey из списка menu этого скрипта (подпись задаёт сборка); нажатие приходит обратно { cmd: имя }
+// Адреса сайтов, чужие настройки и запросы в сеть через мост получить нельзя. На чужом сайте до моста дело не доходит.
+// ======================================================================================================================
+function rikiBridge(R, code, o) {
+  'use strict';
+  const D = document, ch = 'rb' + Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => n.toString(36)).join('');
+  const allowed = (k) => typeof k === 'string' && k.length < 200 && !k.startsWith('riki:') && o.keys.some((p) => (p.endsWith('*') ? k.startsWith(p.slice(0, -1)) : k === p));
+  const G = R.gm('');
+  const ids = Object.keys(R._.own).filter((id) => !id.startsWith('shared/') && !(R.power && id === R.id + '/on')).map((id) => id.slice(R.id.length + 1));
+  const vals = () => { const v = {}; for (const k of ids) v[k] = R.val(k); return v; };
+  const send = (m) => D.dispatchEvent(new CustomEvent(ch + 'p', { detail: JSON.stringify(m) }));
+  let alive = false;
+  const shown = new Set();
+  D.addEventListener(ch + 'c', (e) => {
+    let m; try { m = JSON.parse(e.detail); } catch (x) { return; }
+    if (!m || typeof m !== 'object') return;
+    if (m.hi) alive = true;
+    else if (typeof m.lib === 'string') { if (o.libs.includes(m.lib)) { let t = ''; try { t = GM_getResourceText(m.lib); } catch (x) { /* ignore *∕ } send({ lib: m.lib, text: t || '' }); } }
+    else if (typeof m.menu === 'string') {
+      if (!Object.hasOwn(o.menu || {}, m.menu) || shown.has(m.menu) || typeof GM_registerMenuCommand !== 'function') return;
+      shown.add(m.menu); GM_registerMenuCommand(o.menu[m.menu], () => send({ cmd: m.menu }));
+    } else if ('set' in m) { if (allowed(m.set) && m.v !== undefined && e.detail.length < 1e6) G.GM_setValue(m.set, m.v); }
+    else if ('del' in m) { if (allowed(m.del)) G.GM_deleteValue(m.del); }
+  });
+  for (const k of ids) R.on(k, (v) => send({ on: k, v, vals: vals() }));
+  const gm = {};
+  for (const k of G.GM_listValues()) if (allowed(k)) gm[k] = G.GM_getValue(k);
+  for (const k of o.keys) if (!k.endsWith('*')) R.listen(k, (v) => send({ gm: k, v }));
+  const boot = { id: R.id, version: R.version, ch, vals: vals(), gm, kinopub: R.isKinopub(location.hostname), native: R.nativePages() };
+  // плеер, вернувшийся из bfcache, держит старые настройки и записал бы их поверх новых: загружаем страницу заново. Только если плеер
+  // на ней строился (data-up-used): список с ожидающим плеером не перезагружаем, а помечаем, и мягкий переход с него выключается
+  if (o.reload) window.addEventListener('pageshow', (e) => { if (!e.persisted) return; if (D.documentElement.hasAttribute('data-up-used')) location.reload(); else D.documentElement.setAttribute('data-up-stale', '1'); });
+  const put = () => {
+    const s = D.createElement('script');
+    s.textContent = '(function(BOOT){' + code + '\n})(' + JSON.stringify(boot) + ');';
+    (D.head || D.documentElement).appendChild(s); s.remove();
+    if (!alive) console.warn('[' + R.id + '] сайт запретил запуск кода (CSP), скрипт здесь не работает');
+  };
+  if (D.documentElement) put(); else { const mo = new MutationObserver(() => { if (D.documentElement) { mo.disconnect(); put(); } }); mo.observe(D, { childList: true }); }
+}
+R.whenOn(() => rikiBridge(R, PAGE_CODE, {"keys": ["enabled", "net:*", "kp-enabled", "accent", "accentOwn", "bar", "wheel", "cover", "coverPat", "coverTheme", "hoverPrewarm:*", "lazy", "mediaKeys", "muted", "pausehide", "q", "rate", "timeLeft", "fps", "vol", "settings"], "libs": ["artplayer", "shaka", "hls"], "reload": true, "menu": {"journal": "Сохранить журнал просадок в файл"}}));
+
+*/};
+  const PAGE = function () {/*
+// Сторона страницы (см. bridge.js): тот же R, что у модулей в мире расширения, но поверх снимка настроек и моста. Функций GM здесь нет.
+const unsafeWindow = window;
+function rikiPage(BOOT) {
+  'use strict';
+  const D = document, clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  const G = BOOT.gm, subs = {}, hooks = {}, libs = {};
+  let vals = BOOT.vals;
+  const ask = (m) => D.dispatchEvent(new CustomEvent(BOOT.ch + 'c', { detail: JSON.stringify(m) }));
+  const each = (l, f) => { for (const x of l || []) { try { f(x); } catch (e) { console.error('[' + BOOT.id + ']', e); } } };
+  D.addEventListener(BOOT.ch + 'p', (e) => {
+    const m = JSON.parse(e.detail);
+    if ('lib' in m) libs[m.lib] = m.text;
+    else if ('cmd' in m) each(subs['cmd:' + m.cmd], (f) => f());
+    else if ('on' in m) { vals = m.vals; each(subs[m.on], (f) => f(m.v)); }
+    else if ('gm' in m) { const old = G[m.gm]; if (m.v === undefined) delete G[m.gm]; else G[m.gm] = m.v; each(hooks[m.gm], (f) => f(old, clone(m.v), true)); }
+  });
+  ask({ hi: 1 });
+  const here = (path) => location.hostname.replace(/^www\./, '') + (path || location.pathname).replace(/\/+$/, '');
+  return {
+    id: BOOT.id, version: BOOT.version, page: false, settings: false,
+    val: (k) => clone(vals[k]),
+    on(k, f, now) { (subs[k] = subs[k] || []).push(f); if (now) f(clone(vals[k])); },
+    command: (name) => ask({ menu: name }),                        // пункт меню Violentmonkey; нажатие: on('cmd:' + name)
+    isKinopub: (h) => h === location.hostname && BOOT.kinopub,     // сами адреса странице не отдаём
+    nativePage: (path) => BOOT.native.includes(here(path)),        // без path: эта страница
+    lib(name) { if (!(name in libs)) ask({ lib: name }); return libs[name] || ''; },
+    gm(p) {
+      p = p || '';
+      const noop = () => {};
+      return {
+        GM_getValue: (k, d) => (p + k in G ? clone(G[p + k]) : d),
+        GM_setValue: (k, v) => { G[p + k] = clone(v); ask({ set: p + k, v }); },
+        GM_listValues: () => Object.keys(G).filter((k) => k.startsWith(p)).map((k) => k.slice(p.length)),
+        GM_deleteValue: (k) => { delete G[p + k]; ask({ del: p + k }); },
+        GM_addValueChangeListener: (k, f) => (hooks[p + k] = hooks[p + k] || []).push((o, v, r) => f(k, o, v, r)),
+        GM_registerMenuCommand: noop, GM_unregisterMenuCommand: noop,
+      };
+    },
+  };
+}
+const GM_addStyle = (css) => { const s = document.createElement('style'); s.textContent = css; (document.head || document.documentElement).appendChild(s); return s; };
+const R = rikiPage(BOOT);
+
+const lib = (() => {
+  const got = {};
+  return (name) => {
+    if (name in got) return got[name];
+    got[name] = null;
+    try {
+      const code = R.lib(name);
+      if (code) { const m = { exports: {} }; new Function('module', 'exports', 'define', code).call(window, m, m.exports, undefined); got[name] = m.exports.default || m.exports; }
+    } catch (e) { console.warn('[' + R.id + '] библиотека ' + name + ' не загрузилась:', e); }
+    return got[name];
+  };
+})();
+R.buttons = [["prev", ".art-control-prev"], ["next", ".art-control-next"], ["skip", ".up-skip"], ["volume", ".art-control-volume"], ["time", ".art-control-time"], ["speed", ".art-control-speed"], ["audio", ".art-control-audio"], ["subs", ".art-control-subs"], ["quality", ".art-control-quality"], ["pip", ".art-control-pip"], ["airplay", ".art-control-airplay"], ["fullscreen", ".art-control-fullscreen"], ["kf", ".art-control-a-kf"]];
+// ======================================================================================================================
+// ДОП К ПЛЕЕРУ: общий код (вставляют сборщики: tools/rikilib.py, addon_bundle). Работает в мире страницы, функций GM здесь нет.
+//
+// ИНТЕРФЕЙС ПЛЕЕРА. window.__uniplayer (src/player/uniplayer/; в сборке «Плеер» свойство нельзя подменить):
+//   contract: { v, min }     версия интерфейса; Плеер понимает допы с номером от min до v. Меняется что-то несовместимо: v и min растут
+//   claimed, ready           страница занята плеером; плеер собран
+//   video, root, art, media  один <video> на страницу, смена серии меняет только источник
+//   addButton({ name, index, html })                  кнопка в правом ряду
+//   on(имя, f) / события window 'uniplayer:<имя>'     ready, source, fullscreen, audio, quality, subtitle, destroy
+//   journal                  журнал просадок: add(кто, что, {числа, короткие строки}), probe(кто, f); без адресов и названий
+//   CSS на root: --up-accent (цвет плеера), --up-on-accent (читаемый текст на нём), --up-ui (масштаб интерфейса)
+//   класс up-ext на панели допа: клики и колесо над ней плеер не трогает
+// Функции GM и настройки через этот интерфейс не передаются.
+//
+// rikiAddon(R, { api, key, buttons, run(LIFE) })
+//   api      номер интерфейса, под который написан доп
+//   key      настройка-выключатель (живая)
+//   buttons  [[ключ настройки, селектор внутри .up-root]]: спрятать кнопку, не выключая доп
+//   run      запускается один раз, когда плеер готов (раньше или позже допа, порядок загрузки любой). Всё, что держит доп живым, он берёт
+//            из LIFE: LIFE.listen(цель, событие, f, опции), LIFE.setInterval, LIFE.MutationObserver, LIFE.addStyle. Выключение снимает
+//            их все и зовёт off() из LIFE.hook({ off, on }); включение ставит обратно и зовёт on(). Фильм при этом не останавливается.
+//
+// SEE.watch(pop, раздел): «показывать в плеере». Зовётся в конце сборки панели допа, раздел = куда вести на странице настроек.
+//   data-see="ключ родитель…"  пункт панели. Скрыт, если скрыт он сам или любой родитель (без выключателя его ползунок не нужен).
+//                              Ключ = поле see пункта в описании настроек
+//   data-see-box               группа: исчезает, когда в ней не осталось видимых пунктов
+//   Верхнюю строку с выключателем допа не помечать: она видна всегда. Скрытие только в CSS: значения и работа допа не меняются.
+//   Список скрытого = настройка 'hide' (её добавляет src/shared/settings/), меняется на ходу.
+// ======================================================================================================================
+function rikiSee(R) {
+  'use strict';
+  const all = new Set();
+  let styled = false;
+  function style() {
+    if (styled) return; styled = true;
+    const s = document.createElement('style');
+    s.textContent = '.rk-no{display:none!important}.rk-more{display:block;margin-top:10px;font-size:12px;line-height:1.4;color:#a3a4ae!important;text-decoration:none!important;cursor:pointer}.rk-more:hover,.rk-more:focus-visible{color:#fff!important;text-decoration:underline!important}';
+    (document.head || document.documentElement).appendChild(s);
+  }
+  function paint(w) {
+    const hide = new Set(R.val('hide') || []), gone = new Set();
+    for (const n of w.pop.querySelectorAll('[data-see]')) {
+      const k = n.dataset.see.split(' '), no = k.some((x) => hide.has(x));
+      n.classList.toggle('rk-no', no); if (no) gone.add(k[0]);
+    }
+    for (const g of w.pop.querySelectorAll('[data-see-box]')) g.classList.toggle('rk-no', !g.querySelector('[data-see]:not(.rk-no)'));
+    w.more.textContent = gone.size ? 'Скрыто ' + gone.size + ' · настроить' : 'Выбрать, что показывать здесь';
+  }
+  R.on('hide', () => { for (const w of all) if (w.pop.isConnected) paint(w); else all.delete(w); });
+  return {
+    watch(pop, section) {
+      style();
+      for (const w of all) if (!w.pop.isConnected) all.delete(w);      // панели, убранные вместе с допом
+      const more = document.createElement('a');
+      more.className = 'rk-more'; more.target = '_blank'; more.rel = 'noopener'; more.href = R.url + '#riki/' + R.id + '/' + section;
+      pop.appendChild(more);
+      const w = { pop, more }; all.add(w); paint(w);
+    },
+  };
+}
+
+function rikiLife() {
+  'use strict';
+  const all = [], hooks = [];
+  let live = true;
+  const add = (x) => { all.push(x); if (live) x.on(); };
+  const safe = (f) => { try { f(); } catch (e) { console.error('[доп]', e); } };
+  const setInterval0 = window.setInterval.bind(window), clear0 = window.clearInterval.bind(window), Observer = window.MutationObserver;
+  return {
+    get live() { return live; },
+    listen(t, ev, f, o) { add({ on: () => t.addEventListener(ev, f, o), off: () => t.removeEventListener(ev, f, o) }); },
+    setInterval(f, ms) { let id = 0; add({ on() { id = setInterval0(f, ms); }, off() { clear0(id); } }); },
+    MutationObserver: class {
+      constructor(f) { this.o = new Observer(f); }
+      observe(t, p) { add({ on: () => this.o.observe(t, p), off: () => this.o.disconnect() }); }
+    },
+    addStyle(css) { const s = document.createElement('style'); s.textContent = css; add({ on: () => (document.head || document.documentElement).appendChild(s), off: () => s.remove() }); return s; },
+    hook(h) { hooks.push(h); },
+    pause() { if (!live) return; live = false; for (const h of hooks) if (h.off) safe(h.off); for (const x of all) safe(x.off); },
+    resume() { if (live) return; live = true; for (const x of all) safe(x.on); for (const h of hooks) if (h.on) safe(h.on); },
+  };
+}
+
+function rikiAddon(R, o) {
+  'use strict';
+  let life = null, told = false;
+  const player = () => { const u = window.__uniplayer; return u && u.claimed && u.ready && u.contract ? u : null; };
+  const fits = (u) => {
+    const c = u.contract; if (o.api >= c.min && o.api <= c.v) return true;
+    if (!told) { told = true; console.warn('[' + R.id + '] нужна другая версия: у Плеера интерфейс ' + c.min + '–' + c.v + ', у допа ' + o.api + '. Обновите оба: ' + R.url); }
+    return false;
+  };
+  function sync() {
+    const u = player(), want = !!u && R.val(o.key) && fits(u);
+    if (!want) { if (life && life.live) { life.pause(); note(false); } return; }
+    if (life) { if (!life.live) { life.resume(); note(true); } return; }
+    life = rikiLife();
+    note(true);
+    try { o.run(life); } catch (e) { console.error('[' + R.id + ']', e); }
+  }
+  // журнал просадок Плеера: когда доп включали и выключали
+  const note = (on) => { try { window.__uniplayer.journal.add('доп ' + R.id, on ? 'включён' : 'выключен'); } catch (e) { /* старый Плеер *∕ } };
+  const later = () => setTimeout(sync, 0);
+  window.addEventListener('uniplayer:ready', later);
+  window.addEventListener('uniplayer:destroy', later);
+  R.on(o.key, sync);
+  if (o.buttons && o.buttons.length) {
+    const st = document.createElement('style');
+    const paint = () => { st.textContent = o.buttons.filter((b) => !R.val(b[0])).map((b) => '.up-root ' + b[1] + '{display:none!important}').join('\n'); };
+    for (const b of o.buttons) R.on(b[0], paint);
+    paint(); (document.head || document.documentElement).appendChild(st);
+  }
+  sync();
+}
+
+const SEE = rikiSee(R);
+const MODULES = {};
+
+// ---------------------------------------------------------------------- модуль: player
+MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_addValueChangeListener, GM_registerMenuCommand, GM_unregisterMenuCommand) {
+/*
+ * Uniplayer: общий видеоплеер для сайтов пользователя
+ * ===================================================
+ * Файл состоит из трёх частей. Ядро (CORE) ничего не знает о сайтах. Адаптеры (ADAPTERS) знают сайт и
+ * отдают ядру «медиа». Запуск (BOOT) выбирает адаптер по location и подключает меню.
+ * Чтобы добавить сайт, пишется один объект-адаптер и добавляется в ADAPTERS, ядро не трогается.
+ *
+ * ИНТЕРФЕЙС АДАПТЕРА
+ *   id: 'krasview'
+ *   match(loc)                : этот адаптер для страницы? (на document-start: только location)
+ *   boot(core)                : document-start. Поставить перехваты, чтобы родной плеер не стартовал, и когда данные
+ *                               о видео известны, вызвать core.start(adapter, media). Вернуть true, если перехват
+ *                               установлен (иначе родной плеер не трогаем).
+ *   mountPoint()              : { parent: Element, hide: [Element, ...] } куда встать и что спрятать (родной плеер)
+ *   killNative()              : остановить родной плеер (не дать грузить поток и играть звук)
+ *   restoreNative()           : вернуть родной плеер (ядро зовёт, если наш не поднялся)
+ *   getPosition(media)        : { startAt, autoplay } откуда начинать
+ *   savePosition(media, t, d) : сохранить позицию (t секунд, d длительность)
+ *   next(media, dir, auto)    : Promise<{media}|{redirect}|null>, dir 0 вперёд / 1 назад
+ *   saveAudio(media, audio)   : запомнить выбор озвучки так же, как родной плеер
+ *   saveSubtitle(media, sub)  : то же для субтитров (sub = null, если выключены)
+ *   onFullscreen(media, on)   : хук на полный экран (необязательно)
+ *   pageHead(hidden)          : блок media.head на месте (true) или убран (false): спрятать или вернуть шапку страницы (необязательно)
+ *   siteTheme()               : 'light' | 'dark' | null: тема САЙТА (необязательно); «авто» у темы обложки следует за ней, иначе за системой
+ *   hoverPrewarm              : что делать по наведению на плеер (курсор >= 300 мс, до play): 'full' (плейлисты и первый кусок,
+ *                               Krasview), 'prepare' (только плейлисты, Kinopub), false (ничего). Выбор пользователя: GM-ключ
+ *                               `hoverPrewarm:<id адаптера>` = 'full' | 'prepare' | 'off' (прежние true/false тоже понимаются)
+ *
+ * МОДЕЛЬ «МЕДИА» (то, что отдаёт адаптер)
+ *   id, title, poster, duration
+ *   coverTitle, coverSub: необязательно, текст на стартовой обложке (по умолчанию title и пусто)
+ *   head: необязательно, шапка фильма в левом верхнем углу плеера { title, original, episode, tags: [{ text, href?, kind?: 'accent'|'age' }] };
+ *         есть head.title: название на обложке не дублируется. href только http(s) своего сайта. Поменялась без смены фильма: core.headRefresh()
+ *   sources:   [{ type: 'dash'|'hls'|'mp4', url, mime? , fallback? }]  первый основной, остальные запасные
+ *   audios:    [{ id, label, url? }]  если null, берутся из потока; url: отдельный адрес под озвучку (mp4)
+ *   audioId:   какая озвучка выбрана
+ *   subtitles: [{ id, label, url, format: 'srt'|'vtt', default? }]
+ *   chapters:  [{ time, title }]
+ *   hasNext, hasPrev, forward (автопереход)
+ *   raw:       исходные данные сайта (ядро не смотрит)
+ *
+ * ИНТЕРФЕЙС ДЛЯ УЛУЧШАЛОК (vx, звук, подсветка)
+ *   window.__uniplayer: { video, root, art, addButton(opts), on(name, fn), off(name, fn), media, source, ... }
+ *   Событие window 'uniplayer:ready' (detail = API) один раз, когда плеер собран. <video> один на всю страницу
+ *   (при смене серии меняется только источник), crossOrigin='anonymous'.
+ *   События api.on(): 'ready', 'source' (новый источник загружен), 'fullscreen', 'audio', 'quality', 'subtitle', 'destroy'.
+ *   То же приходит как window-события 'uniplayer:source' и т. д. (detail = данные события).
+ *   Цвет плеера: CSS-переменные --up-accent и --up-on-accent (читаемый текст на этом цвете) на api.root; улучшалки берут их оттуда.
+ *   Слот для кнопок: api.addButton({ name, html, tooltip, position:'right', index, click }) возвращает элемент.
+ *
+ * Хоткеи без ⌥ (⌥ заняты другими скриптами): пробел/K, ←/→ ±5 с (Shift ±30), ↑/↓ громкость, F, M, </> скорость,
+ * N / P следующая и предыдущая серия, A озвучка по кругу, C субтитры, 0..9 перемотка к N0 %. Колесо в правой нижней
+ * четверти (настройка `wheel`), в полном экране над всем кадром: громкость.
+ *∕
+(function () {
+  'use strict';
+  const W = (typeof unsafeWindow !== 'undefined' && unsafeWindow) || window;
+  const D = document;
+  const PREV = W.__uniplayer || null;   // старый экземпляр плеера: забираем страницу себе (см. запуск)
+  if (PREV && PREV.contract) return;     // второй такой же Плеер
+  const VERSION = '0.3.0';
+  const DEBUG = (() => { try { return W.localStorage.getItem('up-debug') === '1'; } catch (e) { return false; } })();
+  const log = (...a) => { if (DEBUG) W.console.log('[uniplayer]', ...a); };
+  const warn = (...a) => W.console.warn('[uniplayer]', ...a);
+
+  // ---------- настройки (GM) ----------
+  const store = {
+    get(k, d) { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { GM_setValue(k, v); } catch (e) { /* ignore *∕ } },
+  };
+  // «Загрузка видео»: по клику (по умолчанию) = до первого play не создаём движок и не качаем манифест/сегменты; сразу = как раньше
+  const lazyMode = () => store.get('lazy', true) !== false;
+
+  // =====================================================================================================
+  // CORE
+  // =====================================================================================================
+  const core = (() => {
+    // Ссылки берём сразу при запуске: страница позже подгружает СВОЙ Shaka 2.3 и затирает window.shaka
+    const LIB = lib;
+    const libs = { get art() { return LIB('artplayer'); }, get shaka() { return LIB('shaka'); }, get hls() { return LIB('hls'); } };
+
+    const BUFFER_GOAL = 40;       // секунд, как у родного (30) с запасом
+    const MAX_NOMINAL = 1080;     // «лучшее» качество: не выше
+    const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+    const LADDER = [[3840, 2160], [2560, 1440], [1920, 1080], [1280, 720], [854, 480], [640, 360], [426, 240]];
+    const nominalOf = (w, h) => {
+      for (const [lw, lh] of LADDER) if (w >= lw * 0.93 || h >= lh * 0.93) return lh;
+      return h || 0;
+    };
+    const ladderW = (n) => (LADDER.find((x) => x[1] === n) || [99999])[0];
+
+    // ---------- API для улучшалок ----------
+    const handlers = {};
+    const api = {
+      version: VERSION, claimed: false, ready: false, video: null, root: null, art: null, media: null, source: null,
+      on(n, f) { (handlers[n] || (handlers[n] = [])).push(f); return api; },
+      off(n, f) { handlers[n] = (handlers[n] || []).filter((x) => x !== f); return api; },
+      emit(n, detail) {
+        for (const f of (handlers[n] || []).slice()) { try { f(detail); } catch (e) { warn('handler', n, e); } }
+        try { W.dispatchEvent(new CustomEvent('uniplayer:' + n, { detail })); } catch (e) { /* ignore *∕ }
+      },
+      addButton(o) {
+        if (!S.art) return null;
+        const c = S.art.controls.add({ position: 'right', index: 15, ...o });
+        return c ? c.$parent || c : null;
+      },
+    };
+
+    // ---------- состояние ----------
+    const S = {
+      cover: null, coverMode: store.get('cover', 'dark') === 'blur' ? 'blur' : 'dark', coverGuard: false,
+      adapter: null, art: null, video: null, media: null, engine: null, engineType: null, loadToken: 0,
+      host: null, armed: true, parked: false, gen: 0, dying: null, started: false, lastSave: 0, fsPending: null, destroyed: false,
+      pending: null, warm: null, played: false, sourceIdx: 0, refreshTries: 0, refreshAt: 0, refreshLog: [], gotChunk: false, startAt: 0, wantPlay: false, seekT: 0, seekAt: -1e9, onSeek: null, rate: 1, quality: store.get('q', 'best'), subId: null, menus: {}, startedAt: 0, headEl: null, headKey: '',
+    };
+
+    const el = (tag, attrs, html) => {
+      const e = D.createElement(tag);
+      if (attrs) for (const k in attrs) { if (k === 'style') e.style.cssText = attrs[k]; else e.setAttribute(k, attrs[k]); }
+      if (html != null) e.innerHTML = html;
+      return e;
+    };
+    const fmt = (t) => {
+      t = Math.max(0, Math.floor(t || 0));
+      const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
+      return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+    };
+    const ICON = {
+      play: '<svg viewBox="0.083 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
+      audio: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" fill="currentColor" fill-rule="evenodd"><path d="M5 3.5h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-8.2L5.5 21.2a.6.6 0 0 1-1-.46V17.5A2.5 2.5 0 0 1 2.5 15V6A2.5 2.5 0 0 1 5 3.5zM6.5 8v1.6h11V8zm0 3.4V13h7v-1.6z"/></svg>',
+      // Значки перемотки, серий и субтитров — по Material Icons (Google, Apache-2.0)
+      skipBack: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="15.6" text-anchor="middle" font-size="8" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">15</text></svg>',
+      skipFwd: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="15.6" text-anchor="middle" font-size="8" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">15</text></svg>',
+      cc: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" fill="currentColor"><path d="M19 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM11 11H9.5v-.5h-2v3h2V13H11v1a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1z"/></svg>',
+      next: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6h2v12h-2z"/></svg>',
+      prev: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>',
+    };
+
+    // ---------- цвет плеера и толщина полосы ----------
+    const ACCENTS = { orange: '#ff7a1a', blue: '#7ab0ff', green: '#2fc277', red: '#ef4136', white: '#ffffff' };
+    const BARS = { thin: [4, 7], normal: [7, 10], thick: [10, 14] };
+    const accentHex = () => { const a = store.get('accent', 'orange'), own = String(store.get('accentOwn', '')); return a === 'own' && /^#[0-9a-f]{6}$/i.test(own) ? own : ACCENTS[a] || ACCENTS.orange; };
+    // чёрный или белый текст: что контрастнее на этом цвете (WCAG)
+    function onAccent(hex) {
+      const c = [1, 3, 5].map((i) => { const x = parseInt(hex.slice(i, i + 2), 16) / 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+      const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      return (l + 0.05) / 0.0554 >= 1.05 / (l + 0.05) ? '#121212' : '#ffffff';
+    }
+    function paintLook() {
+      if (!S.host) return;
+      const hex = accentHex(), bar = BARS[store.get('bar', 'normal')] || BARS.normal, st = S.host.style;
+      st.setProperty('--up-accent', hex); st.setProperty('--up-on-accent', onAccent(hex));
+      st.setProperty('--up-bar', bar[0] + 'px'); st.setProperty('--up-bar-h', bar[1] + 'px');
+      const wz = store.get('wheel', 'quarter');
+      S.host.setAttribute('data-wz', ['quarter', 'half', 'full', 'off'].includes(wz) ? wz : 'quarter');
+    }
+    const lookSet = (k) => (v) => { store.set(k, v); paintLook(); };
+
+    // ---------- стили ----------
+    const CSS = `
+.up-root{position:relative;width:100%;height:100%;min-height:200px;background:#000;overflow:hidden;line-height:normal;text-align:left;
+  font:calc(14px * var(--up-ui,1))/1.3 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+.up-root *{box-sizing:border-box}
+/* тонкая рамка: на светлой странице светлая обложка почти того же цвета, и край плеера теряется. Рисуется внутри (вёрстку и размер видео не меняет,
+   overflow родителя её не срежет) и повторяет скругление; isolation: её слой не поднимается над шапкой сайта. В полном экране не видна *∕
+.up-root{isolation:isolate}
+.up-root::after{content:"";position:absolute;inset:0;border:1px solid rgba(0,0,0,.28);border-radius:inherit;pointer-events:none;z-index:99}
+html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{border-color:rgba(255,255,255,.2)}
+.up-root:fullscreen::after{display:none}
+.up-root .art-video-player{--art-font-color:#ececf1;--art-widget-background:rgba(20,21,26,.94);--art-tip-background:rgba(20,21,26,.9);
+  --art-control-height:calc(44px * var(--up-ui,1));--art-padding:calc(12px * var(--up-ui,1));--art-progress-height:calc(16px * var(--up-ui,1));--art-progress-top-gap:4px;--art-bottom-gap:0px;
+  --art-progress-color:rgba(255,255,255,.24);--art-loaded-color:rgba(255,255,255,.5);--art-hover-color:rgba(255,255,255,.2);--art-indicator-size:calc(16px * var(--up-ui,1));
+  --art-control-icon-size:calc(34px * var(--up-ui,1));--art-border-radius:10px;--art-subtitle-font-size:calc(22px * var(--up-ui,1));--art-state-size:calc(76px * var(--up-ui,1));--art-state-opacity:1;
+  width:100%;height:100%;font-family:inherit;border-radius:0}
+.up-root .art-video-player video{background:#000}
+/* под обложкой фон того же цвета: иначе на скруглённых углах просвечивает чёрный *∕
+.up-root.up-cv-on,.up-root.up-cv-on .art-video-player{background:var(--cv-base)}
+.up-root.up-cv-on .art-video-player video{background:transparent}
+/* кадр не затемняем ничем: у Artplayer под нижней панелью чёрный градиент, а наше прежнее свойство background сбрасывало его размер, и градиент
+   шёл на всю высоту плеера (затемнял кадр при показе панели и на паузе). Подложки нет; читаемость даёт тень самих элементов и полосы *∕
+.up-root .art-video-player .art-bottom{background:none!important;background-image:none!important}
+.up-root .art-controls svg{filter:drop-shadow(0 0 1px rgba(0,0,0,.9)) drop-shadow(0 1px 3px rgba(0,0,0,.75))}
+.up-root .art-controls{text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 4px rgba(0,0,0,.8)}
+.up-root .up-menu{text-shadow:none}
+.up-root .art-control-progress-inner{box-shadow:0 0 0 1px rgba(0,0,0,.4),0 1px 5px rgba(0,0,0,.55)}
+/* полоса перемотки: одна толщина у просмотренного, загруженного и остального; растёт внутри постоянной зоны нажатия 16px, соседи не сдвигаются *∕
+.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner{height:calc(var(--up-bar,7px) * var(--up-ui,1));border-radius:99px;transition:height .15s ease}
+.up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner{height:calc(var(--up-bar-h,10px) * var(--up-ui,1))}
+.up-root .art-control-progress-inner .art-progress-loaded,.up-root .art-control-progress-inner .art-progress-played,.up-root .art-control-progress-inner .art-progress-hover{border-radius:99px}
+.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(0);box-shadow:0 1px 5px rgba(0,0,0,.6)}
+.up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(1)}
+.up-root.up-cv-on.up-cv-light .art-video-player{--art-progress-color:rgba(38,38,42,.16);--art-loaded-color:rgba(38,38,42,.24)}
+/* включённая кнопка улучшалки: полоска цвета плеера под значком; сам значок остаётся белым *∕
+.up-root .up-btn.is-on::after,.up-root .up-btn.on::after{content:"";position:absolute;left:22%;right:22%;bottom:calc(2px * var(--up-ui,1));height:calc(3px * var(--up-ui,1));border-radius:2px;background:var(--up-accent);pointer-events:none}
+/* зона «громкость колесом»: рамка и крупный значок только на обложке; во время фильма значок виден вместе с панелью, при прокрутке в нём уровень *∕
+.up-root .up-wz{position:absolute;right:0;bottom:0;width:50%;height:50%;z-index:41;pointer-events:none;display:none}
+.up-root[data-wz=half] .up-wz{height:100%}
+.up-root[data-wz=quarter] .up-wz,.up-root[data-wz=half] .up-wz,.up-root[data-wz=full] .up-wz{display:block}
+.up-root .up-wz-z{position:absolute;inset:12px 12px calc(78px * var(--up-ui,1)) 0;border:2px dashed var(--up-accent);border-radius:14px;opacity:0;
+  clip-path:polygon(var(--cx,0px) 0,100% 0,100% 100%,0 100%,0 var(--cy,0px),var(--cx,0px) var(--cy,0px))}
+.up-root .up-wz-b{position:absolute;right:calc(26px * var(--up-ui,1));bottom:calc(92px * var(--up-ui,1));display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;
+  background:rgba(20,21,26,.72);color:#fff;font-weight:600;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .2s ease}
+.up-root .up-wz svg{display:block;flex:none;width:calc(52px * var(--up-ui,1));height:calc(36px * var(--up-ui,1))}
+/* у Artplayer своя заливка svg белым: контуры оставляем пустыми *∕
+.up-root .up-wz svg *{fill:none}
+.up-root .up-wz svg .up-wz-f{fill:currentColor}
+.up-root .up-wz svg .up-wz-w{fill:var(--up-accent)}
+/* обложка: крупный значок с подписью посередине рамки; размер (data-s) выбирает wheel.js, чтобы не задеть название *∕
+.up-root .up-wz-c{position:absolute;inset:12px 12px calc(78px * var(--up-ui,1)) 0;display:none;align-items:center;justify-content:center}
+.up-root .up-wz-c>div{--k:1;display:flex;flex-direction:column;align-items:center;gap:calc(8px * var(--up-ui,1) * var(--k));opacity:.85}
+.up-root .up-wz .up-wz-c svg{width:calc(130px * var(--up-ui,1) * var(--k));height:calc(90px * var(--up-ui,1) * var(--k))}
+.up-root .up-wz-c b{font-size:1.15em;font-weight:600;line-height:1.2;white-space:nowrap;text-shadow:var(--cv-ts)}
+.up-root .up-wz-c small{margin-top:calc(-4px * var(--up-ui,1));font-size:.85em;line-height:1.2;white-space:nowrap;opacity:.8;text-shadow:var(--cv-ts)}
+.up-root .up-wz-c small{text-align:center}
+.up-root .up-wz[data-w] .up-wz-c small span{display:block}
+.up-root .up-wz-a{display:none}
+.up-root[data-wz=full] .up-wz-q{display:none}
+.up-root[data-wz=full] .up-wz-a{display:block}
+.up-root .up-wz[data-s="3"] .up-wz-c>div{--k:.75}
+.up-root .up-wz[data-s="2"] .up-wz-c>div{--k:.55}
+.up-root .up-wz[data-s="2"] .up-wz-c b{font-size:.95em}
+.up-root .up-wz[data-s="1"] .up-wz-c{align-items:flex-end;justify-content:flex-end}
+.up-root .up-wz[data-s="1"] .up-wz-c>div{--k:.45}
+.up-root .up-wz[data-s="1"] .up-wz-c small,.up-root .up-wz[data-s="1"] .up-wz-c b{display:none}
+/* в полном экране колесо работает по всему кадру: ни рамки, ни подписи *∕
+.up-root :fullscreen .up-wz-z,.up-root :fullscreen .up-wz-c b,.up-root :fullscreen .up-wz-c small,.up-root:fullscreen .up-wz-z,.up-root:fullscreen .up-wz-c b,.up-root:fullscreen .up-wz-c small{display:none}
+.up-root .up-wz[data-s="0"] .up-wz-c>div{visibility:hidden}
+.up-root .up-wz-n,.up-root .up-wz-l{display:none}
+.up-root .up-wz-l{width:calc(72px * var(--up-ui,1));height:4px;border-radius:2px;background:rgba(255,255,255,.28);overflow:hidden}
+.up-root .up-wz-l i{display:block;height:100%;background:var(--up-accent);transform-origin:left;transform:scaleX(var(--v,0))}
+.up-root .up-wz-n{min-width:2.9em;text-align:right}
+.up-root .art-control-show .up-wz.up-wz-in .up-wz-b,.up-root .art-hover .up-wz.up-wz-in .up-wz-b{opacity:.9}
+.up-root .up-wz.up-wz-act .up-wz-b{opacity:1}
+.up-root .up-wz.up-wz-act .up-wz-n,.up-root .up-wz.up-wz-act .up-wz-l{display:block}
+.up-root.up-cv-on .up-wz{color:var(--cv-fg);z-index:56}
+.up-root.up-cv-on:not([data-wz=full]) .up-wz-z{opacity:.6}
+/* светлая обложка: тонкая тень, иначе белый и бледный цвет плеера на ней не виден *∕
+.up-root.up-cv-on.up-cv-light:not([data-wz=full]) .up-wz-z{opacity:.8;filter:drop-shadow(0 0 1px rgba(38,38,42,.5))}
+.up-root.up-cv-on .up-wz .up-wz-b{display:none}
+.up-root.up-cv-on .up-wz .up-wz-c{display:flex}
+/* низкий плеер: значок меньше и ближе к углу, при прокрутке вместо него проценты (рядом кнопка +15 с) *∕
+.up-root .up-wz-sm .up-wz-b{right:12px;bottom:calc(66px * var(--up-ui,1));padding:4px 8px}
+.up-root .up-wz-sm .up-wz-b svg{width:calc(40px * var(--up-ui,1));height:calc(28px * var(--up-ui,1))}
+.up-root .up-wz-sm.up-wz-act .up-wz-b svg,.up-root .up-wz-sm.up-wz-act .up-wz-b .up-wz-l{display:none}
+.up-root .art-controls .art-control{font-size:1em}
+.up-root .art-control-up-text{padding:0 8px;min-width:48px;justify-content:center;font-weight:600;font-variant-numeric:tabular-nums;opacity:.9;cursor:pointer}
+.up-root .art-control-up-text:hover{opacity:1}
+.up-root .art-control-timeleft{padding:0 6px 0 2px;min-width:0;cursor:default;font-variant-numeric:tabular-nums;white-space:nowrap}
+.up-root .art-control{position:relative}
+.up-root .up-btn{display:flex;align-items:center;justify-content:center;height:100%;padding:0 4px;cursor:pointer;opacity:.9}
+.up-root .up-btn:hover{opacity:1}
+.up-root .up-btn.up-off{opacity:.4;cursor:default}
+.up-root .up-menu{position:absolute;right:-6px;bottom:calc(100% + 8px);display:none;min-width:11em;max-width:26em;max-height:min(60vh,26em);overflow:auto;
+  padding:6px;border-radius:12px;background:rgba(20,21,26,.96);box-shadow:0 8px 28px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.07);
+  backdrop-filter:blur(10px);z-index:60;text-align:left;cursor:default}
+.up-root .up-menu.up-open{display:block}
+.up-root .up-menu .up-h{padding:6px 10px 4px;font-size:.8em;letter-spacing:.06em;text-transform:uppercase;opacity:.5}
+.up-root .up-menu .up-it{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;cursor:pointer;white-space:nowrap;color:#ececf1;font-size:1em}
+.up-root .up-menu .up-it:hover{background:rgba(255,255,255,.1)}
+.up-root .up-menu .up-it.up-cur{color:#fff;font-weight:600}
+.up-root .up-menu .up-it.up-cur::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--art-theme);flex:none}
+.up-root .up-menu .up-it:not(.up-cur)::before{content:"";width:6px;height:6px;flex:none}
+.up-root .up-menu .up-extra{margin-left:auto;padding-left:12px;font-size:.85em;font-weight:400;opacity:.6;font-variant-numeric:tabular-nums}
+.up-root .up-menu .up-rec{font-size:.78em;font-weight:400;color:var(--up-accent);opacity:.85}
+.up-root .up-menu .up-need{min-width:6.2em;font-size:.8em;font-weight:400;text-align:right}
+.up-root .up-menu .up-need:empty{display:none}
+.up-root .up-menu .up-ok{color:#7fd99a}.up-root .up-menu .up-mid{color:#ffc53d}.up-root .up-menu .up-no{color:#ff8a8a}
+.up-root .up-menu .up-note{padding:0 10px 6px 24px;max-width:24em;white-space:pre-line;font-size:.82em;line-height:1.35;color:#b9b9c4;font-variant-numeric:tabular-nums}
+.up-root .up-menu .up-note:empty{display:none}
+/* не помещается: сначала плотнее и без заголовка, потом из «почему» только первая строка *∕
+.up-root .up-menu.up-tight .up-h{display:none}
+.up-root .up-menu.up-tight .up-it{padding-top:2px;padding-bottom:2px}
+.up-root .up-menu.up-tight .up-note{padding-bottom:2px;line-height:1.2;font-size:.75em}
+.up-root .up-menu.up-tiny{font-size:.85em}
+.up-root .up-menu.up-tiny .up-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:1.3em}
+.up-root.up-menu-open .art-bottom{opacity:1!important;visibility:visible!important;pointer-events:auto!important;transform:none!important}
+.up-root .up-title{position:absolute;top:0;left:0;right:0;z-index:61;padding:14px 18px;font-size:1.25em;font-weight:600;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5);
+  background:none;opacity:0;transition:opacity .25s;pointer-events:none;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* название только вместе с панелью (класса art-playing у Artplayer 5.4 нет: прежнее :not(.art-playing) делало название вечным) *∕
+.up-root .art-video-player.art-control-show .up-title,.up-root .art-video-player.art-hover .up-title{opacity:1}
+/* панель в углу: видна вместе с нижней; contain: правка раз в секунду не пересчитывает вёрстку плеера. Выше субтитров, ниже нижней панели и меню *∕
+.up-root .up-fps{position:absolute;top:0;right:0;z-index:59;max-width:58%;padding:14px 16px;font-size:.82em;line-height:1.45;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;color:#ececf1;
+  contain:layout style;opacity:0;visibility:hidden;transition:opacity .25s;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85)}
+.up-root .up-fps-row{display:flex;align-items:baseline}
+.up-root .up-fps-row[hidden]{display:none}
+.up-root .up-fps-row b{flex:none;width:4.6em;font-weight:600;opacity:.55;font-size:.9em;text-transform:uppercase;letter-spacing:.04em}
+.up-root .up-fps-row span{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;width:var(--up-fps-w,auto);min-width:0;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.up-root .art-video-player.art-control-show .up-fps,.up-root .art-video-player.art-hover .up-fps,.up-root.up-menu-open .up-fps{opacity:.9;visibility:visible}
+.up-root .up-fps.up-low .up-fps-f{color:#ffc53d}
+.up-root.up-idle .art-video-player .up-fps{visibility:hidden}
+.up-root.up-cv-on .up-fps,.up-root.up-menu-open.up-narrow .up-fps{display:none}
+.up-root.up-fps-on:not(.up-idle) .up-title{padding-right:60%}
+.up-root.up-narrow .up-fps{font-size:.72em;padding:8px 10px;max-width:56%}
+.up-root.up-fps-on.up-narrow:not(.up-idle) .up-title{padding-right:56%}
+/* шапка фильма в левом углу (head.js). Ширина задана (правую часть занимает панель .up-fps), внутри по ширине: сначала уходят плашки,
+   потом оригинальное название. Видна вместе с панелью и всегда на обложке; прозрачность, а не visibility: ссылка берёт фокус с клавиатуры *∕
+.up-root .up-head{position:absolute;top:0;left:0;z-index:59;width:72%;padding:14px 18px;container-type:inline-size;pointer-events:none;opacity:0;transition:opacity .25s;
+  line-height:1.3;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5)}
+.up-root .up-head:empty{display:none}
+.up-root.up-fps-on .up-head{width:40%}
+.up-root.up-narrow .up-head{padding:8px 10px}
+.up-root.up-narrow.up-fps-on .up-head{width:42%}
+.up-root.up-cv-on .up-head{width:100%;color:var(--cv-title);text-shadow:var(--cv-ts)}
+.up-root .up-head-line{display:flex;align-items:baseline;gap:.6em;white-space:nowrap}
+.up-root .up-head-title{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:1.3em;font-weight:700}
+.up-root .up-head-orig{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:1.05em;opacity:.65}
+.up-root .up-head-ep{display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95em;opacity:.85}
+.up-root .up-head-tags{display:flex;flex-wrap:wrap;gap:calc(4px * var(--up-ui,1));margin-top:calc(6px * var(--up-ui,1))}
+/* плашки как на постерах Kinopub: тёмные, 20px, 10px/700, скругление 6; важное (4K, AC3) цветом сайта, возраст жёлтым *∕
+.up-root .up-tag{display:inline-flex;align-items:center;height:calc(20px * var(--up-ui,1));padding:0 calc(5px * var(--up-ui,1));border-radius:calc(6px * var(--up-ui,1));
+  background:rgba(8,8,10,.8);color:#eef1f5;font-size:calc(10px * var(--up-ui,1));font-weight:700;line-height:1;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;text-shadow:none;text-decoration:none}
+.up-root .up-tag.up-tag-accent{background:var(--kp-accent,var(--up-accent));color:var(--kp-on-accent,var(--up-on-accent))}
+.up-root .up-tag.up-tag-age{color:#ffc53d}
+/* цвет ссылок темы сайта на тёмную плашку не переносим: на светлой теме синий не читался *∕
+.up-root a.up-tag.up-tag:not(.up-tag-accent):not(.up-tag-age){color:#eef1f5!important}
+.up-root a.up-tag:hover{filter:brightness(1.3);cursor:pointer!important}
+.up-root .up-tag.up-tag-age:hover{color:#ffc53d}
+.up-root a.up-tag:focus-visible{outline:2px solid var(--up-accent);outline-offset:2px}
+@container (max-width:300px){.up-root .up-head-tags{display:none}}
+@container (max-width:200px){.up-root .up-head-orig{display:none}}
+.up-root .art-video-player.art-control-show .up-head,.up-root .art-video-player.art-hover .up-head,.up-root.up-menu-open .art-video-player .up-head{opacity:1}
+.up-root .art-video-player.art-control-show a.up-tag,.up-root .art-video-player.art-hover a.up-tag{pointer-events:auto}
+/* пауза и мышь стоит: прячем, тем же признаком, что .up-fps *∕
+.up-root.up-idle .art-video-player .up-head{opacity:0}
+.up-root.up-idle .art-video-player a.up-tag{pointer-events:none}
+/* на обложке и с фокусом клавиатуры не прячется. По :hover и :focus-within не держим: мышь, стоящая на плашке, и фокус после
+   ⌘-клика оставляли бы шапку поверх идущего фильма *∕
+.up-root.up-cv-on .art-video-player .up-head,.up-root .art-video-player .up-head:has(a:focus-visible){opacity:1}
+.up-root.up-cv-on .art-video-player .up-head a.up-tag{pointer-events:auto}
+.up-root.up-head-on .up-title,.up-root.up-head-on .up-cv-title,.up-root.up-head-on .up-cv-sub{display:none}
+/* сообщения Artplayer («Громкость: 50%») стоят в том же углу: опускаем под блок *∕
+.up-root.up-head-on .art-video-player .art-notice{top:calc(100px * var(--up-ui,1))}
+.up-root .up-marks{position:absolute;inset:0;pointer-events:none}
+.up-root .up-mark{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.75);border-radius:1px}
+.up-root .up-msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:80%;text-align:center;padding:14px 18px;border-radius:12px;
+  background:rgba(20,21,26,.92);box-shadow:0 0 0 1px rgba(255,255,255,.08);z-index:70;font-size:1.1em}
+.up-root .up-msg button{margin-top:10px;padding:7px 14px;border:0;border-radius:8px;background:var(--up-accent);color:var(--up-on-accent);font:inherit;font-weight:600;cursor:pointer}
+.up-root .art-notice .art-notice-inner{border-radius:10px;background:rgba(20,21,26,.9);padding:8px 14px;font-weight:600}
+.up-root .art-subtitle{font-family:inherit}
+.up-root .art-subtitle .art-subtitle-line{font-weight:600}
+.up-root .art-contextmenus{display:none!important}
+.up-root .art-mini-progress-bar,.up-root [class*="mini-progress"]{display:none!important}
+/* панель скрыта = совсем не рисуется (без остатков внизу кадра): прозрачность гаснет как раньше, затем visibility *∕
+.up-root .art-video-player .art-bottom{visibility:hidden;transition:opacity .2s ease,visibility 0s linear .2s}
+.up-root .art-video-player.art-control-show .art-bottom,.up-root .art-video-player.art-hover .art-bottom{visibility:visible;transition:opacity .2s ease,visibility 0s}
+.up-root .art-video-player .art-mask .art-state{transition:opacity 350ms ease,background .18s ease;transform:none}
+/* центральная кнопка цветом плеера: на паузе (.art-state) и на обложке (.up-cv-play). Обводка цвета значка и тёмный край с тенью держат её на кадре
+   любого цвета: белую на светлом, чёрную на тёмном, оранжевую на огне *∕
+.up-root .art-mask .art-state,.up-root .up-cv-play{border-radius:50%;background:var(--up-accent,#ff7a1a);color:var(--up-on-accent,#121212);
+  border:2px solid color-mix(in srgb,var(--up-on-accent,#121212) 45%,var(--up-accent,#ff7a1a));box-shadow:0 0 0 1px rgba(0,0,0,.28),0 3px 18px rgba(0,0,0,.4)}
+.up-root .art-mask .art-state{cursor:pointer}
+.up-root .art-mask .art-state:hover,.up-root .up-cv-play:hover{background:color-mix(in srgb,var(--up-on-accent,#121212) 12%,var(--up-accent,#ff7a1a))}
+.up-root .art-mask .art-state .art-icon{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
+.up-root .art-mask .art-state svg,.up-root .up-cv-play svg{display:block;width:42%;height:42%;fill:currentColor}
+.up-root .art-video-player.up-pause-hide .art-mask .art-state{opacity:0!important;pointer-events:none!important}
+/* кнопки −15 / +15 с по бокам от центральной: видны вместе с интерфейсом Artplayer (мышь двигалась / пауза), на паузе прячутся вместе с центральной
+   (.up-pause-hide), до первого play (обложка) их нет. Пустое место пропускает клики к видео (пауза, двойной клик = полный экран) *∕
+.up-root .up-skip{position:absolute;left:0;right:0;top:50%;height:0;z-index:40;display:flex;justify-content:center;align-items:center;
+  gap:calc(var(--art-state-size,76px) + 44px * var(--up-ui,1));pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}
+.up-root .art-video-player.art-control-show .up-skip,.up-root .art-video-player.art-hover .up-skip{opacity:1;visibility:visible;transition:opacity .2s ease,visibility 0s}
+.up-root .art-video-player.up-pause-hide .up-skip{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .35s ease,visibility 0s linear .35s}
+.up-root.up-cv-on .up-skip{display:none}
+/* фильм пошёл: все три исчезают вместе и сразу (см. pause-buttons.js) *∕
+.up-root .art-video-player.up-play .art-mask .art-state,.up-root .art-video-player.up-run .up-skip{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .12s ease,visibility 0s linear .12s}
+.up-root .art-video-player.up-run .up-skip-b{pointer-events:none}
+.up-root .up-skip-b{pointer-events:auto;flex:none;display:flex;align-items:center;justify-content:center;width:calc(52px * var(--up-ui,1));height:calc(52px * var(--up-ui,1));padding:0;
+  border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(20,21,26,.58);color:#fff;cursor:pointer;
+  backdrop-filter:blur(6px);box-shadow:0 2px 14px rgba(0,0,0,.35);transition:background .15s ease,transform .15s ease,border-color .15s ease}
+.up-root .up-skip-b:hover{background:rgba(20,21,26,.72);border-color:rgba(255,255,255,.32)}
+.up-root .up-skip-b:active{transform:scale(.93)}
+.up-root .up-skip-b svg{display:block;width:62%;height:62%}
+/* стартовая обложка (до первого воспроизведения и пока грузится новая серия): тёмный фон или размытый постер, кнопка, название.
+   Родной постер Artplayer (.art-poster) не показываем никогда. Обложка пропускает клики к видео (кроме кнопки). *∕
+.up-root .art-poster{display:none!important}
+.up-root .up-cover{position:absolute;inset:0;z-index:55;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(18px * var(--up-ui,1));
+  padding:0 8% calc(44px * var(--up-ui,1));overflow:hidden;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s;
+  background-color:var(--cv-base);background-image:var(--cv-vig),var(--cv-tile,none);background-size:auto,var(--cv-tile-px,256px);color:var(--cv-fg)}
+/* палитра обложки: тёмная по умолчанию, светлая (.up-cv-light) почти белая нейтральная «светлая кожа» в тон светлой теме сайта; в режиме «размытый постер» всегда тёмная *∕
+.up-root{--cv-base:#18171a;--cv-fg:#f2f2f5;--cv-title:#e9e9ee;--cv-sub:rgba(255,255,255,.55);--cv-ts:0 1px 8px rgba(0,0,0,.5);
+  --cv-btn-bg:rgba(255,255,255,.09);--cv-btn-bd:rgba(255,255,255,.2);--cv-btn-bg-h:rgba(255,255,255,.18);--cv-btn-bd-h:rgba(255,255,255,.35);
+  --cv-vig:radial-gradient(115% 100% at 50% 40%,rgba(255,236,214,.045) 0%,rgba(255,236,214,0) 48%,rgba(0,0,0,.5) 100%)}
+.up-root.up-cv-light{--cv-base:#f4f2ee;--cv-fg:#26262a;--cv-title:#232327;--cv-sub:rgba(38,38,42,.66);--cv-ts:none;
+  --cv-btn-bg:rgba(30,30,36,.05);--cv-btn-bd:rgba(30,30,36,.2);--cv-btn-bg-h:rgba(30,30,36,.1);--cv-btn-bd-h:rgba(30,30,36,.34);
+  --cv-vig:radial-gradient(115% 100% at 50% 40%,rgba(255,255,255,.28) 0%,rgba(255,255,255,0) 50%,rgba(70,70,80,.06) 100%)}
+.up-root.up-cv-on.up-cv-light .art-loading svg{filter:brightness(0) opacity(.75)}
+/* свой спиннер вместо SMIL-иконки Artplayer (12 <animate> тикают, даже когда .art-loading скрыт display:none: ~725 пересчётов стилей/с и ядро, не засыпающее на паузе);
+   CSS-анимация у display:none элемента не идёт совсем *∕
+.up-root .art-loading .up-ld-b{animation:up-ld 1s linear infinite;opacity:1}
+@keyframes up-ld{from{opacity:1}to{opacity:0}}
+/* на светлой обложке подложки нет, панель рисуется тёмным (на кадре она белая с тенью) *∕
+.up-root.up-cv-on.up-cv-light .art-controls{color:#26262a;text-shadow:none}
+.up-root.up-cv-on.up-cv-light .art-controls svg{fill:#26262a!important;filter:none}
+.up-root.up-cv-on.up-cv-light .art-control-progress-inner{box-shadow:none}
+/* пока обложка «занята» (кнопки нет), спиннер встаёт на место кнопки, а не на название *∕
+.up-root.up-cv-on:has(.up-cover.up-cv-busy) .art-loading{transform:translateY(calc(-58px * var(--up-ui,1)))}
+.up-root.up-cv-blur .up-cover{background:radial-gradient(120% 95% at 50% 38%,#1b1c21 0%,#101114 55%,#0b0b0b 100%)}
+.up-root.up-cv-on .up-cover{opacity:1;visibility:visible;transition:none}
+.up-root .up-cv-bg{position:absolute;inset:-60px;background:center/cover no-repeat;opacity:0;transition:opacity .5s ease;filter:blur(30px) brightness(.35) saturate(1.1);transform:scale(1.08);display:none}
+.up-root.up-cv-blur .up-cv-bg{display:block}
+.up-root.up-cv-blur .up-cv-bg.up-cv-img{opacity:1}
+.up-root .up-cv-play{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:calc(88px * var(--up-ui,1));height:calc(88px * var(--up-ui,1));
+  cursor:pointer;pointer-events:auto;padding:0;transition:background .18s ease,transform .18s ease}
+.up-root .up-cv-play:hover{transform:scale(1.06)}
+.up-root .up-cv-play:active{transform:scale(.97)}
+.up-root .up-cover.up-cv-busy .up-cv-play{visibility:hidden;pointer-events:none}
+/* «Сначала» (есть сохранённая позиция): рядом с play, выезжает при наведении на плеер; на сенсорных видна сразу *∕
+.up-root .up-cv-act{position:relative;z-index:1;display:flex;flex:none}
+.up-root .up-cv-re{position:absolute;left:calc(100% + 16px * var(--up-ui,1));top:50%;display:none;align-items:center;gap:.5em;white-space:nowrap;
+  height:calc(40px * var(--up-ui,1));padding:0 1.1em 0 .85em;border-radius:999px;border:1px solid var(--cv-btn-bd);background:var(--cv-btn-bg);color:var(--cv-fg);
+  font:inherit;font-size:.92em;cursor:pointer;pointer-events:none;opacity:0;visibility:hidden;transform:translate(-10px,-50%);
+  transition:opacity .22s ease,transform .22s ease,background .18s ease,border-color .18s ease,visibility 0s .22s}
+.up-root .up-cover.up-cv-has-re .up-cv-re{display:flex}
+.up-root.up-cv-on:hover .up-cv-re,.up-root .up-cv-re:focus-visible,.up-root .up-cv-act:focus-within .up-cv-re{opacity:1;visibility:visible;pointer-events:auto;transform:translate(0,-50%);transition:opacity .22s ease,transform .22s ease,background .18s ease,border-color .18s ease,visibility 0s}
+.up-root .up-cv-re:hover{background:var(--cv-btn-bg-h);border-color:var(--cv-btn-bd-h)}
+.up-root .up-cv-re svg{display:block;width:1.2em;height:1.2em;fill:currentColor}
+.up-root .up-cover.up-cv-busy .up-cv-re{visibility:hidden;pointer-events:none}
+@media (hover:none){.up-root .up-cv-re{opacity:1;visibility:visible;pointer-events:auto;transform:translate(0,-50%)}}
+.up-root .up-cv-resume{margin-top:.5em;font-size:.82em;color:var(--cv-sub);opacity:.85}
+.up-root .up-cv-resume:empty{display:none}
+.up-root .up-cover.up-cv-busy .up-cv-resume{visibility:hidden}
+.up-root .up-cv-text{position:relative;z-index:1;max-width:min(100%,38em);text-align:center;pointer-events:none}
+.up-root .up-cv-title{font-size:1.45em;font-weight:600;line-height:1.25;color:var(--cv-title);text-shadow:var(--cv-ts);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.up-root .up-cv-sub{margin-top:.35em;font-size:1em;color:var(--cv-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up-root .up-cv-title:empty,.up-root .up-cv-sub:empty{display:none}
+.up-root.up-cv-on .up-title{opacity:0!important}
+`;
+    // иконка загрузки Artplayer без SMIL: те же 12 лучей, но opacity крутит CSS (.up-ld-b), см. стиль выше
+function loadingIcon() {
+  let r = '';
+  for (let i = 0; i < 12; i++) r += '<rect class="up-ld-b" x="47" y="40" width="6" height="20" rx="5" ry="5" transform="rotate(' + i * 30 + ' 50 50) translate(0 -30)" style="animation-delay:' + (-(12 - i) / 12).toFixed(4) + 's"/>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="50px" height="50px" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid">' + r + '</svg>';
+}
+function injectCss() {
+      if (D.getElementById('uniplayer-css')) return;
+      const st = el('style', { id: 'uniplayer-css' });
+      st.textContent = CSS + '\n[data-up-box]{height:auto!important}';
+      (D.head || D.documentElement).appendChild(st);
+    }
+
+    // =====================================================================================
+    // ДВИЖКИ. Интерфейс: load(video, src, o) / audios() / qualities() / setAudio(id) / setQuality(q) /
+    //                    boost() / destroy(). Для нового формата добавить сюда запись в ENGINES.
+    // =====================================================================================
+    function makeShaka() {
+      const shaka = libs.shaka;   // именно наш Shaka 5, а не window.shaka страницы
+      let player = null;
+      let video = null;
+      let mode = 'best';     // 'best' | 'auto' | число (nominal)
+      let curAudio = null;
+      const eng = {
+        name: 'shaka',
+        async load(v, src, o) {
+          video = v; aqReset();
+          if (!shaka.Player.isBrowserSupported()) throw new Error('MSE не поддерживается');
+          if (!player) {
+            shaka.polyfill.installAll();
+            player = new shaka.Player();
+            await player.attach(video);
+            player.addEventListener('error', (ev) => onEngineError(ev.detail));
+          }
+          mode = o.quality || 'best';
+          curAudio = o.audio || null;
+          player.configure(configFor(o.audio, mode, true));
+          // прогрет по наведению: к «Играть» может успеть один кусок; начинаем с ним, а не ждём 2 с запаса (Shaka добирает раз в секунду)
+          if (o.prewarm) player.configure({ streaming: { rebufferingGoal: 0.5 } });
+          await player.load(src.url, o.startTime > 0 ? o.startTime : null, src.mime || undefined);
+          // дальше качество держим сами: фиксированное = ABR выключен
+          if (mode !== 'auto') { player.configure({ abr: { enabled: false } }); eng.setQuality(mode); }
+          return eng;
+        },
+        tracks() { return player ? player.getVariantTracks() : []; },
+        audios() {
+          const seen = new Map();
+          for (const t of eng.tracks()) {
+            const id = t.language || t.audioId || String(t.id);
+            if (!seen.has(id)) seen.set(id, { id, label: t.label || id, roles: t.roles });
+          }
+          return [...seen.values()];
+        },
+        currentAudio() { if (curAudio) return curAudio; const a = eng.tracks().find((t) => t.active); return a ? (a.language || a.audioId) : null; },
+        qualities() {
+          const lang = eng.currentAudio();
+          const by = new Map();
+          for (const t of eng.tracks()) {
+            if (lang && (t.language || t.audioId) !== lang) continue;
+            const n = nominalOf(t.width || 0, t.height || 0);
+            if (!n) continue;
+            const prev = by.get(n);
+            if (!prev || (t.bandwidth || 0) > (prev.bandwidth || 0)) by.set(n, { id: n, label: n + 'p', width: t.width, height: t.height, bandwidth: t.bandwidth });
+          }
+          return [...by.values()].sort((a, b) => b.id - a.id);
+        },
+        currentQuality() { const a = eng.tracks().find((t) => t.active); return a ? nominalOf(a.width || 0, a.height || 0) : 0; },
+        mode() { return mode; },
+        setAudio(id) {
+          if (!player) return;
+          curAudio = id;
+          player.configure({ preferredAudio: [{ language: id }] });
+          const tr = eng.tracks();
+          const act = tr.find((t) => t.active);
+          if (mode === 'auto') {
+            // ABR остаётся включённым: берём ту же картинку на другой дорожке
+            const same = act && tr.find((t) => (t.language || t.audioId) === id && t.videoId === act.videoId);
+            if (same && !same.active) player.selectVariantTrack(same, true);
+          } else eng.setQuality(mode);
+        },
+        setQuality(q) {
+          if (!player) return;
+          mode = q;
+          if (q === 'auto') { player.configure(configFor(null, 'auto', false)); return; }
+          player.configure({ abr: { enabled: false } });
+          const lang = eng.currentAudio();
+          const list = eng.tracks().filter((t) => !lang || (t.language || t.audioId) === lang);
+          const withN = list.map((t) => ({ t, n: nominalOf(t.width || 0, t.height || 0) })).sort((a, b) => b.n - a.n || (b.t.bandwidth || 0) - (a.t.bandwidth || 0));
+          const cap = q === 'best' ? MAX_NOMINAL : q;
+          const pick = withN.find((x) => x.n <= cap) || withN[withN.length - 1];
+          if (pick && !pick.t.active) player.selectVariantTrack(pick.t, true);
+        },
+        boost() {
+          if (!player) return;
+          const p = player;
+          p.configure({ streaming: { bufferingGoal: BUFFER_GOAL } });
+          setTimeout(() => { if (player === p) p.configure({ streaming: { rebufferingGoal: 2 } }); }, 4000);
+        },
+        stats() { return player ? player.getStats() : null; },
+        autoState() {
+          if (!player) return null;
+          const st = player.getStats(), r = player.getBufferedInfo().total.find((x) => video.currentTime >= x.start - 0.5 && video.currentTime <= x.end);
+          const t = player.getVariantTracks().find((x) => x.active);
+          return {
+            codec: (t && t.videoCodec) || '', bitrate: (t && (t.videoBandwidth || t.bandwidth)) || 0,
+            audio: t ? { name: t.label || t.language || '', codec: t.audioCodec || '', channels: t.channelsCount || '', bitrate: t.audioBandwidth || 0 } : null,
+            mode, speed: st.estimatedBandwidth || 0, speedFrom: r ? 'net' : 'default', speedAge: null, buffer: r ? Math.max(0, r.end - video.currentTime) / (video.playbackRate || 1) : 0,
+            shown: this.currentQuality(), loading: 0, top: MAX_NOMINAL, why: mode === 'auto' ? 'shaka' : 'manual',
+            // пороги самой Shaka: подняться и не опуститься
+            need: this.qualities().map((q) => { const c = player.getConfiguration().abr, b = q.bandwidth || 0; return { id: q.id, bitrate: b, up: b / (c.bandwidthUpgradeTarget || 0.85), keep: b / (c.bandwidthDowngradeTarget || 0.95) }; }),
+          };
+        },
+        async destroy() { const p = player; player = null; if (p) { try { await p.destroy(); } catch (e) { /* ignore *∕ } } },
+        raw() { return player; },
+      };
+      function configFor(audio, m, first) {
+        const cfg = {
+          streaming: { bufferingGoal: first ? 3 : BUFFER_GOAL, rebufferingGoal: 2, bufferBehind: 60 },
+          abr: { restrictions: { maxWidth: m === 'auto' || m === 'best' ? ladderW(MAX_NOMINAL) : ladderW(m) } },
+        };
+        if (audio) cfg.preferredAudio = [{ language: audio }];
+        if (m === 'auto') cfg.abr.enabled = true; else { cfg.abr.enabled = true; cfg.abr.defaultBandwidthEstimate = 1e9; }
+        // navigator.connection перебивает начальную оценку, а его событие сбрасывает её
+        if (m === 'auto') { cfg.abr.useNetworkInformation = false; cfg.abr.defaultBandwidthEstimate = netSpeed('shaka') * 0.8 || 8e6; }
+        return cfg;
+      }
+      return eng;
+    }
+
+
+    // Замер скорости и выбор уровня штатные, здесь только «когда переключаться»: вниз, когда после следующего куска в буфере останется
+    // меньше safe секунд (на ускоренном фильме safeFast); вверх, когда в буфере не меньше upBuf и прошло hold после спуска (качели удваивают hold);
+    // три куска подряд в 1,5 раза быстрее оценки обновляют её сразу. Штатных настроек не хватает: они дают те же переключения на средней сети.
+    // _abandonRulesCheck, forcedAutoLevel, lastLoadedFragLevel не из публичного API: при обновлении hls.js проверять.
+    const AUTO = { safe: 12, safeFast: 18, upBuf: 12, hold: 15000, holdMax: 120000, calm: 25, regain: 1 };
+    function makeAutoAbr(Hls, P) {
+      const Base = Hls.DefaultConfig.abrController;
+      return class extends Base {
+        constructor(hls) {
+          super(hls);
+          this.aq = { downT: -1e9, upT: -1e9, hold: P.hold, fast: [], why: 'start', at: 0 };
+          const abandon = this._abandonRulesCheck;                     // аварийный спуск посреди куска: при запасе не нужен
+          if (P.calm && typeof abandon === 'function') this._abandonRulesCheck = (x) => { if (this.aqBuf() < P.calm) abandon(x); };
+        }
+        aqBuf() {
+          const h = this.hls, m = h && h.media, b = m && h.mainForwardBufferInfo;
+          return b ? b.len / Math.max(0.25, Math.abs(m.playbackRate || 1)) : 0;
+        }
+        onFragLoaded(e, d) {
+          super.onFragLoaded(e, d);
+          if (this.aq && d.frag.type === 'main' && d.frag.sn !== 'initSegment') {
+            const t = d.frag.stats && d.frag.stats.loading;
+            this.aq.at = performance.now();
+            this.aq.ttfb = t && t.first > t.start ? t.first - t.start : 0;
+            try { this.aq.host = new URL(d.frag.url).hostname; } catch (x) { this.aq.host = ''; }
+          }
+          const f = d.frag, s = f && f.stats, a = this.aq;
+          // короче 30 мс это кэш браузера (перемотка назад): такой «разгон» завысил бы оценку, а настоящей сети он не нужен
+          if (!P.regain || !a || !s || f.type !== 'main' || f.sn === 'initSegment' || !(s.loaded > 100000) || s.loading.end - s.loading.start < 30) return;
+          const est = this.hls.bandwidthEstimate, v = s.loaded * 8000 / Math.max(20, s.loading.end - s.loading.first);
+          if (!(v > est * 1.5)) { a.fast.length = 0; return; }
+          if (a.fast.push(v) >= 3) { this.hls.bandwidthEstimate = Math.min(...a.fast) * 0.8; a.fast.length = 0; }
+        }
+        // читается каждые 100 мс, а не раз на кусок: поэтому hold удваивается не чаще раза в 30 с. Чтение принимает решение:
+        // из интерфейса не звать, причину берут из aq.why
+        get nextAutoLevel() {
+          const forced = this.forcedAutoLevel !== -1, next = super.nextAutoLevel, hls = this.hls, a = this.aq;
+          if (!hls || !a) return next;
+          const say = (why, lvl) => { a.why = why; return lvl; };
+          const cur = this.lastLoadedFragLevel, L = hls.levels, up = L[cur + 1], now = performance.now();
+          if (!(cur >= 0) || !L[cur]) return say('start', next);       // аварийный спуск и первый кусок: как решил hls.js
+          if (forced) return say('forced', next);
+          const buf = this.aqBuf(), bw = Math.max(1, hls.bandwidthEstimate);
+          if (cur >= hls.maxAutoLevel && (next === cur || cur > hls.maxAutoLevel)) return say('top', next);
+          if (next === cur) return say(up && (up.loadError || up.fragmentError) && bw * hls.config.abrBandWidthUpFactor >= up.averageBitrate ? 'error' : 'speed', next);
+          const d = L[cur].details, dur = d ? d.averagetargetduration || d.targetduration : 6;
+          if (next < cur && !L[cur].loadError) {
+            if (buf - dur * L[cur].averageBitrate / bw >= (hls.media && hls.media.playbackRate > 1 ? P.safeFast : P.safe)) return say('hold', cur);       // запаса хватает переждать
+            if (now - a.downT > 30000) a.hold = now - a.upT < 60000 ? Math.min(P.holdMax, a.hold * 2) : P.hold;
+            a.downT = now;
+            return say('down', next);
+          }
+          if (next < cur) return say('error', next);                     // уровень отвечает ошибкой: держаться за него нельзя
+          if (buf < P.upBuf) return say('buffer', cur);
+          if (now - a.downT < a.hold) return say('wait', cur);
+          a.upT = now;
+          return say('up', next);
+        }
+        set nextAutoLevel(v) { super.nextAutoLevel = v; }                           // без сеттера ломается наследование пары
+      };
+    }
+
+    // hls.js: основной движок для HLS (Kinopub). Озвучки идут отдельными группами EXT-X-MEDIA TYPE=AUDIO (у каждого качества своя группа
+    // с теми же названиями): выбор запоминаем по NAME, hls.js сам переносит его в группу нового качества. Субтитры (TYPE=SUBTITLES)
+    // hls.js не грузит и не рисует: список отдаём ядру, текст собирает resolveHlsVtt() и показывает Artplayer.
+    // Обрыв сети. hls.js сам ограничивается несколькими повторами, а потом уходит на другой уровень и снимает ручной выбор (1080p -> авто до 2160p,
+    // проверено на 1.7.5). Нам нужно другое: качество, кроме «авто», не меняется никогда, повторы идут, пока сеть не вернётся.
+    const GONE = (r) => !!r && (r.code === 401 || r.code === 403 || r.code === 404 || r.code === 410);   // ссылка протухла: повторять нечего, нужна свежая
+    const RETRY = { maxNumRetry: 1000, retryDelayMs: 1000, maxRetryDelayMs: 8000, shouldRetry: (c, n, late, r, def) => !GONE(r) && (def || (n < c.maxNumRetry && !!r)) };
+    const LOAD = (first, all) => ({ default: { maxTimeToFirstByteMs: first, maxLoadTimeMs: all, timeoutRetry: RETRY, errorRetry: RETRY } });
+    const STEADY = 60000;      // мс без новых сбоев: счётчик сбоев начинается заново
+    // sidestep: один кусок не отдаётся, а ссылка рабочая. Берём этот кусок из соседнего качества (без перезагрузки потока) и сразу возвращаемся
+    function keepLevel(Base, pinned, sidestep) {
+      const fix = (a, d, me) => {
+        if (!a || !a.retryConfig || a.action === 2 && a.nextAutoLevel !== undefined) return a;
+        const code = (d.response && d.response.code) || 0, n = a.retryCount || 0;
+        // 401/403/404/410: сразу; кусок не разбирается: тоже сразу; сервер упорно отвечает ошибкой: после 4 повторов
+        if (d.frag && (GONE(d.response) || (code >= 500 && n >= 4) || (!d.response && !/Timeout$/i.test(d.details)))) {
+          const b = pinned() ? sidestep(d.frag) : code >= 500 ? me.switchAway(d) : null;
+          if (b) return b;
+        }
+        if (GONE(d.response)) delete a.retryConfig;                                                                       // сразу фатальная: ядро возьмёт свежую ссылку
+        else if (!d.response && !/Timeout$/i.test(d.details)) a.retryConfig = Object.assign({}, a.retryConfig, { maxNumRetry: 6 });   // битый кусок, а не сеть
+        return a;
+      };
+      return class extends Base {
+        getLevelSwitchAction(d, i) { return pinned() ? { action: 2, flags: 1 } : super.getLevelSwitchAction(d, i); }      // 2, 1: «сменить нечем»
+        getFragRetryOrSwitchAction(d) { return fix(super.getFragRetryOrSwitchAction(d), d, this); }
+        getPlaylistRetryOrSwitchAction(d, i) { return fix(super.getPlaylistRetryOrSwitchAction(d, i), d, this); }
+        switchAway(d) { const a = super.getLevelSwitchAction(d, d.frag.type === 'main' ? d.frag.level : undefined); return a.nextAutoLevel === undefined ? null : a; }
+      };
+    }
+
+    function makeHls() {
+      const Hls = libs.hls;
+      let hls = null;
+      let video = null;
+      let mode = 'best';      // 'best' | 'auto' | число (nominal)
+      let curAudio = null;    // NAME выбранной озвучки
+      let netRetry = 0, mediaRetry = 0, mediaAt = 0, netTimer = 0, broken = '';   // broken: чья загрузка сорвалась ('main', 'audio', '?')
+      let detour = -1, bad = null;      // временный уровень и кусок, ради которого он взят
+      let held = false, waiting = [];   // «только подготовка»: плейлисты грузятся, запросы кусков ждут play
+      const release = () => { held = false; for (const l of waiting.splice(0)) if (l.go) l.go(); };
+      const holding = (Base) => class extends Base {
+        load(c, conf, cb) {
+          if (!held) { super.load(c, conf, cb); return; }
+          this.go = () => { this.go = null; super.load(c, conf, cb); };
+          waiting.push(this);
+        }
+        abort() { this.go = null; super.abort(); }
+        destroy() { this.go = null; super.destroy(); }
+      };
+      const levels = () => (hls ? hls.levels || [] : []);
+      const nominalIdx = (cap) => {
+        // уровень с наибольшим nominal не выше cap (при равенстве больший битрейт)
+        const L = levels().map((l, i) => ({ i, n: nominalOf(l.width || 0, l.height || 0), b: l.bitrate || 0 })).filter((x) => x.n);
+        if (!L.length) return -1;
+        L.sort((a, b) => b.n - a.n || b.b - a.b);
+        return (L.find((x) => x.n <= cap) || L[L.length - 1]).i;
+      };
+      let autoTop = MAX_NOMINAL;     // потолок «авто»: выше 1080p только с разрешения auto-quality (setAutoTop)
+      // 4K, на который «авто» может перейти: тот же диапазон, что у 1080p, и не HDR/10 бит без пометки. Берём самый большой из годных:
+      // скорость и декодер проверяют по тому уровню, который откроется
+      const ok4k = (l, base) => !!base && nominalOf(l.width || 0, l.height || 0) > MAX_NOMINAL && l.videoRange === 'SDR' && base.videoRange === 'SDR' && !/^(dvh|hvc1\.2|hev1\.2)/.test(l.videoCodec || '');
+      const top4k = () => { const L = levels(), base = L[nominalIdx(MAX_NOMINAL)]; return L.filter((l) => ok4k(l, base)).pop() || null; };
+      const wanted = () => {
+        if (mode === 'auto' && autoTop > MAX_NOMINAL) { const i = levels().indexOf(top4k()); return i >= 0 ? i : nominalIdx(MAX_NOMINAL); }
+        return nominalIdx(mode === 'auto' ? MAX_NOMINAL : mode === 'best' ? MAX_NOMINAL : mode);
+      };
+      // предел «авто» всегда по выбранному качеству; ручной уровень, если его что-то сняло, возвращаем
+      const pin = () => {
+        const w = wanted(), i = detour >= 0 ? detour : w;
+        if (!hls || i < 0) return;
+        if (hls.autoLevelCapping !== w) hls.autoLevelCapping = w;
+        if (mode !== 'auto' && (hls.autoLevelEnabled || hls.loadLevel !== i)) hls.loadLevel = i;
+      };
+      // соседнее качество: ближайшее ниже выбранного, если ниже нет, ближайшее выше
+      const neighbour = () => {
+        const L = levels().map((l, i) => ({ i, n: nominalOf(l.width || 0, l.height || 0) })).filter((x) => x.n), w = L.find((x) => x.i === wanted());
+        if (!w) return -1;
+        const low = L.filter((x) => x.n < w.n).sort((a, b) => b.n - a.n)[0], high = L.filter((x) => x.n > w.n).sort((a, b) => a.n - b.n)[0];
+        return (low || high || { i: -1 }).i;
+      };
+      const sidestep = (f) => {
+        if (detour >= 0) { detour = -1; return null; }      // и в соседнем не вышло: дело не в куске
+        if (!hls || f.sn === 'initSegment' || (f.type !== 'main' && f.type !== 'audio')) return null;
+        if (!bad || bad.sn !== f.sn || bad.type !== f.type) bad = { sn: f.sn, type: f.type, start: f.start, n: 0 };
+        const to = bad.n < 2 ? neighbour() : -1;
+        if (to < 0) return null;
+        bad.n++; detour = to;
+        jrPut({ что: 'кусок не отдаётся, беру из соседнего качества', секунда: Math.round(f.start), дорожка: f.type });
+        hls.loadLevel = to;
+        return { action: 2, flags: 0, nextAutoLevel: to };
+      };
+      const again = () => { clearTimeout(netTimer); netTimer = 0; if (hls) { try { hls.startLoad(); } catch (e) { /* ignore *∕ } } };
+      const online = () => { if (hls && (broken || netTimer || video.readyState < 3)) { broken = ''; again(); } };
+      const eng = {
+        name: 'hls',
+        load(v, src, o) {
+          video = v;
+          return new Promise((resolve, reject) => {
+            if (hls) { try { hls.destroy(); } catch (e) { /* ignore *∕ } hls = null; }
+            mode = o.quality || 'best';
+            curAudio = o.audio || null;
+            held = !!o.hold; waiting = [];
+            netRetry = 0; mediaRetry = 0; broken = ''; detour = -1; bad = null; autoTop = MAX_NOMINAL; aqReset(); clearTimeout(netTimer); netTimer = 0;
+            W.addEventListener('online', online);
+            const cfg = {
+              autoStartLoad: false, startPosition: o.startTime > 0 ? o.startTime : -1,
+              // прогрев по наведению: maxBufferSize 0, иначе hls.js по размеру (60 МБ) качает ~100 с вперёд; boost() на play возвращает 60 МБ
+              maxBufferLength: o.prewarm ? 1 : 12, maxBufferSize: o.prewarm ? 0 : 60 * 1000 * 1000, maxMaxBufferLength: mode === 'auto' ? 60 : 120, backBufferLength: 60, maxBufferHole: 0.5,
+              enableWorker: true, capLevelToPlayerSize: false, startFragPrefetch: true, lowLatencyMode: false,
+              enableWebVTT: true, enableIMSC1: false, enableCEA708Captions: false, renderTextTracksNatively: false, subtitleDisplay: false,
+              manifestLoadPolicy: { default: { maxTimeToFirstByteMs: 15000, maxLoadTimeMs: 30000, timeoutRetry: { maxNumRetry: 2, retryDelayMs: 500, maxRetryDelayMs: 4000 }, errorRetry: { maxNumRetry: 1, retryDelayMs: 500, maxRetryDelayMs: 2000 } } },
+              fragLoadPolicy: LOAD(10000, 120000), playlistLoadPolicy: LOAD(10000, 20000),
+              // по умолчанию штраф уровню за плохой кусок вечный: после одного 404 «авто» остался бы на 720p до конца фильма
+              errorPenaltyExpireMs: 30000,
+              xhrSetup: (xhr) => { try { xhr.withCredentials = false; } catch (e) { /* ignore *∕ } },
+            };
+            if (curAudio) cfg.audioPreference = { name: curAudio };
+            if (held) cfg.fLoader = holding(Hls.DefaultConfig.loader);
+            // старт: с памятью о быстрой линии без пробного куска
+            const net = netSpeed('hls') * 0.8;
+            if (net >= 10e6) { cfg.abrEwmaDefaultEstimate = net; cfg.testBandwidth = false; } else cfg.abrEwmaDefaultEstimate = 5e6;
+            try { cfg.abrController = makeAutoAbr(Hls, AUTO); } catch (e) { jrPut({ что: 'авто: надстройка не встала, выбирает hls.js' }); }
+            if (Hls.DefaultConfig && Hls.DefaultConfig.errorController) cfg.errorController = keepLevel(Hls.DefaultConfig.errorController, () => mode !== 'auto', sidestep);
+            const h = new Hls(cfg);
+            hls = h;
+            // восстановление перезагружает <video>: браузер ставит паузу и сбрасывает скорость, позвать play() обязаны мы
+            const recover = h.recoverMediaError;
+            h.recoverMediaError = function () {
+              const play = !video.paused, rate = video.playbackRate, v = video;
+              recover.call(h);
+              v.addEventListener('canplay', () => {
+                if (hls !== h) return;
+                if (rate > 0) v.playbackRate = rate;
+                if (play && v.paused) Promise.resolve(v.play()).catch(() => {});
+              }, { once: true });
+            };
+            let done = false;
+            const E = Hls.Events;
+            h.on(E.MANIFEST_PARSED, () => {
+              if (done) return;
+              for (const l of h.levels.slice(0, 8)) jrPut({ что: 'качество в потоке', ширина: l.width, высота: l.height, кодек: jrText(l.videoCodec || 'нет'), диапазон: l.attrs['VIDEO-RANGE'] || 'нет', частота: l.frameRate || 0, пик: l.maxBitrate, средний: +l.attrs['AVERAGE-BANDWIDTH'] || 0 });
+              // штатное «авто» не переходит в другой кодек: 4K (обычно HEVC) объявляем тем же набором, что 1080p
+              const top = top4k(), base = top && h.levels[nominalIdx(MAX_NOMINAL)];
+              if (top) for (const l of h.levels) if (ok4k(l, base)) {
+                try { l.codecSet = base.codecSet; if (!l.frameRate) l.frameRate = base.frameRate; } catch (e) { /* поле только для чтения: 4K не будет *∕ }
+              }
+              const idx = wanted();
+              h.autoLevelCapping = idx;
+              if (mode === 'auto') h.loadLevel = -1; else if (idx >= 0) { h.startLevel = idx; h.currentLevel = idx; }
+              if (curAudio) {
+                // ключ озвучки может прийти в формате сайта (id:N / lang:xx / index:N) или как готовое имя
+                const all = (h.audioTracks && h.audioTracks.length) ? h.audioTracks : (h.allAudioTracks || []);   // как родной: дорожки текущей группы
+                let t = null, m;
+                if ((m = /^id:(.+)$/.exec(curAudio))) t = all.find((x) => String(x.id) === m[1]);
+                else if ((m = /^lang:(.+)$/.exec(curAudio))) t = all.find((x) => String(x.lang || '').toLowerCase().indexOf(m[1].toLowerCase()) === 0);
+                else if ((m = /^index:(\d+)$/.exec(curAudio))) t = (h.audioTracks || [])[+m[1]];
+                else t = all.find((x) => x.name === curAudio);
+                curAudio = t ? t.name : null;
+                if (t) { try { h.setAudioOption({ name: t.name, lang: t.lang }); } catch (e) { /* ignore *∕ } }
+              }
+              h.subtitleTrack = -1;
+              h.startLoad(o.startTime > 0 ? o.startTime : -1);
+              done = true; resolve(eng);
+            });
+            h.on(E.ERROR, (ev, d) => {
+              if (!d || d.details === 'aborted') return;      // загрузку прервали мы сами (перемотка, смена качества): это не сбой
+              if (done && d.type === Hls.ErrorTypes.NETWORK_ERROR && !broken) { broken = (d.frag && d.frag.type) || '?'; jrPut({ что: 'сеть: сбой загрузки', код: (d.response && d.response.code) || 0, вид: jrText(d.details) }); }
+              if (done) pin();
+              if (!d.fatal) return;
+              if (!done) { done = true; reject(new Error('hls: ' + d.type + '/' + d.details + (d.response ? ' ' + d.response.code : ''))); return; }
+              jrPut({ что: 'фатальная ошибка потока', код: (d.response && d.response.code) || 0, вид: jrText(d.details) });
+              if (d.type === Hls.ErrorTypes.NETWORK_ERROR && !GONE(d.response) && netRetry++ < 8) { clearTimeout(netTimer); netTimer = setTimeout(again, Math.min(8000, 500 * Math.pow(2, netRetry))); return; }
+              if (performance.now() - mediaAt > STEADY) mediaRetry = 0;
+              mediaAt = performance.now();
+              if (d.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRetry++ < 2) { try { mediaRetry === 2 ? (h.swapAudioCodec(), h.recoverMediaError()) : h.recoverMediaError(); } catch (e) { /* ignore *∕ } return; }
+              onEngineError({ code: d.details, category: d.type, severity: 2, http: d.response && d.response.code, at: d.frag ? d.frag.start : undefined });
+            });
+            // счётчики сбрасывает только кусок той дорожки, что сорвалась: идущий звук не значит, что пошло и видео
+            h.on(E.FRAG_BUFFERED, (ev, d) => {
+              const f = d.frag;
+              if (f.type === 'main') { netRetry = 0; onChunk(); }
+              if (detour >= 0 && f.type === bad.type && (f.end > bad.start + 0.5 || f.end < bad.start - 20)) { detour = -1; pin(); }
+              if (broken && (broken === '?' || broken === f.type)) { broken = ''; pin(); jrPut({ что: 'сеть вернулась', качество: eng.currentQuality() }); }
+            });
+            h.attachMedia(video);
+            h.loadSource(src.url);
+          });
+        },
+        tracks() { return levels(); },
+        audios() {
+          if (!hls) return [];
+          const seen = new Set();
+          return (hls.audioTracks || []).map((t, i) => {
+            let id = t.name || t.lang || ('track' + i);
+            while (seen.has(id)) id += '·';
+            seen.add(id);
+            return { id, label: t.name || t.lang || ('Дорожка ' + (i + 1)), lang: t.lang, tid: t.id };
+          });
+        },
+        currentAudio() {
+          if (!hls) return curAudio;
+          const t = (hls.audioTracks || []).find((x) => x.id === hls.audioTrack);
+          return t ? (t.name || t.lang) : curAudio;
+        },
+        qualities() {
+          const by = new Map();
+          levels().forEach((l, i) => {
+            const n = nominalOf(l.width || 0, l.height || 0);
+            if (!n) return;
+            const prev = by.get(n);
+            if (!prev || (l.bitrate || 0) > (prev.bandwidth || 0)) by.set(n, { id: n, label: n + 'p', width: l.width, height: l.height, bandwidth: l.bitrate, idx: i });
+          });
+          return [...by.values()].sort((a, b) => b.id - a.id);
+        },
+        currentQuality() {
+          if (!hls) return 0;
+          const l = levels()[hls.currentLevel >= 0 ? hls.currentLevel : hls.loadLevel];
+          return l ? nominalOf(l.width || 0, l.height || 0) : 0;
+        },
+        mode() { return mode; },
+        setAudio(id) {
+          if (!hls) return;
+          curAudio = id;
+          const t = eng.audios().find((a) => a.id === id);
+          if (!t) return;
+          const tr = (hls.audioTracks || []).find((x) => x.id === t.tid);
+          try { if (tr && hls.setAudioOption) hls.setAudioOption({ name: tr.name, lang: tr.lang }); else hls.audioTrack = t.tid; } catch (e) { hls.audioTrack = t.tid; }
+        },
+        setQuality(q) {
+          if (!hls || q === mode) return;      // повторный клик по тому же пункту не сбрасывает буфер
+          mode = q; detour = -1;
+          // в «авто» запас меньше: после просадки низкое качество не досматривается минутами
+          hls.config.maxMaxBufferLength = q === 'auto' ? 60 : 120;
+          const idx = wanted();
+          hls.autoLevelCapping = idx;
+          // currentLevel сбрасывает весь буфер (пауза 2-4 с); nextLevel доигрывает до новых кусков, loadLevel буфер не трогает
+          if (q === 'auto') { if (hls.currentLevel > idx && idx >= 0) hls.nextLevel = -1; else hls.loadLevel = -1; }
+          // loadLevel это то, что качается: на экране может ещё идти другое из буфера
+          else if (idx >= 0) { const cur = hls.currentLevel; if (idx !== hls.loadLevel || (cur >= 0 && cur !== idx)) hls.nextLevel = idx; else hls.loadLevel = idx; }
+        },
+        top4k() { return top4k(); },
+        // для меню и угла: что играет и почему. Только чтение, решений не принимает
+        autoState() {
+          if (!hls) return null;
+          const c = hls.abrController, a = c && c.aq, L = levels(), f = hls.config, top = top4k(), open = autoTop > MAX_NOMINAL;
+          const at = a ? a.at : 0, lv = c ? L[c.lastLoadedFragLevel] : null;
+          let why = mode !== 'auto' ? 'manual' : a ? a.why : null;
+          if (why === 'top' && !open) why = top ? aqWhy(top) || 'check' : L.some((l) => nominalOf(l.width || 0, l.height || 0) > MAX_NOMINAL) ? 'skip4k' : 'top';
+          const sh = L[hls.currentLevel >= 0 ? hls.currentLevel : hls.loadLevel], tr = (hls.audioTracks || [])[hls.audioTrack];
+          return {
+            codec: (sh && sh.videoCodec) || '', bitrate: (sh && (sh.averageBitrate || sh.bitrate)) || 0, ttfb: (a && a.ttfb) || 0, host: (a && a.host) || '',
+            audio: tr ? { name: tr.name, codec: (sh && sh.audioCodec) || '', channels: (tr.attrs && tr.attrs.CHANNELS) || '' } : null,
+            mode, speed: hls.bandwidthEstimate, speedFrom: at ? 'net' : netSpeed('hls') * 0.8 >= 10e6 ? 'memory' : 'default', speedAge: at ? performance.now() - at : null,
+            buffer: a ? c.aqBuf() : 0, shown: this.currentQuality(), loading: lv ? nominalOf(lv.width || 0, lv.height || 0) : 0, top: autoTop, why,
+            // up: чтобы подняться, keep: чтобы хватало без траты запаса
+            need: this.qualities().map((q) => {
+              const l = L[q.idx], avg = l.averageBitrate || l.bitrate || 0, up = avg / f.abrBandWidthUpFactor;
+              return { id: q.id, bitrate: avg, up: top && q.id > MAX_NOMINAL && !open ? Math.max(up, 1.1 * top.maxBitrate) : up, keep: avg / f.abrBandWidthFactor };
+            }),
+          };
+        },
+        // flush: играющее выше нового потолка заменить сразу, а не доиграть (видеокарта)
+        setAutoTop(n, flush) {
+          autoTop = n; detour = -1;
+          if (!hls || mode !== 'auto') return;
+          const idx = wanted();
+          hls.autoLevelCapping = idx;
+          if (flush && idx >= 0 && hls.currentLevel > idx) hls.nextLevel = -1;
+        },
+        // субтитры из master: [{id, label, lang, forced, url}]
+        subtitles() {
+          if (!hls) return [];
+          return (hls.subtitleTracks || []).map((t, i) => ({ id: 'hls-subtitles-' + i, label: t.name || t.lang || ('Субтитры ' + (i + 1)), lang: t.lang, forced: !!t.forced, url: t.url && t.url[0] || t.url, resolve: () => resolveHlsVtt(Array.isArray(t.url) ? t.url[0] : t.url) }));
+        },
+        // перемотка до первого кадра: hls.js помнит точку старта и сам вернул бы на неё, поэтому перезапуск с новой
+        startFrom(t) {
+          if (!hls || !(held || (hls.media && !hls.media.readyState))) return;
+          held = false; waiting = [];
+          hls.stopLoad(); hls.startLoad(t);
+        },
+        boost() { if (hls) { release(); hls.config.maxBufferLength = BUFFER_GOAL; hls.config.maxBufferSize = 60 * 1000 * 1000; } },
+        stats() { return hls ? { bandwidth: hls.bandwidthEstimate } : null; },
+        async destroy() { held = false; waiting = []; clearTimeout(netTimer); netTimer = 0; W.removeEventListener('online', online); const h = hls; hls = null; if (h) { try { h.destroy(); } catch (e) { /* ignore *∕ } } },
+        raw() { return hls; },
+      };
+      return eng;
+    }
+
+    // HLS-плейлист субтитров (сегменты .vtt) -> один WebVTT blob: Artplayer рисует его сам
+    async function resolveHlsVtt(playlistUrl) {
+      const r = await W.fetch(playlistUrl, { mode: 'cors', credentials: 'omit' });
+      if (!r.ok) throw new Error('subs playlist ' + r.status);
+      const text = await r.text();
+      if (!/^\s*#EXTM3U/.test(text)) return text.trim().startsWith('WEBVTT') ? URL.createObjectURL(new Blob([text], { type: 'text/vtt' })) : playlistUrl;
+      const segs = text.split(/\r?\n/).filter((l) => l && !l.startsWith('#')).map((l) => new URL(l.trim(), playlistUrl).href);
+      if (!segs.length) throw new Error('subs: нет сегментов');
+      const parts = await Promise.all(segs.map(async (u) => { const x = await W.fetch(u, { mode: 'cors', credentials: 'omit' }); if (!x.ok) throw new Error('vtt ' + x.status); return x.text(); }));
+      let out = 'WEBVTT\n';
+      parts.forEach((t) => {
+        t = t.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+        const i = t.indexOf('\n\n');                       // заголовок (WEBVTT, X-TIMESTAMP-MAP) до первой пустой строки
+        out += '\n' + (/^WEBVTT/.test(t) ? (i < 0 ? '' : t.slice(i + 2)) : t) + '\n';
+      });
+      return URL.createObjectURL(new Blob([out], { type: 'text/vtt' }));
+    }
+
+    function makeNative() {
+      let video = null;
+      const eng = {
+        name: 'native',
+        async load(v, src, o) {
+          video = v;
+          video.src = src.url;
+          if (o.startTime > 0) video.addEventListener('loadedmetadata', function f() { video.removeEventListener('loadedmetadata', f); try { video.currentTime = o.startTime; } catch (e) { /* ignore *∕ } });
+          video.load();
+          return eng;
+        },
+        tracks() { return []; }, audios() { return []; }, qualities() { return []; }, currentAudio() { return null; },
+        currentQuality() { return video ? nominalOf(video.videoWidth, video.videoHeight) : 0; }, mode() { return 'best'; }, autoState() { return null; },
+        setAudio() {}, setQuality() {}, boost() {}, stats() { return null; },
+        async destroy() { if (video) { video.removeAttribute('src'); try { video.load(); } catch (e) { /* ignore *∕ } } },
+        raw() { return null; },
+      };
+      return eng;
+    }
+
+    // hls: hls.js (основной), запасной hls-shaka (источник с engine:'shaka'). dash: Shaka. mp4: нативно.
+    const hlsOk = () => !!(libs.hls && libs.hls.isSupported && libs.hls.isSupported());
+    const ENGINES = {
+      dash: { name: 'shaka', make: makeShaka, ok: () => !!libs.shaka },
+      hls: { name: 'hls', make: makeHls, ok: hlsOk },
+      'hls-shaka': { name: 'shaka', make: makeShaka, ok: () => !!libs.shaka },
+      mp4: { name: 'native', make: makeNative, ok: () => true },
+    };
+    // ключ движка источника: у HLS без hls.js (или с engine:'shaka') играет Shaka
+    const engineKey = (src) => (src.type === 'hls' && (src.engine === 'shaka' || !hlsOk())) ? 'hls-shaka' : src.type;
+
+    async function ensureEngine(key) {
+      const def = ENGINES[key];
+      if (!def || !def.ok()) throw new Error('нет движка для ' + key);
+      if (S.engine && S.engine.name === def.name) return S.engine;
+      if (S.engine) { const old = S.engine; S.engine = null; await old.destroy(); }
+      S.engine = def.make();
+      S.engineType = key;
+      return S.engine;
+    }
+
+    // =====================================================================================
+    // Запуск плеера и загрузка медиа
+    // =====================================================================================
+    async function start(adapter, media) {
+      S.adapter = adapter;
+      api.claimed = true;
+      D.documentElement.setAttribute('data-up-used', '1');   // после возврата из bfcache страницу перезагрузить (bridge.js)
+      if (!libs.art || !(libs.shaka || libs.hls)) throw new Error('библиотеки плеера не загрузились');
+      injectCss();
+      const mp = adapter.mountPoint();
+      if (!mp || !mp.parent) throw new Error('нет места для плеера');
+      for (const n of (mp.hide || [])) if (n) { n.style.setProperty('display', 'none', 'important'); n.setAttribute('data-up-hidden', '1'); }
+      const host = el('div', { id: 'uniplayer', class: 'up-root' });
+      // Высота: родной плеер задавал её скриптом по соотношению сторон кадра (mp.ratio = высота/ширина), делаем так же;
+      // нет соотношения и у родителя нет своей высоты: 16:9
+      const ownH = mp.parent.getBoundingClientRect().height;
+      if (mp.before && mp.before.parentNode === mp.parent) mp.parent.insertBefore(host, mp.before); else mp.parent.appendChild(host);
+      S.host = host; paintLook();
+      if (mp.mount) mp.mount(host);   // адаптер задаёт размер (Kinopub: как у родной оболочки, 16:9 но не выше 80% окна)
+      if (mp.ratio) {
+        S.parentEl = mp.parent;
+        S.parentStyle = mp.parent.getAttribute('style');
+        mp.parent.setAttribute('data-up-box', '');   // height: auto !important в CSS: скрипт сайта может позже вписать в style свою высоту в пикселях
+        mp.parent.style.aspectRatio = '1 / ' + mp.ratio;
+      } else if (ownH < 120) { host.style.height = 'auto'; host.style.aspectRatio = '16 / 9'; }
+      adapter.killNative && adapter.killNative();
+
+      const vol = +store.get('vol', 1);
+      const art = new libs.art({
+        icons: { loading: loadingIcon(), state: ICON.play },
+        container: host,
+        url: media.sources[0].url,
+        type: 'up',
+        customType: { up: (video) => { attachVideo(video); } },
+        poster: media.poster || '',
+        volume: isFinite(vol) ? vol : 1,
+        muted: !!store.get('muted', false),
+        autoplay: false, autoSize: false, autoMini: false, loop: false, flip: false, playbackRate: false, aspectRatio: false,
+        screenshot: false, setting: false, hotkey: false, pip: true, mutex: true, backdrop: false, fullscreen: true,
+        fullscreenWeb: false, miniProgressBar: false, playsInline: true, lock: false, gesture: false, fastForward: false,
+        autoPlayback: false, autoOrientation: false, airplay: true, theme: 'var(--up-accent)', lang: 'ru',
+        moreVideoAttr: { crossOrigin: 'anonymous', preload: lazyMode() ? 'none' : 'metadata' },
+        subtitle: { url: '', type: 'srt', encoding: 'utf-8', escape: true, style: { fontSize: '22px' } },
+        i18n: { ru: {
+          Play: 'Играть', Pause: 'Пауза', Volume: 'Громкость', Mute: 'Без звука', Fullscreen: 'Во весь экран',
+          'Exit Fullscreen': 'Выйти из полного экрана', 'PIP Mode': 'Картинка в картинке', 'Exit PIP Mode': 'Закрыть картинку в картинке',
+          'PIP Not Supported': 'Картинка в картинке не поддерживается', 'Fullscreen Not Supported': 'Полный экран не поддерживается',
+          'Video Load Failed': 'Не удалось загрузить видео', 'Switch Subtitle': 'Субтитры', Rate: 'Скорость', Normal: 'обычная',
+          AirPlay: 'AirPlay', 'AirPlay Not Available': 'AirPlay недоступен', Close: 'Закрыть',
+        } },
+        contextmenu: [],
+        controls: [],
+        layers: [],
+      });
+      S.art = art;
+      S.video = art.template.$video;
+      api.art = art; api.video = S.video; api.root = art.template.$player; api.host = host;
+      art.template.$player.classList.add('up-skin');
+      // первый play (кнопка, пробел, клик по кадру, хоткей, Static.player.play) = команда загрузить поток; пока ждёт, play() отложен
+      const nativePlay = S.video.play;
+      S.video.play = function () {
+        if (S.pending) return startPending().then(() => undefined);
+        if (S.retry) return S.retry(true).then(() => undefined);
+        if (S.warm) {   // идёт прогрев: ждём загрузку и играем, обложка показывает спиннер
+          const self = this, a = arguments, gen = S.gen, m = S.media;
+          if (S.cover) S.cover.el.classList.add('up-cv-busy');
+          return S.warm.then(() => {
+            if (gen !== S.gen || m !== S.media) return undefined;          // за это время ушли на другой фильм
+            return S.pending ? startPending().then(() => undefined) : nativePlay.apply(self, a);   // прогрев не удался: обычный запуск
+          }).catch((e) => { if (S.cover) S.cover.el.classList.remove('up-cv-busy'); throw e; });
+        }
+        return nativePlay.apply(this, arguments);
+      };
+      // перемотка до первого play (полоса, ←/→, цифры): запоминаем позицию и сразу грузим поток с неё; пока ждём, плеер показывает длительность из данных сайта
+      const protoDesc = (o, k) => { for (let p = Object.getPrototypeOf(o); p; p = Object.getPrototypeOf(p)) { const d = Object.getOwnPropertyDescriptor(p, k); if (d) return d; } return null; };
+      const dCT = protoDesc(S.video, 'currentTime'), dDur = protoDesc(S.video, 'duration');
+      if (dCT && dDur) {
+        Object.defineProperty(S.video, 'currentTime', {
+          configurable: true,
+          get() { return S.pending ? (S.pending.seek != null ? S.pending.seek : S.pending.startAt || 0) : dCT.get.call(this); },
+          set(v) {
+            if (!S.pending) {
+              // прогрет, но ещё не запускали: перемотка пользователя до первого play запускает, как и без прогрева. Свои записи
+              // движка отличаем по времени нажатия (их без нажатия не бывает) и по тому, что они в точку старта
+              const user = S.cold && !S.played && performance.now() - S.gesture < 700 && isFinite(+v) && Math.abs(v - (S.startAt || 0)) > 1;
+              if (user && S.warm) { S.coldSeek = Math.max(0, +v); this.play().catch(() => {}); return; }
+              dCT.set.call(this, v);
+              if (user) { if (S.engine && S.engine.startFrom) S.engine.startFrom(Math.max(0, +v)); this.play().catch(() => {}); }
+              return;
+            }
+            v = +v;
+            if (!isFinite(v)) return;
+            const d = S.pending.media.duration;
+            S.pending.seek = Math.max(0, d > 0 ? Math.min(v, d - 1) : v);
+            startPending();
+          },
+        });
+        Object.defineProperty(S.video, 'duration', {
+          configurable: true,
+          get() {
+            const d = dDur.get.call(this), m = S.pending ? S.pending.media : S.cold ? S.media : null;
+            return m && !(d > 0) && m.duration > 0 ? m.duration : d;
+          },
+        });
+      }
+
+      buildUi(art);
+      bindPlayerEvents(art);
+      bindInput(art);
+      msBind(art);
+      bindTimeLeft(art);
+      bindPauseHide(art);
+      bindJournal(art);
+      bindFps(art);
+      bindHead(art);
+      bindPrewarm(art);
+      applySavedSettings();
+      api.ready = false;
+      const gen = S.gen;
+      await loadMedia(media, { first: true });
+      if (gen !== S.gen) return;   // за это время ушли со страницы (park)
+      api.ready = true;
+      armWarm();
+      log('ready');
+      api.emit('ready', api);
+    }
+
+    function attachVideo() {
+      // Artplayer вызывает при создании (и при смене art.url, которую мы не используем): источник грузит loadMedia
+    }
+
+    function applySavedSettings() {
+      const rate = +store.get('rate', 1);
+      S.rate = RATES.includes(rate) ? rate : 1;
+      S.video.playbackRate = S.rate;
+    }
+
+    function pickSources(media) { return media.sources.filter((s) => { const d = ENGINES[engineKey(s)]; return d && d.ok(); }); }
+
+    async function loadMedia(media, opts = {}) {
+      const token = ++S.loadToken;
+      S.pending = null;
+      retryLater(null);
+      if (!S.media || S.media.id !== media.id) { refreshReset(); S.noWarm = false; }
+      S.cold = !!opts.prewarm;   // загружено заранее, ещё не запускали (снимает событие play)
+      S.media = media; api.media = media;
+      S.started = false;
+      S.sourceIdx = opts.sourceIdx || 0;
+      const sources = pickSources(media);
+      if (!sources.length) throw new Error('нет подходящего источника');
+      const src = sources[Math.min(S.sourceIdx, sources.length - 1)];
+      api.source = src;
+      updateMeta(media);
+      const pos = S.adapter.getPosition ? S.adapter.getPosition(media, opts) : { startAt: 0, autoplay: false };
+      const startAt = opts.startAt != null ? opts.startAt : (pos.startAt || 0);
+      const autoplay = opts.autoplay != null ? opts.autoplay : !!pos.autoplay;
+      S.startAt = startAt; S.wantPlay = autoplay;
+      showCover(media, autoplay, opts.startAt == null ? startAt : 0);
+      // по клику: на первой загрузке без автовоспроизведения движок не создаём и ничего не качаем, ждём первого play (startPending)
+      if (opts.first && !autoplay && !opts.now && lazyMode()) {
+        S.pending = { media, opts, startAt };
+        showMessage(null);
+        refreshMenus();
+        api.emit('pending', { media, source: src });
+        return;
+      }
+      if (S.dying) { const d = S.dying; S.dying = null; await d; if (token !== S.loadToken) return; }
+      const eng = await ensureEngine(engineKey(src));
+      if (token !== S.loadToken) return;
+      const audio = media.audios && media.audios.length ? media.audios.find((a) => a.id === media.audioId) || media.audios[0] : null;
+      let url = src.url;
+      let audioLang = audio ? audio.id : (media.audioPref || null);   // audioPref: озвучка по имени из самого потока (HLS-группы)
+      if (audio && audio.url) { url = audio.url; audioLang = null; }
+      showMessage(null);
+      try {
+        await eng.load(S.video, { ...src, url }, { startTime: startAt, audio: audioLang, quality: S.quality, prewarm: !!opts.prewarm, hold: opts.prewarm === 'prepare' });
+      } catch (e) {
+        if (token !== S.loadToken) return;
+        // прогрев не удался: молча вернуться к «ещё не грузили», ошибки и обновление ссылки разберёт обычный запуск
+        if (opts.prewarm) { warn('прогрев:', e && e.message); return coldReset(media, opts, startAt); }
+        return handleLoadFailure(e, opts);
+      }
+      if (token !== S.loadToken) return;
+      S.coverGuard = false;
+      if (!S.video.paused && S.video.readyState >= 3) hideCover();
+      S.currentAudio = audio ? audio.id : (media.audioPref ? ((eng.audios().find((a) => a.id === media.audioPref || a.label === media.audioPref) || {}).id || eng.currentAudio()) : eng.currentAudio());
+      if (media.subtitlesFromEngine && eng.subtitles) media.subtitles = eng.subtitles().map((x) => ({ ...x, format: 'vtt' }));
+      if (S.rate && S.video.playbackRate !== S.rate && S.video.playbackRate !== 0) S.video.playbackRate = S.rate;
+      refreshMenus();
+      setupSubtitles(media);
+      api.emit('source', { media, source: src, engine: eng.name, startAt });
+      jrPut({ что: 'источник', движок: eng.name, качество: eng.currentQuality(), выбрано: String(S.quality) });
+      if (autoplay) {
+        try { await S.art.play(); } catch (e) { log('autoplay заблокирован', e && e.name); if (S.cover) S.cover.el.classList.remove('up-cv-busy'); quietLoading(); }
+      }
+    }
+
+    // первый play при отложенной загрузке: то же, что loadMedia с автовоспроизведением (обложка показывает спиннер)
+    function startPending() {
+      const p = S.pending;
+      if (!p) return Promise.resolve();
+      S.pending = null;
+      log('первый play: загружаю поток' + (p.seek != null ? ' с ' + Math.round(p.seek) + ' с' : ''));
+      return loadMedia(p.media, { ...p.opts, now: true, autoplay: true, startAt: p.seek != null ? p.seek : undefined });
+    }
+
+    // прогрев по наведению (hoverPrewarm адаптера или GM-ключ `hoverPrewarm:<id>`): курсор на плеере >= 300 мс, без play.
+    // 'prepare' = только плейлисты (hls.js, куски придержаны до play); 'full' = ещё и первый кусок (hls.js: maxBufferLength 1, Shaka: цель
+    // буфера 3 с); 'off' = ничего. Старые значения true/false значат 'full'/'off'. Уход курсора загрузку не отменяет и дальше не качает.
+    // Пока play не было, место и «просмотрено» не пишутся (flushPosition), а перемотка пользователя запускает видео, как без прогрева.
+    const hoverMode = () => {
+      let v = store.get('hoverPrewarm:' + (S.adapter && S.adapter.id));
+      if (v === undefined) v = S.adapter && S.adapter.hoverPrewarm;
+      return v === true || v === 'true' ? 'full' : v === 'prepare' || v === 'full' ? v : 'off';
+    };
+    const hoverOn = () => hoverMode() !== 'off';
+    const saveData = () => { const c = W.navigator.connection; return !!(c && c.saveData); };
+    // общий хвост прогрева и отката: каждый снимает только свою отметку S.warm (иначе прошлый фильм стирал бы отметку нового)
+    function holdWarm(p) {
+      const w = p.catch((e) => warn('прогрев:', e && e.message)).then(() => {
+        if (S.warm !== w) return;
+        S.warm = null;
+        const t = S.coldSeek; S.coldSeek = null;
+        if (t == null) return;
+        if (S.pending) S.pending.seek = t; else { S.video.currentTime = t; if (S.engine && S.engine.startFrom) S.engine.startFrom(t); }
+      });
+      S.warm = w;
+    }
+    // убрать загруженное заранее и вернуться в «ещё не грузили»
+    async function coldReset(media, opts, startAt) {
+      const token = ++S.loadToken;
+      S.noWarm = true; S.cold = false;
+      const e = S.engine; S.engine = null; S.engineType = null;
+      if (e) { try { await e.destroy(); } catch (err) { warn('прогрев:', err); } }
+      if (token !== S.loadToken) return;
+      showMessage(null);
+      S.pending = { media, opts: { ...opts, prewarm: false, now: false }, startAt };
+    }
+    function prewarm() {
+      const p = S.pending;
+      const mode = hoverMode();
+      if (!p || S.noWarm || D.hidden || saveData() || mode === 'off') return;
+      // во фрейме поверх каталога: пока фильм не показан (грузится) или уже закрывается, не готовим
+      const frame = W.top !== W.self ? W.frameElement : null;
+      if (frame && (frame.id !== 'kvl-film' || frame.style.opacity === '0' || frame.style.visibility === 'hidden')) return;
+      // «только подготовка» умеет hls.js; остальным движкам пришлось бы качать видео
+      const src = pickSources(p.media)[p.opts.sourceIdx || 0];
+      if (mode === 'prepare' && !(src && engineKey(src) === 'hls')) return;
+      S.pending = null; S.coldSeek = null;
+      log('прогрев по наведению');
+      holdWarm(loadMedia(p.media, { ...p.opts, now: true, autoplay: false, prewarm: mode }));
+    }
+    // наведение: 300 мс на плеере. Плеер мог встать под неподвижный курсор (события не будет), поэтому armWarm зовут и после установки
+    function armWarm() {
+      clearTimeout(S.warmT); S.warmT = 0;
+      if (S.pending && hoverOn() && S.host.matches(':hover')) S.warmT = setTimeout(prewarm, 300);
+    }
+    function bindPrewarm() {
+      const host = S.host;
+      host.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'touch' || !S.pending || !hoverOn()) return;
+        clearTimeout(S.warmT); S.warmT = setTimeout(prewarm, 300);
+      });
+      host.addEventListener('pointerleave', () => { clearTimeout(S.warmT); S.warmT = 0; });
+      for (const ev of ['pointerdown', 'mousedown', 'pointerup', 'click']) host.addEventListener(ev, () => { S.gesture = performance.now(); }, true);
+    }
+
+    async function handleLoadFailure(e, opts) {
+      warn('источник не загрузился:', e && (e.message || e.code || e)); if (DEBUG && e && e.stack) log(e.stack);
+      const hm = /\b(401|403|404|410)\b/.exec((e && e.message) || '');
+      if (hm && tryRefresh(+hm[1])) return;
+      if (hasSpare(hm && +hm[1])) {
+        S.art.notice.show = 'Пробую запасной источник';
+        return loadMedia(S.media, { ...opts, sourceIdx: S.sourceIdx + 1 });
+      }
+      S.coverGuard = false; hideCover();
+      giveUp(hm ? NO_VIDEO(hm[1]) : 'Не удалось загрузить видео. Попробую снова, когда вернётся сеть');
+    }
+
+    // после отказа всех источников: ещё раз, когда вернулась сеть или пользователь нажал play. null снимает ожидание
+    function retryLater(f, wait) {
+      clearTimeout(S.retryT); S.retryT = 0;
+      clearTimeout(S.seekT); S.seekT = 0;
+      if (S.onSeek) { S.video.removeEventListener('seeking', S.onSeek); S.onSeek = null; }
+      if (S.onOnline) { W.removeEventListener('online', S.onOnline); S.onOnline = null; }
+      S.retry = f && ((byUser) => { retryLater(null); return Promise.resolve(f(byUser)); });
+      if (!f) return;
+      const fire = () => { if (S.retry && !S.destroyed) S.retry(false).catch((e) => warn('повтор', e)); };
+      S.onOnline = fire; W.addEventListener('online', fire);
+      if (wait) S.retryT = setTimeout(fire, wait);
+    }
+
+    // место фильма и намерение смотреть. Пока новый поток не пошёл, <video> показывает 0 и паузу: берём то, с чем его запускали
+    const here = () => { const t = S.video.currentTime; return S.started || t > 1 ? t : S.startAt || 0; };
+    const wantsPlay = () => (S.started ? !S.video.paused : S.wantPlay);
+    // есть ли запасной источник. Тот же адрес через другой движок не поможет, если отказывает сам сервер
+    const hasSpare = (http) => { const n = pickSources(S.media)[S.sourceIdx + 1]; return !!n && !(GONE({ code: http }) && api.source && n.url === api.source.url); };
+    const NO_VIDEO = (code) => 'Сервер не отдаёт видео (' + code + ')';
+
+    // сами больше не пробуем: сообщение и «Повторить» с того же места
+    function giveUp(text) {
+      retryLater((byUser) => { refreshReset(); return loadMedia(S.media, { startAt: here(), autoplay: byUser || wantsPlay() }); });
+      showMessage(text, true, true);
+      // перемотали за плохое место: пробуем оттуда. Ждём, пока перемотки кончатся, и не чаще раза в 10 с: за повтором идут запросы страницы
+      S.onSeek = () => {
+        clearTimeout(S.seekT);
+        S.seekT = setTimeout(() => {
+          if (!S.retry || S.destroyed) return;
+          S.seekAt = performance.now();
+          S.retry(false).catch((e) => warn('повтор', e));
+        }, Math.max(800, S.seekAt + 10000 - performance.now()));
+      };
+      S.video.addEventListener('seeking', S.onSeek);
+    }
+
+    // Ссылка протухла (401/403/404/410): адаптер может запросить свежую (Kinopub: токен живёт ~сутки). Свежая ссылка сама по себе ещё не успех:
+    // попытки начинаются заново, только если после неё пришёл кусок видео и сбой уже в другом месте фильма
+    const REFRESH_WAIT = [0, 5000, 20000], REFRESH_SPAN = 600000, REFRESH_MAX = 6;   // паузы перед попытками; всего не больше 6 за 10 минут
+    function refreshReset() { S.refreshTries = 0; S.refreshLog = []; S.gotChunk = false; }
+    function onChunk() { S.gotChunk = true; AQ.chunks++; }
+    function tryRefresh(http, at) {
+      if (!GONE({ code: http }) || !S.adapter.refresh) return false;
+      const now = performance.now(), place = at >= 0 ? at : here();
+      if (S.gotChunk && Math.abs(place - S.refreshAt) > 3) S.refreshTries = 0;
+      S.refreshLog = S.refreshLog.filter((t) => now - t < REFRESH_SPAN);
+      if (S.refreshTries >= REFRESH_WAIT.length || S.refreshLog.length >= REFRESH_MAX) return false;
+      const wait = REFRESH_WAIT[S.refreshTries++], token = S.loadToken, mine = () => !S.destroyed && token === S.loadToken;
+      S.refreshLog.push(now); S.refreshAt = place; S.gotChunk = false;
+      const go = (byUser) => {
+        if (!mine()) return undefined;
+        S.art.notice.show = 'Обновляю ссылку на видео';
+        const fail = () => { if (mine()) giveUp('Не удалось обновить ссылку на видео'); };
+        return Promise.resolve(S.adapter.refresh(S.media)).then((m) => { if (!mine()) return undefined; return m ? loadMedia(m, { startAt: here(), autoplay: byUser || wantsPlay() }) : fail(); }).catch(fail);
+      };
+      if (!wait) { go(false); return true; }
+      S.art.notice.show = 'Сервер не отдаёт видео, попробую ещё раз через ' + wait / 1000 + ' с';
+      retryLater(go, wait);
+      return true;
+    }
+
+    function onEngineError(d) {
+      if (!d) return;
+      if (d.severity === 2 && S.cold && !S.played && !S.warm) { log('прогрев: ошибка потока', d.code); holdWarm(coldReset(S.media, {}, S.startAt)); return; }
+      log('engine error', d.code, d.category, d.severity);
+      if (d.severity === 2) jrPut({ что: 'движок сдался', код: jrText(d.code), движок: S.engine ? S.engine.name : '' });
+      if (d.severity !== 2) return;   // не критичная: плеер справится сам
+      if (tryRefresh(d.http, d.at)) return;
+      if (hasSpare(d.http)) {
+        S.art.notice.show = 'Ошибка потока, пробую запасной';
+        loadMedia(S.media, { sourceIdx: S.sourceIdx + 1, startAt: here(), autoplay: wantsPlay() });
+      } else giveUp(d.http >= 400 ? NO_VIDEO(d.http) : 'Ошибка воспроизведения (' + d.code + ')');
+    }
+
+    function showMessage(text, withNative, withRetry) {
+      const old = S.host && S.host.querySelector('.up-msg');
+      if (old) old.remove();
+      if (!text) return;
+      const m = el('div', { class: 'up-msg' });
+      m.appendChild(D.createTextNode(text));
+      if (withRetry) {
+        m.appendChild(el('br'));
+        const r = el('button', { type: 'button' }, 'Повторить');
+        r.addEventListener('click', () => { if (S.retry) S.retry(true).catch((e) => warn('повтор', e)); });
+        m.appendChild(r);
+      }
+      if (withNative && S.adapter.restoreNative) {
+        m.appendChild(withRetry ? D.createTextNode(' ') : el('br'));
+        const b = el('button', { type: 'button' }, 'Вернуть родной плеер');
+        b.addEventListener('click', () => nativeHere());
+        m.appendChild(b);
+      }
+      S.host.appendChild(m);
+    }
+
+    // Без допуска потолок «Авто» 1080p. 4K открывается, когда кадр на экране крупный, устройство декодирует его без труда, линия с запасом
+    // и видеокарта не занята. Дальше 4K берёт и покидает надстройка auto-abr по скорости. Своего таймера нет: раз в секунду зовёт журнал.
+    const NET_AGE = 7 * 864e5, AQ_WIDTH = 2400, AQ_BAN = 600000;
+    const AQ = { top: MAX_NOMINAL, chunks: 0, played: 0, saved: 0, wide: 0, narrow: 0, can: null, box: null, ro: null, win: [], bans: 0, until: 0, busy: new Set(), freeAt: 0 };
+    // у каждого движка свой сервер
+    const netSpeed = (name) => { const m = store.get('net:' + name, null); return m && m.v > 0 && Date.now() - m.t < NET_AGE ? m.v : 0; };
+    function netSave() {
+      const eng = S.engine;
+      AQ.saved = 0;
+      if (!eng) return;      // «по клику» до первого play движка ещё нет
+      const s = eng.stats && eng.stats();
+      const v = s && (s.bandwidth || s.estimatedBandwidth);
+      // у Shaka куски не считаем: хватит 30 с показа
+      // Shaka вне «авто» отдаёт подставную оценку 1e9, пока не наберёт своих замеров
+      if ((AQ.chunks >= 5 || (eng.name === 'shaka' && AQ.played >= 30000 && v < 5e8)) && v > 0) store.set('net:' + eng.name, { v: Math.round(v), t: Date.now() });
+    }
+    // новый источник: отсчёт заново, запрет видеокарты остаётся
+    function aqReset() { AQ.top = MAX_NOMINAL; AQ.chunks = AQ.played = AQ.saved = AQ.wide = AQ.narrow = 0; AQ.can = null; AQ.win.length = 0; }
+    function aqGap() { AQ.win.length = 0; }
+    function aqTopSet(n, why, flush) {
+      AQ.top = n; AQ.wide = AQ.narrow = 0; AQ.win.length = 0;
+      S.engine.setAutoTop(n, flush);
+      const s = S.engine.stats();
+      jrPut({ что: n > MAX_NOMINAL ? 'авто: можно 4K' : 'авто: потолок 1080p', причина: why, скорость: Math.round((s && s.bandwidth) || 0), ширина: Math.round(aqWidth()) });
+    }
+    // ширина картинки на экране в физических пикселях; размер отдаёт наблюдатель, вёрстку не читаем
+    function aqWidth() {
+      const v = S.video;
+      if (!AQ.ro) {
+        try { AQ.ro = new W.ResizeObserver((l) => { AQ.box = l[0].contentRect; }); AQ.ro.observe(v); v.addEventListener('seeking', aqGap); } catch (e) { AQ.ro = {}; }
+      }
+      const b = AQ.box;
+      return b && v.videoHeight ? Math.min(b.width, b.height * v.videoWidth / v.videoHeight) * (W.devicePixelRatio || 1) : 0;
+    }
+    function aqDecode(l) {
+      if (!l.videoCodec) { AQ.can = false; return; }
+      AQ.can = 'wait';
+      try {
+        W.navigator.mediaCapabilities.decodingInfo({ type: 'media-source', video: { contentType: 'video/mp4; codecs="' + l.videoCodec + '"', width: l.width, height: l.height, bitrate: l.maxBitrate, framerate: l.frameRate || 24 } })
+          .then((r) => { AQ.can = !!(r.supported && r.smooth && r.powerEfficient); }, () => { AQ.can = false; });
+      } catch (e) { AQ.can = false; /* нет API: 4K в «Авто» нет *∕ }
+    }
+    function aqTick(ms, tot, drop) {
+      const eng = S.engine;
+      if (!eng) return;
+      AQ.played += ms;
+      if ((AQ.saved += ms) >= 30000) netSave();
+      if (!eng.setAutoTop) return;
+      if (eng.mode() !== 'auto') return;
+      const top = eng.top4k();
+      if (!top) return;
+      const wide = aqWidth() >= AQ_WIDTH;
+      if (AQ.top > MAX_NOMINAL) {
+        if (wide) AQ.narrow = 0; else if ((AQ.narrow += ms) >= 60000) return aqTopSet(MAX_NOMINAL, 'окно', false);
+        // без доп-помощника сами смотрим на потери: 5 % кадров за 10 с на 4K
+        if (eng.currentQuality() <= MAX_NOMINAL) return aqGap();
+        AQ.win.push([ms, tot, drop]);
+        let sum = 0, all = 0, lost = 0;
+        for (const x of AQ.win) { sum += x[0]; all += x[1]; lost += x[2]; }
+        if (sum < 10000) return;
+        AQ.win.shift();
+        if (lost >= all * 0.05) aqRelieve('плеер');
+        return;
+      }
+      AQ.wide = wide ? AQ.wide + ms : 0;
+      const why = aqWhy(top);
+      if (!why) aqTopSet(2160, 'скорость и экран', false); else if (why === 'check' && AQ.can === null) aqDecode(top);
+    }
+    // '' = можно открывать 4K, иначе код причины: решение и подпись в меню из одной функции
+    function aqWhy(top) {
+      const now = performance.now(), s = S.engine.stats();
+      if (now < AQ.until || AQ.busy.size || (AQ.freeAt && now - AQ.freeAt < 60000)) return 'gpu';
+      if (aqWidth() < AQ_WIDTH) return 'window';
+      if (AQ.wide < 3000 || AQ.played < 20000) return 'early';
+      if (!s || !(s.bandwidth >= 1.1 * top.maxBitrate)) return 'speed4k';
+      if (AQ.can === null || AQ.can === 'wait') return 'check';
+      return AQ.can === true ? '' : 'decode';
+    }
+    // доп просит: прежде чем снимать видимое, уйти с 4K. true = ушли
+    function aqRelieve(who) {
+      const eng = S.engine;
+      if (!eng || !eng.setAutoTop || eng.mode() !== 'auto' || AQ.top <= MAX_NOMINAL || eng.currentQuality() <= MAX_NOMINAL) return false;
+      AQ.until = ++AQ.bans >= 2 ? Infinity : performance.now() + AQ_BAN;
+      aqTopSet(MAX_NOMINAL, 'видеокарта: ' + jrText(who), true);
+      return true;
+    }
+    // доп что-то снял (true) или вернул (false, null)
+    function aqBusy(who, on) {
+      if (on) AQ.busy.add(who);
+      else if (AQ.busy.delete(who) && !AQ.busy.size) AQ.freeAt = performance.now();
+    }
+    api.quality = Object.freeze({ relieve: aqRelieve, busy: aqBusy });
+
+    // ---------- метаданные: заголовок, постер, главы ----------
+    function updateMeta(media) {
+      const art = S.art;
+      if (media.poster) art.poster = media.poster;
+      if (S.titleEl) S.titleEl.textContent = media.title || '';
+      msMeta(media);
+      renderHead(media);
+      renderMarks(media);
+      for (const k of ['next', 'prev']) {
+        const b = S.menus[k];
+        if (b) b.classList.toggle('up-off', !(k === 'next' ? media.hasNext : media.hasPrev));
+        if (b && b.parentElement) b.parentElement.style.display = (k === 'next' ? media.hasNext : media.hasPrev) ? '' : 'none';
+      }
+    }
+    function renderMarks(media) {
+      const wrap = S.art.template.$player.querySelector('.art-progress-highlight');
+      if (!wrap) return;
+      let box = wrap.querySelector('.up-marks');
+      if (!box) { box = el('div', { class: 'up-marks' }); wrap.appendChild(box); }
+      box.innerHTML = '';
+      const d = media.duration || S.video.duration;
+      if (!d) return;
+      for (const c of (media.chapters || [])) {
+        if (!(c.time > 1) || c.time >= d) continue;
+        box.appendChild(el('span', { class: 'up-mark', style: 'left:' + (c.time / d * 100) + '%', title: c.title || '' }));
+      }
+    }
+
+    // Числа только из autoState() движка: те же скорость и пороги, по которым «Авто» решает.
+    const mbit = (v) => (v >= 9.5e6 ? String(Math.round(v / 1e6)) : (v / 1e6).toFixed(1).replace('.', ','));
+    const speedText = (st) => {
+      if (st.speedFrom === 'default' || !(st.speed > 0)) return 'измеряем';
+      const old = st.speedFrom === 'memory' ? ' (с прошлого раза)' : st.speedAge > 30000 ? ' (замер ' + Math.round(st.speedAge / 1000) + ' с назад)' : '';
+      return mbit(st.speed) + ' Мбит/с' + old;
+    };
+    // отметка уровня: up = хватает, чтобы на него подняться; keep = чтобы не тратить запас
+    const needMark = (st, n) => (st.speedFrom === 'default' || !(n.up > 0) ? null : st.speed >= n.up ? { cls: 'up-ok', text: 'с запасом' } : st.speed >= n.keep ? { cls: 'up-mid', text: 'впритык' } : { cls: 'up-no', text: 'не хватает' });
+    function whyReason(st) {
+      const above = st.need.filter((n) => n.id > (st.loading || st.shown)).sort((a, b) => a.id - b.id)[0], k4 = st.need.find((n) => n.id > MAX_NOMINAL);
+      const from = (n) => 'нужно от ' + mbit(n.up) + ' Мбит/с';
+      return ({
+        start: 'начинаю', forced: 'кусок не успевал: качество снижено', speed: above && !(st.speed >= above.up) ? 'до ' + above.id + 'p не хватает: ' + from(above) : '',
+        error: 'сервер не отдаёт это качество', hold: 'скорость упала, держу за счёт запаса', down: 'скорость упала, снижаю',
+        buffer: 'коплю запас перед повышением', wait: 'недавно снижал, жду перед повышением', up: 'повышаю',
+        top: k4 ? 'лучшее, что есть' : 'лучшее, что есть: в фильме нет 4K', skip4k: '4K здесь только HDR или несовместимый',
+        gpu: 'держим 1080p: видеокарта не успевает', window: '4K: кадр на экране мал', early: '4K позже: разгоняемся', speed4k: k4 ? 'до 4K не хватает: ' + from(k4) : '',
+        decode: '4K: устройство не тянет', check: 'проверяю 4K', shaka: 'качество выбирает плеер по скорости',
+      })[st.why] || '';
+    }
+    // строки под пунктом «Авто»
+    function whyLines(st) {
+      if (!st || st.mode !== 'auto') return [];
+      const out = [(st.shown ? 'Сейчас ' + st.shown + 'p · ' : '') + 'с сервера ' + speedText(st)];
+      const n = st.need.find((x) => x.id === st.shown);
+      if (n && n.keep > 0 && st.speedFrom !== 'default') {
+        const k = st.speed / n.keep;
+        out.push((k >= 1 ? 'Запас ×' + (k >= 9.5 ? Math.round(k) : k.toFixed(1).replace('.', ',')) : 'Не хватает') + ': ' + st.shown + 'p нужно ' + mbit(n.keep) + ' Мбит/с');
+      }
+      const r = whyReason(st);
+      if (r) out.push(r[0].toUpperCase() + r.slice(1));
+      return out;
+    }
+
+    // названия кодека и каналов по тому, что объявлено в потоке
+    const codecName = (s) => {
+      const m = /^(avc|hvc|hev|av01|vp09|vp9|dvh|mp4a\.40\.(?:5|29)|mp4a|ac-3|ec-3|opus|flac)/i.exec(s || '');
+      if (!m) return '';
+      const k = m[1].toLowerCase();
+      return ({ avc: 'H.264', hvc: 'HEVC', hev: 'HEVC', av01: 'AV1', vp09: 'VP9', vp9: 'VP9', dvh: 'Dolby Vision', 'mp4a.40.5': 'HE-AAC', 'mp4a.40.29': 'HE-AAC', mp4a: 'AAC', 'ac-3': 'AC3', 'ec-3': 'E-AC3', opus: 'Opus', flac: 'FLAC' })[k] || '';
+    };
+    const chanName = (n) => ({ 1: '1.0', 2: '2.0', 6: '5.1', 8: '7.1' })[parseInt(n, 10)] || '';
+    // Регион сервера, который назначил сайт (loc в адресе потока), а не измеренное место. Адрес читаем заново после обновления ссылки
+    let region = { url: null, text: '' };
+    function serverText() {
+      const url = (S.adapter && S.adapter.id === 'kinopub' && api.source && api.source.url) || '';
+      if (region.url === url) return region.text;
+      region = { url, text: '' };
+      try {
+        const code = new URL(url, W.location.href).searchParams.get('loc') || '';
+        if (/^[a-z]{2}$/i.test(code)) {
+          const up = code.toUpperCase(), name = new W.Intl.DisplayNames('ru', { type: 'region' }).of(up);
+          if (name && name !== up) region.text = 'сервер: ' + name;
+        }
+      } catch (e) { /* нет адреса или Intl: строки нет *∕ }
+      return region.text;
+    }
+    // дорожка для панели «Звук»: что объявлено в потоке
+    api.track = () => {
+      const st = S.engine && S.engine.autoState && S.engine.autoState(), a = st && st.audio;
+      return a ? { name: a.name || '', codec: codecName(a.codec), channels: chanName(a.channels), bitrate: a.bitrate || 0 } : null;
+    };
+
+    // Один таймер на всё, что показывает числа, и только пока это видно
+    const UI = { timer: 0 };
+    const uiMenu = () => !!(S.menus.qualityMenu && S.menus.qualityMenu.classList.contains('up-open'));
+    function uiStop() { if (UI.timer) { clearInterval(UI.timer); UI.timer = 0; } }
+    function uiTick() {
+      const menu = uiMenu(), panel = fpsVisible();
+      if ((!menu && !panel) || S.destroyed) return uiStop();
+      if (menu) S.menus.qualityRefresh();
+      if (panel) fpsPaint();
+    }
+    function uiWake() { if (!UI.timer && !S.destroyed) UI.timer = setInterval(uiTick, 1000); }
+
+    // ---------- меню (качество, озвучка, субтитры, скорость) ----------
+    function closeMenus() {
+      for (const m of D.querySelectorAll('#uniplayer .up-menu.up-open')) m.classList.remove('up-open');
+      S.host.classList.remove('up-menu-open');
+    }
+    function makeMenu(art, o) {
+      // o: name, position, index, html (кнопка), tooltip, cls, header, items() -> [{id,label,cur,tag,extra,mark,note}], pick(id)
+      // note: строки под пунктом; tag: пометка сразу после названия; extra и mark: текст справа. Открытое меню качества обновляется на месте (клик не теряется)
+      art.controls.add({
+        name: o.name, position: o.position || 'right', index: o.index, html: '',
+        mounted: ($el) => {
+          if (o.tooltip) $el.setAttribute('title', o.tooltip);
+          $el.classList.add('art-control-up-' + o.name);
+          const btn = el('div', { class: 'up-btn ' + (o.cls || '') }, o.html);
+          const menu = el('div', { class: 'up-menu' });
+          $el.appendChild(btn); $el.appendChild(menu);
+          let parts = [];
+          const fill = (p, it) => {
+            const x = it.extra || '';
+            if (p.x.textContent !== x) p.x.textContent = x;
+            const mark = it.mark || null, cls = 'up-need ' + (mark ? mark.cls : '');
+            if (p.k.className !== cls) p.k.className = cls;
+            if (p.k.textContent !== (mark ? mark.text : '')) p.k.textContent = mark ? mark.text : '';
+            const note = (it.note || []).join('\n');
+            if (p.n.textContent !== note) p.n.textContent = note;
+            if (p.n.title !== (it.tip || '')) p.n.title = it.tip || '';
+          };
+          const render = () => {
+            const items = o.items();
+            menu.innerHTML = '';
+            menu.classList.remove('up-tight', 'up-tiny');
+            if (o.header) menu.appendChild(el('div', { class: 'up-h' }, o.header));
+            parts = items.map((it) => {
+              const row = el('div', { class: 'up-it' + (it.cur ? ' up-cur' : '') });
+              row.textContent = it.label;
+              const p = { id: it.id, cur: !!it.cur, x: el('span', { class: 'up-extra' }), k: el('span', { class: 'up-need' }), n: el('div', { class: 'up-note' }) };
+              if (it.tag) row.append(el('span', { class: 'up-rec' }, it.tag));
+              row.append(p.x, p.k);
+              row.addEventListener('click', (ev) => { ev.stopPropagation(); closeMenus(); o.pick(it.id); });
+              menu.append(row, p.n);
+              fill(p, it);
+              return p;
+            });
+            return items.length;
+          };
+          const refresh = () => {      // fit объявлен ниже: refresh зовётся только у открытого меню
+            const items = o.items();
+            if (items.length !== parts.length || items.some((it, i) => it.id !== parts[i].id || !!it.cur !== parts[i].cur)) { render(); fit(); } else items.forEach((it, i) => fill(parts[i], it));
+          };
+          // на маленьком плеере меню должно поместиться без прокрутки: читаем вёрстку только при открытии
+          const fit = () => {
+            menu.style.right = '';
+            const room = btn.getBoundingClientRect().top - S.host.getBoundingClientRect().top - 14;
+            menu.style.maxHeight = Math.max(60, room) + 'px';
+            for (const cls of ['up-tight', 'up-tiny']) if (menu.scrollHeight > menu.clientHeight + 1) menu.classList.add(cls);
+            // кнопка стоит близко к левому краю: широкое меню уехало бы за плеер, сдвигаем вправо
+            const box = menu.getBoundingClientRect(), over = S.host.getBoundingClientRect().left + 4 - box.left;
+            if (over > 0 && menu.offsetWidth) menu.style.right = (-6 - over * menu.offsetWidth / box.width) + 'px';
+          };
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const was = menu.classList.contains('up-open');
+            closeMenus();
+            if (!was && render()) { menu.classList.add('up-open'); S.host.classList.add('up-menu-open'); fit(); if (o.live) uiWake(); }
+          });
+          menu.addEventListener('click', (ev) => ev.stopPropagation());
+          S.menus[o.name] = btn;
+          S.menus[o.name + 'Render'] = render;
+          S.menus[o.name + 'Refresh'] = refresh;
+          S.menus[o.name + 'Menu'] = menu;
+          if (o.onMount) o.onMount(btn);
+        },
+      });
+    }
+
+    // ---------- фон обложки: бархатный рельеф ----------
+    // Один раз рисуем бесшовную плитку 256x256 device px на canvas (карта высот, свет сверху-слева, нормировка по std), кладём как
+    // data-URI в CSS-переменную. Без анимации, без внешних файлов. Рисунки: velvet (замша: мелкое зерно, по умолчанию), linen (рогожка:
+    // полотняное плетение), diamond (стёганые ромбы с зерном). Выбор рисунка: GM-ключ `coverPat`, тема: `coverTheme` (auto/dark/light).
+    const COVER_PATS = ['velvet', 'linen', 'diamond'];
+    const COVER_PAL = {   // base: цвет плитки, amp: размах рельефа в уровнях яркости (1 std)
+      dark: { base: [25, 24, 27], amp: 2.7, warm: 0.35 },
+      light: { base: [244, 242, 238], amp: 2.5, warm: 0.25 },
+    };
+    const tileCache = {};
+    function coverTile(theme, pat) {
+      const key = theme + ':' + pat;
+      if (tileCache[key]) return tileCache[key];
+      const N = 256, pal = COVER_PAL[theme] || COVER_PAL.dark;
+      let seed = 0x9e3779b1 ^ (pat.length * 7919) ^ (theme === 'light' ? 0x5bd1e995 : 0);
+      const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      // периодический value-noise: решётка n x n с обёрткой, сглаженная интерполяция
+      const lat = (n) => { const a = new Float32Array(n * n); for (let i = 0; i < a.length; i++) a[i] = rnd(); return a; };
+      const vn = (a, n, x, y) => {
+        const fx = x / N * n, fy = y / N * n, x0 = Math.floor(fx), y0 = Math.floor(fy);
+        let tx = fx - x0, ty = fy - y0; tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty);
+        const xa = x0 % n, xb = (x0 + 1) % n, ya = y0 % n, yb = (y0 + 1) % n;
+        return (a[ya * n + xa] * (1 - tx) + a[ya * n + xb] * tx) * (1 - ty) + (a[yb * n + xa] * (1 - tx) + a[yb * n + xb] * tx) * ty;
+      };
+      const fine = [lat(128), lat(64), lat(32), lat(16)], fw = [0.9, 0.6, 0.22, 0.08];
+      const grain = new Float32Array(N * N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        let v = 0;
+        for (let k = 0; k < 4; k++) v += fw[k] * vn(fine[k], 128 >> k, x, y);
+        grain[y * N + x] = v + 0.25 * rnd();
+      }
+      let H = grain;   // карта высот
+      if (pat === 'linen') {
+        const P = 4, th = new Float32Array(2 * (N / P)).map(() => 0.85 + 0.3 * rnd());
+        H = new Float32Array(N * N);
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          const i = Math.floor(x / P), j = Math.floor(y / P), top = (i + j) & 1;   // какая нить сверху
+          const warp = Math.cos((x % P + 0.5) / P * Math.PI * 2 - Math.PI) * 0.5 + 0.5, weft = Math.cos((y % P + 0.5) / P * Math.PI * 2 - Math.PI) * 0.5 + 0.5;
+          const hv = top ? 0.65 * warp * th[i] + 0.35 * weft * th[N / P + j] * 0.6 : 0.65 * weft * th[N / P + j] + 0.35 * warp * th[i] * 0.6;
+          H[y * N + x] = hv * 2.2 + 0.35 * grain[y * N + x];
+        }
+      } else if (pat === 'diamond') {
+        const S = 64;
+        H = new Float32Array(N * N);
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          const u = (x + y) / S, v = (x - y) / S;
+          const fu = u - Math.floor(u) - 0.5, fv = v - Math.floor(v) - 0.5;
+          const d = Math.max(Math.abs(fu), Math.abs(fv)) * 2;   // 0 в центре ромба, 1 на шве
+          H[y * N + x] = 14 * Math.pow(1 - d * d * d, 0.8) + 1.1 * grain[y * N + x];
+        }
+      }
+      // свет сверху-слева: z = -(Hx*Lx + Hy*Ly), нормировка на std
+      const L = pat === 'diamond' ? [-0.24, -0.97] : [-0.7071, -0.7071], z = new Float32Array(N * N);
+      let m = 0, q = 0;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const hx = H[y * N + (x + 1) % N] - H[y * N + (x + N - 1) % N], hy = H[((y + 1) % N) * N + x] - H[((y + N - 1) % N) * N + x];
+        const e = -(hx * L[0] + hy * L[1]); z[y * N + x] = e; m += e; q += e * e;
+      }
+      m /= N * N; const sd = Math.sqrt(Math.max(1e-9, q / (N * N) - m * m));
+      // добавка мелкого зерна поверх формы, чтобы бархат был и у linen/diamond
+      let gm = 0, gq = 0;
+      for (let i = 0; i < grain.length; i++) { gm += grain[i]; gq += grain[i] * grain[i]; }
+      gm /= grain.length; const gs = Math.sqrt(Math.max(1e-9, gq / grain.length - gm * gm));
+      const gk = pat === 'velvet' ? 0 : pat === 'linen' ? 0.3 : 0.7, ak = pat === 'diamond' ? 0.8 : 1;
+      const c = D.createElement('canvas'); c.width = c.height = N;
+      const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
+      for (let i = 0; i < N * N; i++) {
+        let v = (z[i] - m) / sd + gk * (grain[i] - gm) / gs;
+        v = Math.max(-2.6, Math.min(2.6, v)) * pal.amp * ak;
+        d[i * 4] = pal.base[0] + v * (1 + pal.warm * 0.25); d[i * 4 + 1] = pal.base[1] + v; d[i * 4 + 2] = pal.base[2] + v * (1 - pal.warm * 0.25); d[i * 4 + 3] = 255;
+      }
+      g.putImageData(im, 0, 0);
+      return (tileCache[key] = c.toDataURL('image/png'));
+    }
+    const coverPat = () => { const v = store.get('coverPat', 'velvet'); return COVER_PATS.indexOf(v) >= 0 ? v : 'velvet'; };
+    const coverThemePref = () => { const v = store.get('coverTheme', 'auto'); return v === 'dark' || v === 'light' ? v : 'auto'; };
+    // «авто»: тема САЙТА (её ставят наши скрипты kinopub-light-theme и krasview-theme, система при этом может быть другой), иначе система
+    const coverThemeNow = () => {
+      const t = coverThemePref();
+      if (t !== 'auto') return t;
+      try { const st = S.adapter && S.adapter.siteTheme && S.adapter.siteTheme(); if (st) return st; } catch (e) { /* ignore *∕ }
+      try { return W.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch (e) { return 'dark'; }
+    };
+    // применить тему и рисунок к хосту; в режиме «размытый постер» палитра тёмная и плитка не нужна
+    function applyCoverTheme() {
+      const h = S.host;
+      if (!h) return;
+      const th = coverThemeNow(), blur = S.coverMode === 'blur';
+      const key = th + ':' + blur + ':' + coverPat();
+      if (h.__cvKey === key) return;   // ничего не изменилось (вызывается из наблюдателя за атрибутами html)
+      h.__cvKey = key;
+      h.classList.toggle('up-cv-light', th === 'light' && !blur);
+      if (blur) { h.style.removeProperty('--cv-tile'); return; }
+      try {
+        const dpr = Math.max(1, Math.min(3, W.devicePixelRatio || 1));
+        h.style.setProperty('--cv-tile', 'url("' + coverTile(th, coverPat()) + '")');
+        h.style.setProperty('--cv-tile-px', (256 / dpr) + 'px');
+      } catch (e) { warn('cover tile', e); h.style.removeProperty('--cv-tile'); }
+    }
+    function setCoverTheme(v) {
+      v = v === 'dark' || v === 'light' ? v : 'auto';
+      store.set('coverTheme', v);
+      applyCoverTheme();
+      if (S.art && !S.destroyed) S.art.notice.show = 'Тема обложки: ' + (v === 'auto' ? 'авто (' + (coverThemeNow() === 'light' ? 'светлая' : 'тёмная') + ')' : v === 'light' ? 'светлая' : 'тёмная');
+      return v;
+    }
+    function setCoverPat(v) {
+      store.set('coverPat', COVER_PATS.indexOf(v) >= 0 ? v : 'velvet');
+      applyCoverTheme();
+      return coverPat();
+    }
+
+    // ---------- стартовая обложка ----------
+    function buildCover(art) {
+      const $p = art.template.$player;
+      const cv = el('div', { class: 'up-cover' });
+      const bg = el('div', { class: 'up-cv-bg' });
+      const btn = el('button', { type: 'button', class: 'up-cv-play', 'aria-label': 'Играть' }, ICON.play);
+      const re = el('button', { type: 'button', class: 'up-cv-re', 'aria-label': 'Начать сначала', tabindex: '0' },
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5h2v14h-2zM19 5.6v12.8a1 1 0 0 1-1.6.8l-8.6-6.4a1 1 0 0 1 0-1.6l8.6-6.4A1 1 0 0 1 19 5.6z"/></svg><span>Сначала</span>');
+      const act = el('div', { class: 'up-cv-act' });
+      act.appendChild(btn); act.appendChild(re);
+      const tx = el('div', { class: 'up-cv-text' });
+      const t = el('div', { class: 'up-cv-title' }), sub = el('div', { class: 'up-cv-sub' }), resume = el('div', { class: 'up-cv-resume' });
+      tx.appendChild(t); tx.appendChild(sub); tx.appendChild(resume);
+      cv.appendChild(bg); cv.appendChild(act); cv.appendChild(tx);
+      $p.appendChild(cv);
+      btn.addEventListener('click', (ev) => { ev.stopPropagation(); try { art.play(); } catch (e) { /* ignore *∕ } });
+      re.addEventListener('click', (ev) => { ev.stopPropagation(); startOver(); });
+      S.cover = { el: cv, bg, btn, re, title: t, sub, resume, img: null, resumeAt: 0 };
+      S.host.classList.add('up-cv-on');
+      S.host.classList.toggle('up-cv-blur', S.coverMode === 'blur');
+      applyCoverTheme();
+      try {   // тема системы меняется на лету (слушатель уходит вместе с хостом)
+        const mq = W.matchMedia('(prefers-color-scheme: light)'), on = () => { if (S.destroyed) mq.removeEventListener('change', on); else applyCoverTheme(); };
+        mq.addEventListener('change', on);
+      } catch (e) { /* ignore *∕ }
+      try {   // тема сайта меняется на лету (data-bs-theme / class / data-kvt на <html>)
+        new W.MutationObserver(() => { if (!S.destroyed) applyCoverTheme(); }).observe(D.documentElement, { attributes: true, attributeFilter: ['data-bs-theme', 'data-kvt', 'class'] });
+      } catch (e) { /* ignore *∕ }
+    }
+    // показать обложку для media; auto: сразу начнётся воспроизведение (кнопку не рисуем)
+    // «Сначала»: старт с нуля вместо сохранённой позиции. Поток ещё не грузился (по клику): позиция 0 и загрузка сразу; уже грузится или
+    // загружен (прогрев, «сразу»): ждём прогрев, ставим 0 и играем. Сохранение позиции дальше работает как обычно и перезапишет старое место.
+    function startOver() {
+      const v = S.video;
+      if (!v) return Promise.resolve();
+      if (S.cover) S.cover.el.classList.add('up-cv-busy');
+      if (S.pending) { S.pending.seek = 0; return startPending(); }
+      const go = () => { if (S.pending) { S.pending.seek = 0; return startPending(); } try { v.currentTime = 0; } catch (e) { /* ignore *∕ } if (S.engine && S.engine.startFrom) S.engine.startFrom(0); return S.art.play(); };
+      return (S.warm ? S.warm.then(go) : Promise.resolve(go())).catch((e) => { log('сначала: play отклонён', e && e.name); if (S.cover) S.cover.el.classList.remove('up-cv-busy'); });
+    }
+    // есть ли что продолжать: позиция > 30 с и не у самого конца (длительность известна: раньше max(конец − 60 с, 95%))
+    const worthResume = (t, dur) => t > 30 && !(dur > 0 && t >= Math.max(dur - 60, dur * 0.95));
+    function showCover(media, auto, resumeAt) {
+      const c = S.cover;
+      if (!c) return;
+      c.resumeAt = !auto && worthResume(resumeAt || 0, media.duration) ? resumeAt : 0;
+      c.el.classList.toggle('up-cv-has-re', c.resumeAt > 0);
+      c.resume.textContent = c.resumeAt > 0 ? 'Продолжить с ' + fmt(c.resumeAt) : '';
+      c.btn.setAttribute('aria-label', c.resumeAt > 0 ? 'Продолжить с ' + fmt(c.resumeAt) : 'Играть');
+      c.title.textContent = media.coverTitle != null ? media.coverTitle : (media.title || '');
+      c.sub.textContent = media.coverSub || '';
+      c.el.classList.toggle('up-cv-busy', !!auto);
+      if (S.art) S.art.loading.show = !!auto;   // идёт загрузка: лоадер сразу; ждём клика: лоадера нет
+      const url = media.poster || '';
+      const same = c.img === url && c.bg.classList.contains('up-cv-img');   // тот же постер уже нарисован (первый play): не мигаем
+      if (!same) { c.bg.classList.remove('up-cv-img'); c.bg.style.backgroundImage = ''; }
+      c.img = url;
+      if (url && !same) {
+        // фон выезжает плавно, когда картинка загрузилась: без вспышек и без рывка
+        const im = new Image();
+        im.onload = () => { if (c.img === url) { c.bg.style.backgroundImage = 'url("' + url.replace(/["\\\n]/g, '') + '")'; c.bg.classList.add('up-cv-img'); } };
+        im.src = url;
+      }
+      S.coverGuard = true;
+      S.host.classList.add('up-cv-on');
+    }
+    function hideCover() { if (S.host) S.host.classList.remove('up-cv-on'); }
+    // обложка ждёт клика (не busy) и воспроизведение не запрошено: лоадер не нужен
+    function coverIdle() { return !!(S.cover && S.video && S.host.classList.contains('up-cv-on') && !S.cover.el.classList.contains('up-cv-busy') && S.video.paused); }
+    function quietLoading() { if (S.art && coverIdle()) S.art.loading.show = false; }
+    function setCover(mode) {
+      S.coverMode = mode === 'blur' ? 'blur' : 'dark';
+      store.set('cover', S.coverMode);
+      if (S.host) S.host.classList.toggle('up-cv-blur', S.coverMode === 'blur');
+      applyCoverTheme();
+      if (S.art && !S.destroyed) S.art.notice.show = 'Обложка до старта: ' + (S.coverMode === 'blur' ? 'размытый постер' : 'узор');
+      return S.coverMode;
+    }
+
+    function buildUi(art) {
+      const $p = art.template.$player;
+      // заголовок поверх видео
+      S.titleEl = el('div', { class: 'up-title' });
+      $p.appendChild(S.titleEl);
+      buildCover(art);
+      buildSkip(art);
+      // кнопки серий слева
+      const addSimple = (name, index, html, tooltip, click) => art.controls.add({
+        name, position: 'left', index, html: '', tooltip,
+        mounted: ($el) => { const b = el('div', { class: 'up-btn' }, html); $el.appendChild(b); b.addEventListener('click', (ev) => { ev.stopPropagation(); click(); }); S.menus[name] = b; },
+      });
+      addSimple('prev', 8, ICON.prev, 'Предыдущая серия (P)', () => goNext(1, 0));
+      addSimple('next', 12, ICON.next, 'Следующая серия (N)', () => goNext(0, 0));
+      // меню справа
+      makeMenu(art, {
+        name: 'speed', index: 5, html: '<span class="up-sp">1×</span>', tooltip: 'Скорость (< >)', cls: 'art-control-up-text', header: 'Скорость',
+        items: () => RATES.map((r) => ({ id: r, label: r === 1 ? 'Обычная' : r + '×', cur: S.rate === r })),
+        pick: (r) => setRate(r),
+      });
+      makeMenu(art, {
+        name: 'audio', index: 6, html: ICON.audio, tooltip: 'Озвучка (A)', header: 'Озвучка',
+        items: () => audioItems().map((a) => ({ id: a.id, label: a.label, cur: a.id === S.currentAudio })),
+        pick: (id) => setAudio(id),
+      });
+      makeMenu(art, {
+        name: 'subs', index: 7, html: ICON.cc, tooltip: 'Субтитры (C)', header: 'Субтитры',
+        items: () => [{ id: null, label: 'Выключены', cur: !S.subId }].concat((S.media.subtitles || []).map((s) => ({ id: s.id, label: s.label, cur: s.id === S.subId }))),
+        pick: (id) => setSubtitle(id),
+      });
+      makeMenu(art, {
+        name: 'quality', index: 8, html: '<span class="up-q">—</span>', tooltip: 'Качество', cls: 'art-control-up-text', header: 'Качество', live: true,
+        items: () => {
+          const q = S.engine ? S.engine.qualities() : [];
+          if (q.length < 2) return oneQuality(q[0]);
+          const mode = S.engine.mode();
+          const now = S.engine.currentQuality();
+          const st = S.engine.autoState && S.engine.autoState();
+          const info = (id) => { const n = st && st.need.find((x) => x.id === id); return n && n.bitrate ? { extra: mbit(n.bitrate) + ' Мбит/с', mark: needMark(st, n) } : {}; };
+          return [{ id: 'auto', label: mode === 'auto' && now ? 'Авто (' + now + 'p)' : 'Авто', cur: mode === 'auto', tag: 'рекомендуем', note: whyLines(st).concat(serverText() || []),
+            tip: 'Скорость, с которой грузится сам фильм с его сервера, а не скорость интернета вообще.' + (st && st.host && st.host !== W.location.hostname ? ' Куски идут с ' + st.host + '.' : '') }].concat(q.map((x) => ({
+            id: x.id, label: x.label + (x.width ? ' (' + x.width + '×' + x.height + ')' : ''),
+            cur: mode !== 'auto' && (mode === 'best' ? x.id === now : mode === x.id), ...info(x.id),
+          })));
+        },
+        pick: (id) => { if (id !== 'one') setQuality(id); },
+      });
+      D.addEventListener('click', (ev) => { if (!S.host.contains(ev.target) || !ev.target.closest('.up-menu, .up-btn')) closeMenus(); }, true);
+    }
+
+    // вариант один: показываем, что играет, без «Авто» и без выбора. Битрейт только если он есть в .mpd / плейлисте
+    function oneQuality(x) {
+      const h = S.engine ? S.engine.currentQuality() : 0;
+      if (!h) return [];
+      const st = S.engine.autoState && S.engine.autoState(), w = (x && x.width) || S.video.videoWidth, hh = (x && x.height) || S.video.videoHeight;
+      return [{ id: 'one', cur: true, label: [h + 'p', w && hh ? w + '×' + hh : '', st && st.bitrate ? mbit(st.bitrate) + ' Мбит/с' : ''].filter(Boolean).join(' · '),
+        note: ['Других качеств у этого фильма нет'] }];
+    }
+
+    function audioItems() {
+      if (S.media && S.media.audios && S.media.audios.length > 1) return S.media.audios;
+      return S.engine ? S.engine.audios().map((a) => ({ id: a.id, label: a.label, lang: a.lang, tid: a.tid })) : [];
+    }
+
+    function refreshMenus() {
+      if (!S.menus.audio) return;
+      const na = audioItems().length;
+      const ns = (S.media.subtitles || []).length;
+      const vis = (name, on) => { const b = S.menus[name]; if (b && b.parentElement) b.parentElement.style.display = on ? '' : 'none'; };
+      vis('audio', na > 1); vis('subs', ns > 0);
+      updateQualityLabel();
+      const sp = S.host.querySelector('.up-sp'); if (sp) sp.textContent = S.rate + '×';
+    }
+    function updateQualityLabel() {
+      const q = S.host && S.host.querySelector('.up-q');
+      const b = S.menus.quality;
+      const cur = S.engine ? S.engine.currentQuality() : 0, many = !!S.engine && S.engine.qualities().length > 1;
+      // кнопка есть всегда, когда известно, что играет
+      if (b && b.parentElement) b.parentElement.style.display = cur || many ? '' : 'none';
+      if (!q || !S.engine) return;
+      const auto = many && S.engine.mode() === 'auto';
+      q.textContent = !cur ? (auto ? 'Авто' : '—') : auto && !S.host.classList.contains('up-narrow') ? 'Авто (' + cur + 'p)' : cur + 'p';
+    }
+
+    // Shaka во время буферизации сам ставит playbackRate=0, поэтому «желаемую» скорость держим в S.rate
+    function setRate(r) {
+      S.rate = r;
+      S.video.playbackRate = r;
+      store.set('rate', r);
+      const sp = S.host.querySelector('.up-sp'); if (sp) sp.textContent = r + '×';
+      S.art.notice.show = 'Скорость: ' + (r === 1 ? 'обычная' : r + '×');
+    }
+    function stepRate(dir) {
+      const i = RATES.indexOf(S.rate);
+      const j = Math.min(RATES.length - 1, Math.max(0, (i < 0 ? RATES.indexOf(1) : i) + dir));
+      setRate(RATES[j]);
+    }
+
+    function setAudio(id) {
+      const media = S.media;
+      const a = (media.audios || []).find((x) => x.id === id) || audioItems().find((x) => x.id === id);
+      S.currentAudio = id;
+      media.audioId = id;
+      if (S.adapter.saveAudio) S.adapter.saveAudio(media, a || { id });
+      if (a && a.url) {
+        // у этого сайта озвучка = отдельный адрес: перезагрузка с той же позиции (до первого play только запоминаем выбор)
+        if (S.pending) { /* media.audioId уже стоит, loadMedia возьмёт его при первом play *∕ } else {
+        const t = S.cold && S.coldSeek != null ? S.coldSeek : here(), play = !S.video.paused;   // пока идёт прогрев, у видео ещё 0
+        loadMedia(media, { startAt: t, autoplay: play });
+        }
+      } else if (S.engine) {
+        S.engine.setAudio(id);
+      }
+      const label = (audioItems().find((x) => x.id === id) || {}).label || id;
+      S.art.notice.show = 'Озвучка: ' + label;
+      api.emit('audio', { id, label });
+      setTimeout(() => { updateQualityLabel(); }, 300);
+    }
+    function cycleAudio() {
+      const items = audioItems();
+      if (items.length < 2) return;
+      const i = items.findIndex((x) => x.id === S.currentAudio);
+      setAudio(items[(i + 1) % items.length].id);
+    }
+
+    function setQuality(q) {
+      S.quality = q;
+      store.set('q', q === 'auto' ? 'auto' : q);
+      if (S.engine) S.engine.setQuality(q);
+      S.art.notice.show = 'Качество: ' + (q === 'auto' ? 'авто' : q + 'p');
+      api.emit('quality', { quality: q });
+      setTimeout(updateQualityLabel, 400);
+    }
+
+    // ---------- субтитры ----------
+    function absUrl(u) { try { return new URL(u, W.location.href).href; } catch (e) { return u; } }
+    function setupSubtitles(media) {
+      const subs = media.subtitles || [];
+      S.subId = null;
+      S.art.subtitle.show = false;
+      if (!subs.length) return;
+      let pick = null;
+      if (S.adapter.initialSubtitle) pick = S.adapter.initialSubtitle(media);
+      else pick = (subs.find((s) => s.default) || {}).id;
+      if (pick != null) setSubtitle(pick, true);
+    }
+    async function setSubtitle(id, quiet) {
+      const media = S.media;
+      if (id == null) {
+        S.subId = null;
+        S.art.subtitle.show = false;
+        if (S.adapter.saveSubtitle) S.adapter.saveSubtitle(media, null);
+        if (!quiet) S.art.notice.show = 'Субтитры выключены';
+        api.emit('subtitle', { id: null });
+        return;
+      }
+      const s = (media.subtitles || []).find((x) => x.id === id);
+      if (!s) return;
+      S.subId = id;
+      try {
+        const su = s.resolve ? await s.resolve() : absUrl(s.url);
+        if (S.subId !== id || S.media !== media) return;   // за время загрузки выбрали другое
+        await S.art.subtitle.switch(su, { type: s.format || 'srt', name: quiet ? '' : s.label });
+        S.art.subtitle.show = true;
+      } catch (e) { warn('субтитры не загрузились', e && e.message); S.art.notice.show = 'Субтитры не загрузились'; S.subId = null; return; }
+      if (S.adapter.saveSubtitle) S.adapter.saveSubtitle(media, s);
+      api.emit('subtitle', { id });
+    }
+    function toggleSubtitle() {
+      const subs = S.media.subtitles || [];
+      if (!subs.length) return;
+      if (S.subId) setSubtitle(null);
+      else setSubtitle((subs.find((s) => s.default) || subs[0]).id);
+    }
+
+    // ---------- серии ----------
+    async function goNext(dir, auto) {
+      const media = S.media;
+      if (!media) return false;
+      if (!S.adapter.next || !(dir ? media.hasPrev : media.hasNext)) { if (!auto) S.art.notice.show = dir ? 'Это первая серия' : 'Это последняя серия'; return false; }
+      let r = null;
+      try { r = await S.adapter.next(media, dir, auto); } catch (e) { warn('next', e); }
+      if (S.media !== media) return false;   // пока ждали серию, сменили фильм или ушли со страницы
+      if (!r) { if (!auto) S.art.notice.show = dir ? 'Предыдущей серии нет' : 'Следующей серии нет'; return false; }
+      flushPosition(true, 'switch');
+      if (r.redirect && !S.art.fullscreen) { S.adapter.navigate ? S.adapter.navigate(r.redirect) : W.location.assign(r.redirect); return true; }
+      if (r.media) { await loadMedia(r.media, { startAt: r.media.startAt || 0, autoplay: true }); return true; }
+      return false;
+    }
+
+    // ---------- позиция ----------
+    // от какой секунды считать «±N секунд»: пока идёт прогрев, у <video> ещё ноль
+    const seekBase = () => (S.cold && !S.video.readyState ? (S.coldSeek != null ? S.coldSeek : S.startAt || 0) : S.video.currentTime);
+    function flushPosition(force, why) {
+      const v = S.video;
+      if (!S.media || !S.adapter.savePosition || !v || S.pending || !S.played) return;   // ни разу не запускали: ничего не пишем
+      const t = v.currentTime;
+      if (!(t > 1)) return;
+      if (!force && Math.abs(t - S.lastSave) < 5) return;
+      S.lastSave = t;
+      try { S.adapter.savePosition(S.media, t, v.duration || S.media.duration || 0, why || (force ? 'force' : 'time')); } catch (e) { warn('savePosition', e); }
+    }
+
+    // ---------- события плеера ----------
+    function bindPlayerEvents(art) {
+      const v = S.video;
+      v.addEventListener('play', () => { S.played = true; S.wantPlay = true; if (S.cold) { S.cold = false; api.emit('started', { media: S.media }); } });   // до первого запуска колесо листает страницу
+      art.on('video:timeupdate', () => flushPosition(false, 'time'));
+      art.on('video:pause', () => { if (S.started) flushPosition(true, 'pause'); });   // до первого воспроизведения позицию не шлём (родной тоже)
+      v.addEventListener('pause', () => { S.wantPlay = false; });
+      art.on('video:seeked', () => flushPosition(true, 'seeked'));
+      art.on('video:playing', () => {
+        if (!S.started) { S.started = true; S.startedAt = performance.now(); if (S.engine) S.engine.boost(); }
+      });
+      art.on('video:play', () => { if (S.engine && !S.started) S.engine.boost(); if (!S.coverGuard) hideCover(); });
+      art.on('video:playing', () => { if (!S.coverGuard) hideCover(); });
+      // лоадер Artplayer: до первого play его нет вообще (обложка с кнопкой), после клика он виден, пока грузится поток, и гаснет на playing.
+      // Artplayer включает его на loadstart, на waiting/seeking и в `set url('')` при создании (асинхронно) и гасит только на canplay;
+      // при «по клику» поток не грузится, canplay не будет, и лоадер крутился бесконечно. Поэтому сам `show` фильтруется: пока обложка
+      // ждёт клика, включить его нельзя.
+      const ld = art.loading;
+      let sd = null;
+      for (let o = ld; o && !sd; o = Object.getPrototypeOf(o)) sd = Object.getOwnPropertyDescriptor(o, 'show') || null;   // accessor лежит на базовом классе компонентов
+      if (sd && sd.set) {
+        Object.defineProperty(ld, 'show', { configurable: true, enumerable: sd.enumerable, get: sd.get, set(v) { sd.set.call(this, !!v && !coverIdle()); } });
+      } else warn('лоадер Artplayer: show не переопределить');
+      quietLoading();
+      art.on('video:playing', () => { art.loading.show = false; });
+      art.on('video:ended', () => {
+        flushPosition(true, 'ended');
+        if (S.adapter.onEnded && S.media) { try { S.adapter.onEnded(S.media); } catch (e) { warn('onEnded', e); } }
+        if (S.media && S.media.hasNext && S.media.forward) goNext(0, 1);
+      });
+      art.on('video:volumechange', () => { store.set('vol', v.volume); store.set('muted', v.muted); });
+      art.on('video:loadedmetadata', () => { renderMarks(S.media); updateQualityLabel(); });
+      art.on('fullscreen', (on) => {
+        applyZoom();
+        api.emit('fullscreen', { on });
+        if (S.adapter.onFullscreen) S.adapter.onFullscreen(S.media, on, S.fsPending);
+        if (!on) closeMenus();
+      });
+      applyZoom();
+      W.addEventListener('resize', applyZoom);
+      W.addEventListener('pagehide', () => flushPosition(true, 'hide'));
+      D.addEventListener('visibilitychange', () => { if (D.visibilityState === 'hidden') flushPosition(true, 'hide'); });
+      // оболочка отслеживает изменение качества у ABR
+      setInterval(() => { if (S.engine && S.media) updateQualityLabel(); }, 2000);
+    }
+
+    // Тема сайта (krasview-theme) увеличивает интерфейс через CSS zoom на <body>. Внутри такого zoom размеры из
+    // getBoundingClientRect и clientX расходятся (клик по полосе перематывает не туда, полный экран мельчает).
+    // Поэтому у плеера зум нейтрализуем (1/z), а размеры его интерфейса масштабируем сами через --up-ui.
+    function applyZoom() {
+      const host = S.host;
+      if (!host) return;
+      let z = 1;
+      try { z = parseFloat(W.getComputedStyle(D.body).zoom) || 1; } catch (e) { /* ignore *∕ }
+      if (Math.abs(z - 1) < 0.01) { host.style.removeProperty('zoom'); host.style.setProperty('--up-ui', '1'); }
+      else { host.style.zoom = String(1 / z); host.style.setProperty('--up-ui', String(z)); }
+    }
+
+    // ---------- центральные кнопки на паузе ----------
+    // На паузе крупный значок по центру (Artplayer: .art-mask > .art-state) закрывает кадр. Через 2 с паузы он плавно
+    // исчезает (opacity 0, pointer-events none: клик по центру идёт в видео), возвращается сразу, когда курсор входит в его
+    // зону (прямоугольник значка +20 px: скрытый элемент событий не получает), и снова прячется через 1,5 с после ухода.
+    // Фильм пошёл (.up-play): значок и −15 / +15 с исчезают вместе и сразу, даже под курсором. −15 / +15 с потом видны вместе с панелью, но не от
+    // того движения, которым запустили (.up-run): мышь должна остановиться на RUN_REST и сдвинуться снова больше чем на RUN_MOVE.
+    // Нижнюю панель не трогаем. Сенсорные экраны ((hover: none)) не прячем: там наведения нет.
+    const PH_AFTER_PAUSE = 2000, PH_AFTER_LEAVE = 1500, PH_PAD = 20, RUN_REST = 400, RUN_MOVE = 12;
+    const PH = { on: store.get('pausehide', true) !== false, since: null, hover: false, leftAt: 0, zone: null, timer: 0, move: null, run: null };
+
+    function phZone(art, fresh) {
+      if (PH.zone && !fresh) return PH.zone;
+      const t = art.template, pr = t.$player.getBoundingClientRect();
+      if (!pr.width) return PH.zone;
+      // размер значка берём из вёрстки (offsetWidth не зависит от scale-анимации), к экрану приводим по отношению рамки маски
+      const mw = t.$mask ? t.$mask.offsetWidth : 0;
+      const k = mw ? pr.width / mw : 1;
+      const ow = t.$state ? t.$state.offsetWidth : 0;
+      const size = ow ? ow * k : (PH.zone ? PH.zone.size : 76 * k);
+      const cx = pr.left + pr.width / 2, cy = pr.top + pr.height / 2, h = size / 2 + PH_PAD;
+      const z = { l: cx - h, r: cx + h, t: cy - h, b: cy + h, size };
+      if (S.skipEl && S.skipEl.firstChild) {   // кнопки −15 / +15 живут в той же зоне (прямоугольники скрытых кнопок в вёрстке остаются)
+        const a = S.skipEl.firstChild.getBoundingClientRect(), c = S.skipEl.lastChild.getBoundingClientRect();
+        if (a.width && c.width) { z.l = Math.min(z.l, a.left - PH_PAD); z.r = Math.max(z.r, c.right + PH_PAD); z.t = Math.min(z.t, a.top - PH_PAD, c.top - PH_PAD); z.b = Math.max(z.b, a.bottom + PH_PAD, c.bottom + PH_PAD); }
+      }
+      return (PH.zone = z);
+    }
+
+    function phTick(art) {
+      const player = art.template.$player, v = S.video;
+      const now = performance.now();
+      const paused = v.paused;
+      if (paused && player.classList.contains('up-play')) phRun(art, false);   // новая серия: видео встаёт без события pause
+      if (!paused) PH.since = null; else if (PH.since == null) PH.since = now;
+      const hide = PH.on && paused && now - PH.since >= PH_AFTER_PAUSE && !PH.hover && now - PH.leftAt >= PH_AFTER_LEAVE
+        && !W.matchMedia('(hover: none)').matches;
+      if (paused) phZone(art, true);
+      if (hide !== player.classList.contains('up-pause-hide')) player.classList.toggle('up-pause-hide', hide);
+    }
+
+    // run: где и когда мышь двигалась последний раз с момента запуска; null: кнопки −15 / +15 с живут по обычным правилам
+    function phRun(art, on) {
+      const c = art.template.$player.classList;
+      c.toggle('up-play', on);
+      const run = on && !W.matchMedia('(hover: none)').matches;   // на сенсорном экране ждать движения мыши нечего: ±15 с живут вместе с панелью
+      c.toggle('up-run', run);
+      PH.run = run ? { at: performance.now(), x: null, y: null } : null;
+    }
+    function phRunMove(art, e) {
+      const r = PH.run, now = performance.now();
+      if (!r) return;
+      const rested = now - r.at >= RUN_REST;
+      if (e.type === 'pointerdown' ? e.pointerType === 'touch' && rested : rested && r.x != null && Math.hypot(e.clientX - r.x, e.clientY - r.y) > RUN_MOVE) {
+        PH.run = null;
+        art.template.$player.classList.remove('up-run');
+        return;
+      }
+      if (e.type === 'pointerdown') return;
+      if (r.x == null || !rested) { r.x = e.clientX; r.y = e.clientY; }
+      if (!rested) r.at = now;
+    }
+
+    function bindPauseHide(art) {
+      const v = S.video, player = art.template.$player;
+      const tick = () => phTick(art);
+      const onPause = () => { phRun(art, false); PH.since = performance.now(); tick(); };
+      // playing приходит и после перемотки во время фильма: тогда кнопки под курсором не трогаем
+      const onPlay = () => { PH.since = null; player.classList.remove('up-pause-hide'); if (!player.classList.contains('up-play')) phRun(art, true); };
+      v.addEventListener('pause', onPause);
+      v.addEventListener('play', onPlay);
+      v.addEventListener('playing', onPlay);
+      PH.since = v.paused ? performance.now() : null;
+      PH.timer = setInterval(tick, 200);
+      PH.move = (e) => {
+        phRunMove(art, e);
+        if (e.pointerType === 'touch') return;  // курсор отслеживаем и при игре: на паузе нужно знать, где он
+        const z = phZone(art, false);
+        const inside = !!z && e.clientX >= z.l && e.clientX <= z.r && e.clientY >= z.t && e.clientY <= z.b;
+        if (inside) { PH.hover = true; PH.leftAt = performance.now(); tick(); }
+        else if (PH.hover) { PH.hover = false; PH.leftAt = performance.now(); }
+      };
+      D.addEventListener('pointermove', PH.move, { capture: true, passive: true });
+      PH.down = (e) => phRunMove(art, e);
+      D.addEventListener('pointerdown', PH.down, { capture: true, passive: true });
+      D.addEventListener('mouseleave', () => { if (PH.hover) { PH.hover = false; PH.leftAt = performance.now(); } });
+      art.on('fullscreen', () => { PH.zone = null; });
+      W.addEventListener('resize', () => { PH.zone = null; });
+    }
+
+    function setPauseHide(on) {
+      PH.on = !!on;
+      store.set('pausehide', PH.on);
+      if (S.art && !S.destroyed) {
+        phTick(S.art);
+        S.art.notice.show = 'Кнопки на паузе: ' + (PH.on ? 'прятать' : 'не прятать');
+      }
+      return PH.on;
+    }
+
+    // ---------- кнопки −15 / +15 с ----------
+    const SKIP_SEC = 15;
+    function skipBy(art, d) {
+      const v = S.video;
+      if (!v || !(v.readyState > 0 || v.duration > 0)) return;
+      const t = Math.min((v.duration || 1e9) - 0.5, Math.max(0, seekBase() + d));
+      art.currentTime = t;   // паузу не трогаем: играло, играет дальше; на паузе остаётся на паузе
+      art.notice.show = (d > 0 ? '+' : '−') + Math.abs(d) + ' с  ·  ' + fmt(t);
+    }
+    function buildSkip(art) {
+      const wrap = el('div', { class: 'up-skip' });
+      const mk = (d) => {
+        const b = el('button', { class: 'up-skip-b', type: 'button', title: (d < 0 ? 'Назад на ' : 'Вперёд на ') + SKIP_SEC + ' с', 'aria-label': (d < 0 ? 'Назад на ' : 'Вперёд на ') + SKIP_SEC + ' секунд' }, d < 0 ? ICON.skipBack : ICON.skipFwd);
+        // событие не должно дойти до плеера: ни пауза по клику, ни полный экран по двойному клику
+        for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick', 'contextmenu', 'touchstart']) b.addEventListener(ev, (e) => e.stopPropagation());
+        b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); skipBy(art, d * SKIP_SEC); b.blur(); });
+        return b;
+      };
+      wrap.append(mk(-1), mk(1));
+      art.template.$player.appendChild(wrap);
+      S.skipEl = wrap;
+    }
+
+    // ---------- колесо ----------
+    // Громкость меняется в правой нижней четверти плеера (настройка wheel: quarter | half | full | off), в полном экране над всем кадром;
+    // после первого запуска, и на паузе тоже. Всё остальное листает страницу: события не трогаем.
+    // ЖЕСТ решается по первому событию и не меняет смысл до паузы WHEEL_GAP: страница едет, и зона может сама оказаться под курсором.
+    // Поэтому слушаем колесо на всей странице, даже вне плеера.
+    const WHEEL_GAP = 300;
+    // мышь: контур, крупное колесо цвета плеера, над и под ним стрелки; рядом динамик
+    const VOL_ICON = '<svg viewBox="0 0 104 72" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="44" height="66" rx="22"/><path d="M20 17l6-6 6 6M20 49l6 6 6-6"/><rect class="up-wz-w" x="21" y="23" width="10" height="20" rx="5" stroke-width="2"/><path class="up-wz-f" d="M61 29v14h8l11 10V19L69 29z"/><path d="M88 28a11 11 0 0 1 0 16M94 20a22 22 0 0 1 0 32"/></svg>';
+    function bindWheel(host, vol) {
+      const box = el('div', { class: 'up-wz', 'aria-hidden': 'true' }, '<div class="up-wz-z"></div><div class="up-wz-c"><div>' + VOL_ICON + '<b>Громкость колесом</b><small class="up-wz-q"><span>во время просмотра,</span> <span>не на весь экран</span></small><small class="up-wz-a"><span>во время просмотра,</span> <span>в любом месте</span></small></div></div><div class="up-wz-b">' + VOL_ICON + '<span class="up-wz-l"><i></i></span><span class="up-wz-n"></span></div>');
+      S.art.template.$player.appendChild(box);
+      const num = box.querySelector('.up-wz-n');
+      // Значок на обложке: самый крупный размер, который не задевает кнопки и название; вторую строку подписи сперва переносим (data-w), потом мельчим; s1: только рисунок в углу, 0: места нет.
+      // У низкого плеера и значок в кадре меньше.
+      const mark = box.querySelector('.up-wz-c'), pic = mark.firstChild, cover = host.querySelector('.up-cover');
+      const busy = cover ? ['.up-cv-play', '.up-cv-title', '.up-cv-sub', '.up-cv-resume', '.up-cv-re'].map((q) => cover.querySelector(q)) : [];
+      const fit = () => {
+        if (S.destroyed || !box.offsetWidth) return;
+        box.classList.toggle('up-wz-sm', box.parentNode.clientHeight < 340 * (parseFloat(host.style.getPropertyValue('--up-ui')) || 1));
+        if (!host.classList.contains('up-cv-on')) return;
+        const m = mark.getBoundingClientRect(), rs = busy.map((n) => n.getBoundingClientRect()).filter((r) => r.width);
+        // рамка не перечёркивает название: левый верхний угол под текстом вырезан
+        const hit = rs.filter((r) => r.right > m.left && r.left < m.right && r.bottom > m.top && r.top < m.bottom);
+        box.style.setProperty('--cx', Math.max(0, ...hit.map((r) => r.right + 10 - m.left)) + 'px');
+        box.style.setProperty('--cy', Math.max(0, ...hit.map((r) => r.bottom + 8 - m.top)) + 'px');
+        for (const s of ['4', '4w', '3', '3w', '2', '2w', '1', '0']) {
+          box.setAttribute('data-s', s[0]); box.toggleAttribute('data-w', s.length > 1);
+          const p = pic.getBoundingClientRect();
+          if (p.top >= m.top && p.left >= m.left && !rs.some((r) => p.left < r.right + 8 && p.right > r.left - 8 && p.top < r.bottom + 6 && p.bottom > r.top - 6)) break;
+        }
+      };
+      try { const ro = new W.ResizeObserver(fit); for (const n of [box, ...busy]) ro.observe(n); } catch (e) { fit(); }
+      const isFs = () => { const f = D.fullscreenElement; return !!f && (f.contains(host) || host.contains(f)); };
+      const covered = () => !S.played || host.classList.contains('up-cv-on');
+      const mode = () => host.getAttribute('data-wz');
+      const inZone = (e) => {
+        const m = mode();
+        if (m === 'off') return false;
+        if (m === 'full' || isFs()) return true;
+        const r = host.getBoundingClientRect();
+        return e.clientX >= r.left + r.width / 2 && (m === 'half' || e.clientY >= r.top + r.height / 2);
+      };
+      const G = { vol: false, t: -1e9, acc: 0, peak: 0, fine: false };
+      let hide = 0;
+      const show = () => {
+        const v = S.video, x = v.muted ? 0 : v.volume;
+        box.style.setProperty('--v', x); num.textContent = Math.round(x * 100) + '%';
+        box.classList.add('up-wz-act');
+        clearTimeout(hide); hide = setTimeout(() => box.classList.remove('up-wz-act'), 900);
+      };
+      // окно, capture: раньше обработчиков самого сайта (на Kinopub есть свой «колесо = громкость»)
+      S.onWheel = (e) => {
+        if (e.ctrlKey || S.destroyed) return;   // щипок и масштаб страницы
+        const now = performance.now(), fresh = now - G.t > WHEEL_GAP;
+        G.t = now;
+        let dy = e.deltaY;
+        if (e.deltaMode === 1) dy *= 33; else if (e.deltaMode === 2) dy *= 400;
+        const a = Math.abs(dy);
+        if (fresh) {
+          const t = e.target;
+          G.vol = t instanceof W.Node && host.contains(t) && !(t.closest && t.closest('.up-menu, .up-ext')) && !covered() && a > Math.abs(e.deltaX) && inZone(e);
+          G.acc = 0; G.peak = 0; G.fine = a < 50;
+        }
+        if (!G.vol) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        // трекпад: после взмаха система ещё шлёт затухающий хвост; он не должен крутить громкость дальше
+        G.peak = Math.max(G.peak, a);
+        if (G.fine && G.peak >= 30 && a < G.peak * 0.45) return;
+        if (G.acc * dy < 0) G.acc = 0;
+        G.acc += dy;
+        while (Math.abs(G.acc) >= 60) { vol(G.acc < 0 ? 0.05 : -0.05, true); G.acc -= Math.sign(G.acc) * 60; }
+        show();
+      };
+      W.addEventListener('wheel', S.onWheel, { passive: false, capture: true });
+      host.addEventListener('pointermove', (e) => { const on = e.pointerType !== 'touch' && !covered() && mode() !== 'full' && !isFs() && inZone(e); if (on !== box.classList.contains('up-wz-in')) box.classList.toggle('up-wz-in', on); }, { passive: true });
+      host.addEventListener('pointerleave', () => box.classList.remove('up-wz-in'));
+    }
+
+    // ---------- ввод ----------
+    function bindInput(art) {
+      const host = S.host;
+      const inField = (t) => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      D.addEventListener('pointerdown', (e) => { S.armed = host.contains(e.target) || !!(D.fullscreenElement && D.fullscreenElement.contains(e.target)); }, true);
+      host.addEventListener('mouseenter', () => { S.armed = true; });
+      const vol = (d, quiet) => {
+        const v = S.video;
+        const nv = Math.min(1, Math.max(0, Math.round((v.muted ? 0 : v.volume) * 100 + d * 100) / 100));
+        v.muted = nv === 0; v.volume = nv;
+        if (!quiet) art.notice.show = 'Громкость: ' + Math.round(nv * 100) + '%';
+      };
+      const seekBy = (d) => {
+        const v = S.video;
+        const t = Math.min((v.duration || 1e9) - 0.5, Math.max(0, seekBase() + d));
+        art.currentTime = t;
+        art.notice.show = (d > 0 ? '+' : '−') + Math.abs(d) + ' с  ·  ' + fmt(t);
+      };
+      D.addEventListener('keydown', (e) => {
+        if (e.altKey || e.metaKey || e.ctrlKey || e.isComposing || inField(e.target)) return;
+        if (!S.armed || !S.video || !S.media) return;
+        const k = e.key, c = e.code;
+        const stop = () => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+        S.gesture = performance.now();
+        if (c === 'Space' || c === 'KeyK') { stop(); art.toggle(); }
+        else if (k === 'ArrowLeft') { stop(); seekBy(e.shiftKey ? -30 : -5); }
+        else if (k === 'ArrowRight') { stop(); seekBy(e.shiftKey ? 30 : 5); }
+        else if (k === 'ArrowUp') { stop(); vol(0.05); }
+        else if (k === 'ArrowDown') { stop(); vol(-0.05); }
+        else if (c === 'KeyF') { stop(); art.fullscreen = !art.fullscreen; }
+        else if (c === 'KeyM') { stop(); S.video.muted = !S.video.muted; art.notice.show = S.video.muted ? 'Звук выключен' : 'Звук включён'; }
+        else if (k === '<' || (c === 'Comma' && !e.shiftKey)) { stop(); stepRate(-1); }
+        else if (k === '>' || (c === 'Period' && !e.shiftKey)) { stop(); stepRate(1); }
+        else if (c === 'KeyN') { stop(); goNext(0, 0); }
+        else if (c === 'KeyP') { stop(); goNext(1, 0); }
+        else if (c === 'KeyA') { stop(); cycleAudio(); }
+        else if (c === 'KeyC') { stop(); toggleSubtitle(); }
+        else if (k === 'Escape') { if (host.classList.contains('up-menu-open')) { stop(); closeMenus(); } }
+        else if (k === 'Home') { stop(); if (S.cover && S.cover.resumeAt > 0 && S.host.classList.contains('up-cv-on')) startOver(); else { art.currentTime = 0; art.notice.show = 'В начало'; } }
+        else if (/^Digit[0-9]$/.test(c) && S.video.duration) { stop(); art.currentTime = S.video.duration * (+c.slice(5)) / 10; art.notice.show = c.slice(5) + '0%  ·  ' + fmt(art.currentTime); }
+      }, true);
+      bindWheel(host, vol);
+    }
+
+    // ---------- «вернуть родной» ----------
+    function nativeHere() {
+      if (S.adapter && S.adapter.setNativeHere) S.adapter.setNativeHere(true);
+      W.location.reload();
+    }
+
+    // ---------- Media Session: AirPods, медиаклавиши (F8), Now Playing ----------
+    // Кнопка наушника / F8 идёт в Chrome как действие Media Session. Если у страницы есть свои обработчики (родной Vidstack на Kinopub
+    // регистрирует play/pause/seek* на МЕСТНОМ `media-player`, который у нас погашен и ничего не играет), Chrome вызывает их, а не
+    // пауза нашего <video>: нажатие уходило в пустоту. Пока плеер наш, обработчики страницы на эти действия не принимаем (помним,
+    // вернём при stop), метаданные и playbackState страницы тоже, а свои ставим сами: play/pause/перемотка/пред. и след. серия.
+    const MS = { on: false, real: null, page: {}, meta: undefined, state: undefined, protoSA: null, descM: null, descS: null, bound: false, parked: false, install: null, logs: [], timer: 0, want: null };
+    // журнал последних команд Media Session (для отладки: window.__uniplayer.msLog()); при up-debug=1 ещё и в консоль
+    function msLog(kind, info) {
+      const e = { t: Date.now(), kind, ...info };
+      MS.logs.push(e); if (MS.logs.length > 80) MS.logs.shift();
+      log('mediaSession', kind, info || '');
+    }
+    api.msLog = () => MS.logs.slice();
+    const MS_ACTIONS = ['play', 'pause', 'seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack', 'stop'];
+    function msSession() { try { return W.navigator && W.navigator.mediaSession; } catch (e) { return null; } }
+    function msGuard(on) {
+      const ms = msSession(), proto = W.MediaSession && W.MediaSession.prototype;
+      if (!ms || !proto) return;
+      if (on) {
+        if (MS.on) return;
+        MS.on = true;
+        MS.protoSA = Object.getOwnPropertyDescriptor(proto, 'setActionHandler');
+        MS.real = proto.setActionHandler;
+        MS.descM = Object.getOwnPropertyDescriptor(proto, 'metadata');
+        MS.descS = Object.getOwnPropertyDescriptor(proto, 'playbackState');
+        try {
+          Object.defineProperty(proto, 'setActionHandler', { ...MS.protoSA, value: function (a, f) {
+            if (MS.on && MS_ACTIONS.indexOf(a) >= 0) { MS.page[a] = f; return undefined; }
+            return MS.real.apply(this, arguments);
+          } });
+          if (MS.descM && MS.descM.set) Object.defineProperty(proto, 'metadata', { ...MS.descM, set(v) { if (MS.on) MS.meta = v; else MS.descM.set.call(this, v); } });
+          if (MS.descS && MS.descS.set) Object.defineProperty(proto, 'playbackState', { ...MS.descS, set(v) { if (MS.on) MS.state = v; else MS.descS.set.call(this, v); } });
+        } catch (e) { warn('Media Session: перехват не поставлен', e); }
+      } else {
+        if (!MS.on) return;
+        MS.on = false;
+        try {
+          if (MS.protoSA) Object.defineProperty(proto, 'setActionHandler', MS.protoSA);
+          if (MS.descM) Object.defineProperty(proto, 'metadata', MS.descM);
+          if (MS.descS) Object.defineProperty(proto, 'playbackState', MS.descS);
+          for (const a of MS_ACTIONS) { if (MS.bound || MS.page[a] !== undefined) MS.real.call(ms, a, MS.page[a] || null); }
+          if (MS.meta !== undefined) MS.descM.set.call(ms, MS.meta); else if (MS.bound) MS.descM.set.call(ms, null);
+          if (MS.state !== undefined) MS.descS.set.call(ms, MS.state); else if (MS.bound) MS.descS.set.call(ms, 'none');
+        } catch (e) { /* ignore *∕ }
+        MS.page = {}; MS.bound = false;
+      }
+    }
+    function msSet(a, f) { const ms = msSession(); if (!ms || !MS.on || !MS.real) return; try { MS.real.call(ms, a, f); } catch (e) { /* действие не поддерживается *∕ } }
+    function msMeta(media) {
+      const ms = msSession();
+      if (!ms || !MS.on || MS.parked || !MS.bound || !MS.descM || !MS.descM.set || !W.MediaMetadata) return;
+      try {
+        const init = { title: media.title || D.title || '', artist: W.location.hostname.replace(/^www\./, '') };
+        if (media.poster) init.artwork = [{ src: String(media.poster) }];
+        MS.descM.set.call(ms, new W.MediaMetadata(init));
+      } catch (e) { try { MS.descM.set.call(ms, null); } catch (e2) { /* ignore *∕ } }
+      msSet('nexttrack', media.hasNext && S.adapter.next ? () => { msLog('nexttrack', {}); goNext(0, 0); } : null);
+      msSet('previoustrack', media.hasPrev && S.adapter.next ? () => { msLog('previoustrack', {}); goNext(1, 0); } : null);
+    }
+    function msBind(art) {
+      const ms = msSession();
+      if (!ms || !MS.on || !MS.real || MS.bound) return;
+      MS.bound = true;
+      const v = S.video;
+      const seekTo = (t) => { if (!isFinite(t)) return; S.gesture = performance.now(); art.currentTime = Math.min((v.duration || 1e9) - 0.5, Math.max(0, t)); };
+      // play/pause склеиваем: команды, пришедшие чаще чем раз в 250 мс (система при смене маршрута звука, диктовка, дребезг кнопки),
+      // сводятся к последней, и если она совпала с текущим состоянием, плеер не трогается. Одиночное нажатие применяется через 250 мс.
+      const want = (name) => {
+        msLog(name, { paused: v.paused, t: Math.round(v.currentTime) });
+        MS.want = name;
+        if (MS.timer) return;
+        MS.timer = setTimeout(() => {
+          MS.timer = 0;
+          const w = MS.want; MS.want = null;
+          if (S.destroyed) return;
+          if (w === 'pause' && !v.paused) { try { art.pause(); } catch (e) { /* ignore *∕ } }
+          else if (w === 'play' && v.paused) { try { const p = art.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore *∕ } }
+          else msLog('noop', { w, paused: v.paused });
+        }, 250);
+      };
+      MS.install = () => {   // повторный вызов после park безопасен: действия заменяются
+        msSet('play', () => want('play'));
+        msSet('pause', () => want('pause'));
+        msSet('seekbackward', (d) => { msLog('seekbackward', {}); seekTo(v.currentTime - (d && d.seekOffset > 0 ? d.seekOffset : 10)); });
+        msSet('seekforward', (d) => { msLog('seekforward', {}); seekTo(v.currentTime + (d && d.seekOffset > 0 ? d.seekOffset : 10)); });
+        msSet('seekto', (d) => { msLog('seekto', { to: d && d.seekTime }); if (d && typeof d.seekTime === 'number') seekTo(d.seekTime); });
+      };
+      MS.install();
+      const state = (st) => { if (MS.on && !MS.parked && MS.descS && MS.descS.set) { try { MS.descS.set.call(ms, st); } catch (e) { /* ignore *∕ } } };
+      const pos = () => {
+        const d = v.duration;
+        if (MS.parked || !(d > 0) || !isFinite(d) || !ms.setPositionState) return;
+        try { ms.setPositionState({ duration: d, playbackRate: v.playbackRate || 1, position: Math.min(Math.max(0, v.currentTime), d) }); } catch (e) { /* ignore *∕ }
+      };
+      art.on('video:playing', () => { state('playing'); pos(); });
+      art.on('video:pause', () => { state('paused'); pos(); });
+      art.on('video:ended', () => { state('paused'); });
+      for (const ev of ['video:loadedmetadata', 'video:seeked', 'video:ratechange', 'video:durationchange']) art.on(ev, pos);
+      if (S.media) msMeta(S.media);
+    }
+    // плеер ушёл со страницы фильма: система не должна видеть ни фильма, ни кнопок; перехват обработчиков страницы остаётся
+    function msPark() {
+      MS.parked = true;
+      if (MS.timer) { clearTimeout(MS.timer); MS.timer = 0; }
+      MS.want = null;
+      const ms = msSession();
+      if (!ms || !MS.on || !MS.bound) return;
+      for (const a of MS_ACTIONS) msSet(a, null);
+      try { if (MS.descM && MS.descM.set) MS.descM.set.call(ms, null); } catch (e) { /* ignore *∕ }
+      try { if (MS.descS && MS.descS.set) MS.descS.set.call(ms, 'none'); } catch (e) { /* ignore *∕ }
+      try { if (ms.setPositionState) ms.setPositionState(); } catch (e) { /* ignore *∕ }
+    }
+    function msResume() {
+      MS.parked = false;
+      if (MS.bound && MS.install) MS.install();
+    }
+
+    // ---------- «осталось N мин · до HH:MM» рядом со временем ----------
+    // Осталось = (длительность − позиция) / скорость; время окончания = сейчас + осталось (на паузе едет вперёд). Обновление раз в секунду
+    // и на событиях плеера. Нет конечной длительности (live, NaN, Infinity): не показываем. Если плеер уже 600 px (или правые кнопки
+    // подходят вплотную), «до HH:MM» убирается, если и «осталось» не помещается, прячется всё. Включается GM-ключом `timeLeft`.
+    const TL = { on: store.get('timeLeft', true) !== false, el: null, timer: 0, text: '', fmt: null, sig: '' };
+    function tlDur(sec) {
+      if (sec < 60) return '<1 мин';
+      const m = Math.round(sec / 60), h = Math.floor(m / 60), mm = m % 60;
+      return h > 0 ? h + ' ч ' + String(mm).padStart(2, '0') + ' мин' : m + ' мин';
+    }
+    function tlClock(ms) {
+      try { if (!TL.fmt) TL.fmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); return TL.fmt.format(new Date(ms)); } catch (e) {
+        const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      }
+    }
+    function tlTick() {
+      const c = TL.el, v = S.video;
+      if (!c || !v || S.destroyed) return;
+      const d = v.duration;
+      // до первого play (lazy) duration подменён данными сайта и позиция = сохранённая: настоящей длительности ещё нет, не показываем
+      if (!TL.on || S.pending || S.cold || !(d > 0) || !isFinite(d)) { c.style.display = 'none'; TL.sig = ''; return; }
+      const rate = v.playbackRate > 0 ? v.playbackRate : (S.rate || 1);   // Shaka на буферизации ставит 0
+      const left = Math.max(0, (d - (v.currentTime || 0)) / rate);
+      const rest = 'осталось ' + tlDur(left);
+      const full = rest + ' · до ' + tlClock(Date.now() + left * 1000);
+      const wide = S.host.getBoundingClientRect().width >= 600;
+      const set = (t) => { if (c.textContent !== t) c.textContent = t; c.style.display = ''; };
+      const fits = () => {
+        const r = c.getBoundingClientRect();
+        const first = S.art.template.$controlsRight && S.art.template.$controlsRight.querySelector('.art-control');
+        const lim = first ? first.getBoundingClientRect().left : Infinity;
+        return !(lim - 8 < r.right);
+      };
+      const want = wide ? full : rest;
+      const sig = want + '|' + S.host.clientWidth + '|' + (S.art.template.$controlsRight ? S.art.template.$controlsRight.childElementCount : 0);
+      if (sig === TL.sig && c.style.display !== 'none') return;   // текст и ширина те же: вёрстку не трогаем и не читаем
+      set(want);
+      if (wide && !fits()) set(rest);
+      if (!fits()) { c.style.display = 'none'; TL.sig = ''; return; }
+      TL.sig = sig;
+    }
+    function bindTimeLeft(art) {
+      art.controls.add({
+        name: 'timeleft', position: 'left', index: 35, html: '',
+        mounted: ($el) => { TL.el = $el; $el.classList.add('art-control-timeleft'); tlTick(); },
+      });
+      const v = S.video;
+      for (const ev of ['loadedmetadata', 'durationchange']) v.addEventListener(ev, () => { TL.sig = ''; tlTick(); });
+      for (const ev of ['seeked', 'ratechange', 'play', 'pause']) v.addEventListener(ev, tlTick);
+      art.on('fullscreen', () => setTimeout(() => { TL.sig = ''; tlTick(); }, 60));
+      W.addEventListener('resize', () => { TL.sig = ''; tlTick(); });
+      TL.timer = setInterval(() => { if (!D.hidden) tlTick(); }, 1000);
+    }
+    function setTimeLeft(on) {
+      TL.on = !!on;
+      store.set('timeLeft', TL.on);
+      TL.sig = '';
+      tlTick();
+      if (S.art && !S.destroyed) S.art.notice.show = 'Осталось и время окончания: ' + (TL.on ? 'показывать' : 'не показывать');
+      return TL.on;
+    }
+
+    // ---------- журнал просадок ----------
+    // Раз в секунду читаем счётчики <video> (без вёрстки и GPU), раз в JR_ROW секунд складываем строку. Спокойные строки пишем раз в минуту,
+    // остальные все. Хранится только в памяти страницы, никуда не отправляется. Адреса сайта, названия фильма и ссылок в нём нет:
+    // свои строки состоят из чисел, чужие (допы) проходят через jrClean.
+    // «кадров» = сколько кадров страница показала на самом деле (requestVideoFrameCallback). Счётчики <video> под нагрузкой завышают: 17 против 9,8.
+    // Допам: __uniplayer.journal.add(кто, что, {числа и короткие строки}) — событие; journal.probe(кто, f) — f() раз в строку, вернуть такой же объект.
+    const JR_ROW = 10, JR_MAX = 3000;
+    const JR = { rows: [], at: 0, timer: 0, t0: performance.now(), probes: new Map(), n: 0, last: null, acc: null, calmAt: -1e9, src: 0, cb: 0, live: 0, pf: 0, mt: 0, fd: 0, steps: {} };
+    const jrText = (s) => String(s).replace(/\S*(?:\/\/|[\p{L}\p{N}_-]\.\p{L}{2,}|\d+\.\d+\.\d+\.\d+)\S*∕giu, '…').slice(0, 80);   // всё похожее на адрес выбрасываем
+    function jrClean(o) {
+      const r = {};
+      let n = 0;
+      if (!o || typeof o !== 'object') return r;
+      for (const k in o) {
+        const v = o[k];
+        if (++n > 16) break;
+        if (typeof v === 'number') r[jrText(k)] = Number.isFinite(v) ? Math.round(v * 100) / 100 : 0;
+        else if (typeof v === 'boolean') r[jrText(k)] = v;
+        else if (typeof v === 'string' && v) r[jrText(k)] = jrText(v);
+      }
+      return r;
+    }
+    function jrPut(row) {
+      const v = S.video, out = Object.assign({ сек: Math.round((performance.now() - JR.t0) / 1000), фильм: v ? Math.round(v.currentTime) : 0 }, row);
+      if (JR.rows.length < JR_MAX) JR.rows.push(out); else { JR.rows[JR.at] = out; JR.at = (JR.at + 1) % JR_MAX; }
+    }
+    const jrAdd = (who, what, data) => jrPut(Object.assign({ что: jrText(who) + ': ' + jrText(what) }, jrClean(data)));
+    api.journal = Object.freeze({ add: jrAdd, probe(who, f) { if (typeof f === 'function') JR.probes.set(jrText(who), f); else JR.probes.delete(jrText(who)); } });
+
+    // колбэк зовётся не на каждый кадр (на 1,5× Chrome часть пропускает): показанные считаем по presentedFrames
+    function jrFrame(m) {
+      const d = m && JR.pf ? m.presentedFrames - JR.pf : 1;
+      JR.cb += d > 0 && d < 240 ? d : 1;
+      if (!m) return;
+      // длительность кадра фильма: шаг mediaTime между соседними кадрами. Берём наименьший повторившийся: при потерях шаг кратный
+      const step = d === 1 ? m.mediaTime - JR.mt : 0;
+      JR.pf = m.presentedFrames; JR.mt = m.mediaTime;
+      if (step < 0.007 || step > 0.2) return;
+      const k = Math.round(step * 1000);
+      if ((JR.steps[k] = (JR.steps[k] || 0) + 1) >= 3 && !(JR.fd && JR.fd <= step + 0.0015)) JR.fd = step;
+    }
+
+    function jrTick() {
+      const v = S.video, now = performance.now(), l = JR.last;
+      const q = v && v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+      if (!q || D.hidden || v.paused || v.seeking || v.ended) { JR.last = JR.acc = null; fpsGap(); aqGap(); return; }
+      JR.last = { now, tot: q.totalVideoFrames, drop: q.droppedVideoFrames, t: v.currentTime, cb: JR.cb };
+      if (!l || q.totalVideoFrames < l.tot) { JR.acc = null; return; }
+      const a = JR.acc || (JR.acc = { n: 0, ms: 0, shown: 0, tot: 0, drop: 0, worst: 1e9, main: 0, slip: 0, run: 0, want: 0 });
+      const dt = now - l.now, drop = q.droppedVideoFrames - l.drop, tot = q.totalVideoFrames - l.tot, shown = v.requestVideoFrameCallback ? JR.cb - l.cb : tot - drop;
+      a.n++; a.ms += dt; a.shown += shown; a.tot += tot; a.drop += drop;
+      fpsSample(dt, shown, tot, drop, v.currentTime - l.t);
+      aqTick(dt, tot, drop);
+      a.worst = Math.min(a.worst, shown * 1000 / dt);
+      a.main = Math.max(a.main, dt - 1000);                                              // насколько опоздал сам таймер: занят поток страницы
+      a.slip += Math.max(0, dt * (v.playbackRate || 1) / 1000 - (v.currentTime - l.t));    // фильм стоял, секунд
+      a.run += v.currentTime - l.t; a.want += dt * (v.playbackRate || 1) / 1000;                 // ход фильма относительно часов: 1 = ровно
+      if (a.n < JR_ROW) return;
+      JR.acc = null;
+      const extra = {};
+      let eased = false;
+      for (const [who, f] of JR.probes) { try { const r = jrClean(f()); extra[who] = r; if (r['облегчено'] || r['плохо']) eased = true; } catch (e) { /* доп ошибся: строка без него *∕ } }
+      const bad = a.drop >= 3 || a.shown < a.tot * 0.85 || a.main > 250 || a.slip > 0.3 || eased;
+      if (!bad && now - JR.calmAt < 60000) return;
+      if (!bad) JR.calmAt = now;
+      const b = v.buffered;
+      let ahead = 0;
+      for (let i = 0; i < b.length; i++) if (b.start(i) <= v.currentTime && b.end(i) >= v.currentTime) ahead = b.end(i) - v.currentTime;
+      jrPut(Object.assign({ кадров: +(a.shown * 1000 / a.ms).toFixed(1), худшая_секунда: Math.round(a.worst), потеряно: a.drop, поток_мс: Math.round(a.main), стоял: +a.slip.toFixed(1), запас: Math.round(ahead), ширина: v.videoWidth, высота: v.videoHeight, уровень: S.engine ? S.engine.currentQuality() : 0, выбрано: String(S.quality), ход_видео: +(a.run / a.want).toFixed(3) }, extra));
+    }
+
+    function bindJournal(art) {
+      const v = S.video;
+      v.addEventListener('waiting', () => { if (!v.seeking && S.played) jrPut({ что: 'ждёт поток', запас: 0 }); });
+      v.addEventListener('seeked', () => jrPut({ что: 'перемотка' }));
+      let vh = 0;                                          // «Кадр» шлёт resize и сам, при каждой смене зума
+      v.addEventListener('resize', () => { if (v.videoHeight && v.videoHeight !== vh) { vh = v.videoHeight; jrPut({ что: 'размер видео', ширина: v.videoWidth, высота: vh }); } });
+      v.addEventListener('error', () => jrPut({ что: 'ошибка видео', код: v.error ? v.error.code : 0 }));
+      art.on('fullscreen', (on) => jrPut({ что: on ? 'полный экран' : 'не полный экран', ширина: W.innerWidth, высота: W.innerHeight }));
+      const my = ++JR.live, seen = (now, m) => { if (my !== JR.live) return; jrFrame(m); v.requestVideoFrameCallback(seen); };
+      v.addEventListener('emptied', () => { JR.pf = JR.fd = 0; JR.steps = {}; });
+      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(seen);
+      JR.timer = setInterval(jrTick, 1000);
+    }
+
+    function saveJournal() {
+      const ua = /(Chrome|Firefox|Version)\/(\d+)/.exec(navigator.userAgent) || [];
+      const head = { журнал: 'просадки Плеера', плеер: typeof R === 'object' && R.version ? R.version : VERSION, браузер: ua.slice(1).join(' '), система: jrText(navigator.platform), ядер: navigator.hardwareConcurrency || 0, экран: [screen.width, screen.height, W.devicePixelRatio], сохранён_сек: Math.round((performance.now() - JR.t0) / 1000) };
+      const rows = JR.rows.slice(JR.at).concat(JR.rows.slice(0, JR.at));
+      const text = '{"о": ' + JSON.stringify(head) + ',\n"строки": [\n' + rows.map((r) => JSON.stringify(r)).join(',\n') + '\n]}\n';
+      const d = new Date(), p = (n) => String(n).padStart(2, '0');
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      const a = el('a', { href: url, download: 'prosadki-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.json' });
+      (D.body || D.documentElement).appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      if (S.art && !S.destroyed) S.art.notice.show = 'Журнал просадок сохранён, строк: ' + rows.length;
+      return text;
+    }
+
+    // ---------- панель ----------
+    // Видна ровно тогда же, когда нижняя панель; пока не видна, ничего не считаем и DOM не трогаем. Показываем только измеренное:
+    // чего не знаем, того в строке нет. На узком плеере остаётся главное (второстепенное помечено ext).
+    // «Показано / должно»: кадры за секунду настоящего времени против частоты фильма × выбранную скорость. Частоту берём из кадров на секунду
+    // САМОГО фильма: когда видео замедляется вслед за звуком, браузер пропусков не считает, а первое число падает.
+    const FPS_N = 3, FPS_NARROW = 600;
+    const FPS_LINE = 46, FPS_LINE_MID = 39, FPS_LINE_NARROW = 23, FPS_MID = 680;   // длиннее строка не влезает в блок: переносим целыми значениями
+    const FPS = { on: store.get('fps', true) !== false, el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE };
+    function fpsSample(ms, shown, tot, drop, run) {
+      if (FPS.skip) { FPS.skip = false; return; }      // секунда, в которую начали, перемотали или сменили скорость, неполная
+      if (run > 0 && run < ms * (S.rate || 1) / 500) { FPS.frames += tot; FPS.secs += run; }
+      FPS.win.push([ms, shown, drop]);
+      if (FPS.win.length > FPS_N) FPS.win.shift();
+      // первые секунды после паузы и перемотки кадры декодируются наперёд: в пропуски не берём. Разница в 1 кадр: граница секунды, а не пропуск
+      if (++FPS.n > 1) FPS.lost += Math.max(drop, tot - shown > 1 ? tot - shown : 0);
+      fpsPaint();
+    }
+    function fpsGap() { FPS.cv.length = 0; FPS.win.length = 0; FPS.n = 0; FPS.skip = true; }
+    const fpsVisible = () => {
+      if (!FPS.el || !FPS.on || S.destroyed) return false;
+      const c = S.art.template.$player.classList;
+      const h = S.host.classList;
+      return (c.contains('art-control-show') || c.contains('art-hover') || h.contains('up-menu-open')) && !h.contains('up-cv-on') && !h.contains('up-idle');
+    };
+    // частота экрана: короткий замер при каждом появлении панели (окно могли перенести на другой экран)
+    function fpsScreen() {
+      if (FPS.timing) return;
+      FPS.timing = true;
+      const t = [];
+      const step = (now) => {
+        t.push(now);
+        if (t.length < 21) return W.requestAnimationFrame(step);
+        const d = t.slice(1).map((x, i) => x - t[i]).sort((a, b) => a - b)[10];
+        if (d > 0) FPS.hz = Math.round(1000 / d);
+        FPS.timing = false;
+      };
+      W.requestAnimationFrame(step);
+    }
+    // холст «Картинки» виден: на экране его кадры, а не кадры видео (старая «Картинка» счётчика не отдаёт)
+    function fpsCanvas(pic) {
+      if (!pic || !pic['холст'] || typeof pic['кадров_холста'] !== 'number') { FPS.cv.length = 0; return null; }
+      const t = performance.now();
+      FPS.cv = FPS.cv.filter((x) => t - x[0] < 5000);
+      const last = FPS.cv[FPS.cv.length - 1];
+      if (!last || t - last[0] >= 900) FPS.cv.push([t, pic['кадров_холста']]);      // чаще окно сжалось бы до долей секунды
+      if (FPS.cv.length > FPS_N + 1) FPS.cv.shift();
+      const [t0, n0] = FPS.cv[0], [t1, n1] = FPS.cv[FPS.cv.length - 1];
+      return t1 - t0 > 500 ? (n1 - n0) * 1000 / (t1 - t0) : null;
+    }
+    const signed = (x) => (x < 0 ? '−' : '+') + Math.abs(Math.round(x));
+    const main = (text) => text && { text };
+    const ext = (text) => text && { text, ext: true };          // на узком плеере не показываем
+    // groups: значения по смыслу. Влезает в одну строку: пишем одной, иначе каждая группа с новой строки; split: всегда с новой
+    function fpsLines(groups, split) {
+      const max = FPS.max;
+      let gs = groups.map((g) => g.filter((x) => x && !(FPS.narrow && x.ext)).map((x) => x.text)).filter((g) => g.length);
+      if (!split && gs.length > 1 && gs.flat().join(' · ').length <= max) gs = [gs.flat()];
+      const lines = [];
+      for (const g of gs) {
+        g.forEach((text, i) => {
+          const joined = i ? lines[lines.length - 1] + ' · ' + text : text;
+          if (!i) lines.push(text); else if (joined.length <= max) lines[lines.length - 1] = joined; else lines.push(text);
+        });
+      }
+      return lines.join('\n');
+    }
+    function fpsRows() {
+      const out = { кадры: '', видео: '', сеть: '', звук: '' };
+      let low = false;
+      let pic = null, snd = null;
+      try { const f = JR.probes.get('картинка'); pic = f && f(); } catch (x) { /* доп ошибся: без его данных *∕ }
+      try { const f = JR.probes.get('звук'); snd = f && f(true); } catch (x) { /* то же *∕ }
+      const canvas = fpsCanvas(pic);
+      if (FPS.win.length && (JR.fd || FPS.secs >= 1)) {
+        let ms = 0, shown = 0, drop = 0;
+        for (const x of FPS.win) { ms += x[0]; shown += x[1]; drop += x[2]; }
+        const film = Math.min(60, (JR.fd ? 1 / JR.fd : FPS.frames / FPS.secs) * (S.rate || 1));   // выше частоты экрана не показать
+        // на экране может быть больше кадров, чем в фильме (плавность): пишем как есть, а просадку тогда ищем по самому видео
+        const on = canvas != null && !S.video.paused, more = on && canvas > film * 1.1;
+        const now = on && !more ? canvas : shown * 1000 / ms;
+        low = now < film * 0.85 || drop >= 3;
+        const count = more ? Math.round(canvas) + ' к/с · фильм ' + Math.round(film) : Math.round(now) + ' / ' + Math.round(film);
+        out.кадры = fpsLines([[main(count), main('пропущено ' + FPS.lost)], [ext(FPS.hz ? 'экран ' + FPS.hz + ' Гц' : '')]]);
+      }
+      const st = S.engine && S.engine.autoState && S.engine.autoState();
+      const q = (st && st.shown) || (S.engine && S.engine.currentQuality()) || S.video.videoHeight;
+      const w = aqWidth(), v = S.video;
+      out.видео = fpsLines([
+        [main(q ? q + 'p' : ''), main(pic && pic['облегчено'] ? 'облегчено' : ''), ext(w && v.videoWidth ? '→ ' + Math.round(w) + '×' + Math.round(w * v.videoHeight / v.videoWidth) : '')],
+        [ext(st && codecName(st.codec)), ext(st && st.bitrate ? mbit(st.bitrate) + ' Мбит/с' : ''), ext(pic && pic.gpu > 0 ? 'ГП ' + pic.gpu.toFixed(1).replace('.', ',') + ' мс' : '')],
+      ]);
+      if (st) {
+        const need = st.need.find((n) => n.id === st.shown), k = need && need.keep > 0 && st.speedFrom !== 'default' ? st.speed / need.keep : 0;
+        // сеть всегда в две строки: что идёт сейчас и чем это обеспечено. Не влезающее переходит целым значением
+        const max = FPS.max, speed = speedText(st), age = speed.length > max ? speed.indexOf(' (') : -1;
+        const now = (age < 0 ? [speed] : [speed.slice(0, age), speed.slice(age + 2, -1)]).concat(st.buffer >= 0 ? 'буфер ' + Math.round(st.buffer) + ' с' : []);
+        const mode = st.mode === 'auto' ? 'Авто' : 'вручную', fits = now.concat(mode).join(' · ').length <= max;
+        out.сеть = fpsLines([
+          (fits ? now.concat(mode) : now).map(main),
+          [fits ? null : main(mode), ext(k ? 'запас ×' + (k >= 9.5 ? Math.round(k) : k.toFixed(1).replace('.', ',')) : ''), ext(st.ttfb > 0 ? 'ответ ' + Math.round(st.ttfb) + ' мс' : ''), ext(serverText())],
+        ], true);
+      }
+      const a = st && st.audio, track = a ? [codecName(a.codec), chanName(a.channels)].filter(Boolean).join(' ') : '';
+      let proc = [];
+      if (snd && snd['вкл']) {
+        const db = typeof snd['дб'] === 'number' && Math.abs(snd['дб']) >= 0.5 ? (snd['дб'] < 0 ? 'громкое ' : 'тихое ') + signed(snd['дб']) + ' дБ' : '';
+        proc = !snd['обработка'] ? ['без обработки'] : [snd['что'], db].filter(Boolean);
+        if (!proc.length) proc = ['обработка'];
+      }
+      out.звук = fpsLines([[main(track)], proc.map(main)]);
+      return { out, low };
+    }
+    function fpsPaint(now) {
+      if (!fpsVisible()) return;
+      const t = performance.now();
+      if (!now && t - FPS.at < 900) return;            // не чаще раза в секунду
+      FPS.at = t;
+      if (!FPS.hz) fpsScreen();
+      const { out, low } = fpsRows();
+      for (const k in FPS.rows) {
+        const r = FPS.rows[k], text = out[k];
+        if (r.text.textContent !== text) r.text.textContent = text;
+        if (r.row.hidden !== !text) r.row.hidden = !text;
+        // ширина блока только растёт: цифры меняются каждую секунду, а блок не должен ходить туда-сюда
+        const w = Math.max(...text.split('\n').map((l) => l.length));
+        if (w > FPS.w) { FPS.w = w; FPS.el.style.setProperty('--up-fps-w', w + 'ch'); }
+      }
+      FPS.el.classList.toggle('up-low', low);
+      S.host.classList.add('up-fps-on');
+    }
+    // Artplayer на паузе панель не прячет, а цифры без движения мыши не нужны: общий признак покоя .up-idle на паузе
+    const IDLE_MS = 3000;
+    function bindIdle(art, woke) {
+      const v = S.video, h = S.host.classList;
+      let t = 0;
+      const rest = () => { clearTimeout(t); t = 0; h.remove('up-idle'); };
+      const poke = () => { const was = h.contains('up-idle'); rest(); if (v.paused) t = setTimeout(() => h.add('up-idle'), IDLE_MS); if (was) woke(); };
+      v.addEventListener('pause', poke);
+      v.addEventListener('seeked', poke);
+      v.addEventListener('play', rest);
+      art.on('mousemove', poke);
+      art.on('control', (on) => { if (on !== false && h.contains('up-idle')) poke(); });
+      art.on('hover', (on) => { if (on) poke(); else if (v.paused) { rest(); h.add('up-idle'); } });
+    }
+    function bindFps(art) {
+      FPS.el = el('div', { class: 'up-fps', 'aria-hidden': 'true' });
+      FPS.rows = {};
+      for (const k of ['кадры', 'видео', 'сеть', 'звук']) {
+        const row = el('div', { class: 'up-fps-row up-fps-' + ({ кадры: 'f', видео: 'v', сеть: 'n', звук: 'a' })[k] }), text = el('span');
+        row.hidden = true;
+        row.append(el('b', null, k), text);
+        FPS.el.appendChild(row);
+        FPS.rows[k] = { row, text };
+      }
+      art.template.$player.appendChild(FPS.el);
+      FPS.el.style.display = FPS.on ? '' : 'none';
+      // control приходит на каждое движение мыши: сразу рисуем только при появлении, дальше раз в секунду по таймеру
+      const wake = (on) => { if (on !== false && FPS.on) { if (!UI.timer) { if (fpsVisible()) fpsScreen(); fpsPaint(true); } uiWake(); } };
+      bindIdle(art, () => wake(true));
+      art.on('control', wake);
+      art.on('hover', wake);
+      for (const ev of ['seeking', 'ratechange', 'play']) S.video.addEventListener(ev, fpsGap);
+      S.video.addEventListener('pause', () => wake(true));
+      S.video.addEventListener('emptied', () => {
+        fpsGap(); FPS.lost = FPS.frames = FPS.secs = FPS.w = 0; S.host.classList.remove('up-fps-on');
+        for (const k in FPS.rows) FPS.rows[k].row.hidden = true;
+      });
+      // узкий плеер: только главное. Ширину отдаёт сам наблюдатель, вёрстку не читаем
+      try { new W.ResizeObserver((l) => {
+        const width = l[0].contentRect.width, n = width < FPS_NARROW, max = n ? FPS_LINE_NARROW : width < FPS_MID ? FPS_LINE_MID : FPS_LINE;
+        if (max !== FPS.max) { FPS.narrow = n; FPS.max = max; FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w'); }
+        S.host.classList.toggle('up-narrow', n);
+      }).observe(S.host); } catch (x) { /* без наблюдателя показываем всё *∕ }
+    }
+    function setFps(on) {
+      FPS.on = !!on;
+      store.set('fps', FPS.on);
+      if (!FPS.el) return;
+      FPS.el.style.display = FPS.on ? '' : 'none';
+      if (!FPS.on) S.host.classList.remove('up-fps-on'); else { fpsPaint(true); uiWake(); }
+    }
+
+    // ---------- шапка на плеере ----------
+    // Данные даёт адаптер (media.head), ядро только рисует (textContent). Виден вместе с кнопками управления и всегда на обложке;
+    // ссылки кликабельны только пока блок виден, остальной блок мышь пропускает. Покой мыши на паузе: общий с панелью цифр признак
+    // .up-idle (bindIdle в fps.js).
+
+    // href плашки: только http(s) своего сайта
+    function headHref(href) {
+      if (!href) return null;
+      try {
+        const u = new W.URL(href, W.location.href);
+        return /^https?:$/.test(u.protocol) && u.origin === W.location.origin ? u.href : null;
+      } catch (e) { return null; }
+    }
+
+    // media = null: убрать блок и вернуть шапку странице. Адаптер прячет свою шапку только после того, как блок на месте.
+    // keepPage: уход со страницы мягким переходом. Шапку уходящей страницы не возвращаем (всё съезжало вниз, пока грузится следующая).
+    function renderHead(media, keepPage) {
+      const box = S.headEl;
+      if (!box || S.destroyed) return;
+      const h = media && media.head, on = !!(h && h.title);
+      const key = on ? JSON.stringify(h) : '';
+      if (key !== S.headKey) {
+        S.headKey = key;
+        box.textContent = '';
+        if (on) {
+          const text = (cls, value) => { const e = el('span', { class: cls }); e.textContent = value; return e; };
+          const line = el('div', { class: 'up-head-line' });
+          line.appendChild(text('up-head-title', h.title));
+          if (h.original) line.appendChild(text('up-head-orig', h.original));
+          box.appendChild(line);
+          if (h.episode) box.appendChild(text('up-head-ep', h.episode));
+          if (h.tags && h.tags.length) {
+            const tags = el('div', { class: 'up-head-tags' });
+            for (const t of h.tags) {
+              const href = headHref(t.href);
+              const e = el(href ? 'a' : 'span', { class: 'up-tag' + (t.kind === 'accent' || t.kind === 'age' ? ' up-tag-' + t.kind : '') });
+              e.textContent = t.text;
+              if (href) e.setAttribute('href', href);
+              tags.appendChild(e);
+            }
+            box.appendChild(tags);
+          }
+        }
+      }
+      S.host.classList.toggle('up-head-on', on);
+      if (!keepPage && S.adapter && S.adapter.pageHead) S.adapter.pageHead(on);
+    }
+
+    function bindHead(art) {
+      const box = el('div', { class: 'up-head' });
+      S.headEl = box; S.headKey = '';
+      art.template.$player.appendChild(box);
+      // клик по ссылке не должен доходить до плеера (пауза, полный экран); переход делает браузер сам
+      for (const n of ['click', 'dblclick', 'contextmenu', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend']) box.addEventListener(n, (e) => e.stopPropagation());
+    }
+
+    function stop() {
+      S.destroyed = true;
+      try { netSave(); } catch (e) { /* уборка не зависит от записи памяти *∕ }
+      uiStop();
+      if (AQ.ro && AQ.ro.disconnect) { AQ.ro.disconnect(); AQ.ro = null; }
+      retryLater(null);
+      msGuard(false);
+      if (MS.timer) { clearTimeout(MS.timer); MS.timer = 0; }
+      if (S.adapter && S.adapter.pageHead) S.adapter.pageHead(false);
+      if (TL.timer) { clearInterval(TL.timer); TL.timer = 0; }
+      if (JR.timer) { clearInterval(JR.timer); JR.timer = 0; JR.live++; }
+      if (PH.timer) { clearInterval(PH.timer); PH.timer = 0; }
+      if (S.onWheel) W.removeEventListener('wheel', S.onWheel, true);
+      if (PH.move) { D.removeEventListener('pointermove', PH.move, true); PH.move = null; }
+      if (PH.down) { D.removeEventListener('pointerdown', PH.down, true); PH.down = null; }
+      try { S.art && S.art.destroy(true); } catch (e) { /* ignore *∕ }
+      if (S.engine) S.engine.destroy();
+      if (S.host) S.host.remove();
+      if (S.parentEl) { S.parentEl.removeAttribute('data-up-box'); if (S.parentStyle == null) S.parentEl.removeAttribute('style'); else S.parentEl.setAttribute('style', S.parentStyle); }
+      for (const n of D.querySelectorAll('[data-up-hidden]')) { n.style.removeProperty('display'); n.removeAttribute('data-up-hidden'); }
+      api.claimed = false; api.ready = false;
+      api.emit('destroy', {});
+    }
+
+    // ---------- один плеер на документ ----------
+    // Первый фильм поднимается обычным start(). При уходе со страницы фильма плеер «паркуется» (park): видео стоит, поток выгружен,
+    // фильма у плеера нет. На следующем фильме тот же S.host вставляется в новую страницу (remount). stop() + start() для этого не
+    // годятся: слушатели document и window и таймеры остаются после stop(), а S.destroyed назад не сбрасывается.
+    // Кто и когда это зовёт: адаптер сайта (api.soft, см. adapters/kinopub.js). Порядок действий в park() важен, не менять.
+    function park() {
+      S.gen++;                              // прерванные start()/remount() не должны объявить плеер готовым
+      const art = S.art, v = S.video;
+      if (art && v && !S.parked) {
+        flushPosition(true, 'hide');        // место уходит сразу (sendBeacon); до первого play ничего не шлётся
+        try { if (art.fullscreen) art.fullscreen = false; } catch (e) { /* ignore *∕ }
+        try { if (D.fullscreenElement && (D.fullscreenElement.contains(S.host) || S.host.contains(D.fullscreenElement))) D.exitFullscreen(); } catch (e) { /* ignore *∕ }
+        try { if (D.pictureInPictureElement === v) D.exitPictureInPicture(); } catch (e) { /* ignore *∕ }
+        closeMenus();
+        try { v.pause(); } catch (e) { /* ignore *∕ }
+      }
+      S.parked = true;
+      S.media = null; api.media = null; api.source = null;   // событие pause придёт позже, уже без фильма: место никому не припишется
+      renderHead(null, true);                                 // название прошлого фильма не остаётся; уходящую шапку страницы не трогаем
+      S.loadToken++; S.pending = null; S.warm = null; S.cold = false; S.coldSeek = null; clearTimeout(S.warmT); retryLater(null); refreshReset();
+      try { netSave(); } catch (e) { /* уход не зависит от записи памяти *∕ }   // замер скорости линии, пока движок жив
+      AQ.bans = 0; AQ.until = 0;             // запрет 4K после просьб видеокарты действует на фильм: загрузки страницы между фильмами больше нет
+      const engine = S.engine;
+      S.engine = null; S.engineType = null;
+      if (engine) { try { S.dying = engine.destroy(); } catch (e) { warn('park', e); } }   // загрузка стоит, буфер освобождается
+      S.subId = null; S.currentAudio = null; S.fsPending = null;
+      S.played = false; S.started = false; S.armed = false;
+      if (art) {
+        try { art.subtitle.show = false; art.notice.show = ''; art.loading.show = false; } catch (e) { /* ignore *∕ }
+        showMessage(null);
+      }
+      msPark();
+      if (S.adapter && S.adapter.release) S.adapter.release();   // наблюдатель размера не держит старую страницу
+      const was = api.claimed;
+      api.claimed = false; api.ready = false;
+      if (was) api.emit('destroy', {});      // допы встают на паузу и освобождают видеокарту
+    }
+
+    async function remount(adapter, media) {
+      S.adapter = adapter;
+      const mp = adapter.mountPoint();
+      if (!mp || !mp.parent) throw new Error('нет места для плеера');
+      for (const n of (mp.hide || [])) if (n) { n.style.setProperty('display', 'none', 'important'); n.setAttribute('data-up-hidden', '1'); }
+      if (mp.before && mp.before.parentNode === mp.parent) mp.parent.insertBefore(S.host, mp.before); else mp.parent.appendChild(S.host);
+      paintLook();
+      if (mp.mount) mp.mount(S.host);
+      S.parked = false; S.pending = null; S.warm = null; retryLater(null);
+      S.started = false; S.played = false; S.coverGuard = false; S.lastSave = 0; S.refreshTries = 0; S.subId = null; S.armed = true;
+      applySavedSettings();
+      applyZoom();
+      msResume();
+      api.claimed = true;
+      renderHead(media);   // до ожидания: иначе кадр с шапкой страницы и блоком прошлого фильма
+      const gen = S.gen;
+      const dying = S.dying;
+      if (dying) { S.dying = null; if (typeof dying.then === 'function') await dying; }
+      if (gen !== S.gen) return;
+      await loadMedia(media, { first: true });
+      if (gen !== S.gen) return;
+      armWarm();
+      // время и полоса Artplayer обновляются по событиям видео, а до первого play их нет: стираем цифры прошлого фильма
+      try {
+        const $t = S.art.template.$player.querySelector('.art-control-time');
+        if ($t) $t.textContent = fmt(S.video.currentTime || 0) + ' / ' + fmt(S.video.duration || media.duration || 0);
+        for (const n of S.art.template.$player.querySelectorAll('.art-progress-played, .art-progress-loaded')) n.style.width = '0%';
+        const dot = S.art.template.$player.querySelector('.art-progress-indicator');
+        if (dot) dot.style.left = '0%';
+      } catch (e) { /* ignore *∕ }
+      api.ready = true;
+      api.emit('ready', api);
+    }
+
+    return { start, stop, msGuard, api, lib: libs, setAccent: lookSet('accent'), setAccentOwn: lookSet('accentOwn'), setBar: lookSet('bar'), setWheel: lookSet('wheel'), state: S, nativeHere, setQuality, setAudio, goNext, headRefresh: () => renderHead(S.media), log, warn, el, setPauseHide, setTimeLeft, setFps, setCover, setCoverTheme, setCoverPat, saveJournal, park, remount };
+  })();
+
+  // =====================================================================================================
+  // ADAPTERS
+  // =====================================================================================================
+
+  // ---------- Krasview (zseek.ru, smartkino.ru, sersoap.ru, hlamer.ru, qanime.ru) ----------
+  // Родной плеер: mediaelement + Shaka 2.3. Страница вызывает video_Init(base64(JSON), vast, 0): JSON содержит
+  // адрес .mpd (url), запасной mp4 (url2), озвучки (audio, audio_info), субтитры (tracks), главы (marks),
+  // серию (channel, i, forward) и т. п. Мы подменяем window.video_Init: родной плеер не стартует, ничего не грузит.
+  const krasview = (() => {
+    const HOST = /(^|\.)(zseek|smartkino|sersoap|hlamer|krasview|qanime)\.ru$/;
+    const natKey = () => 'up-native:' + W.location.pathname;
+    let pageVideoId = null;
+    let orig = null;          // родной video_Init
+    let origArgs = null;
+    let current = null;       // последний media
+    let mAcc = 0, mLast = 0, mT0 = 0, watchedSent = false;   // учёт «просмотрено», как у родного
+
+    const isNativeHere = () => { if (R.nativePage()) return true; try { return W.sessionStorage.getItem(natKey()) === '1'; } catch (e) { return false; } };
+    const stripTitle = () => (D.title || '').replace(/\s+смотреть онлайн.*$/i, '').replace(/\s+субтитры$/i, '').replace(/\s*\|.*$/, '').trim();
+    const nominalSec = (h) => {
+      const m = /^#?(\d+):(\d+)(?::(\d+))?$/.exec(h || '');
+      if (!m) return null;
+      return m[3] !== undefined ? (+m[1] * 60 + +m[2]) * 60 + +m[3] : +m[1] * 60 + +m[2];
+    };
+    const abs = (u) => { try { return new URL(u, W.location.href).href; } catch (e) { return u; } };
+
+    function savedSub(channel) {
+      try { const s = W.sessionStorage.getItem('sub'); if (s) { const [ch, idx] = s.split(':'); if (ch === String(channel)) return idx; } } catch (e) { /* ignore *∕ }
+      return null;
+    }
+    function savedAudio(channel, n) {
+      try {
+        const s = W.sessionStorage.getItem('audioTrack');
+        if (s) { const [ch, cnt, tr] = s.split(':'); if (ch === String(channel) && String(cnt) === String(n) && +tr > 0) return +tr; }
+      } catch (e) { /* ignore *∕ }
+      return 0;
+    }
+
+    function normalize(d) {
+      const url = d.url, url2 = d.url2;
+      const type = /\.mpd(\?|$)/.test(url) ? 'dash' : /\.m3u8(\?|$)/.test(url) ? 'hls' : 'mp4';
+      const sources = [{ type, url, mime: type === 'dash' ? 'application/dash+xml' : undefined }];
+      if (url2 && url2 !== url && type !== 'mp4') sources.push({ type: 'mp4', url: url2, fallback: true });
+      const n = +d.audio || 1;
+      let audios = null;
+      if (n > 1) {
+        audios = [];
+        const info = d.audio_info || {};
+        for (let i = 1; i <= n; i++) {
+          audios.push({
+            id: 'au' + i, n: i, label: info[i - 1] || info[String(i - 1)] || ('Дорожка ' + i),
+            url: type === 'mp4' ? url + (i > 1 ? '?stream=' + i : '') : undefined,   // не DASH: озвучка = отдельный адрес
+          });
+        }
+      }
+      const want = +d.track > 0 ? +d.track : savedAudio(d.channel, n);
+      const audioId = audios ? 'au' + (want > 0 && want <= n ? want : 1) : (type === 'dash' ? 'au1' : null);
+      const subtitles = (d.tracks || []).map((t, i) => ({ id: String(i), label: t.label || ('Субтитры ' + (i + 1)), url: abs(t.src), format: /\.vtt(\?|$)/.test(t.src) ? 'vtt' : 'srt', default: !!(+t.default) }));
+      const chapters = (d.marks || []).map((m) => ({ time: parseFloat(m.t) || 0, title: m.c || '' })).filter((c) => c.time > 0);
+      return {
+        // заголовок страницы описывает только саму страницу; у серии, пришедшей в ответе на «вперёд/назад», его нет
+        id: String(d.v_id), title: String(d.v_id) === String(pageVideoId) ? stripTitle() : '', poster: d.image || '', duration: +d.duration || 0,
+        sources, audios, audioId, subtitles, chapters,
+        hasNext: !!(d.next || d.channel), hasPrev: !!(d.next || d.channel), forward: +d.forward === 1,
+        raw: d,
+      };
+    }
+
+    function decode(b) { return JSON.parse(W.atob(b)); }
+
+    // ---- родной плеер запустился раньше нас ----
+    // Скрипты расширения приходят на страницу не сразу (Violentmonkey: обычно 30–70 мс, после сна его фонового процесса дольше). Если сайт
+    // ответил на /ajax/video_src быстрее, video_Init уже отработал и перехватывать нечего. Признак: он первым делом пишет все поля данных
+    // атрибутами в #video-flash. Озвучки и субтитры в атрибутах теряются («[object Object]»), поэтому данные берём там же, где страница
+    // (base64 в её inline-скрипте), а адреса потока из атрибутов: они свежее. Родной до «играть» ничего не качает, прячем и глушим его.
+    let late = false, lateCss = null;
+    function lateData(v) {
+      const id = v.getAttribute('v_id');
+      for (const s of D.scripts) {
+        if (s.src || s.textContent.indexOf('video_Init') < 0) continue;
+        for (const m of s.textContent.matchAll(/['"](eyJ[A-Za-z0-9+/=]{20,})['"]/g)) {
+          try {
+            const d = decode(m[1]);
+            if (String(d.v_id) !== id) continue;
+            for (const k of ['url', 'url2']) if (v.hasAttribute(k)) d[k] = v.getAttribute(k);
+            if (d.url) return d;
+          } catch (e) { /* не те данные *∕ }
+        }
+      }
+      return null;
+    }
+    const lateWas = new Map();   // родное видео -> был ли звук выключен до нас: вернуть, если наш плеер упадёт
+    const lateGuard = (e) => {
+      const v = e.target;
+      if (!(v instanceof W.HTMLMediaElement) || v.closest('#uniplayer') || !v.closest('#html5-container, #video-container')) return;
+      if (!lateWas.has(v)) lateWas.set(v, v.muted);
+      try { v.muted = true; v.pause(); } catch (err) { /* ignore *∕ }
+    };
+    function lateKill() {
+      lateCss = D.createElement('style');
+      lateCss.textContent = '#video-container .mejs-container{display:none!important}';
+      (D.head || D.documentElement).appendChild(lateCss);
+      for (const n of ['play', 'playing']) D.addEventListener(n, lateGuard, true);
+      for (const v of D.querySelectorAll('#video-container video, #video-container audio')) if (!v.paused) lateGuard({ target: v });
+    }
+    function lateBack() {
+      if (lateCss) lateCss.remove();
+      for (const n of ['play', 'playing']) D.removeEventListener(n, lateGuard, true);
+      for (const [v, muted] of lateWas) { try { v.muted = muted; const p = v.play(); if (p) p.catch(() => {}); } catch (e) { /* ignore *∕ } }   // сюда попадает только то, что играло
+      lateWas.clear();
+      try { const S = W.Static, p = S && S.player; if (p && p.__up) { delete S.player; S.player = p.__up(); } } catch (e) { /* ignore *∕ }
+    }
+
+    // ----- шапка страницы видео -----
+    // Рисует её раскладка «Krasview: редизайн» (#kvl-head: h1, .kvl-orig, .kvl-ep, .kvl-chips), и не один раз (сначала по странице
+    // видео, потом по странице канала). Название, оригинал и плашки уезжают на плеер (media.head), шапка остаётся в документе, только
+    // не видна. Нет раскладки: ничего не меняется. На загрузке шапка не мелькает: прячем до сборки плеера (не дольше 4 с).
+    let headWatch = null, holdHead = null;
+    const plain = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+    function readHead() {
+      const box = D.getElementById('kvl-head');
+      const title = plain(box && box.querySelector('.kvl-title'));
+      if (!title) return null;
+      const tags = [...box.querySelectorAll('.kvl-chips > .kvl-chip')].filter((n) => plain(n)).map((n) => ({
+        text: plain(n), href: n.getAttribute('href') || undefined, kind: n.classList.contains('acc') ? 'accent' : n.classList.contains('age') ? 'age' : undefined,
+      }));
+      return { title, original: plain(box.querySelector('.kvl-orig')), episode: plain(box.querySelector('.kvl-ep')), tags };
+    }
+    // номер серии из ответа /ajax/serie_next|video_next: подписи в нём может не быть, тогда из адреса серии
+    // (/video/<id>-Nazvanie-15.sezon.21.seriya.Podzagolovok)
+    function episodeFrom(d) {
+      for (const v of Object.values(d)) {
+        const m = typeof v === 'string' && (/(\d+)\s*сезон\D{0,5}?(\d+)\s*сери/i.exec(v) || /сезон\s*(\d+)\D{0,5}?серия\s*(\d+)/i.exec(v));
+        if (m) return 'Сезон ' + m[1] + ' · Серия ' + m[2];
+      }
+      const u = /(?:(\d+)\.sezon\.)?(\d+)\.seriya/i.exec(String(d.href || ''));
+      return u ? (u[1] ? 'Сезон ' + u[1] + ' · ' : '') + 'Серия ' + u[2] : '';
+    }
+    // другая серия, открытая внутри плеера: название и плашки те же только в пределах канала
+    function headFor(d) {
+      if (String(d.v_id) === String(pageVideoId)) return readHead();
+      if (!current || !d.channel || String(d.channel) !== String(current.raw.channel)) return null;
+      const h = readHead();
+      if (h) h.episode = episodeFrom(d);
+      return h;
+    }
+    function watchHead(c) {
+      const update = () => {
+        const m = c.state.media;
+        if (!m || !current || String(current.raw.v_id) !== String(pageVideoId) || String(m.id) !== String(pageVideoId)) return;
+        m.head = readHead();
+        c.headRefresh();
+      };
+      const own = () => {
+        const box = D.getElementById('kvl-head');
+        if (!box) return false;
+        headWatch = new MutationObserver(update);
+        headWatch.observe(box, { childList: true, subtree: true });
+        update();
+        return true;
+      };
+      if (headWatch || own()) return;
+      // раскладка ещё не нарисовала: ждём блок, но не весь фильм
+      headWatch = new MutationObserver(() => { const w = headWatch; if (D.getElementById('kvl-head')) { w.disconnect(); own(); } });
+      headWatch.observe(D.documentElement, { childList: true, subtree: true });
+      const stop = () => setTimeout(() => { if (headWatch && !D.getElementById('kvl-head')) headWatch.disconnect(); }, 3000);
+      if (D.readyState === 'complete') stop(); else W.addEventListener('load', stop, { once: true });
+    }
+    function pageHead(hidden) {
+      const box = D.getElementById('kvl-head');
+      if (!box) return;
+      if (hidden && !D.getElementById('up-kv-head')) {
+        const st = D.createElement('style');
+        st.id = 'up-kv-head';
+        st.textContent = '#kvl-head.up-head-off{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;'
+          + 'overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}';
+        (D.head || D.documentElement).appendChild(st);
+      }
+      box.classList.toggle('up-head-off', hidden);
+      box.inert = hidden;   // ссылки шапки теперь на плеере: невидимые копии не должны брать фокус
+    }
+    const releaseHead = () => { if (holdHead) holdHead.remove(); holdHead = null; };
+    function holdPageHead() {
+      holdHead = D.createElement('style');
+      holdHead.textContent = '#kvl-head:not(.up-head-off){visibility:hidden!important}';
+      (D.head || D.documentElement).appendChild(holdHead);
+      setTimeout(releaseHead, 4000);
+      // video_Init мог не прийти вовсе (удалённое видео). Запас после load: ответ /ajax/video_src иногда приходит позже него
+      W.addEventListener('load', () => setTimeout(releaseHead, 1000), { once: true });
+    }
+
+    const adapter = {
+      id: 'krasview',
+      menuLabel: 'Свой плеер', enabledKey: 'enabled', enabledDefault: true, hoverPrewarm: 'full',
+      host(loc) { return HOST.test(loc.hostname); },
+      match(loc) { return HOST.test(loc.hostname) && /^\/video\/\d+/.test(loc.pathname); },
+      isNativeHere,
+      setNativeHere(on) { try { if (on) W.sessionStorage.setItem(natKey(), '1'); else W.sessionStorage.removeItem(natKey()); } catch (e) { /* ignore *∕ } },
+      // тема сайта (скрипт krasview-theme ставит html[data-kvt=dark|light])
+      siteTheme() { const v = D.documentElement.getAttribute('data-kvt'); return v === 'light' || v === 'dark' ? v : null; },
+
+      boot(c) {
+        // родной уже запущен: менеджер скриптов отдал нас странице позже, чем ответил сайт
+        const f0 = D.getElementById('video-flash');
+        if (f0 && f0.hasAttribute('v_id')) {
+          const d = lateData(f0);
+          if (!d) { warn('родной плеер успел раньше, данных страницы нет: не трогаю его'); return false; }
+          log('родной плеер успел раньше, забираю страницу');
+          late = true;
+          try { take(c, d); } catch (e) { warn('свой плеер не поднялся, остаётся родной:', e); adapter.restoreNative(); return false; }
+          return true;
+        }
+        holdPageHead();
+        // video_Init объявляет krasview.min.js, он выполняется раньше инлайн-скрипта страницы: подменяем перед вызовом.
+        const ensure = () => {
+          const f = W.video_Init;
+          if (typeof f !== 'function' || f.__up) return false;
+          orig = f;
+          const wrapped = function (b, vast, o) {
+            let d = null;
+            try { d = decode(b); } catch (e) { warn('данные страницы не разобрались, родной плеер:', e); }
+            if (!d || !d.url) { releaseHead(); return f.apply(this, arguments); }   // родной плеер: название сразу
+            origArgs = [this, arguments];
+            try { take(c, d, o); } catch (e) { warn('свой плеер не поднялся, возвращаю родной:', e); adapter.restoreNative(); }
+          };
+          wrapped.__up = true;
+          W.video_Init = wrapped;
+          log('video_Init перехвачен');
+          return true;
+        };
+        const XP = W.XMLHttpRequest.prototype;
+        const open = XP.open;
+        XP.open = function (m, u) {
+          try {
+            if (typeof u === 'string' && /\/ajax\/video_src\?/.test(u)) {
+              ensure();
+              this.addEventListener('readystatechange', () => { if (this.readyState === 4) ensure(); });
+            }
+          } catch (e) { /* ignore *∕ }
+          return open.apply(this, arguments);
+        };
+        // скрипт мог загрузиться позже начала разбора страницы: добираем по DOM
+        const mo = new MutationObserver(() => { if (ensure()) mo.disconnect(); });
+        mo.observe(D, { childList: true, subtree: true });
+        D.addEventListener('DOMContentLoaded', () => { ensure(); mo.disconnect(); }, { once: true });
+        return true;
+      },
+
+      mountPoint() {
+        const parent = D.getElementById('html5-container') || D.getElementById('video-container');
+        // data-ratio у сайта = высота/ширина кадра (0.42 у широкоформатного фильма); родной плеер брал высоту из него
+        const ratio = parseFloat(parent && parent.getAttribute('data-ratio')) || 0;
+        return { parent, hide: [D.getElementById('video-flash')], ratio: ratio > 0.2 && ratio < 1.5 ? ratio : 0 };
+      },
+      pageHead,
+      killNative() {
+        releaseHead();   // сразу за этим ядро рисует блок и прячет шапку само, в той же задаче
+        // родной <video id="video-flash"> без src и скрыт; Static.player подменяем коротким двойником, чтобы работали ссылки на время в комментариях
+        try {
+          const S = W.Static;
+          if (late) lateKill();
+          if (S) {
+            const art = () => core.state.art;
+            let nat = S.player;   // уже запущенный родной запишет себя сюда позже: запоминаем, но отдаём двойника
+            const twin = {
+              get paused() { return art().video.paused; },
+              get media() { return art().video; },
+              isFullScreen: false,
+              setCurrentTime(t) { S.gesture = performance.now(); art().currentTime = t; },
+              getCurrentTime() { return art().currentTime; },
+              load() { return Promise.resolve(); },
+              play() { return art().play(); },
+              pause() { art().pause(); },
+              setPlayerSize() {},
+              setMuted(m) { art().muted = !!m; },
+            };
+            if (late) { twin.__up = () => nat; Object.defineProperty(S, 'player', { get: () => twin, set(v) { nat = v; }, enumerable: true, configurable: true }); }
+            else S.player = twin;
+          }
+        } catch (e) { /* ignore *∕ }
+      },
+      restoreNative() {
+        try { core.stop(); } catch (e) { /* ignore *∕ }
+        releaseHead();
+        if (headWatch) headWatch.disconnect();
+        if (late) { lateBack(); return; }   // родной уже собран, его достаточно показать
+        if (adopted && adopted.restoreNative) { try { adopted.restoreNative(); } catch (e) { warn(e); } return; }
+        if (orig && origArgs) { try { orig.apply(origArgs[0], origArgs[1]); } catch (e) { warn(e); } }
+      },
+
+      getPosition(media, opts) {
+        const d = media.raw;
+        const h = nominalSec(W.location.hash);
+        if (h != null) return { startAt: h, autoplay: true };
+        if (opts && opts.first === false) return { startAt: 0, autoplay: false };
+        if (d.play) return { startAt: 0, autoplay: true };
+        let p = 0;
+        try { p = parseFloat(W.localStorage.getItem('pos' + media.id)) || 0; } catch (e) { /* ignore *∕ }
+        const dur = media.duration;
+        // как get_Position сайта: у самого конца позицию не продолжают
+        if (dur && ((dur > 150 && p > dur - 30) || (dur <= 150 && p > dur - 15))) p = 0;
+        return { startAt: p > 0 ? p : 0, autoplay: false };
+      },
+
+      savePosition(media, t, dur) {
+        t = Math.floor(t);
+        const id = media.id;
+        const S = W.Static;
+        if (S && S.sock) { try { S.sock.send({ action: 'video_upd_pos', video_id: +id, time: t }); } catch (e) { /* ignore *∕ } }
+        else if (!watchedSent) {
+          // как у родного: смотрел больше 30% длительности (по реально просмотренному времени) = «просмотрено»
+          const now = Date.now() / 1000;
+          if (mT0 === 0) { mT0 = now; mLast = t; }
+          if (t > mLast && t - mLast <= now - mT0 + 1) mAcc += t - mLast;
+          if (media.duration && mAcc > 0.3 * media.duration && media.raw.href) {
+            watchedSent = true;
+            // отметка «просмотрено» самого Krasview: такой же запрос шлёт родной плеер сайта. Строка в btoa — постоянная из его кода, а не ваш ключ
+            try { W.fetch(media.raw.href + '?watched=' + W.btoa(id + 'm4Wa9rGCSeu4T95G'), { credentials: 'same-origin' }).catch(() => {}); } catch (e) { /* ignore *∕ }
+          }
+          mT0 = now;
+        }
+        mLast = t;
+        try { W.localStorage.setItem('pos' + id, String(t)); } catch (e) { /* ignore *∕ }
+      },
+
+      saveAudio(media, a) {
+        const n = (a && a.n) || +String(a.id).replace(/\D/g, '') || 1;
+        try { W.sessionStorage.setItem('audioTrack', media.raw.channel + ':' + (+media.raw.audio || 1) + ':' + n); } catch (e) { /* ignore *∕ }
+      },
+      initialSubtitle(media) {
+        const saved = savedSub(media.raw.channel);
+        if (saved != null) return saved === 'none' ? null : String(saved);
+        const s = media.subtitles.find((x) => x.default);
+        return s ? s.id : null;
+      },
+      saveSubtitle(media, s) {
+        try { W.sessionStorage.setItem('sub', media.raw.channel + ':' + (s ? s.id : 'none')); } catch (e) { /* ignore *∕ }
+      },
+
+      // «вперёд/назад»: те же запросы, что у родного плеера
+      async next(media, dir, auto) {
+        const d = media.raw;
+        let url, q;
+        if (d.next) { url = '/ajax/video_next'; q = { video_id: d.v_id, direction: dir, auto }; }
+        else if (d.channel && !(auto && +d.forward !== 1)) { url = '/ajax/serie_next'; q = { idx: d.i, channel: d.channel, direction: dir, auto }; }
+        else return null;
+        const r = await W.fetch(url + '?' + new URLSearchParams(q), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        let e = null;
+        try { e = JSON.parse(await r.text()); } catch (err) { /* пустой ответ: серий дальше нет *∕ }
+        if (!e || e.error) return null;
+        const track = core.state.currentAudio ? +String(core.state.currentAudio).replace(/\D/g, '') : 0;
+        const redirect = e.href ? e.href + '?play' + (track ? '&track=' + track : '') : null;
+        let nm = null;
+        if (e.url) {
+          const nd = Object.assign({}, e, { forward: d.forward });
+          nd.track = track || undefined;
+          if (!nd.audio_info && d.audio_info && String(d.channel) === String(nd.channel)) nd.audio_info = d.audio_info;   // в ответе названий озвучек нет
+          nm = normalize(nd);
+          nm.head = headFor(nd);
+          mAcc = 0; mT0 = 0; mLast = 0; watchedSent = false;
+        }
+        return nm || redirect ? { media: nm, redirect } : null;
+      },
+      navigate(u) { if (typeof W.redirect === 'function') W.redirect(u); else W.location.assign(u); },
+      onFullscreen(media, on, pendingHref) {
+        // как у родного: после просмотра другой серии во весь экран страницу переключаем на её адрес
+        if (!on && media && String(media.raw.v_id) !== String(pageVideoId) && media.raw.href) adapter.navigate(media.raw.href);
+      },
+    };
+
+    // запуск, перехваченный у другого экземпляра плеера; вернуть родной плеер умеет только он: оригинал video_Init у него
+    let adopted = null;
+    adapter.adopt = (c, raw, from) => { if (current || !raw) return; adopted = from; take(c, raw); };
+    function take(c, d, o) {
+      pageVideoId = d.v_id;
+      const media = normalize(d);
+      media.head = readHead();
+      current = media;
+      c.api.claimed = true;
+      c.start(adapter, media).catch((e) => {
+        warn('свой плеер не поднялся, возвращаю родной:', e && e.message);
+        c.api.failed = String(e && e.message);
+        adapter.restoreNative();
+      });
+      watchHead(c);
+    }
+    return adapter;
+  })();
+
+  // ---------- Kinopub (адрес задаётся в настройках) ----------
+  // Родной плеер сайта (shark/player.min.js): Vidstack + hls.js, `<media-player id=player>` внутри `div.player-shell`, ничего не
+  // качает до нажатия «играть» (preload=none, load=play). Данные: inline-скрипт кладёт window.PLAYER_PLAYLIST (записи текущего сезона:
+  // manifest, id, media_id, title, episode_title, poster, duration, season, episode, completed, marktime), PLAYER_START_INDEX,
+  // PLAYER_ITEM_ID, PLAYER_SEASONS [{season, season_id, count, allWatched}], PLAYER_CURRENT_SEASON. Остальные сезоны:
+  // GET /item/playlist?id=<item>&season=<n> -> {success, episodes, firstUnwatchedIndex}. Всё остальное делаем как родной плеер:
+  //  - позиция: POST /item/media-marktime (form: media_id, time, <csrf-param>=<csrf-token> из meta; заголовок X-CSRF-Token;
+  //    credentials include), не раньше 60 с и не чаще раза в 10 с на media_id; раз в 15 с при игре, на паузе, при смене серии,
+  //    на pagehide / visibility hidden (sendBeacon без проверки 10 с);
+  //  - «просмотрено»: в конце POST /item/update-watching (media_id, c=1, csrf), в записи completed=1, marktime=0;
+  //  - выбор озвучки и субтитров в localStorage vp_audio_<id записи> / vp_subs_<id записи>: `id:<id дорожки>` | `lang:xx` | `index:N`
+  //    (субтитры ещё `off`); автопереход vp_autoplay_next ('0' / 'false' = выкл); адрес страницы обновляется на /item/view/<item>/s<S>e<E>.
+  // Родную оболочку `.player-shell` мы только прячем (не удаляем: на ней висят обработчики сайта) и глушим `media-player.play()`.
+  // По умолчанию адаптер ВКЛЮЧЁН (GM `kp-enabled`, сохранённое false уважается): улучшалки vx, frame и audio пока привязаны к разметке Vidstack и к нему не подключены.
+  const kinopub = (() => {
+    const HOST = { test: (h) => R.isKinopub(h) };   // официальные домены и свой адрес из настроек
+    const testHost = () => DEBUG && /^(localhost|127\.0\.0\.1)$/.test(W.location.hostname);   // стенд: localStorage up-debug=1
+    const natKey = () => 'up-native:' + W.location.pathname;
+    const MARK_MIN = 60, MARK_DELTA = 10, PERIODIC = 15000;      // как MIN_TIME_BEFORE_SEND, MIN_DELTA_BETWEEN_SENDS и 15 с у родного
+    const LS = {
+      get(k) { try { return W.localStorage.getItem(k); } catch (e) { return null; } },
+      set(k, v) { try { if (v == null) W.localStorage.removeItem(k); else W.localStorage.setItem(k, String(v)); } catch (e) { /* ignore *∕ } },
+    };
+    let G = null;          // данные страницы
+    let list = [];         // записи текущего сезона (тот же массив, что у родного плеера: marktime/completed в нём обновляются)
+    let seasonNo = null;
+    const seasonCache = {};
+    let holdStyle = null;
+    const lastSent = {}, completedSent = {};
+    let lastPeriodic = 0;
+    const isNativeHere = () => { if (R.nativePage()) return true; try { return W.sessionStorage.getItem(natKey()) === '1'; } catch (e) { return false; } };
+
+    // та же проверка для адреса, на который только собираются перейти (мягкий переход)
+    const nativeAt = (path) => {
+      try { if (typeof R !== 'undefined' && R.nativePage(path)) return true; return W.sessionStorage.getItem('up-native:' + path) === '1'; } catch (e) { return false; }
+    };
+
+    // ----- данные страницы -----
+    const readGlobals = () => {
+      if (!Array.isArray(W.PLAYER_PLAYLIST) || !W.PLAYER_PLAYLIST.length) return null;
+      return {
+        playlist: W.PLAYER_PLAYLIST, start: W.PLAYER_START_INDEX, itemId: W.PLAYER_ITEM_ID != null ? W.PLAYER_ITEM_ID : null,
+        seasons: Array.isArray(W.PLAYER_SEASONS) ? W.PLAYER_SEASONS : [], curSeason: W.PLAYER_CURRENT_SEASON,
+        markEp: '/item/media-marktime', updEp: '/item/update-watching', listEp: '/item/playlist',
+      };
+    };
+    const meta = (n) => { const m = D.querySelector('meta[name="' + n + '"]'); return m ? m.getAttribute('content') : null; };
+    const csrf = () => ({ param: meta('csrf-param') || '_csrf', token: meta('csrf-token') });
+    const form = (pairs) => {
+      const c = csrf();
+      const a = pairs.map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v));
+      if (c.token) a.push(encodeURIComponent(c.param) + '=' + encodeURIComponent(c.token));
+      return a.join('&');
+    };
+    const post = (url, body) => {
+      const c = csrf();
+      const h = { 'Content-Type': 'application/x-www-form-urlencoded' };
+      if (c.token) h['X-CSRF-Token'] = c.token;
+      return W.fetch(url, { method: 'POST', headers: h, body, credentials: 'include' });
+    };
+
+    const seasonNums = () => G.seasons.map((x) => (x && typeof x === 'object' ? x.season : x));
+    const adjSeason = (d) => {
+      const a = seasonNums(), i = a.findIndex((x) => String(x) === String(seasonNo));
+      return i >= 0 && a[i + d] != null ? a[i + d] : null;
+    };
+    const firstUnwatched = (arr) => { for (let i = 0; i < arr.length; i++) if (arr[i] && Number(arr[i].completed != null ? arr[i].completed : 0) !== 1) return i; return 0; };
+    // ----- настройки как у родного плеера -----
+    const itemKey = (base, e) => base + (e && e.id ? '_' + e.id : '');
+    const autoplayNext = () => { const own = R.val('autonext'); if (own !== 'site') return own === 'on'; const v = LS.get('vp_autoplay_next'); return v == null || (v !== '0' && v !== 'false'); };
+    const resumeOf = (e) => {
+      if (Number(e.completed != null ? e.completed : 0) === 1 || e.marktime == null) return 0;
+      const d = parseInt(e.marktime, 10);
+      return !isNaN(d) && d > 0 ? d : 0;
+    };
+
+    // высота места под плеер: как у родной оболочки (16:9, но не выше 80% окна)
+    let fitHost = null, fitRo = null, fitBound = false;
+    const fit = () => { const h = fitHost; if (!h || !h.parentElement) return; const w = h.offsetWidth || h.parentElement.clientWidth; h.style.height = Math.round(Math.min(w * 9 / 16, W.innerHeight * 0.8)) + 'px'; };
+    function fitTo(host) {
+      fitHost = host;
+      fit();
+      if (!fitBound) { fitBound = true; W.addEventListener('resize', fit); try { fitRo = new W.ResizeObserver(fit); } catch (e) { /* ignore *∕ } }
+      if (fitRo) { fitRo.disconnect(); fitRo.observe(host.parentElement); }
+    }
+
+    // ----- шапка страницы фильма -----
+    // .kp-page-head > .kp-head-titles (h1, .kp-head-orig, .kp-chips). Название, оригинал и плашки уезжают на плеер (media.head), шапка
+    // остаётся в документе, только не видна: её читают другие скрипты. Есть в ней что-то ещё (кнопки и т. п.): переезжает под плеер.
+    const HEAD_OWN = 'h1, .kp-head-orig, .kp-chips';
+    const plain = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+    let headMark = null;   // где шапка стояла, пока она под плеером
+    function readHead() {
+      const box = D.querySelector('.kp-page-head');
+      const title = plain(box && box.querySelector('h1'));
+      if (!title) return null;
+      const tags = [];
+      for (const n of box.querySelectorAll('.kp-chips > .kp-chip')) {
+        const a = n.matches('a[href]') ? n : n.querySelector('a[href]');
+        if (plain(n)) tags.push({ text: plain(n), href: a ? a.getAttribute('href') : undefined, kind: n.classList.contains('kp-chip-accent') ? 'accent' : n.classList.contains('kp-chip-age') ? 'age' : undefined });
+      }
+      return { title, original: plain(box.querySelector('.kp-head-orig')), tags };
+    }
+    // у фильма PLAYER_SEASONS = [{ season: 0, count: 1 }]: строки серии нет
+    const isSerial = () => list.length > 1 || seasonNums().some((n) => +n > 0);
+    function episodeOf(e) {
+      const t = e.title || '', et = e.episode_title || '';
+      const own = et && et !== t ? et : '';
+      if (!isSerial() || e.episode == null) return '';
+      return (+e.season > 0 ? 'Сезон ' + e.season + ' · ' : '') + 'Серия ' + e.episode + (own ? ' — ' + own : '');
+    }
+    const HEAD_CSS = '.kp-page-head.up-head-off,.kp-page-head.up-head-rest :is(' + HEAD_OWN + '){position:absolute!important;width:1px!important;height:1px!important;'
+      + 'min-height:0!important;margin:-1px!important;padding:0!important;border:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}'
+      + '.kp-page-head.up-head-rest{margin:12px 0 16px!important;padding:0!important;border:0!important}'
+      + '.kp-page.up-kp-film{margin-top:-12px}';   // отступ main 24px: плеер почти под шапкой сайта
+    function headCss() {
+      if (D.getElementById('up-kp-head')) return;
+      const st = D.createElement('style');
+      st.id = 'up-kp-head';
+      st.textContent = HEAD_CSS;
+      (D.head || D.documentElement).appendChild(st);
+    }
+    function pageHead(hidden) {
+      const head = D.querySelector('.kp-page-head');
+      if (!head) return;
+      const page = head.closest('.kp-page');
+      const done = head.classList.contains('up-head-off') || head.classList.contains('up-head-rest');
+      if (hidden === done) return;
+      const chips = head.querySelector('.kp-chips');
+      if (!hidden) {
+        head.classList.remove('up-head-off', 'up-head-rest');
+        if (chips) chips.inert = false;
+        if (page) page.classList.remove('up-kp-film');
+        if (headMark && headMark.parentNode) headMark.replaceWith(head);
+        headMark = null;
+        return;
+      }
+      headCss();
+      const rest = [...head.querySelectorAll('*')].some((n) => !n.closest(HEAD_OWN)
+        && (n.matches('a[href], button, input, select, textarea, [role="button"], [data-bs-toggle]') || (!n.firstElementChild && plain(n) !== '')));
+      const player = D.querySelector('.kp-player');
+      if (chips) chips.inert = true;   // ссылки плашек теперь на плеере: невидимые копии не должны брать фокус
+      if (page) page.classList.add('up-kp-film');
+      if (rest && player) {
+        headMark = D.createComment('up-head');
+        head.before(headMark);
+        player.after(head);
+        head.classList.add('up-head-rest');
+      } else if (!rest) head.classList.add('up-head-off');
+    }
+
+    function toMedia(e, i) {
+      const t = e.title || '', et = e.episode_title || '';
+      const seas = G.seasons.length ? adjSeason(1) != null : false;
+      const head = readHead();
+      if (head) head.episode = episodeOf(e);
+      return {
+        head, id: String(e.id), title: t && et ? t + ' — ' + et : (t || et || 'Без названия'),
+        coverTitle: t || et || '', coverSub: isSerial() && (e.season != null || e.episode != null) ? 'Сезон ' + (e.season != null ? e.season : 1) + ' · Серия ' + (e.episode != null ? e.episode : 1) + (t && et ? ' — ' + et : '') : (t && et ? et : ''),
+        poster: e.poster || e.thumb || '', duration: +e.duration || 0,
+        sources: [{ type: 'hls', url: e.manifest }, { type: 'hls', engine: 'shaka', url: e.manifest, fallback: true }],
+        audios: null, audioPref: LS.get(itemKey('vp_audio', e)) || null, subtitles: [], subtitlesFromEngine: true,
+        hasNext: i < list.length - 1 || seas, hasPrev: i > 0 || (G.seasons.length > 0 && adjSeason(-1) != null),
+        get forward() { return autoplayNext(); },
+        startAt: resumeOf(e), index: i, raw: e,
+      };
+    }
+
+    // ----- позиция и «просмотрено» -----
+    function sendMark(e, t, beacon) {
+      if (!e.media_id || !(t >= MARK_MIN)) return;
+      if (beacon) {
+        const body = form([['media_id', e.media_id], ['time', t]]);
+        try { if (W.navigator.sendBeacon) { W.navigator.sendBeacon(G.markEp, new W.Blob([body], { type: 'application/x-www-form-urlencoded' })); return; } } catch (err) { /* ignore *∕ }
+        post(G.markEp, body).catch(() => {});
+        return;
+      }
+      const prev = lastSent[e.media_id];
+      if (typeof prev === 'number') { const d = t - prev; if (d >= 0 && d < MARK_DELTA) return; }
+      lastSent[e.media_id] = t;
+      post(G.markEp, form([['media_id', e.media_id], ['time', t]])).catch(() => {});
+    }
+    function sendCompleted(e, c) {
+      if (!e.media_id || completedSent[e.media_id] === c) return;
+      completedSent[e.media_id] = c;
+      post(G.updEp, form([['media_id', e.media_id], ['c', c]])).then((r) => { if (!r.ok) delete completedSent[e.media_id]; }).catch(() => { delete completedSent[e.media_id]; });
+    }
+
+    async function fetchSeason(n, fresh) {
+      if (!fresh && seasonCache[n]) return seasonCache[n];
+      const g = G;   // пока идёт запрос, могли открыть другой фильм: его кэш сезонов не трогаем
+      if (g.itemId == null) return null;
+      const r = await W.fetch(g.listEp + '?id=' + encodeURIComponent(g.itemId) + '&season=' + encodeURIComponent(n), { method: 'GET', credentials: 'include' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      if (G !== g || !(j && j.success && Array.isArray(j.episodes))) return null;
+      return (seasonCache[n] = { episodes: j.episodes, firstUnwatchedIndex: j.firstUnwatchedIndex || 0 });
+    }
+
+    function updateUrl(e) {
+      if (!W.history || !W.history.replaceState || !e || G.itemId == null) return;
+      const s = e.season != null ? e.season : 1, ep = e.episode != null ? e.episode : 1;
+      try { W.history.replaceState(W.history.state, '', '/item/view/' + encodeURIComponent(G.itemId) + '/s' + s + 'e' + ep + W.location.search + W.location.hash); } catch (err) { /* ignore *∕ }
+    }
+
+    const adapter = {
+      id: 'kinopub',
+      menuLabel: 'Свой плеер на Kinopub', enabledKey: 'kp-enabled', enabledDefault: true, hoverPrewarm: 'prepare', soft: true,
+      host(loc) { return HOST.test(loc.hostname) || testHost(); },
+      match(loc) { return (HOST.test(loc.hostname) || testHost()) && /^\/item\/view\/\d+/.test(loc.pathname); },
+      isNativeHere,
+      setNativeHere(on) { try { if (on) W.sessionStorage.setItem(natKey(), '1'); else W.sessionStorage.removeItem(natKey()); } catch (e) { /* ignore *∕ } },
+      // тема сайта (kinopub-light-theme ставит html[data-bs-theme] и класс tl-light; у сайта data-bs-theme свой, Bootstrap)
+      siteTheme() {
+        const r = D.documentElement, v = r.getAttribute('data-bs-theme');
+        if (v === 'light' || v === 'dark') return v;
+        return r.classList.contains('tl-light') ? 'light' : null;
+      },
+
+      boot(c) {
+        // до сборки плеера родная оболочка невидима (место она занимает), чтобы не мелькала
+        holdStyle = D.createElement('style');
+        holdStyle.id = 'up-kp-hold';
+        // и шапка фильма: она уедет на плеер, убирать её на глазах нельзя
+        holdStyle.textContent = '.player-shell:not([data-up-hidden]){visibility:hidden!important}'
+          + '.kp-page > .kp-page-head:has(~ .kp-player):not(.up-head-off){visibility:hidden!important}';
+        const putHold = () => { const r = D.head || D.documentElement; if (r && !holdStyle.parentNode) r.appendChild(holdStyle); };
+        putHold();
+        try {
+          const on = autoplayNext();
+          GM_registerMenuCommand('Kinopub: автопереход на следующую серию: ' + (on ? 'вкл' : 'выкл') + ' (как в настройках сайта)', () => { LS.set('vp_autoplay_next', on ? '0' : '1'); W.location.reload(); });
+        } catch (e) { /* ignore *∕ }
+        let done = false, tries = 0;
+        const attempt = () => {
+          if (done) return true;
+          if (!D.querySelector('media-player')) return false;
+          const g = readGlobals();
+          if (!g) return false;
+          done = true;
+          take(c, g);
+          return true;
+        };
+        const give = (why) => { if (done) return; done = true; warn('Kinopub: ' + why + ', родной плеер не тронут'); for (const n of D.querySelectorAll('#up-kp-hold')) n.remove(); c.api.claimed = false; c.msGuard(false); };
+        const mo = new MutationObserver(() => { putHold(); if (attempt()) mo.disconnect(); });
+        mo.observe(D, { childList: true, subtree: true });
+        D.addEventListener('DOMContentLoaded', () => {
+          if (attempt()) { mo.disconnect(); return; }
+          const t = setInterval(() => { if (attempt() || ++tries > 40) { clearInterval(t); mo.disconnect(); if (!done) give('данные плеера не найдены'); } }, 100);
+        }, { once: true });
+        return true;
+      },
+
+      pageHead,
+      release() { headMark = null; if (fitRo) fitRo.disconnect(); },   // метка осталась бы в старом main
+      mountPoint() {
+        const mp = D.querySelector('media-player#player') || D.querySelector('media-player');
+        const shell = mp.closest('.player-shell') || mp;
+        return {
+          parent: shell.parentElement, before: shell, hide: [shell],
+          // размер как у родной оболочки (её скрипт ставит высоту min(16:9, 80% окна)) и её внешний вид
+          mount(host) {
+            const cs = W.getComputedStyle(shell);
+            for (const k of ['margin', 'borderRadius', 'maxWidth', 'boxShadow']) { host.style[k] = ''; if (cs[k] && cs[k] !== 'none' && cs[k] !== '0px') host.style[k] = cs[k]; }
+            host.style.width = '100%';
+            fitTo(host);
+          },
+        };
+      },
+      killNative() {
+        // родной плеер ничего не грузит до play; любое его play() (пробел, Enter, клик по оболочке) делаем пустым и гасим его события
+        const mp = D.querySelector('media-player');
+        if (mp) {
+          try { Object.defineProperty(mp, 'play', { value: () => Promise.resolve(), configurable: true, writable: true }); } catch (e) { /* ignore *∕ }
+          try { mp.muted = true; } catch (e) { /* ignore *∕ }
+        }
+        const guard = (e) => {
+          const v = e.target;
+          if (!(v instanceof W.HTMLVideoElement) || v.closest('#uniplayer') || !v.closest('media-player')) return;
+          try { v.muted = true; v.pause(); } catch (err) { /* ignore *∕ }
+        };
+        D.addEventListener('play', guard, true);
+        D.addEventListener('playing', guard, true);
+        for (const n of D.querySelectorAll('#up-kp-hold')) n.remove();
+      },
+      restoreNative() {
+        try { core.stop(); } catch (e) { /* ignore *∕ }
+        for (const n of D.querySelectorAll('#up-kp-hold')) n.remove();
+        const mp = D.querySelector('media-player');
+        if (mp) { try { delete mp.play; } catch (e) { /* ignore *∕ } }
+        for (const n of D.querySelectorAll('[data-up-hidden]')) { n.style.removeProperty('display'); n.removeAttribute('data-up-hidden'); }
+      },
+
+      getPosition(media) { return { startAt: media.startAt || 0, autoplay: false }; },
+
+      savePosition(media, t, dur, why) {
+        const e = media.raw;
+        if (why === 'seeked' || why === 'ended') return;
+        t = Math.floor(t);
+        if (!(t > 0)) return;
+        if (why === 'time') {
+          if (core.state.video && core.state.video.paused) return;   // как у родного: раз в 15 с только пока играет
+          const now = Date.now();
+          if (now - lastPeriodic < PERIODIC) return;
+          lastPeriodic = now;
+        }
+        e.marktime = t;                      // как у родного: запись обновляется всегда, на сервер уходит с ограничениями
+        sendMark(e, t, why === 'hide');
+      },
+      onEnded(media) {
+        const e = media.raw;
+        e.completed = 1; e.marktime = 0;
+        sendCompleted(e, 1);
+      },
+
+      saveAudio(media, a) {
+        const key = a && a.tid != null ? 'id:' + a.tid : (a && a.lang ? 'lang:' + String(a.lang).toLowerCase() : null);
+        if (key) LS.set(itemKey('vp_audio', media.raw), key);
+      },
+      initialSubtitle(media) {
+        const key = LS.get(itemKey('vp_subs', media.raw));
+        if (!key || key === 'off') return null;
+        const subs = media.subtitles || [];
+        let m, s = null;
+        if ((m = /^id:(.+)$/.exec(key))) s = subs.find((x) => x.id === m[1]);
+        else if ((m = /^lang:(.+)$/.exec(key))) s = subs.find((x) => String(x.lang || '').toLowerCase().indexOf(m[1]) === 0);
+        else if ((m = /^index:(\d+)$/.exec(key))) s = subs[+m[1]];
+        return s ? s.id : null;
+      },
+      saveSubtitle(media, s) { LS.set(itemKey('vp_subs', media.raw), s ? 'id:' + s.id : 'off'); },
+
+      // следующая / предыдущая серия; за границей сезона загружается соседний (как у родного: вперёд с 1-й серии, назад с последней)
+      async next(media, dir) {
+        flushLeaving(media);
+        const i = list.findIndex((e) => String(e.id) === media.id);
+        const j = i + (dir ? -1 : 1);
+        if (i >= 0 && list[j]) return { media: toMedia(list[j], j) };
+        const sn = G.seasons.length ? adjSeason(dir ? -1 : 1) : null;
+        if (sn == null) return null;
+        const g = G, d = await fetchSeason(sn);
+        if (G !== g || !d || !d.episodes.length) return null;
+        list = d.episodes; seasonNo = sn;
+        const k = dir ? list.length - 1 : 0;
+        return { media: toMedia(list[k], k) };
+      },
+      // ссылка протухла: свежая страница, из неё PLAYER_PLAYLIST; записи других сезонов берём у /item/playlist
+      async refresh(media) {
+        const g = G;
+        let e = null;
+        try {
+          const html = await (await W.fetch(W.location.href, { credentials: 'same-origin', cache: 'no-store' })).text();
+          const m = /PLAYER_PLAYLIST\s*=\s*(\[[\s\S]*?\]);\s*window\.PLAYER_START_INDEX/.exec(html);
+          if (m) e = JSON.parse(m[1]).find((x) => String(x.id) === media.id) || null;
+        } catch (err) { /* ignore *∕ }
+        if (!e && seasonNo != null) { const d = await fetchSeason(seasonNo, true); e = d && d.episodes.find((x) => String(x.id) === media.id); }
+        if (!e || G !== g) return null;
+        const i = list.findIndex((x) => String(x.id) === media.id);
+        if (i >= 0) { e.marktime = list[i].marktime; e.completed = list[i].completed; list[i] = e; }
+        const fresh = toMedia(e, i >= 0 ? i : 0);
+        fresh.audioPref = media.audioPref || fresh.audioPref;
+        return fresh;
+      },
+    };
+    const flushLeaving = () => { lastPeriodic = 0; };
+
+    // ----- мягкий переход: фильм открывают без загрузки документа (softnav) -----
+    // data = { v: 1, playlist, start, itemId, seasons, curSeason }: разобрано из ответа сервера, код страницы не выполнялся
+    function checked(data) {
+      const bad = (why) => { throw new Error('мягкий переход: ' + why); };
+      const m = /^\/item\/view\/(\d+)/.exec(W.location.pathname);
+      if (!data || data.v !== 1 || !Array.isArray(data.playlist) || !data.playlist.length) bad('нет списка записей');
+      for (const e of data.playlist) if (!e || e.id == null || e.media_id == null || typeof e.manifest !== 'string' || !/^https:/i.test(e.manifest)) bad('неполная запись');
+      if (!m || String(data.itemId) !== m[1]) bad('данные не от этой страницы');
+      return {
+        playlist: data.playlist, start: data.start, itemId: data.itemId, seasons: Array.isArray(data.seasons) ? data.seasons : [], curSeason: data.curSeason,
+        markEp: '/item/media-marktime', updEp: '/item/update-watching', listEp: '/item/playlist',
+      };
+    }
+    function softApi(c) {
+      let failed = false;
+      return Object.freeze({
+        v: 1,
+        // синхронно и ничего не создаёт: готов ли плеер открыть этот адрес
+        ready(path) {
+          return !failed && typeof path === 'string' && /^\/item\/view\/\d+/.test(path) && !nativeAt(path)
+            && !D.documentElement.hasAttribute('data-up-stale') && store.get(adapter.enabledKey, adapter.enabledDefault) !== false;
+        },
+        // промис true: плеер стоит (видео ещё не качается); reject: страницу пусть грузит тот, кто звал
+        mount(data) {
+          return (async () => {
+            const media = adopt(checked(data));
+            hookSource(c);
+            if (c.state.art) await c.remount(adapter, media);
+            else {
+              if (mediaKeysOn()) c.msGuard(true);
+              await c.start(adapter, media);
+            }
+            return true;
+          })().catch((e) => { failed = true; c.api.failed = String(e && e.message); warn('мягкий переход: плеер не встал:', e && e.message); c.park(); throw e; });
+        },
+        unmount() { c.park(); },
+        // курсор на карточке фильма: разобрать библиотеки заранее, плеер не строится
+        prepare() { try { void c.lib.art; void c.lib.hls; } catch (e) { warn('prepare', e); } },
+      });
+    }
+    adapter.softApi = softApi;
+
+    // данные страницы фильма -> media. Всё, что копилось от прошлого фильма, сбрасывается (ключ кэша сезонов = номер сезона)
+    function adopt(g) {
+      for (const o of [seasonCache, lastSent, completedSent]) for (const k in o) delete o[k];
+      lastPeriodic = 0;
+      G = g;
+      list = g.playlist;
+      seasonNo = g.seasons.length ? (g.curSeason || seasonNums()[0]) : (g.curSeason != null ? g.curSeason : null);
+      if (g.seasons.length) seasonCache[seasonNo] = { episodes: list, firstUnwatchedIndex: 0 };
+      const urlHasEpisode = /\/s\d+e\d+/i.test(W.location.pathname);
+      let i;
+      if (urlHasEpisode) { i = typeof g.start === 'number' && g.start >= 0 ? g.start : parseInt(g.start, 10); if (isNaN(i) || i < 0) i = 0; }
+      else i = firstUnwatched(list);
+      i = Math.min(i, list.length - 1);
+      return toMedia(list[i], i);
+    }
+    let hooked = false;
+    function hookSource(c) {
+      if (hooked) return;
+      hooked = true;
+      // подготовка по наведению адрес страницы не меняет: он ставится, когда фильм запустили
+      c.api.on('source', (d) => { lastPeriodic = 0; if (d && d.media && d.media.raw && !c.state.cold) updateUrl(d.media.raw); });
+      c.api.on('started', (d) => { if (d && d.media && d.media.raw) updateUrl(d.media.raw); });
+    }
+    function take(c, g) {
+      const media = adopt(g);
+      c.api.claimed = true;
+      hookSource(c);
+      c.start(adapter, media).catch((e) => {
+        warn('свой плеер не поднялся, возвращаю родной:', e && e.message);
+        c.api.failed = String(e && e.message);
+        adapter.restoreNative();
+      });
+    }
+    return adapter;
+  })();
+
+  // =====================================================================================================
+  // ЗАПУСК
+  // =====================================================================================================
+  const ADAPTERS = [krasview, kinopub];
+
+  // site: адаптер сайта (по хосту), он же даёт пункты меню; here: это страница с плеером; wait: другая страница сайта с мягким
+  // переходом (site.soft): плеер не строится и библиотеки не разбираются, выставлен только window.__uniplayer.soft
+  const site = ADAPTERS.find((a) => { try { return a.host(W.location); } catch (e) { return false; } });
+  const here = !!site && (() => { try { return !!site.match(W.location); } catch (e) { return false; } })();
+  // отладка: localStorage up-force=1 включает адаптер сайта на этом сайте независимо от GM-флага (для проверки без меню VM)
+  const forced = (() => { try { return W.localStorage.getItem('up-force') === '1'; } catch (e) { return false; } })();
+  const mediaKeysOn = () => store.get('mediaKeys', true) !== false;
+  const enabled = site ? (forced || store.get(site.enabledKey, site.enabledDefault) !== false) : false;
+  const wait = !here && enabled && !!site && !!site.soft;
+  const adapter = here || wait ? site : null;
+
+  // меню Violentmonkey
+  try {
+    if (site) {
+      GM_registerMenuCommand(site.menuLabel + ': ' + (enabled ? 'вкл' : 'выкл') + ' (нажать = переключить, страница перезагрузится)', () => {
+        store.set(site.enabledKey, !enabled);
+        if (here) W.location.reload();
+      });
+    }
+    if (here && enabled) {
+      GM_registerMenuCommand('Кнопки на наушниках и клавиши паузы на клавиатуре: ' + (mediaKeysOn() ? 'вкл' : 'выкл') + ' (нажать = переключить, страница перезагрузится)', () => { store.set('mediaKeys', !mediaKeysOn()); W.location.reload(); });
+      GM_registerMenuCommand('Осталось и время окончания: ' + (store.get('timeLeft', true) !== false ? 'вкл' : 'выкл') + ' (нажать = переключить)', () => { core.setTimeLeft(store.get('timeLeft', true) === false); });
+      GM_registerMenuCommand('Прятать кнопки на паузе: вкл/выкл', () => { core.setPauseHide(!store.get('pausehide', true)); });
+      GM_registerMenuCommand('Загрузка видео: ' + (lazyMode() ? 'по клику' : 'сразу') + ' (нажать = переключить, со следующей загрузки страницы)', () => { store.set('lazy', !lazyMode()); });
+      GM_registerMenuCommand('Обложка до старта: ' + (store.get('cover', 'dark') === 'blur' ? 'размытый постер' : 'узор') + ' (нажать = переключить)', () => { core.setCover(store.get('cover', 'dark') === 'blur' ? 'dark' : 'blur'); });
+      { const tp = store.get('coverTheme', 'auto'); GM_registerMenuCommand('Тема обложки: ' + (tp === 'dark' ? 'тёмная' : tp === 'light' ? 'светлая' : 'авто') + ' (нажать = авто [по теме сайта] → тёмная → светлая)', () => { const c = store.get('coverTheme', 'auto'); core.setCoverTheme(c === 'auto' ? 'dark' : c === 'dark' ? 'light' : 'auto'); }); }
+      const native = adapter.isNativeHere && adapter.isNativeHere();
+      GM_registerMenuCommand(native ? 'Вернуть Плеер на этой странице' : 'Показать плеер сайта на этой странице', () => {
+        adapter.setNativeHere && adapter.setNativeHere(!native);
+        W.location.reload();
+      });
+    }
+  } catch (e) { /* ignore *∕ }
+
+  if (!adapter || !enabled) return;
+  if (here && adapter.isNativeHere && adapter.isNativeHere()) return;
+  if (here && (!core.lib.art || !(core.lib.shaka || core.lib.hls))) { warn('библиотеки не загрузились (@require), родной плеер не тронут'); return; }
+
+  core.api.bundle = 'player';
+  core.api.contract = Object.freeze({ min: 1, v: 1 });   // интерфейс для допов, см. src/player/addon.js
+  // свойство закрыто: старый Плеер 2.0, загруженный позже, не отберёт страницу (присваивание у него бросит ошибку, и он остановится)
+  try { Object.defineProperty(W, '__uniplayer', { value: core.api, enumerable: true, configurable: false, writable: false }); } catch (e) { warn(e); return; }
+  core.api.claimed = here;       // флаг для других скриптов (krasview-speed): прогрев не нужен
+  core.api.core = core;
+  core.api.adapter = adapter.id;
+
+  // ----- Плеер забирает страницу у любого старого экземпляра Uniplayer (отдельный скрипт, Плеер 2.0, прежние сборки) -----
+  // Он мог подменить video_Init раньше нас, поэтому его запуск core.start перенаправляем к себе; свой плеер он уже не построит.
+  if (PREV && PREV.core) {
+    const pc = PREV.core;
+    try { pc.msGuard(false); } catch (e) { /* ignore *∕ }
+    const built = pc.state && pc.state.art && !pc.state.destroyed, raw = built && PREV.media && PREV.media.raw, pa = pc.state && pc.state.adapter;
+    if (built) { try { pc.stop(); } catch (e) { warn('прежний плеер', e); } }
+    pc.start = (a, media) => { if (adapter.adopt) adapter.adopt(core, media.raw, a); return new Promise(() => {}); };
+    if (built && adapter.adopt) setTimeout(() => adapter.adopt(core, raw, pa), 0);
+    log('страница забрана у', PREV.bundle || 'отдельного Uniplayer');
+  }
+
+  // ----- сборка: настройки, кнопки, старые отдельные скрипты -----
+  {
+    const add0 = core.api.addButton;
+    core.api.addButton = function (o) {
+      if (o && /^(p-)?(vx|vxf|kf|ka)$/.test(o.name)) throw new Error('Старый скрипт картинки, кадра или звука не нужен рядом с новым Плеером: выключите его в Violentmonkey');
+      return add0.apply(this, arguments);
+    };
+    const look = { accent: 'setAccent', accentOwn: 'setAccentOwn', bar: 'setBar', wheel: 'setWheel' }, live = { cover: 'setCover', coverTheme: 'setCoverTheme', coverPat: 'setCoverPat', timeLeft: 'setTimeLeft', fps: 'setFps', pausehide: 'setPauseHide' };
+    for (const k in look) R.on(k, (v) => core[look[k]](v));
+    for (const k in live) R.on(k, (v) => { if (core.state.art && !core.state.destroyed) core[live[k]](v); });
+    R.on('cmd:journal', () => core.saveJournal());
+    R.command('journal');   // пункт меню появляется только там, где плеер работает
+    // спрятанные кнопки: только CSS, хоткеи продолжают работать
+    const st = D.createElement('style'); st.id = 'riki-buttons';
+    const paint = () => { st.textContent = R.buttons.filter((b) => !R.val('btn.' + b[0])).map((b) => b[1].split(',').map((s) => '.up-root ' + s).join(',') + '{display:none!important}').join('\n'); };
+    for (const b of R.buttons) R.on('btn.' + b[0], paint);
+    const put = () => { paint(); (D.head || D.documentElement).appendChild(st); };
+    if (D.documentElement) put(); else D.addEventListener('DOMContentLoaded', put, { once: true });
+  }
+  if (adapter.softApi) core.api.soft = adapter.softApi(core);   // и на странице фильма: уйти с неё без перезагрузки
+  if (wait) return;
+  if (mediaKeysOn()) core.msGuard(true);   // до скриптов страницы: родной Vidstack не должен забирать кнопки наушников/F8 у нашего плеера
+  if (!adapter.boot(core)) { core.api.claimed = false; core.msGuard(false); }
+})();
+};
+
+// ---------------------------------------------------------------------- модуль: frame
+MODULES.frame = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_addValueChangeListener, GM_registerMenuCommand, GM_unregisterMenuCommand) {
+(function () {
+  'use strict';
+
+  // ======================================================================
+  // Настройки
+  // ======================================================================
+  const DEFAULTS = {
+    zoom: true, mode: 'bars', maxCrop: 25, extra: 100,
+    ambi: true, cont: true, soft: true, adapt: true, bright: 60, blur: 50, fall: 60,
+    spill: true, spillK: 60, motion: true, seam: false, seamW: 3,
+  };
+  const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌥' : 'Alt+';
+  const TICK_MS = 100;          // шаг выборки кадра (для подсветки)
+  const DETECT_MS = 500;        // шаг поиска вшитых полос
+  const WINDOW_MS = 2500;       // окно, по которому берём минимум полос
+  const STABLE_MS = 2000;       // сколько новое значение должно продержаться
+  const DARK = 16;              // порог «чёрного» пикселя, яркость 0..255 (≈0,06)
+  const SAMPLE_W = 320;         // ширина кадра-образца
+  const AMBI_W = 64;            // ширина холста подсветки (дальше растягивает и размывает CSS)
+  const AMBI_TAU = 300;         // сглаживание подсветки во времени, мс
+  const STAT_MS = 300;          // шаг замера сцены (яркость, насыщенность, склейки)
+  const SAMPLE_MS = 300;        // не чаще раза в столько мс берём образец кадра (drawImage + getImageData) для полос, сцены и мягкого слоя
+  const ADAPT_TAU = 800;        // сглаживание «под сцену», мс
+  const ADAPT_TAU_CUT = 150;    // то же сразу после склейки
+  const SOFT_MS = 1200;         // как часто обновлять мягкий слой
+  const SOFT_FADE = 1000;       // перетекание мягкого слоя, мс
+  const CUT_FADE = 150;         // то же при быстром движении и если смену сцены заметили только по редкому образцу кадра, мс
+  const CUT_GAP = 200;          // склейки чаще этого обрабатываем одной (стробоскоп), мс
+  const SOFT_W = 48;            // ширина холста мягкого слоя
+  const PAINT_W = 160;
+  const FADE_STEP_MS = 120;     // шаг перерисовки во время перетекания мягкого слоя (~8 раз/с): каждая перерисовка = пересборка экрана системой
+  const LOOK_STEP_MS = 400;     // не чаще перерисовываем ради «Под сцену» (после склейки 100 мс)
+  const SOFT_SAME = 0.012;      // кадр-образец почти тот же (средняя разница сетки 3×3): мягкий слой не обновляем вовсе          // ширина итоговой картинки 2D-слоёв (размытие делает холст, CSS только растягивает)
+  const CONT_FPS = 30;          // потолок частоты продолжения кадра
+  const CONT_SRC = 480;         // большая сторона текстуры-источника продолжения
+  const CONT_EMA_TAU = 250;     // сглаживание дальних (размытых) зон продолжения, мс
+  const MOT_W = 96, MOT_H = 48;   // крошечный кадр яркости для оценки движения камеры
+  const MOT_DT = 0.07;          // не чаще раз в столько секунд видео
+  const MOT_TAU = 0.4;          // сглаживание скорости, с
+  const FLOW_TAU = 1.5;         // как быстро смещение продолжения возвращается к нулю, с
+  const FLOW_K = 0.5;           // чувствительность смещения к скорости
+  const FLOW_MAX = 0.06;        // предел смещения (доля размера кадра)
+  const SAT = { basic: 1.6, soft: 1.3, cont: 1.1 };   // базовая насыщенность слоёв
+
+  const S = { ...DEFAULTS, ...GM_getValue('settings', {}) };
+  let saveTimer = null;
+  let muteSave = false;
+  const save = () => { if (muteSave) return; clearTimeout(saveTimer); saveTimer = setTimeout(() => GM_setValue('settings', S), 300); };
+
+  // общий маленький холст: кадр-образец для поиска полос и для подсветки
+  const sCv = document.createElement('canvas');
+  const sCtx = sCv.getContext('2d', { willReadFrequently: true });
+
+  // ======================================================================
+  // Состояние для одного <video>
+  // ======================================================================
+  let F = null;
+
+  function attach(video) {
+    detach();
+    const prov = video.parentElement;
+    if (getComputedStyle(prov).position === 'static') prov.style.position = 'relative';
+    prov.classList.add('kf-prov');
+    const mk = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
+    // слои снизу вверх: мягкий, базовый (края), продолжение кадра. Все под видео (z-index -1)
+    // 2.4: на странице только готовые картинки слоёв (уже размытые, с яркостью и насыщенностью), без CSS-фильтров и переходов:
+    // blur(64px) на слое во весь плеер плюс CSS-переход прозрачности перерисовывали весь экран ~60 раз в секунду (см. PAINT_W)
+    const softEl = mk('canvas', 'kf-layer kf-soft');
+    const sc0 = mk('canvas'), sc1 = mk('canvas');   // старый и новый крошечный кадр мягкого слоя (вне DOM), перетекание считается при отрисовке
+    const canvas = mk('canvas', 'kf-layer kf-ambi');
+    const acc = mk('canvas');                       // базовый слой: накопитель 64×N (сглаживание во времени), вне DOM
+    // мягкий шов (2.4): две узкие полоски ПОВЕРХ кромки кадра с той же подсветкой, что под ним, и прозрачностью 1 → 0 внутрь.
+    // Раньше шов был mask-image на <video> (и холстах картинки): видео шло через полную композицию каждый кадр
+    const seamT = mk('canvas', 'kf-seamS'), seamB = mk('canvas', 'kf-seamS');
+    prov.append(seamT, seamB);
+    const cont = mk('canvas', 'kf-layer kf-cont');
+    prov.insertBefore(cont, prov.firstChild);
+    prov.insertBefore(canvas, prov.firstChild);
+    prov.insertBefore(softEl, prov.firstChild);
+    const tmp = mk('canvas');
+    video.style.transition = 'transform .3s ease';
+    F = {
+      video, prov, canvas, cctx: canvas.getContext('2d'), ctx: acc.getContext('2d'), acc, tmp, tctx: tmp.getContext('2d'),
+      bars: { t: 0, l: 0 }, hist: [], pend: null, cors: false, detT: 0,
+      scale: 1, sampled: false, ambT: 0, kickUntil: 0, kickRaf: 0,
+      soft: { el: softEl, ex: softEl.getContext('2d'), cv: [sc0, sc1], cx: [sc0.getContext('2d'), sc1.getContext('2d')], top: false, t: 0, fadeAt: 0, fade: SOFT_FADE, Wb: 1, key: '', pt: 0, grid: null },
+      bkey: '', pvfc: 0, seam: { el: [seamT, seamB], cx: [seamT.getContext('2d'), seamB.getContext('2d')], g: null },
+      cont, gpu: null, gpuState: 'off', gpuHad: false, gpuTry: 0, gpuLostT: -1e9, contT: 0, vfc: 0,
+      statT: 0, sampT: 0, grid: null, cutAt: 0, cutWait: '', softCut: false,
+      ad: { g: 1, s: 1, tg: 1, ts: 1, t: 0, fastUntil: 0, Y: 0, C: 0, Ys: 0 },
+      mo: newMo(), mt: 0,
+      look: {},
+      ro: new ResizeObserver(() => safe(refresh)),
+    };
+    F.ro.observe(prov);
+    paintHook(F);
+    video.addEventListener('loadedmetadata', onNewSource);
+    video.addEventListener('emptied', onNewSource);
+    video.addEventListener('seeked', onStill);
+    video.addEventListener('loadeddata', onStill);
+    // продолжение кадра идёт по кадрам видео (не чаще CONT_FPS)
+    const cur = F;
+    if (video.requestVideoFrameCallback) {
+      const onVF = (_n, md) => {
+        if (F !== cur) return;
+        cur.vfc = video.requestVideoFrameCallback(onVF);
+        cur.mt = md && md.mediaTime > 0 ? md.mediaTime : video.currentTime;
+        safe(() => contTick(false));
+      };
+      cur.vfc = video.requestVideoFrameCallback(onVF);
+    }
+    refresh();
+  }
+
+  function detach() {
+    if (!F) return;
+    const { video, prov, canvas, ro } = F;
+    ro.disconnect();
+    video.removeEventListener('loadedmetadata', onNewSource);
+    video.removeEventListener('emptied', onNewSource);
+    video.removeEventListener('seeked', onStill);
+    video.removeEventListener('loadeddata', onStill);
+    if (F.pvfc && video.cancelVideoFrameCallback) safe(() => video.cancelVideoFrameCallback(F.pvfc));
+    if (F.vfc && video.cancelVideoFrameCallback) safe(() => video.cancelVideoFrameCallback(F.vfc));
+    gpuDestroy(F);
+    video.style.transform = '';
+    video.style.transition = '';
+    video.style.clipPath = '';
+    video.style.maskImage = video.style.webkitMaskImage = '';
+    prov.classList.remove('kf-clip', 'kf-seam');
+    canvas.remove();
+    F.soft.el.remove();
+    F.seam.el.forEach((e) => e.remove());
+    F.cont.remove();
+    prov.classList.remove('kf-prov', 'kf-ambi-on', 'kf-L-basic', 'kf-L-soft', 'kf-L-cont', 'kf-covered');
+    F = null;
+  }
+
+  // новый источник: полосы неизвестны, начинаем заново
+  function onNewSource() {
+    if (!F) return;
+    Object.assign(F, { bars: { t: 0, l: 0 }, hist: [], pend: null, cors: false, sampled: false, ambT: 0, grid: null, statT: 0, sampT: 0 });
+    F.soft.t = 0;
+    F.ad.t = 0;
+    resetMo();
+    if (F.gpu) F.gpu.fresh = true;
+    safe(refresh);
+  }
+
+  // перемотка: дальше как после склейки. На паузе один раз обновляем все слои
+  function onStill() {
+    if (!F) return;
+    const now = performance.now();
+    F.cutAt = now;
+    F.ad.fastUntil = now + 600;
+    resetMo();
+    if (F.gpu) F.gpu.fresh = true;
+    if (!F.video.paused) { F.cutAt = 0; safe(() => cutNow(now)); return; }
+    if (!S.ambi || document.hidden) return;
+    safe(() => {
+      const L = layers();
+      if (sample()) {
+        if (!F.cors) {
+          try {
+            const img = sCtx.getImageData(0, 0, sCv.width, sCv.height);
+            statStep(img.data, sCv.width, sCv.height, now, true);
+          } catch (e) { /* CORS *∕ }
+        }
+        applyLook();
+        if (L.basic) drawAmbi(now, true);
+        if (L.soft) drawSoft(now, true);
+        applyLook(now);
+      }
+      if (L.cont) contTick(true);
+    });
+  }
+
+  const safe = (fn) => { try { fn(); } catch (e) { /* молча: фильм должен играть *∕ } };
+
+  // ======================================================================
+  // Геометрия: где кадр и где содержимое без вшитых полос (в координатах provider)
+  // ======================================================================
+  function geom(scale) {
+    const { video: v, prov, bars } = F;
+    if (!v.videoWidth || !v.videoHeight) return null;
+    const pw = prov.clientWidth, ph = prov.clientHeight;
+    const ew = v.offsetWidth, eh = v.offsetHeight;
+    if (!pw || !ph || !ew || !eh) return null;
+    const ar = v.videoWidth / v.videoHeight;
+    // object-fit: contain
+    const fw = ew / eh > ar ? eh * ar : ew;
+    const fh = ew / eh > ar ? eh : ew / ar;
+    const cw = fw * (1 - 2 * bars.l), ch = fh * (1 - 2 * bars.t);
+    return {
+      pw, ph, cw, ch,
+      cx: v.offsetLeft + ew / 2, cy: v.offsetTop + eh / 2,
+      w: cw * scale, h: ch * scale,
+    };
+  }
+
+  function targetScale() {
+    if (!S.zoom || !F) return 1;
+    const g = geom(1);
+    if (!g) return 1;
+    const cover = Math.max(g.pw / g.cw, g.ph / g.ch);
+    let s = cover;
+    if (S.mode === 'bars') {
+      // заполняем, но с каждой стороны отрезаем не больше maxCrop
+      const keep = 1 - S.maxCrop / 100;
+      s = Math.min(cover, g.pw / (g.cw * keep), g.ph / (g.ch * keep));
+    }
+    s = Math.max(1, s) * S.extra / 100;
+    return Math.round(Math.min(4, s) * 1000) / 1000;
+  }
+
+  // ======================================================================
+  // Зум: transform только у <video>; vx читает его прямоугольник и следует сам
+  // ======================================================================
+  function applyZoom() {
+    if (!F) return;
+    const s = targetScale();
+    if (s === F.scale) return;
+    F.scale = s;
+    F.video.style.transform = s === 1 ? '' : `scale(${s})`;
+    applyClip();   // шов зависит от того, доходит ли кадр до края плеера
+    kickVx();
+  }
+
+  // вшитые полосы — пиксели самого видео, подсветка под ними не видна.
+  // Срезаем их clip-path у <video> и у холстов vx/плавности, тогда подсветка заходит и туда.
+  // Мягкий шов: у верхней и нижней кромки кадра (там, где он не доходит до края плеера) видео и холсты
+  // плавно становятся прозрачными на полосе в seamW % высоты кадра, и сквозь неё проступает подсветка
+  function applyClip() {
+    if (!F) return;
+    const { video: v, prov, bars } = F;
+    const loaded = v.videoWidth > 0;
+    const on = S.ambi && (bars.t > 0 || bars.l > 0) && loaded;
+    prov.classList.toggle('kf-clip', on);
+    let seam = false;
+    if (loaded) {
+      const ew = v.offsetWidth, eh = v.offsetHeight, ar = v.videoWidth / v.videoHeight;
+      const fw = ew / eh > ar ? eh * ar : ew;
+      const fh = ew / eh > ar ? eh : ew / ar;
+      const t = (eh - fh) / 2 + bars.t * fh, l = (ew - fw) / 2 + bars.l * fw;
+      if (on) v.style.clipPath = `inset(${t.toFixed(1)}px ${l.toFixed(1)}px)`;
+      else v.style.clipPath = '';
+      prov.style.setProperty('--kf-t', (bars.t * 100).toFixed(3) + '%');
+      prov.style.setProperty('--kf-l', (bars.l * 100).toFixed(3) + '%');
+      // мягкий шов: полоски высотой seamW % содержимого у верхней и нижней кромки кадра (там, где он не доходит до края плеера)
+      F.seam.g = null;
+      if (S.ambi && S.seam && S.seamW > 0 && eh > 0) {
+        const V = vis();
+        if (V && !V.full) {
+          const f = S.seamW / 100 * V.g.h;              // в координатах плеера (с зумом)
+          const top = V.y0 > 1.5 ? { x: V.x0, y: V.y0, w: V.x1 - V.x0, h: Math.min(f, V.y1 - V.y0) } : null;
+          const bot = V.y1 < V.g.ph - 1.5 ? { x: V.x0, y: V.y1 - Math.min(f, V.y1 - V.y0), w: V.x1 - V.x0, h: Math.min(f, V.y1 - V.y0) } : null;
+          if (top || bot) F.seam.g = [top, bot];
+        }
+      }
+      seam = !!F.seam.g;
+    } else {
+      v.style.clipPath = '';
+      F.seam.g = null;
+    }
+    v.style.maskImage = v.style.webkitMaskImage = '';
+    prov.classList.toggle('kf-seam', seam);
+    if (seam) {
+      F.seam.g.forEach((r, i) => {
+        const e = F.seam.el[i];
+        e.style.display = r ? 'block' : 'none';
+        if (r) Object.assign(e.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+      });
+      paintSeam();
+    }
+  }
+
+  // содержимое полосок шва: то, что лежит под кромкой кадра (чёрный фон плеера, мягкий/базовый слой, продолжение кадра),
+  // с прозрачностью 1 у края и 0 внутри. Итог как у прежней маски: видео·a + подсветка·(1 − a)
+  function paintSeam(fromCont) {
+    if (!F || !F.seam.g || !S.ambi) return;
+    const L = layers();
+    // холст WebGPU читается только в той же задаче, где в него рисовали: при «Продолжении» шов обновляет contRender
+    if (L.cont && !fromCont) return;
+    const pc = F.prov.classList;
+    if (pc.contains('kf-covered')) return;
+    const dpr = window.devicePixelRatio || 1;
+    const pw = F.prov.clientWidth, ph = F.prov.clientHeight;
+    // слой, его прямоугольник в координатах плеера
+    const srcs = [];
+    if (L.soft && F.soft.t) { const m = softBlur() * 2; srcs.push([F.soft.el, -m, -m, pw + 2 * m, ph + 2 * m]); }
+    if (L.basic && F.ambT) { const m = S.blur * 2; srcs.push([F.canvas, -m, -m, pw + 2 * m, ph + 2 * m]); }
+    if (L.cont && F.gpu && F.gpu.lastT) srcs.push([F.cont, 0, 0, pw, ph]);
+    F.seam.g.forEach((r, i) => {
+      if (!r) return;
+      const c = F.seam.el[i], x = F.seam.cx[i];
+      // по горизонтали как подсветка (1/4 пикселя экрана), по вертикали полностью: иначе градиент прозрачности ступенчатый
+      const W = Math.max(8, Math.round(r.w * dpr / 4)), H = Math.max(4, Math.round(r.h * dpr));
+      if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+      x.globalCompositeOperation = 'source-over';
+      x.globalAlpha = 1;
+      x.fillStyle = '#000';
+      x.fillRect(0, 0, W, H);
+      for (const [el, bx, by, bw, bh] of srcs) {
+        if (!el.width || !el.height) continue;
+        const kx = el.width / bw, ky = el.height / bh;
+        try { x.drawImage(el, (r.x - bx) * kx, (r.y - by) * ky, r.w * kx, r.h * ky, 0, 0, W, H); } catch (e) { /* холст ещё пуст *∕ }
+      }
+      const gr = x.createLinearGradient(0, 0, 0, H);
+      gr.addColorStop(i ? 1 : 0, 'rgba(0,0,0,1)');
+      gr.addColorStop(i ? 0 : 1, 'rgba(0,0,0,0)');
+      x.globalCompositeOperation = 'destination-in';
+      x.fillStyle = gr;
+      x.fillRect(0, 0, W, H);
+      x.globalCompositeOperation = 'source-over';
+    });
+  }
+
+  // во время анимации зума шлём resize каждый кадр, чтобы vx успевал и на паузе
+  function kickVx() {
+    F.kickUntil = performance.now() + 400;
+    if (F.kickRaf) return;
+    const cur = F;
+    const step = () => {
+      cur.kickRaf = 0;
+      if (F !== cur) return;
+      safe(() => cur.video.dispatchEvent(new Event('resize')));
+      if (performance.now() < cur.kickUntil) cur.kickRaf = requestAnimationFrame(step);
+    };
+    cur.kickRaf = requestAnimationFrame(step);
+  }
+
+  // какие слои подсветки сейчас работают
+  function layers() {
+    const on = S.ambi;
+    const contWant = on && S.cont;
+    const cont = contWant && !!F && F.gpuState === 'ok';
+    const soft = on && S.soft;
+    // базовая: если оба новых режима выключены или продолжение недоступно (нет WebGPU / ещё запускается)
+    const basic = on && ((!S.cont && !S.soft) || (contWant && !cont));
+    return { contWant, cont, soft, basic };
+  }
+
+  const softBlur = () => Math.round(16 + S.blur * 1.2);
+
+  // применить настройки к странице
+  function refresh() {
+    if (!F) return;
+    applyZoom();
+    applyClip();
+    const L = layers();
+    const pc = F.prov.classList;
+    pc.toggle('kf-ambi-on', S.ambi);
+    pc.toggle('kf-L-basic', L.basic);
+    pc.toggle('kf-L-soft', L.soft);
+    pc.toggle('kf-L-cont', L.cont);
+    if (L.contWant && F.gpuState === 'off') initGpu();
+    const box = (el, m) => Object.assign(el.style, {
+      left: -m + 'px', top: -m + 'px',
+      width: `calc(100% + ${2 * m}px)`, height: `calc(100% + ${2 * m}px)`,
+    });
+    box(F.canvas, S.blur * 2);
+    box(F.soft.el, softBlur() * 2);
+    F.soft.key = F.bkey = '';
+    const V = vis();
+    pc.toggle('kf-covered', !!V && V.full);
+    if (!S.ambi) { F.ambT = 0; return; }
+    const now = performance.now();
+    if (F.sampled) {
+      if (L.basic) drawAmbi(now, true);
+      if (L.soft) drawSoft(now, true);
+    }
+    applyLook(now);
+    if (L.cont) contTick(true);
+  }
+
+  // ======================================================================
+  // «Под сцену»: яркость и насыщенность подсветки по содержимому кадра
+  // ======================================================================
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+  // склейка: подсветка переходит к новой сцене вместе с фильмом. Зовёт оценка движения (motionStep, ~14 раз/с по данным GPU):
+  // один образец кадра, сразу новая яркость «Под сцену» и новый мягкий слой, без перетекания. flow: быстрое движение, перетекаем за CUT_FADE
+  function cutNow(now, flow = false) {
+    if (!F || !S.ambi || document.hidden || F.video.paused) return;
+    if (now - F.cutAt < CUT_GAP) { if (!flow || !F.cutWait) F.cutWait = flow ? 'flow' : 'cut'; return; }   // дорисует главный цикл
+    F.cutWait = '';
+    F.cutAt = now;
+    F.ad.fastUntil = now + 600;
+    const L = layers(), V = vis();
+    if (!V || V.full) return;
+    if (!sample()) { F.cutWait = flow ? 'flow' : 'cut'; return; }
+    F.sampT = now;
+    if (!F.cors) {
+      try { statStep(sCtx.getImageData(0, 0, sCv.width, sCv.height).data, sCv.width, sCv.height, now, !flow); }
+      catch (e) { F.cors = true; }
+    }
+    if (L.basic) drawAmbi(now, !flow);
+    if (L.soft) drawSoft(now, !flow, CUT_FADE);
+    applyLook(now);
+  }
+
+  function statStep(d, w, h, now, instant) {
+    F.statT = now;
+    const t0 = Math.min(Math.round(F.bars.t * h), (h >> 1) - 1);
+    const y0 = t0, y1 = h - t0, ch = y1 - y0;
+    if (ch < 4) return;
+    const eh = Math.max(1, ch * 0.12), ew = w * 0.12;
+    const grid = new Float32Array(27), gn = new Float32Array(9);
+    const strip = [0, 0, 0, 0], sn = [0, 0, 0, 0];
+    let sY = 0, sC = 0, n = 0;
+    for (let y = y0; y < y1; y += 2) {
+      const gy = Math.min(2, ((y - y0) * 3 / ch) | 0);
+      const top = y - y0 < eh, bot = y1 - 1 - y < eh;
+      for (let x = 0; x < w; x += 2) {
+        const i = (y * w + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+        const Y = (r * 54 + g * 183 + b * 19) >> 8;
+        sY += Y; sC += Math.max(r, g, b) - Math.min(r, g, b); n++;
+        const k = gy * 3 + Math.min(2, (x * 3 / w) | 0);
+        grid[k * 3] += r; grid[k * 3 + 1] += g; grid[k * 3 + 2] += b; gn[k]++;
+        if (top) { strip[0] += Y; sn[0]++; }
+        if (bot) { strip[1] += Y; sn[1]++; }
+        if (x < ew) { strip[2] += Y; sn[2]++; }
+        if (w - 1 - x < ew) { strip[3] += Y; sn[3]++; }
+      }
+    }
+    if (!n) return;
+    for (let k = 0; k < 9; k++) for (let c = 0; c < 3; c++) grid[k * 3 + c] /= Math.max(1, gn[k]) * 255;
+    const Y = sY / n / 255, C = sC / n / 255;
+    // склейка: заметно сменилась раскладка цветов по кадру
+    if (F.grid) {
+      let diff = 0;
+      for (let i = 0; i < 27; i++) diff += Math.abs(grid[i] - F.grid[i]);
+      if (diff / 27 > 0.1 && now - F.cutAt > CUT_GAP + STAT_MS) { F.cutAt = now; F.softCut = true; F.ad.fastUntil = now + 600; }
+    }
+    F.grid = grid;
+    // яркость краёв, которые видны рядом с пустыми полями
+    const V = vis();
+    let eS = 0, eN = 0;
+    const side = V ? [V.y0 > 2, V.y1 < V.g.ph - 2, V.x0 > 2, V.x1 < V.g.pw - 2] : [true, true, false, false];
+    for (let i = 0; i < 4; i++) if (side[i] && sn[i]) { eS += strip[i] / sn[i] / 255; eN++; }
+    const Ye = eN ? eS / eN : Y;
+    const ad = F.ad;
+    // в тёмной сцене подсветка заметно тусклее; и никогда не ярче среднего по кадру
+    const b = S.bright / 100;
+    const dark = 0.3 + 0.7 * smooth(0.03, 0.3, Y);
+    const cap = Ye * b > 0.005 ? 0.9 * Y / (Ye * b) : 1;
+    ad.tg = Math.min(1, Math.max(0.12, Math.min(dark, cap)));
+    // кислотные цвета чуть приглушаем
+    ad.ts = 1 - 0.4 * smooth(0.15, 0.45, C);
+    ad.Y = Y; ad.C = C;
+    if (instant || !ad.t) { ad.g = ad.tg; ad.s = ad.ts; ad.Ys = Y; ad.t = now; }
+  }
+
+  function adaptTick(now) {
+    const ad = F.ad;
+    if (!ad.t) return;
+    const dt = Math.min(1000, now - ad.t);
+    const a = 1 - Math.exp(-dt / (now < ad.fastUntil ? ADAPT_TAU_CUT : ADAPT_TAU));
+    ad.g += (ad.tg - ad.g) * a;
+    ad.s += (ad.ts - ad.s) * a;
+    ad.Ys += (ad.Y - ad.Ys) * a;
+    ad.t = now;
+  }
+
+  // итоговые множители (с учётом переключателя «Под сцену»)
+  const lookGain = () => (S.bright / 100) * (S.adapt ? F.ad.g : 1);
+  const lookSat = () => (S.adapt ? F.ad.s : 1);
+  const spillOn = () => S.spill && S.spillK > 0;
+  // потолок яркости полос (гамма-яркость): «Под сцену» не даёт им стать заметно ярче среднего по кадру (запас 25 %)
+  const spillCap = () => (S.adapt && F.ad.t ? Math.max(0.04, F.ad.Ys * 1.25 + 0.03) : 0);
+  // насыщенность слоя: базовая × подстройка, но не серее 0,85
+  const layerSat = (base) => Math.max(0.85, base * lookSat());
+
+  // Итоговые картинки 2D-слоёв. До 2.4 размытие, насыщенность и яркость были CSS-свойствами слоя (filter: blur(64px) saturate(),
+  // opacity с переходом .3 с, у мягкого слоя ещё переход прозрачности 1 с между двумя холстами). Переход идёт почти всегда, и
+  // композитор каждые ~16 мс заново размывал слой во весь плеер: замер в полный экран на M4 — 59 кадров композиции/с вместо 27
+  // и ~11 млн пикселей на кадр вместо 0 (видео шло отдельным слоем CoreAnimation без перерисовки). Теперь всё это делает
+  // холст PAINT_W×N (ctx.filter на крошечной картинке), CSS только растягивает его билинейно. Перерисовка лишь при изменении:
+  // перетекание мягкого слоя по кадрам видео (rVFC), яркость/насыщенность «Под сцену» шагом 0,01/0,04, базовый слой на тике.
+  const q = (x, st) => Math.round(x / st) * st;
+  function paintTo(cv, x, W, H, srcs, sigma, sat, g) {
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    x.globalCompositeOperation = 'source-over';
+    x.clearRect(0, 0, W, H);
+    x.filter = `blur(${sigma.toFixed(2)}px) saturate(${sat.toFixed(2)})`;
+    for (const [src, a] of srcs) { if (a <= 0) continue; x.globalAlpha = a; x.drawImage(src, 0, 0, W, H); }
+    x.filter = 'none';
+    x.globalAlpha = 1;
+    // яркость (бывшая opacity слоя): умножаем альфу всей картинки
+    x.globalCompositeOperation = 'destination-in';
+    x.fillStyle = `rgba(0,0,0,${Math.max(0, Math.min(1, g)).toFixed(3)})`;
+    x.fillRect(0, 0, W, H);
+    x.globalCompositeOperation = 'source-over';
+  }
+  function paintSoft(now, force) {
+    const sf = F.soft;
+    if (!sf.t) return;
+    if (!force && now - sf.pt < (sf.fadeAt ? (sf.fade < SOFT_FADE ? 0 : FADE_STEP_MS) : now < F.ad.fastUntil ? 100 : LOOK_STEP_MS)) return;
+    const c0 = sf.cv[0];
+    const W = PAINT_W, H = Math.max(2, Math.round(W * c0.height / c0.width));
+    const p = sf.fadeAt ? Math.min(1, (now - sf.fadeAt) / sf.fade) : 1;
+    if (p >= 1) sf.fadeAt = 0;
+    const g = q(0.7 * lookGain(), 0.01), sat = q(layerSat(SAT.soft), 0.04), pq = q(p, 0.01);
+    const key = `${pq}|${g}|${sat}|${sf.top}|${W}x${H}`;
+    if (key === sf.key) return;
+    sf.key = key;
+    sf.pt = now;
+    const cur = sf.top ? 1 : 0;   // новый кадр
+    paintTo(sf.el, sf.ex, W, H, pq < 1 ? [[sf.cv[1 - cur], 1], [sf.cv[cur], pq]] : [[sf.cv[cur], 1]], softBlur() * W / sf.Wb, sat, g);
+    if (F.seam.g) paintSeam();
+  }
+  function paintBasic() {
+    if (!F.ambT) return;
+    const A = F.acc;
+    const W = PAINT_W, H = Math.max(2, Math.round(W * A.height / A.width));
+    const g = q(lookGain(), 0.01), sat = q(layerSat(SAT.basic), 0.04);
+    const key = `${F.ambT}|${g}|${sat}|${W}x${H}`;
+    if (key === F.bkey) return;
+    F.bkey = key;
+    const V = vis();
+    const Wb = V ? V.g.pw + 4 * S.blur : 1000;
+    paintTo(F.canvas, F.cctx, W, H, [[A, 1]], S.blur * W / Wb, sat, g);
+    if (F.seam.g) paintSeam();
+  }
+  function applyLook(now) {
+    if (!F || !S.ambi) return;
+    const L = layers();
+    if (L.soft) paintSoft(now || performance.now());
+    if (L.basic) paintBasic();
+  }
+  // перетекание мягкого слоя по кадрам видео: обновления совпадают с кадрами, лишних кадров композиции нет
+  function paintHook(cur) {
+    const v = cur.video;
+    if (!v.requestVideoFrameCallback) return;
+    const onVF = (now) => {
+      if (F !== cur) return;
+      cur.pvfc = v.requestVideoFrameCallback(onVF);
+      if (S.ambi && cur.soft.fadeAt && !document.hidden) safe(() => paintSoft(now));
+    };
+    cur.pvfc = v.requestVideoFrameCallback(onVF);
+  }
+
+  // ======================================================================
+  // Выборка кадра
+  // ======================================================================
+  function sample() {
+    const v = F.video;
+    if (v.readyState < 2 || !v.videoWidth) return false;
+    const w = SAMPLE_W, h = Math.max(2, Math.round(w * v.videoHeight / v.videoWidth));
+    if (sCv.width !== w || sCv.height !== h) { sCv.width = w; sCv.height = h; }
+    sCtx.drawImage(v, 0, 0, w, h);
+    F.sampled = true;
+    return true;
+  }
+
+  // вшитые полосы в одном образце; null = «не знаю» (тёмная сцена, весь кадр чёрный)
+  function detectBars(d, w, h) {
+    const dark = (i) => d[i] * 54 + d[i + 1] * 183 + d[i + 2] * 19 < DARK * 256;
+    const rowDark = (y) => {
+      let n = 0;
+      for (let x = 0, i = y * w * 4; x < w; x++, i += 4) if (dark(i)) n++;
+      return n >= w * 0.98;
+    };
+    let top = 0;
+    while (top < h && rowDark(top)) top++;
+    if (top === h) return null;
+    let bot = 0;
+    while (rowDark(h - 1 - bot)) bot++;
+    const y0 = top, y1 = h - bot;
+    const colDark = (x) => {
+      let n = 0;
+      for (let y = y0; y < y1; y++) if (dark((y * w + x) * 4)) n++;
+      return n >= (y1 - y0) * 0.98;
+    };
+    let lef = 0;
+    while (lef < w && colDark(lef)) lef++;
+    if (lef === w) return null;
+    let rig = 0;
+    while (colDark(w - 1 - rig)) rig++;
+    // берём меньшую из двух сторон: так тёмный край сцены не сойдёт за полосу
+    const t = Math.min(top, bot), l = Math.min(lef, rig);
+    if (t > h * 0.3 || l > w * 0.3) return null;
+    // слишком тёмное содержимое: полосам не верим
+    let sum = 0, cnt = 0;
+    for (let y = y0; y < y1; y += 2) {
+      for (let x = l; x < w - l; x += 2) {
+        const i = (y * w + x) * 4;
+        sum += (d[i] * 54 + d[i + 1] * 183 + d[i + 2] * 19) >> 8; cnt++;
+      }
+    }
+    if (!cnt || sum / cnt < 0.05 * 255) return null;
+    // +0,6 строки запаса, чтобы не осталось тонкой чёрной линии.
+    // Боковые полосы не ищем: в тёмных сценах края кадра легко принять за полосы
+    return { t: t ? (t + 0.6) / h : 0, l: 0 };
+  }
+
+  function detectStep(now, img) {
+    const d = detectBars(img.data, sCv.width, sCv.height);
+    if (!d) return;
+    F.hist.push({ at: now, ...d });
+    F.hist = F.hist.filter((s) => now - s.at <= WINDOW_MS);
+    if (F.hist.length < 4) return;
+    const cand = { t: Math.min(...F.hist.map((s) => s.t)), l: Math.min(...F.hist.map((s) => s.l)) };
+    const same = (a, b) => Math.abs(a.t - b.t) < 0.005 && Math.abs(a.l - b.l) < 0.005;
+    if (same(cand, F.bars)) { F.pend = null; return; }
+    if (!F.pend || !same(cand, F.pend)) { F.pend = { ...cand, since: now }; return; }
+    if (now - F.pend.since >= STABLE_MS) {
+      F.bars = { t: cand.t, l: cand.l };
+      F.pend = null;
+      applyZoom();
+      applyClip();
+    }
+  }
+
+  // ======================================================================
+  // Подсветка: края кадра растягиваем в пустые поля, дальше размывает CSS
+  // ======================================================================
+  // содержимое на экране (rx, ry, g.w, g.h) и его видимая часть, обрезанная рамкой плеера
+  function vis() {
+    const g = geom(F.scale);
+    if (!g) return null;
+    const rx = g.cx - g.w / 2, ry = g.cy - g.h / 2;
+    const x0 = Math.max(0, rx), x1 = Math.min(g.pw, rx + g.w);
+    const y0 = Math.max(0, ry), y1 = Math.min(g.ph, ry + g.h);
+    if (x1 - x0 < 2 || y1 - y0 < 2) return null;
+    // full: кадр закрывает весь плеер, подсвечивать нечего
+    return { g, rx, ry, x0, x1, y0, y1, full: x0 <= 1 && y0 <= 1 && x1 >= g.pw - 1 && y1 >= g.ph - 1 };
+  }
+
+  // «свет от ярких мест» для 2D-слоёв: смесь картинки с её же квадратом (multiply)
+  // притушивает средние и тёмные тона, яркие места остаются. Холсты крошечные, это почти бесплатно
+  function hiBoost(c) {
+    if (!spillOn()) return;
+    c.globalCompositeOperation = 'multiply';
+    c.globalAlpha = 0.7 * S.spillK / 100;
+    c.drawImage(c.canvas, 0, 0);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+  }
+
+  function drawAmbi(now, instant) {
+    const V = vis();
+    if (!V || V.full) return;
+    const { g, rx, ry, x0, x1, y0, y1 } = V;
+    const { acc: canvas, ctx, tmp, tctx, bars } = F;
+
+    const m = S.blur * 2;
+    const AW = AMBI_W, AH = Math.max(2, Math.round(AW * (g.ph + 2 * m) / (g.pw + 2 * m)));
+    if (canvas.width !== AW || canvas.height !== AH) {
+      canvas.width = tmp.width = AW; canvas.height = tmp.height = AH;
+      instant = true;
+    }
+    const k = AW / (g.pw + 2 * m);
+    const D = { x: (x0 + m) * k, y: (y0 + m) * k, w: (x1 - x0) * k, h: (y1 - y0) * k };
+
+    // видимая часть содержимого в кадре-образце
+    const sw = sCv.width, sh = sCv.height;
+    const cx0 = bars.l * sw, cy0 = bars.t * sh, cW = sw * (1 - 2 * bars.l), cH = sh * (1 - 2 * bars.t);
+    const su = cx0 + (x0 - rx) / g.w * cW, sv = cy0 + (y0 - ry) / g.h * cH;
+    const sW = (x1 - x0) / g.w * cW, sH = (y1 - y0) / g.h * cH;
+    const e = 0.12;   // толщина края, который растягиваем
+    const put = (a, b, c, dd, X, Y, W, H) => { if (W > 0.3 && H > 0.3) tctx.drawImage(sCv, a, b, c, dd, X, Y, W, H); };
+
+    put(su, sv, sW, sH, 0, 0, AW, AH);                                                   // фон и углы
+    put(su, sv, sW, sH * e, D.x, 0, D.w, D.y);                                           // верх
+    put(su, sv + sH * (1 - e), sW, sH * e, D.x, D.y + D.h, D.w, AH - D.y - D.h);         // низ
+    put(su, sv, sW * e, sH, 0, D.y, D.x, D.h);                                           // лево
+    put(su + sW * (1 - e), sv, sW * e, sH, D.x + D.w, D.y, AW - D.x - D.w, D.h);          // право
+    put(su, sv, sW, sH, D.x, D.y, D.w, D.h);                                             // сам кадр (под видео)
+    hiBoost(tctx);
+
+    // плавность во времени: подмешиваем новый кадр к старому (EMA)
+    const dt = now - F.ambT;
+    ctx.globalAlpha = instant || !F.ambT ? 1 : 1 - Math.exp(-dt / AMBI_TAU);
+    ctx.drawImage(tmp, 0, 0);
+    ctx.globalAlpha = 1;
+    F.ambT = now;
+    paintBasic();
+    F.canvas.style.visibility = 'visible';
+  }
+
+  // ======================================================================
+  // Мягкая подсветка (как YouTube): весь кадр, растянутый «на покрытие», сильно размытый.
+  // Обновляется редко; два холста, верхний плавно проявляется/гаснет (перетекание без провала яркости)
+  // ======================================================================
+  function drawSoft(now, instant, fade = SOFT_FADE) {
+    const V = vis();
+    if (!V || V.full || !F.sampled) return;
+    const sf = F.soft, m = softBlur() * 2;
+    const Wb = V.g.pw + 2 * m, Hb = V.g.ph + 2 * m;
+    sf.Wb = Wb;
+    const SW = SOFT_W, SH = Math.max(2, Math.min(96, Math.round(SW * Hb / Wb)));
+    const [c0, c1] = sf.cv;
+    if (c0.width !== SW || c0.height !== SH) { c0.width = c1.width = SW; c0.height = c1.height = SH; instant = true; }
+    // сцена почти не изменилась: не перерисовываем и не запускаем перетекание (каждое обновление слоя стоит пересборки экрана)
+    if (!instant && sf.t && sf.grid && F.grid && sf.grid !== F.grid) {
+      let d = 0;
+      for (let i = 0; i < 27; i++) d += Math.abs(F.grid[i] - sf.grid[i]);
+      if (d / 27 < SOFT_SAME) { sf.t = now; return; }
+    }
+    // содержимое в кадре-образце, без вшитых полос
+    const sw = sCv.width, sh = sCv.height;
+    const l = F.bars.l * sw, t = F.bars.t * sh, cW = sw - 2 * l, cH = sh - 2 * t;
+    const a = V.g.w / V.g.h;
+    const dw = Math.max(Wb, Hb * a) * 1.04, dh = dw / a;
+    const kx = SW / Wb, ky = SH / Hb;
+    const X = (Wb - dw) / 2 * kx, Y = (Hb - dh) / 2 * ky, W = dw * kx, H = dh * ky;
+    const draw = (i) => {
+      const c = sf.cx[i];
+      c.fillStyle = '#000';
+      c.fillRect(0, 0, SW, SH);
+      c.drawImage(sCv, l, t, cW, cH, X, Y, W, H);
+      hiBoost(c);
+    };
+    if (instant || !sf.t) {
+      draw(0); draw(1);
+      sf.fadeAt = 0;
+    } else {
+      // рисуем в старый холст, он становится новым и проявляется за SOFT_FADE (см. paintSoft)
+      draw(sf.top ? 0 : 1);
+      sf.top = !sf.top;
+      sf.fadeAt = now;
+      sf.fade = fade;
+    }
+    sf.t = now;
+    sf.grid = F.grid;
+    sf.key = '';
+    paintSoft(now, true);
+    sf.el.style.visibility = 'visible';
+  }
+
+  // ======================================================================
+  // Движение камеры в полосах: общий сдвиг между соседними крошечными кадрами яркости
+  // (96×48, их отдаёт GPU вместе с продолжением). Дальняя часть продолжения смещается вдоль движения
+  // и плавно возвращается на место, когда камера останавливается (см. flowTick и WGSL_FINAL)
+  // ======================================================================
+  function newMo() {
+    return { m: [0, 0], O: [0, 0], prev: null, pmt: 0, issueMt: -1, t: 0, wall: 0, conf: 0, hl: 0, state: '', mads: [0, 0] };
+  }
+  function resetMo() {
+    if (!F) return;
+    const mo = F.mo;
+    mo.m = [0, 0]; mo.O = [0, 0]; mo.prev = null; mo.issueMt = -1; mo.conf = 0; mo.state = ''; mo.mads = [0, 0];
+  }
+
+  const MCW = MOT_W >> 1, MCH = MOT_H >> 1;
+  const mA = new Uint8Array(MCW * MCH), mB = new Uint8Array(MCW * MCH);
+  const down2 = (a, o) => {
+    for (let y = 0; y < MCH; y++) {
+      for (let x = 0, i = 2 * y * MOT_W; x < MCW; x++, i += 2) o[y * MCW + x] = (a[i] + a[i + 1] + a[i + MOT_W] + a[i + MOT_W + 1] + 2) >> 2;
+    }
+  };
+  // кривая ярких мест (как в WGSL_FINAL) в зависимости от гамма-яркости 0..255
+  const HL_LUT = new Float32Array(256);
+  for (let i = 0; i < 256; i++) HL_LUT[i] = smooth(0.08, 0.5, Math.pow(i / 255, 2.2));
+
+  // сдвиг содержимого a→b: b(x, y) ≈ a(x−dx, y−dy). Грубый перебор по 48×24, уточнение ±1 и парабола
+  function estimateShift(a, b) {
+    down2(a, mA); down2(b, mB);
+    const RX = 4, RY = 3, nC = (MCW - 2 * RX) * (MCH - 2 * RY);
+    let best = 1e12, bx = 0, by = 0, sum = 0, n = 0;
+    for (let dy = -RY; dy <= RY; dy++) {
+      for (let dx = -RX; dx <= RX; dx++) {
+        let sad = 0;
+        for (let y = RY; y < MCH - RY; y++) {
+          let i = y * MCW + RX, j = (y - dy) * MCW + RX - dx;
+          for (let x = RX; x < MCW - RX; x++, i++, j++) sad += Math.abs(mB[i] - mA[j]);
+        }
+        sum += sad; n++;
+        const adj = sad * (1 + 0.003 * (Math.abs(dx) + Math.abs(dy)));   // при равенстве — к покою
+        if (adj < best) { best = adj; bx = dx; by = dy; }
+      }
+    }
+    const meanC = sum / n / nC;
+    const FX = 10, FY = 8, nF = (MOT_W - 2 * FX) * (MOT_H - 2 * FY), memo = new Map();
+    const sadAt = (dx, dy) => {
+      const key = dx * 64 + dy;
+      let v = memo.get(key);
+      if (v === undefined) {
+        let sad = 0;
+        for (let y = FY; y < MOT_H - FY; y++) {
+          let i = y * MOT_W + FX, j = (y - dy) * MOT_W + FX - dx;
+          for (let x = FX; x < MOT_W - FX; x++, i++, j++) sad += Math.abs(b[i] - a[j]);
+        }
+        v = sad / nF;
+        memo.set(key, v);
+      }
+      return v;
+    };
+    const cx = 2 * bx, cy = 2 * by;
+    let fb = 1e9, fx = cx, fy = cy;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const v = sadAt(cx + dx, cy + dy);
+      if (v < fb) { fb = v; fx = cx + dx; fy = cy + dy; }
+    }
+    const par = (m, c, p) => { const d = m - 2 * c + p; return d > 1e-6 ? Math.max(-0.5, Math.min(0.5, 0.5 * (m - p) / d)) : 0; };
+    const sx = fx + par(sadAt(fx - 1, fy), fb, sadAt(fx + 1, fy));
+    const sy = fy + par(sadAt(fx, fy - 1), fb, sadAt(fx, fy + 1));
+    // текстура: средний горизонтальный градиент (плоский кадр → оценка бессмысленна)
+    let tex = 0, avg = 0;
+    for (let y = FY; y < MOT_H - FY; y += 2) for (let x = FX; x < MOT_W - FX; x += 2) { tex += Math.abs(b[y * MOT_W + x + 1] - b[y * MOT_W + x]); avg += b[y * MOT_W + x]; }
+    const nT = ((MOT_H - 2 * FY) >> 1) * ((MOT_W - 2 * FX) >> 1);
+    tex /= nT; avg /= nT;
+    return { sx, sy, mad: fb, conf: meanC > 0 ? 1 - (best / nC) / meanC : 0, tex, avg, edge: Math.abs(bx) === RX || Math.abs(by) === RY };
+  }
+
+  function motionStep(img, mt) {
+    const mo = F.mo, now = performance.now();
+    // яркие места у кромок кадра (для панели): 8 блоков вдоль верха и низа, 4 вдоль боков
+    let hl = 0;
+    const blk = (x0, x1, y0, y1) => {
+      let sm = 0;
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) sm += HL_LUT[img[y * MOT_W + x]];
+      hl = Math.max(hl, sm / ((x1 - x0) * (y1 - y0)));
+    };
+    for (let k = 0; k < 8; k++) { blk(k * 12, k * 12 + 12, 0, 4); blk(k * 12, k * 12 + 12, MOT_H - 4, MOT_H); }
+    for (let k = 0; k < 4; k++) { blk(0, 4, k * 12, k * 12 + 12); blk(MOT_W - 4, MOT_W, k * 12, k * 12 + 12); }
+    mo.hl += (hl - mo.hl) * 0.3;
+
+    const prev = mo.prev, dtm = mt - mo.pmt, dtw = Math.min(0.5, mo.wall ? (now - mo.wall) / 1000 : 0.1);
+    mo.prev = img; mo.pmt = mt; mo.wall = now;
+    const rate = F.video.playbackRate || 1;
+    let meas = null;
+    mo.state = '';
+    if (prev && dtm > 0.03 && dtm < 0.4) {
+      const e = estimateShift(prev, img);
+      mo.conf = e.conf;
+      // склейка: никакой сдвиг не совмещает кадры (на настоящем фильме уверенность 0,04–0,21 против 0,53+ внутри сцены),
+      // и разница заметна относительно яркости кадра: так ловятся и тёмные сцены. Быстрое движение (бой, погоня) даёт то же самое, но подряд,
+      // а склейка — одиночный всплеск: разница в 1,5 раза больше двух предыдущих. Подряд — полосы перетекают за CUT_FADE.
+      // Tears of Steel и Sintel целиком: склейки резко 238 из 249, движение резко 138 вместо 666
+      const jump = e.conf < 0.35 && e.mad > Math.max(2.5, 0.2 * e.avg), lone = e.mad > 1.5 * Math.max(mo.mads[0], mo.mads[1]);
+      mo.mads = [mo.mads[1], e.mad];
+      if (jump && lone) {
+        mo.m = [0, 0]; mo.O = [0, 0]; mo.state = 'cut';
+        cutNow(now);
+      } else if (jump) {
+        mo.state = 'weak';
+        cutNow(now, true);
+      } else if (e.conf >= 0.3 && e.tex >= 1.2 && !e.edge) {
+        meas = [e.sx / MOT_W / dtm * rate, e.sy / MOT_H / dtm * rate];
+      } else mo.state = 'weak';
+    }
+    if (!S.motion) return;
+    if (meas) {
+      const a = 1 - Math.exp(-dtw / MOT_TAU);
+      mo.m[0] += (meas[0] - mo.m[0]) * a;
+      mo.m[1] += (meas[1] - mo.m[1]) * a;
+    } else {
+      const k = Math.exp(-dtw / 0.5);
+      mo.m[0] *= k; mo.m[1] *= k;
+    }
+  }
+
+  // смещение продолжения: утекающий интегратор скорости (с мёртвой зоной), на паузе и без движения → 0
+  function flowTick(now) {
+    const mo = F.mo, dt = mo.t ? Math.min(0.1, (now - mo.t) / 1000) : 0;
+    mo.t = now;
+    if (!S.motion || F.video.paused) { mo.O = [0, 0]; if (F.video.paused) mo.m = [0, 0]; return; }
+    const k = Math.exp(-dt / FLOW_TAU);
+    for (let i = 0; i < 2; i++) {
+      const m = mo.m[i], dz = Math.max(0, Math.abs(m) - 0.015) * Math.sign(m);
+      mo.O[i] = Math.max(-FLOW_MAX, Math.min(FLOW_MAX, mo.O[i] * k + dz * FLOW_K * dt));
+    }
+  }
+
+  const uiOpen = () => !!ui && ui.pop.classList.contains('open');
+
+  // ======================================================================
+  // Продолжение кадра (WebGPU): кадр → текстура ~480 px с мип-цепочкой,
+  // снаружи кадра зеркальное продолжение, размытие растёт с расстоянием (LOD), к краям затухает
+  // ======================================================================
+  const WGSL_VS = `
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+  return vec4f(p * 2.0 - 1.0, 0.0, 1.0);
+}
+`;
+  // кадр видео (содержимое без вшитых полос) → уровень 0, в линейном свете, 4 отсчёта против ряби
+  const WGSL_SRC = WGSL_VS + `
+struct SU { crop: vec4f, dst: vec4f }
+@group(0) @binding(0) var vt: texture_external;
+@group(0) @binding(1) var smp: sampler;
+@group(0) @binding(2) var<uniform> su: SU;
+fn lin(c: vec3f) -> vec3f { return pow(max(c, vec3f(0.0)), vec3f(2.2)); }
+fn tapv(uv: vec2f) -> vec3f {
+  return lin(textureSampleBaseClampToEdge(vt, smp, su.crop.xy + clamp(uv, vec2f(0.0), vec2f(1.0)) * su.crop.zw).rgb);
+}
+@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  let uv = p.xy / su.dst.xy;
+  let q = 0.25 / su.dst.xy;
+  let c = tapv(uv + vec2f(-q.x, -q.y)) + tapv(uv + vec2f(q.x, -q.y)) + tapv(uv + vec2f(-q.x, q.y)) + tapv(uv + q);
+  return vec4f(c * 0.25, 1.0);
+}
+`;
+  // уровень L из уровня L-1: среднее 2×2 (билинейная выборка в центре)
+  const WGSL_DOWN = WGSL_VS + `
+@group(0) @binding(0) var lt: texture_2d<f32>;
+@group(0) @binding(1) var smp: sampler;
+@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  let dst = vec2f(max(textureDimensions(lt) / 2u, vec2u(1u)));
+  return textureSampleLevel(lt, smp, p.xy / dst, 0.0);
+}
+`;
+  // крошечный кадр яркости (гамма) для оценки движения: 4 отсчёта уровня 1 на пиксель
+  const WGSL_MOT = WGSL_VS + `
+@group(0) @binding(0) var mt: texture_2d<f32>;
+@group(0) @binding(1) var smp: sampler;
+fn ly(uv: vec2f) -> f32 {
+  return dot(textureSampleLevel(mt, smp, uv, 1.0).rgb, vec3f(0.2126, 0.7152, 0.0722));
+}
+@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  let dst = vec2f(${MOT_W}.0, ${MOT_H}.0);
+  let uv = p.xy / dst;
+  let q = 0.25 / dst;
+  let y = 0.25 * (ly(uv + vec2f(-q.x, -q.y)) + ly(uv + vec2f(q.x, -q.y)) + ly(uv + vec2f(-q.x, q.y)) + ly(uv + q));
+  return vec4f(pow(clamp(y, 0.0, 1.0), 1.0 / 2.2), 0.0, 0.0, 1.0);
+}
+`;
+  // итог: снаружи кадра — зеркальное продолжение, LOD растёт с расстоянием, к краям плеера затухание.
+  // Свет от ярких мест: размытая энергия ярких мест у кромки, спадает с расстоянием.
+  // Движение: выборка смещается вдоль движения камеры тем сильнее, чем дальше от кадра
+  const WGSL_FINAL = WGSL_VS + `
+struct FU {
+  canvas: vec2f, rpos: vec2f, rsize: vec2f, src: vec2f,
+  lodK: f32, lodB: f32, maxLod: f32, fall: f32,
+  gain: f32, sat: f32, spill: f32, cap: f32,
+  flow: vec2f, pad0: f32, pad1: f32,
+}
+@group(0) @binding(0) var mt: texture_2d<f32>;
+@group(0) @binding(1) var smp: sampler;
+@group(0) @binding(2) var<uniform> u: FU;
+fn mir(x: f32) -> f32 {
+  let t = abs(x);
+  let f = t - 2.0 * floor(t * 0.5);
+  return select(f, 2.0 - f, f > 1.0);
+}
+fn tap(uv: vec2f, lod: f32) -> vec3f {
+  return textureSampleLevel(mt, smp, vec2f(mir(uv.x), mir(uv.y)), lod).rgb;
+}
+fn lum(c: vec3f) -> f32 { return dot(c, vec3f(0.2126, 0.7152, 0.0722)); }
+fn hl(uv: vec2f, lod: f32) -> vec3f {
+  let c = tap(uv, lod);
+  return c * smoothstep(0.08, 0.5, lum(c));
+}
+@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  let uv0 = (p.xy - u.rpos) / u.rsize;
+  let o = max(max(-uv0, uv0 - vec2f(1.0)), vec2f(0.0));
+  let d = length(o * u.src);
+  let uv = uv0 - u.flow * smoothstep(0.0, 36.0, d);
+  let lod = clamp(u.lodB + log2(1.0 + d * u.lodK), 0.0, u.maxLod);
+  let r = 0.6 * exp2(lod) / u.src;
+  var c = 0.25 * (tap(uv + vec2f(r.x, 0.35 * r.y), lod) + tap(uv + vec2f(-0.35 * r.x, r.y), lod)
+                + tap(uv + vec2f(-r.x, -0.35 * r.y), lod) + tap(uv + vec2f(0.35 * r.x, -r.y), lod));
+  if (u.spill > 0.0) {
+    // тёмные места почти не светят
+    c = c * mix(1.0, 0.25 + 0.75 * smoothstep(0.01, 0.3, lum(c)), 0.6 * u.spill);
+    if (d > 0.0) {
+      // окно размытия растёт с расстоянием и прижато к кромке изнутри кадра;
+      // мягкий порог по яркости берём от уже размытых отсчётов (цепочка и так есть, лишних проходов нет)
+      let ls = clamp(2.0 + log2(1.0 + d / 6.0), 2.0, u.maxLod);
+      let ed = clamp(uv0, vec2f(0.0), vec2f(1.0));
+      let hr = 0.5 * exp2(ls) / u.src;
+      let inward = select(vec2f(0.0), sign(vec2f(0.5) - ed), o > vec2f(0.0));
+      let ec = clamp(ed + inward * hr, vec2f(0.0), vec2f(1.0));
+      let em = 0.5 * (hl(ec + vec2f(0.5 * hr.x, 0.2 * hr.y), ls) + hl(ec - vec2f(0.5 * hr.x, 0.2 * hr.y), ls));
+      let lam = 0.09 * max(u.src.x, u.src.y);
+      let s = em * (u.spill * 1.4 * exp(-d / lam));
+      // у самой кромки свет не складываем с зеркалом (иначе ступенька), дальше добавляем
+      c = max(c, s) + 0.25 * smoothstep(0.0, 12.0, d) * min(c, s);
+    }
+  }
+  let gl = max(u.rpos, vec2f(1.0));
+  let gh = max(u.canvas - u.rpos - u.rsize, vec2f(1.0));
+  let q = max(max((u.rpos - p.xy) / gl, (p.xy - u.rpos - u.rsize) / gh), vec2f(0.0));
+  let dn = min(length(q), 1.0);
+  let y = lum(c);
+  let cs = max(mix(vec3f(y), c, u.sat), vec3f(0.0));
+  let near = min(1.0, u.gain * 1.35);
+  let g = mix(near, u.gain, smoothstep(0.0, 0.25, dn)) * (1.0 - 0.35 * u.fall * dn);
+  let a = 1.0 - u.fall * smoothstep(0.0, 1.0, dn);
+  var e = min(pow(cs, vec3f(1.0 / 2.2)) * g, vec3f(1.0));
+  if (u.cap > 0.0) {
+    // «Под сцену»: мягкий потолок яркости полос, не выше среднего по кадру
+    e = e / pow(1.0 + pow(lum(e) / u.cap, 4.0), 0.25);
+  }
+  return vec4f(e * a, a);
+}
+`;
+
+  function gpuDestroy(f) {
+    const G = f.gpu;
+    f.gpu = null;
+    if (!G) return;
+    try { G.ctx.unconfigure(); } catch (e) { /* молча *∕ }
+    try { G.device.destroy(); } catch (e) { /* молча *∕ }
+  }
+
+  // устройство пропало уже после запуска (сон, сброс видеокарты, упал процесс GPU): пока работает запасной слой, пробуем снова через
+  // 2, 10, 30, 120, 300 секунд. Если WebGPU не было с самого начала, не пробуем
+  const GPU_AGAIN = [2, 10, 30, 120, 300];
+  function gpuAgain(cur) {
+    const now = performance.now();
+    if (now - cur.gpuLostT > 600000) cur.gpuTry = 0;
+    if (!cur.gpuHad || cur.gpuTry >= GPU_AGAIN.length) { cur.gpuState = 'fail'; return; }
+    cur.gpuLostT = now;
+    cur.gpuState = 'wait';
+    setTimeout(() => {
+      if (F !== cur || cur.gpuState !== 'wait') return;
+      cur.gpuState = 'off';                           // дальше refresh запустит сам, если «Продолжение» включено
+      safe(refresh);
+    }, GPU_AGAIN[cur.gpuTry++] * 1000);
+  }
+
+  function initGpu() {
+    const cur = F;
+    cur.gpuState = 'init';
+    (async () => {
+      if (!navigator.gpu) throw new Error('no webgpu');
+      const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+      if (!adapter) throw new Error('no adapter');
+      const ts = adapter.features.has('timestamp-query');
+      const device = await adapter.requestDevice({ requiredFeatures: ts ? ['timestamp-query'] : [] });
+      if (F !== cur) { device.destroy(); return; }
+      device.addEventListener('uncapturederror', (e) => e.preventDefault());
+      const ctx = cur.cont.getContext('webgpu');
+      const format = navigator.gpu.getPreferredCanvasFormat();
+      ctx.configure({ device, format, alphaMode: 'premultiplied' });
+      const mod = (code) => device.createShaderModule({ code });
+      const mSrc = mod(WGSL_SRC), mDown = mod(WGSL_DOWN), mFin = mod(WGSL_FINAL), mMot = mod(WGSL_MOT);
+      const T = 'rgba16float';
+      const pipe = (m, fmt, blend) => device.createRenderPipelineAsync({
+        layout: 'auto',
+        vertex: { module: m, entryPoint: 'vs' },
+        fragment: { module: m, entryPoint: 'fs', targets: [blend ? { format: fmt, blend } : { format: fmt }] },
+        primitive: { topology: 'triangle-list' },
+      });
+      const emaBlend = { srcFactor: 'constant', dstFactor: 'one-minus-constant', operation: 'add' };
+      const [pSrc, pDown, pEma, pFin, pMot] = await Promise.all([
+        pipe(mSrc, T), pipe(mDown, T), pipe(mDown, T, { color: emaBlend, alpha: emaBlend }), pipe(mFin, format),
+        pipe(mMot, 'r8unorm'),
+      ]);
+      if (F !== cur) { device.destroy(); return; }
+      const G = {
+        device, ctx, format, pSrc, pDown, pEma, pFin, pMot,
+        smp: device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' }),
+        srcU: device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+        finU: device.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+        srcA: new Float32Array(8), finA: new Float32Array(20),
+        motTex: null,
+        motBuf: device.createBuffer({ size: 256 * MOT_H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }),
+        motBusy: false,
+        tex: null, fresh: true, lastT: 0, frames: 0,
+        ts, tsBusy: false, gpuMs: 0, cpuMs: 0, fps: 0, fpsN: 0, fpsT: performance.now(),
+      };
+      if (ts) {
+        G.qs = device.createQuerySet({ type: 'timestamp', count: 2 });
+        G.qRes = device.createBuffer({ size: 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+        G.qRead = device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+      }
+      G.motTex = device.createTexture({ size: [MOT_W, MOT_H], format: 'r8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+      G.motView = G.motTex.createView();
+      cur.gpu = G;
+      cur.gpuState = 'ok';
+      cur.gpuHad = true;
+      device.lost.then(() => {
+        if (cur.gpu !== G) return;   // уничтожили сами
+        cur.gpu = null;
+        if (F !== cur) return;
+        gpuAgain(cur);
+        safe(refresh);
+      });
+      if (F === cur) safe(refresh);
+    })().catch(() => {
+      if (F !== cur) return;
+      gpuDestroy(cur);
+      gpuAgain(cur);
+      safe(refresh);
+    });
+  }
+
+  // текстура-источник с мип-цепочкой под пропорции содержимого
+  function gpuTex(G, W, H) {
+    if (G.tex) G.tex.destroy();
+    const levels = Math.floor(Math.log2(Math.max(W, H))) + 1;
+    const tex = G.device.createTexture({
+      size: [W, H], format: 'rgba16float', mipLevelCount: levels,
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+    });
+    const lv = [];
+    for (let i = 0; i < levels; i++) lv.push(tex.createView({ baseMipLevel: i, mipLevelCount: 1 }));
+    const dl = G.pDown.getBindGroupLayout(0), el = G.pEma.getBindGroupLayout(0);
+    const down = [null];
+    for (let i = 1; i < levels; i++) {
+      down.push(G.device.createBindGroup({
+        layout: i === 2 ? el : dl,
+        entries: [{ binding: 0, resource: lv[i - 1] }, { binding: 1, resource: G.smp }],
+      }));
+    }
+    const motBg = G.device.createBindGroup({
+      layout: G.pMot.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: tex.createView() }, { binding: 1, resource: G.smp }],
+    });
+    const fin = G.device.createBindGroup({
+      layout: G.pFin.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: tex.createView() }, { binding: 1, resource: G.smp }, { binding: 2, resource: { buffer: G.finU } }],
+    });
+    Object.assign(G, { tex, W, H, levels, lv, down, fin, fresh: true, motBg });
+  }
+
+  function contTick(force) {
+    if (!F || !F.gpu || document.hidden || !layers().cont) return;
+    const now = performance.now();
+    if (!force && now - F.contT < 1000 / CONT_FPS - 3) return;
+    F.contT = now;
+    contRender(now);
+  }
+
+  function contRender(now) {
+    const G = F.gpu, v = F.video, cv = F.cont;
+    if (v.readyState < 2 || !v.videoWidth) return;
+    const V = vis();
+    if (!V || V.full) return;
+    const t0 = performance.now();
+    const { g } = V;
+    const dpr = window.devicePixelRatio || 1;
+    const cw = Math.max(8, Math.min(2048, Math.round(g.pw * dpr / 4)));
+    const ch = Math.max(8, Math.min(2048, Math.round(g.ph * dpr / 4)));
+    if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+    const { l: bl, t: bt } = F.bars;
+    const ar = (v.videoWidth * (1 - 2 * bl)) / (v.videoHeight * (1 - 2 * bt));
+    const W = ar >= 1 ? CONT_SRC : Math.max(8, Math.round(CONT_SRC * ar));
+    const H = ar >= 1 ? Math.max(8, Math.round(CONT_SRC / ar)) : CONT_SRC;
+    if (!G.tex || G.W !== W || G.H !== H) gpuTex(G, W, H);
+    const ext = G.device.importExternalTexture({ source: v });
+
+    const spillA = spillOn();
+    const mo = F.mo;
+    flowTick(now);
+    G.srcA.set([bl, bt, 1 - 2 * bl, 1 - 2 * bt, W, H, 0, 0]);
+    G.device.queue.writeBuffer(G.srcU, 0, G.srcA);
+    const kx = cw / g.pw, ky = ch / g.ph;
+    G.finA.set([
+      cw, ch, V.rx * kx, V.ry * ky, g.w * kx, g.h * ky, W, H,
+      0.6 * S.blur / 50, 0, G.levels - 1, S.fall / 100,
+      lookGain(), layerSat(SAT.cont), spillA ? S.spillK / 100 : 0, spillA ? spillCap() : 0,
+      mo.O[0], mo.O[1], 0, 0,
+    ]);
+    G.device.queue.writeBuffer(G.finU, 0, G.finA);
+
+    // дальние зоны сглаживаем во времени: уровень 2 смешивается с прошлым (уровни выше считаются из него)
+    const ema = G.fresh || F.cutAt > G.lastT ? 1 : 1 - Math.exp(-(now - G.lastT) / CONT_EMA_TAU);
+    G.fresh = false;
+    G.lastT = now;
+    // крошечный кадр яркости для оценки движения и поиска склеек (и для панели): не чаще раза в MOT_DT секунд видео
+    const mt = F.mt || v.currentTime;
+    const wantMot = !v.paused && !G.motBusy
+      && (mt - mo.issueMt >= MOT_DT || mt < mo.issueMt);
+    if (wantMot) mo.issueMt = mt;
+
+    const timed = G.ts && !G.tsBusy && G.frames % 15 === 0;
+    G.frames++;
+    const enc = G.device.createCommandEncoder();
+    const pass = (view, pipeline, bg, load, tw, blendK) => {
+      const desc = { colorAttachments: [{ view, loadOp: load ? 'load' : 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] };
+      if (tw) desc.timestampWrites = tw;
+      const p = enc.beginRenderPass(desc);
+      p.setPipeline(pipeline);
+      p.setBindGroup(0, bg);
+      if (blendK != null) p.setBlendConstant([blendK, blendK, blendK, blendK]);
+      p.draw(3);
+      p.end();
+    };
+    const srcBg = G.device.createBindGroup({
+      layout: G.pSrc.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: ext }, { binding: 1, resource: G.smp }, { binding: 2, resource: { buffer: G.srcU } }],
+    });
+    pass(G.lv[0], G.pSrc, srcBg, false, timed ? { querySet: G.qs, beginningOfPassWriteIndex: 0 } : null);
+    for (let i = 1; i < G.levels; i++) {
+      if (i === 2) pass(G.lv[i], G.pEma, G.down[i], true, null, ema);
+      else pass(G.lv[i], G.pDown, G.down[i], false, null);
+    }
+    if (wantMot) {
+      pass(G.motView, G.pMot, G.motBg, false, null);
+      enc.copyTextureToBuffer({ texture: G.motTex }, { buffer: G.motBuf, bytesPerRow: 256 }, [MOT_W, MOT_H]);
+    }
+    pass(G.ctx.getCurrentTexture().createView(), G.pFin, G.fin, false, timed ? { querySet: G.qs, endOfPassWriteIndex: 1 } : null);
+    if (timed) {
+      enc.resolveQuerySet(G.qs, 0, 2, G.qRes, 0);
+      enc.copyBufferToBuffer(G.qRes, 0, G.qRead, 0, 16);
+    }
+    G.device.queue.submit([enc.finish()]);
+    if (F.seam.g) paintSeam(true);   // шов берёт свежий кадр продолжения (в этой же задаче холст WebGPU ещё читается)
+    if (timed) {
+      G.tsBusy = true;
+      G.qRead.mapAsync(GPUMapMode.READ).then(() => {
+        const a = new BigUint64Array(G.qRead.getMappedRange());
+        const ms = Number(a[1] - a[0]) / 1e6;
+        G.qRead.unmap();
+        if (ms >= 0 && ms < 100) G.gpuMs = G.gpuMs ? G.gpuMs * 0.7 + ms * 0.3 : ms;
+        G.tsBusy = false;
+      }).catch(() => { /* устройство уничтожено: больше не меряем *∕ });
+    }
+    if (wantMot) {
+      G.motBusy = true;
+      const cur = F;
+      G.motBuf.mapAsync(GPUMapMode.READ).then(() => {
+        const raw = new Uint8Array(G.motBuf.getMappedRange());
+        const img = new Uint8Array(MOT_W * MOT_H);
+        for (let y = 0; y < MOT_H; y++) img.set(raw.subarray(y * 256, y * 256 + MOT_W), y * MOT_W);
+        G.motBuf.unmap();
+        G.motBusy = false;
+        if (F === cur) safe(() => motionStep(img, mt));
+      }).catch(() => { G.motBusy = false; });
+    }
+    const dt = performance.now() - t0;
+    G.cpuMs = G.cpuMs ? G.cpuMs * 0.9 + dt * 0.1 : dt;
+    G.fpsN++;
+    if (now - G.fpsT >= 1000) { G.fps = Math.round(G.fpsN * 1000 / (now - G.fpsT)); G.fpsN = 0; G.fpsT = now; }
+    cv.style.visibility = 'visible';
+  }
+
+  // ======================================================================
+  // Главный цикл (каждые TICK_MS)
+  // ======================================================================
+  function loop() {
+    if (!F) return;
+    const v = F.video;
+    if (!(S.zoom || S.ambi) || v.paused || v.ended || document.hidden) return;
+    const now = performance.now();
+    if (F.cutWait && now - F.cutAt >= CUT_GAP) cutNow(now, F.cutWait === 'flow');
+    const L = layers();
+    // Кадр закрывает весь плеер (V.full): подсветка не рисуется (drawAmbi/drawSoft выходят), значит и выборка кадра для неё не нужна.
+    // Раньше softDue оставался true (sf.t не ставится, пока не рисуем), и каждый тик (10 Гц) делался drawImage(video) = чтение кадра с GPU (~6 п.п. ядра).
+    // Остаётся только поиск вшитых полос (раз в DETECT_MS): они меняют геометрию и могут снять V.full.
+    const Vf = S.ambi ? vis() : null;
+    const full = !!Vf && Vf.full;
+    // Поиск полос, замер сцены и мягкий слой делят один образец и берутся не чаще раза в SAMPLE_MS (раньше у каждого свой срок: ~5-6 образцов/с)
+    const gate = now - F.sampT >= SAMPLE_MS - 20;
+    const detDue = gate && !F.cors && now - F.detT >= DETECT_MS;
+    const statDue = gate && !F.cors && S.ambi && !full && now - F.statT >= STAT_MS;
+    const sf = F.soft;
+    const softDue = gate && L.soft && !full && (!sf.t || now - sf.t >= SOFT_MS);
+    const basicDue = L.basic && !full;   // запасной 2D-слой плавный только на каждом тике
+    if (detDue || statDue || softDue || basicDue) {
+      // запасной слой берёт образец на каждом тике и срок остальных не сдвигает: иначе без WebGPU замер сцены, поиск полос и мягкий слой не шли вовсе
+      if (detDue || statDue || softDue) F.sampT = now;
+      if (!sample()) { F.sampT = 0; return; }
+      let img = null;
+      if (detDue || statDue) {
+        try { img = sCtx.getImageData(0, 0, sCv.width, sCv.height); }
+        catch (e) { F.cors = true; }   // CORS: только пропорции
+      }
+      if (img && detDue) { F.detT = now; detectStep(now, img); }
+      if (img && statDue) statStep(img.data, sCv.width, sCv.height, now, false);
+    }
+    if (S.ambi) {
+      adaptTick(now);
+      F.prov.classList.toggle('kf-covered', full);
+      if (basicDue) drawAmbi(now, F.softCut);
+      // смену сцены заметили только здесь (нет «Продолжения кадра» или сменился лишь цвет): быстрое перетекание вместо секундного
+      const quick = F.softCut && L.soft && !full;
+      F.softCut = false;
+      if (softDue || quick) drawSoft(now, false, quick ? CUT_FADE : SOFT_FADE);
+      if (!full) applyLook(now);
+      if (!v.requestVideoFrameCallback) contTick(false);
+    }
+  }
+
+  // ======================================================================
+  // Стили
+  // ======================================================================
+  LIFE.addStyle(`
+    .kf-prov { overflow: hidden !important; isolation: isolate; }
+    #uniplayer .kf-btn { --kp-accent: var(--art-theme, #7ab0ff); }
+    #uniplayer .kf-btn svg { width: calc(26px * var(--up-ui, 1)); height: calc(26px * var(--up-ui, 1)); }
+    #uniplayer .kf-pop {
+      --kp-accent: var(--art-theme, #7ab0ff); z-index: 85; text-shadow: none;
+      zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) *∕
+      bottom: calc(44px + 28px); max-height: min(calc(100% - 92px), 640px);
+    }
+    #uniplayer .kf-toast { z-index: 90; }
+    .kf-layer { position: absolute; display: none; z-index: -1; pointer-events: none; visibility: hidden; }
+    .kf-cont { left: 0; top: 0; width: 100%; height: 100%; }
+    .kf-prov.kf-ambi-on.kf-L-basic > .kf-ambi,
+    .kf-prov.kf-ambi-on.kf-L-soft > .kf-soft,
+    .kf-prov.kf-ambi-on.kf-L-cont > .kf-cont { display: block; }
+    .kf-prov.kf-covered > .kf-layer { visibility: hidden !important; }
+    .kf-prov.kf-ambi-on > video { background: transparent !important; }
+    .kf-prov.kf-clip > .vx-canvas, .kf-prov.kf-clip > .ki-canvas { clip-path: inset(var(--kf-t) var(--kf-l)) !important; }
+    .kf-seamS { position: absolute; display: none; z-index: 1; pointer-events: none; }
+    #uniplayer .kf-seamS { z-index: 13; }   /* над видео и холстом картинки (12), под интерфейсом плеера *∕
+    .kf-prov:not(.kf-seam) > .kf-seamS, .kf-prov.kf-covered > .kf-seamS { display: none !important; }
+
+
+    .kf-pop {
+      position: absolute; right: 12px; bottom: calc(var(--player-bottom-height, 84px) + 8px); z-index: 60;
+      width: 300px; padding: 14px; border-radius: 14px;
+      background: rgba(14, 14, 18, .94); color: #e8e8ec;
+      border: 1px solid rgba(255, 255, 255, .08);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, .55);
+      backdrop-filter: blur(12px);
+      font: 13px/1.35 system-ui, -apple-system, sans-serif;
+      display: none; cursor: default; user-select: none;
+      max-height: calc(100% - var(--player-bottom-height, 84px) - 24px); overflow-y: auto; box-sizing: border-box;
+    }
+    .kf-opt { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; color: #d5d6dd; }
+    .kf-pop.open { display: block; }
+    .kf-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 14px; margin: 4px 0 8px; }
+    .kf-head kbd { font-weight: 400; }
+    .kf-row { margin: 7px 0; }
+    .kf-off { opacity: .4; pointer-events: none; }
+    .kf-lab { display: flex; justify-content: space-between; margin-bottom: 4px; color: #b9bac3; }
+    .kf-lab b { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .kf-pop input[type=range] { width: 100%; margin: 0; accent-color: var(--kp-accent, #2ecc71); cursor: pointer; }
+
+    .kf-seg { display: flex; gap: 4px; background: rgba(255, 255, 255, .06); border-radius: 8px; padding: 3px; }
+    .kf-seg button { flex: 1; border: 0; border-radius: 6px; padding: 5px 0; background: transparent; color: #c9cad2; font: inherit; cursor: pointer; }
+    .kf-seg button:hover { background: rgba(255, 255, 255, .08); }
+    .kf-seg button.on { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
+
+    .kf-switch { position: relative; width: 36px; height: 20px; flex: none; cursor: pointer; }
+    .kf-switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+    .kf-switch i { position: absolute; inset: 0; border-radius: 10px; background: rgba(255, 255, 255, .18); transition: background .15s; pointer-events: none; }
+    .kf-switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+    .kf-switch input:checked + i { background: var(--kp-accent, #2ecc71); }
+    .kf-switch input:checked + i::after { background: var(--up-on-accent, #fff); }
+    .kf-switch input:checked + i::after { transform: translateX(16px); }
+
+    .kf-note { margin: -2px 0 8px; color: #b9bac3; font-size: 12px; line-height: 1.4; }
+    .kf-note[hidden] { display: none; }
+    .kf-sep { height: 1px; background: rgba(255, 255, 255, .08); margin: 12px 0; }
+    .kf-pop kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border-radius: 4px; background: rgba(255, 255, 255, .1); color: #ddd; }
+    .kf-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, .08); color: #8f909a; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .kf-reset { border: 0; background: none; color: #b9bac3; font: inherit; cursor: pointer; padding: 0; flex: none; }
+    .kf-reset:hover { color: #fff; text-decoration: underline; }
+
+    .kf-toast {
+      position: absolute; top: 20px; left: 50%; transform: translateX(-50%); z-index: 61;
+      padding: 7px 14px; border-radius: 8px; background: rgba(0, 0, 0, .8); color: #fff;
+      font: 14px/1.3 system-ui, sans-serif; pointer-events: none;
+    }
+  `);
+
+  // ======================================================================
+  // Панель в плеере
+  // ======================================================================
+  // рамка с уголками и прямоугольник внутри
+  // Значок «fullscreen» из Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software
+  // for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+  // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE.
+  const ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="8" width="10" height="8" rx="1"/></svg>';
+
+  const SLIDERS = {
+    maxCrop: { name: 'Обрезать по краям не больше', min: 0, max: 40, unit: '%' },
+    extra: { name: 'Увеличить ещё', min: 100, max: 150, unit: '%' },
+    bright: { name: 'Яркость подсветки', min: 0, max: 100, unit: '%' },
+    blur: { name: 'Размытие', min: 10, max: 120, unit: ' px' },
+    fall: { name: 'Как быстро гаснет к краю', min: 0, max: 100, unit: '%' },
+    spillK: { name: 'Сила света', min: 0, max: 100, unit: '%' },
+    seamW: { name: 'Ширина перехода', min: 0, max: 8, unit: '%' },
+  };
+  const MODES = [['bars', 'Убрать полосы'], ['fill', 'Заполнить экран']];
+
+  let ui = null;
+
+  // «показывать в плеере»: ключ пункта и выключатели, без которых он не нужен
+  const NEED = { maxCrop: 'zoom', extra: 'zoom', fall: 'cont ambi', spillK: 'spill ambi', seamW: 'seam ambi', motion: 'cont ambi' };
+  const see = (k) => 'kf.' + k + (k === 'zoom' || k === 'ambi' ? '' : ' kf.' + (NEED[k] || 'ambi').split(' ').join(' kf.'));
+
+  const sliderHtml = (k) => {
+    const s = SLIDERS[k];
+    return `<div class="kf-row" data-row="${k}" data-see="${see(k)}"><div class="kf-lab"><span>${s.name}</span><b data-v="${k}"></b></div>
+      <input type="range" min="${s.min}" max="${s.max}" step="1" data-k="${k}"></div>`;
+  };
+  const headHtml = (k, title, key) => `
+    <div class="kf-head" data-see="${see(k)}"><span>${title} <kbd>${MOD}${key}</kbd></span>
+      <label class="kf-switch"><input type="checkbox" data-k="${k}"><i></i></label></div>`;
+  const optHtml = (k, title, hint) => `
+    <div class="kf-opt" data-see="${see(k)}" title="${hint}"><span>${title}</span>
+      <label class="kf-switch"><input type="checkbox" data-k="${k}"><i></i></label></div>`;
+
+  function buildPop() {
+    const pop = document.createElement('div');
+    pop.className = 'kf-pop';
+    pop.innerHTML = `
+      ${headHtml('zoom', 'Убирать чёрные полосы', 'Z')}
+      <div class="kf-note" data-cut data-see="kf.zoom" hidden></div>
+      <div data-sec="zoom">
+        <div class="kf-seg" data-see="kf.mode kf.zoom">${MODES.map(([m, n]) => `<button type="button" data-mode="${m}">${n}</button>`).join('')}</div>
+        ${sliderHtml('maxCrop')}
+        ${sliderHtml('extra')}
+      </div>
+      <div class="kf-sep" data-see="kf.ambi"></div>
+      ${headHtml('ambi', 'Подсветка вокруг кадра', 'A')}
+      <div data-sec="ambi">
+        ${optHtml('cont', 'Продолжение кадра', 'Картинка продолжается за край: у кадра почти резко, дальше размытее и темнее (WebGPU)')}
+        ${optHtml('soft', 'Мягкая, как на YouTube', 'Под всем — сильно размытая копия всего кадра, меняется плавно раз в секунду')}
+        ${optHtml('adapt', 'Тусклее в тёмных сценах', 'Тусклее в тёмных сценах, не ярче самого кадра, кислотные цвета приглушены')}
+        ${optHtml('spill', 'Свет от ярких мест', 'Окна, лампы, взрывы и солнце бросают мягкое пятно света в соседнюю полосу; тёмные края почти не светят')}
+        ${optHtml('motion', 'Движение в полосах', 'Продолжение кадра плавно смещается вдоль движения камеры и возвращается на место, когда камера замирает (нужно «Продолжение кадра»)')}
+        ${optHtml('seam', 'Плавный переход от кадра к подсветке', 'Кромка кадра плавно переходит в подсветку, без резкой линии')}
+        ${sliderHtml('bright')}${sliderHtml('blur')}${sliderHtml('fall')}${sliderHtml('spillK')}${sliderHtml('seamW')}
+      </div>
+      <div class="kf-foot" data-see-box><span data-stat data-see="kf.stat"></span><button type="button" class="kf-reset" data-see="kf.reset" title="Двойной клик по ползунку сбрасывает только его">Сбросить</button></div>`;
+
+    for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'wheel', 'keydown', 'keyup', 'touchstart', 'touchend']) {
+      pop.addEventListener(ev, (e) => e.stopPropagation());
+    }
+    pop.querySelectorAll('input[type=range]').forEach((r) => {
+      r.addEventListener('input', () => set(r.dataset.k, +r.value));
+      r.addEventListener('dblclick', () => set(r.dataset.k, DEFAULTS[r.dataset.k]));
+    });
+    pop.querySelectorAll('input[type=checkbox]').forEach((c) => c.addEventListener('change', () => set(c.dataset.k, c.checked)));
+    pop.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => set('mode', b.dataset.mode)));
+    pop.querySelector('.kf-reset').addEventListener('click', () => { Object.assign(S, DEFAULTS); save(); syncUi(); safe(refresh); });
+    SEE.watch(pop, 'frame');
+    return pop;
+  }
+
+  const NOTE = { zoom: 'полосы убраны', ambi: 'подсветка', cont: 'продолжение кадра', soft: 'мягкая подсветка' };
+
+  function set(k, val) {
+    if (NOTE[k] && S[k] !== val) { try { UW.__uniplayer.journal.add('кадр', NOTE[k] + (val ? ': вкл' : ': выкл')); } catch (e) { /* журнала нет *∕ } }
+    S[k] = val;
+    save();
+    syncUi();
+    safe(refresh);
+  }
+
+  function syncUi() {
+    if (!ui) return;
+    const { pop, btn } = ui;
+    pop.querySelectorAll('[data-k]').forEach((el) => {
+      if (el.type === 'checkbox') el.checked = !!S[el.dataset.k];
+      else el.value = S[el.dataset.k];
+    });
+    for (const k in SLIDERS) pop.querySelector(`[data-v="${k}"]`).textContent = S[k] + SLIDERS[k].unit;
+    pop.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === S.mode));
+    pop.querySelector('[data-sec="zoom"]').classList.toggle('kf-off', !S.zoom);
+    pop.querySelector('[data-sec="ambi"]').classList.toggle('kf-off', !S.ambi);
+    pop.querySelector('[data-row="maxCrop"]').classList.toggle('kf-off', S.mode !== 'bars');
+    pop.querySelector('[data-row="fall"]').classList.toggle('kf-off', !S.cont);
+    pop.querySelector('[data-row="spillK"]').classList.toggle('kf-off', !S.spill);
+    pop.querySelector('[data-row="seamW"]').classList.toggle('kf-off', !S.seam);
+    pop.querySelector('[data-k="motion"]').closest('.kf-opt').classList.toggle('kf-off', !S.cont);
+    btn.classList.toggle('is-on', S.zoom || S.ambi);
+    updateStat();
+  }
+
+  const pct = (x) => Math.round(x * 100);
+
+  // какая доля фильма не видна с каждой стороны: [по бокам, сверху и снизу]
+  function cutShare() {
+    const V = vis();
+    return V ? [(1 - (V.x1 - V.x0) / V.g.w) / 2, (1 - (V.y1 - V.y0) / V.g.h) / 2] : [0, 0];
+  }
+
+  function updateStat() {
+    if (!ui) return;
+    const el = ui.pop.querySelector('[data-stat]');
+    el.textContent = '';
+    const note = ui.pop.querySelector('[data-cut]'), cut = F && S.zoom ? cutShare() : [0, 0];
+    note.hidden = cut[0] < 0.01 && cut[1] < 0.01;
+    if (!note.hidden) note.textContent = `Кадр увеличен: срезано ${cut[0] >= 0.01 ? `по ${pct(cut[0])} % слева и справа` : ''}${cut[0] >= 0.01 && cut[1] >= 0.01 ? ', ' : ''}${cut[1] >= 0.01 ? `по ${pct(cut[1])} % сверху и снизу` : ''}. Весь кадр: выключите «Убрать полосы» или ${MOD}Z.`;
+    if (!F) { el.textContent = 'Ждём видео…'; return; }
+    const lines = [
+      F.cors ? 'Полосы в кадре: анализ недоступен (CORS)'
+        : `Полосы в кадре: сверху/снизу ${pct(F.bars.t)}% · по бокам ${pct(F.bars.l)}%`,
+      `Зум ×${F.scale.toFixed(2)}`,
+    ];
+    if (S.ambi) {
+      const L = layers(), G = F.gpu, parts = [];
+      const num = (x, d) => x.toFixed(d).replace('.', ',');
+      if (L.cont && G) {
+        const cost = G.ts && G.gpuMs ? `GPU ${num(G.gpuMs, 2)} мс` : `CPU ${num(G.cpuMs, 2)} мс`;
+        parts.push(`продолжение (${G.fps || 0} к/с, ${cost})`);
+      } else if (L.contWant) {
+        parts.push(F.gpuState === 'fail' ? 'продолжение: нет WebGPU' : F.gpuState === 'wait' ? 'продолжение: видеокарта пропала, скоро попробуем снова' : 'продолжение: запуск…');
+      }
+      if (L.soft) parts.push('мягкая');
+      if (L.basic) parts.push('края (базовая)');
+      lines.push('Подсветка: ' + parts.join(' + '));
+      if (S.adapt) {
+        lines.push(F.ad.t
+          ? `Тусклее в тёмных сценах: яркость ×${num(F.ad.g, 2)}, цвет ×${num(F.ad.s, 2)} (кадр ${pct(F.ad.Y)}%)`
+          : 'Тусклее в тёмных сценах: ждём кадр…');
+      }
+      const mo = F.mo, V = vis(), ex = [];
+      if (S.motion && L.cont && V) {
+        const sgn = (x) => (x >= 0 ? '+' : '−') + Math.abs(Math.round(x));
+        ex.push(mo.state === 'cut' ? 'движение: склейка' : `движение x ${sgn(mo.m[0] * V.g.w)}, y ${sgn(mo.m[1] * V.g.h)} px/с`);
+      }
+      if (S.spill && S.spillK > 0 && L.cont) ex.push(`свет ${pct(mo.hl * S.spillK / 100)}%`);
+      if (ex.length) lines.push(ex.join(' · ').replace(/^./, (ch) => ch.toUpperCase()));
+      if (F.prov.classList.contains('kf-covered')) lines.push('Кадр закрывает весь плеер — подсветки не видно');
+    }
+    lines.forEach((t, i) => { if (i) el.appendChild(document.createElement('br')); el.appendChild(document.createTextNode(t)); });
+  }
+
+  function openPop(v) {
+    ui.pop.classList.toggle('open', v);
+    if (v) syncUi();
+  }
+
+  // ======================================================================
+  // Хост плеера: общий плеер Uniplayer (Kinopub и Krasview) или родной плеер Kinopub (Vidstack)
+  // ======================================================================
+  // Uniplayer живёт в мире страницы (window.__uniplayer): claimed = он занял страницу, родной плеер скрыт и пуст.
+  // Пока Uniplayer собирается (нет video/root), ничего не делаем. Если он не поднялся и вернул родной (claimed = false),
+  // работаем с родным, как раньше.
+  const UW = (typeof unsafeWindow !== 'undefined' && unsafeWindow) || window;
+  const HOST = {
+    up() { const u = UW.__uniplayer; return u && u.claimed && u.contract ? u : null; },
+    find() {
+      const u = HOST.up();
+      if (u) return u.video && u.root ? { up: u, root: u.root, video: u.video } : null;
+      return null;
+    },
+    // кнопка в ряду управления: у Uniplayer через addButton (правый ряд Artplayer), у родного плеера перед «Настройки»;
+    // false = ряда ещё нет
+    addButton(h, btn, name, index) {
+      if (h.up) {
+        try { if (h.up.art && h.up.art.controls[name]) h.up.art.controls.remove(name); } catch (e) { /* ignore *∕ }
+        btn.classList.add('up-btn');
+        h.up.addButton({ name, index, html: btn });
+        return btn.isConnected;   // addButton отдаёт не элемент, а компонент Artplayer: проверяем по самой кнопке
+      }
+      const row = h.root.querySelector('.player-controls-row');
+      if (!row) return false;
+      row.insertBefore(btn, row.querySelector('.btn-settings') || null);
+      return true;
+    },
+    dropButton(h, name) {
+      try { if (h && h.up && h.up.art && h.up.art.controls[name]) h.up.art.controls.remove(name); } catch (e) { /* ignore *∕ }
+    },
+    // панель внутри Uniplayer: события не доходят до плеера (клик не ставит паузу), колесо не меняет громкость (.up-ext)
+    isolate(pop) {
+      pop.classList.add('up-ext');
+      for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'touchstart']) pop.addEventListener(ev, (e) => e.stopPropagation());
+    },
+  };
+
+  function mountUi(h) {
+    const player = h.root;
+    if (ui && ui.player === player && ui.btn.isConnected && player.contains(ui.pop)) return;
+    if (ui) { ui.btn.remove(); ui.pop.remove(); HOST.dropButton(h, 'a-kf'); }
+
+    const btn = document.createElement(h.up ? 'div' : 'button');
+    if (!h.up) { btn.type = 'button'; btn.className = 'control-button kf-btn'; } else btn.className = 'kf-btn';
+    btn.setAttribute('aria-label', 'Кадр: полосы и подсветка');
+    btn.title = `Кадр: полосы и подсветка (${MOD}Z зум, ${MOD}A подсветка)`;
+    btn.innerHTML = ICON;
+    for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick']) btn.addEventListener(ev, (e) => e.stopPropagation());
+    btn.addEventListener('click', (e) => { e.stopPropagation(); openPop(!ui.pop.classList.contains('open')); });
+
+    if (!HOST.addButton(h, btn, 'a-kf', 13)) return;
+    const pop = buildPop();
+    if (h.up) HOST.isolate(pop);
+    player.appendChild(pop);
+    ui = { player, btn, pop };
+    syncUi();
+  }
+
+  LIFE.listen(document, 'pointerdown', (e) => {
+    if (!ui || !ui.pop.classList.contains('open')) return;
+    if (ui.pop.contains(e.target) || ui.btn.contains(e.target)) return;
+    openPop(false);
+  }, true);
+
+  function toast(text) {
+    if (!ui) return;
+    let t = ui.player.querySelector('.kf-toast');
+    if (!t) { t = document.createElement('div'); t.className = 'kf-toast'; ui.player.appendChild(t); }
+    t.textContent = text;
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => t.remove(), 1200);
+  }
+
+  LIFE.listen(window, 'keydown', (e) => {
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (e.code === 'Escape' && ui && ui.pop.classList.contains('open')) { openPop(false); return; }
+    if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (e.code === 'KeyZ') { set('zoom', !S.zoom); toast(!S.zoom ? 'Убрать полосы: выкл, виден весь кадр' : F && cutShare()[0] >= 0.01 ? 'Убрать полосы: вкл, края обрезаны' : 'Убрать полосы: вкл'); }
+    else if (e.code === 'KeyA') { set('ambi', !S.ambi); toast(S.ambi ? 'Подсветка: вкл' : 'Подсветка: выкл'); }
+    else return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+
+  // ======================================================================
+  // Поиск плеера
+  // ======================================================================
+  let n = 0;
+  LIFE.setInterval(() => safe(() => {
+    if (n++ % 10 === 0) {
+      const h = HOST.find();
+      if (h) {
+        mountUi(h);
+        const v = h.video;
+        if (v && (!F || F.video !== v)) attach(v);
+        else if (!v && F) detach();
+        else if (F) applyZoom();   // подстраховка: размеры могли смениться без событий
+      } else if (F && !F.video.isConnected) detach();
+      if (ui && ui.pop.classList.contains('open')) updateStat();
+    }
+    loop();
+  }), TICK_MS);
+
+  // настройки поменяли на странице настроек или в другой вкладке: применяем на месте, обратно не записываем
+  GM_addValueChangeListener('settings', (_k, _o, v) => {
+    if (!v) return;
+    muteSave = true;
+    try { for (const k in DEFAULTS) if (k in v && typeof v[k] === typeof DEFAULTS[k] && S[k] !== v[k]) set(k, v[k]); } finally { muteSave = false; }
+  });
+  LIFE.hook({
+    off() {
+      detach();
+      if (ui) { const h = HOST.find(); ui.btn.remove(); ui.pop.remove(); if (h) HOST.dropButton(h, 'a-kf'); ui = null; }
+    },
+    on() { n = 0; },
+  });
+})();
+};
+
+// ---------------------------------------------------------------------- запуск
+// каждый модуль в своём try/catch; prefix = префикс его ключей в хранилище
+function run(name, prefix) {
+  const g = R.gm(prefix);
+  try { MODULES[name](g.GM_getValue, g.GM_setValue, g.GM_listValues, g.GM_deleteValue, g.GM_addValueChangeListener, g.GM_registerMenuCommand, g.GM_unregisterMenuCommand); } catch (e) { console.error('[' + R.id + ':' + name + ']', e); }
+}
+function whenReady(f) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(f, 0), { once: true }); else setTimeout(f, 0); }
+run('player');
+let LIFE = null;
+rikiAddon(R, { api: 1, key: 'frame', run(life) { LIFE = life; run('frame'); } });
+
+*/};
+  const text = (f) => { const t = f.toString(); return t.slice(t.indexOf('/*') + 2, t.lastIndexOf('*/')).replaceAll('*\u2215', '*/'); };
+  const go = function () {
+  let f;
+  try { f = new Function("GM_getValue", "GM_setValue", "GM_listValues", "GM_deleteValue", "GM_addValueChangeListener", "GM_registerMenuCommand", "GM_openInTab", "GM_getResourceText", "PAGE_CODE", text(CODE)); } catch (e) { console.error('[Плеер] не запустился:', e); return; }
+  f(typeof GM_getValue === 'function' ? GM_getValue : undefined, typeof GM_setValue === 'function' ? GM_setValue : undefined, typeof GM_listValues === 'function' ? GM_listValues : undefined, typeof GM_deleteValue === 'function' ? GM_deleteValue : undefined, typeof GM_addValueChangeListener === 'function' ? GM_addValueChangeListener : undefined, typeof GM_registerMenuCommand === 'function' ? GM_registerMenuCommand : undefined, typeof GM_openInTab === 'function' ? GM_openInTab : undefined, typeof GM_getResourceText === 'function' ? GM_getResourceText : undefined, text(PAGE));
+  };
+  // во фрейме работаем только в своём: Krasview, фильм поверх каталога (тот же домен, id kvl-film)
+  if (window.top !== window.self) {
+    let f = null; try { f = window.frameElement; } catch (e) { /* чужой домен */ }
+    if (!f || f.id !== 'kvl-film' || !/(^|\.)(zseek|smartkino|sersoap|hlamer|krasview|qanime)\.ru$/.test(location.hostname)) return;
+  }
+  const h = location.hostname;
+  const under = (b) => { const d = h.length - b.length; if (typeof b !== 'string' || b.length < 3 || d < 0 || (d > 0 && h[d - 1] !== '.')) return false; for (let i = 0; i < b.length; i++) if (h[d + i] !== b[i]) return false; return true; };
+  const mine = () => {   // адреса Kinopub из настроек (второй ключ: хранилище версий до 1.3)
+    try { const x = GM_getValue('riki:i:shared/kinopub.hosts') || GM_getValue('riki:doc').items['shared/kinopub.hosts'], a = x.v; for (let i = 0; i < a.length; i++) if (under(a[i])) return true; } catch (e) { /* адрес не задан */ }
+    return false;
+  };
+  const kpBus = (go) => {
+    if (window !== window.top) return;
+    const bus = document.__rikiKp || (document.__rikiKp = { got: {}, subs: [], asked: false });
+    const KEYS = ['kinopub.hosts', 'kinopub.skip'], ID = 'riki:i:shared/';
+    const read = (k) => {
+      try { const x = GM_getValue(ID + k); if (x && Array.isArray(x.v)) return x; } catch (e) { /* ещё не записано */ }
+      try { const x = GM_getValue('riki:doc').items['shared/' + k]; if (x && Array.isArray(x.v)) return x; } catch (e) { /* старого хранилища нет */ }
+      return null;
+    };
+    const newer = (a, b) => !b || (+a.t || 0) > (+b.t || 0);
+    // новее по времени побеждает целиком: так же расходится и удаление адреса, старая копия его не вернёт
+    const publish = (k, item) => { if (newer(item, bus.got[k])) { bus.got[k] = item; for (const f of bus.subs) { try { f(k, item); } catch (e) { console.error(e); } } } };
+    let started = false;
+    const take = (k, item) => {
+      if (newer(item, read(k))) GM_setValue(ID + k, { v: item.v.slice(), t: item.t });
+      if (go && !started && k === 'kinopub.hosts' && document.readyState === 'loading' && mine()) { started = true; go(); }
+    };
+    bus.subs.push(take);
+    for (const k of KEYS) if (bus.got[k]) take(k, bus.got[k]);
+    for (const k of KEYS) { const x = read(k); if (x) publish(k, x); }
+    if (!go || location.protocol !== 'https:') return;
+
+    const has = (k) => { const x = bus.got[k]; return !!x && x.v.some(under); };
+    const add = (k) => {
+      const old = bus.got[k], v = old ? old.v.filter((a) => a !== h) : [];
+      // новый адрес первым: по нему Кинопоиск строит ссылку
+      publish(k, { v: [h].concat(v), t: Math.max(Date.now(), ((old && +old.t) || 0) + 1) });
+    };
+    // главные метки вместе: тело, страница и форма поиска сайта; к ним общий для зеркал адрес подсказок или, если он сменился, меню и стили сайта
+    const drop = (k) => { const old = bus.got[k]; if (old && old.v.some(under)) publish(k, { v: old.v.filter((a) => !under(a)), t: Math.max(Date.now(), (+old.t || 0) + 1) }); };
+    const enable = () => { drop('kinopub.skip'); add('kinopub.hosts'); setTimeout(() => location.reload(), 400); };
+    const looks = () => {
+      if (!document.body || !document.body.classList.contains('kp-body') || !document.querySelector('main#content > .kp-page')) return false;
+      const f = document.querySelector('form.kp-search[action="/item/search"][data-kp-typeahead]');
+      if (!f) return false;
+      return f.getAttribute('data-kp-typeahead').indexOf('https://api.kinopub.link/') === 0 || (!!document.querySelector('.kp-sidebar, .kp-topbar')
+        && !!document.querySelector('link[rel="stylesheet"][href*="tokens.css"]') && !!document.querySelector('link[rel="stylesheet"][href*="components.css"]'));
+    };
+
+    const card = () => {
+      const host = document.createElement('div');
+      host.setAttribute('popover', 'manual');   // верхний слой: стили и z-index страницы карточку не накрывают
+      host.style.cssText = 'all:initial!important;position:fixed!important;inset:auto 0 16px 0!important;margin:0 auto!important;width:min(420px,calc(100vw - 32px))!important;'
+        + 'height:max-content!important;opacity:1!important;visibility:visible!important;filter:none!important;transform:none!important;z-index:2147483647!important;display:block!important';
+      const root = host.attachShadow({ mode: 'closed' });
+      const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+      // all:initial: стили хозяина страница может менять, а они наследуются внутрь (прозрачная заливка букв спрятала бы адрес)
+      const style = el('style', '.c{all:initial;display:block;box-sizing:border-box;font:14px/1.45 system-ui,sans-serif;color:#f2f2f4;background:#1d1d22;border:1px solid #3a3a42;border-radius:14px;padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.45)}'
+        + 'p{margin:0 0 4px}.a{color:#a9a9b3;font-size:12px;margin:0 0 12px;overflow-wrap:anywhere}.r{display:flex;gap:8px;justify-content:flex-end}'
+        + 'button{font:600 14px system-ui,sans-serif;border:0;border-radius:9px;padding:8px 14px;cursor:pointer;background:#34343c;color:#f2f2f4}button.y{background:#0c8350;color:#fff}button:disabled{opacity:.5;cursor:default}');
+      const box = el('div', '', 'c'), row = el('div', '', 'r'), no = el('button', 'Не здесь'), yes = el('button', 'Включить', 'y');
+      no.type = yes.type = 'button';
+      row.append(no, yes);
+      box.append(el('p', 'Похоже, это Kinopub. Включить здесь новый дизайн и плеер?'), el('p', 'Адрес: ' + h, 'a'), row);
+      root.append(style, box);
+      document.documentElement.appendChild(host);
+      try { host.showPopover(); } catch (e) { /* старый браузер: остаётся z-index */ }
+      // кнопки включаются, когда карточка 800 мс подряд видна целиком и без подмен: щелчок, начатый до появления, не считается,
+      // а накрытая, обрезанная или на миг показанная не нажимается. isVisible есть только в Chromium, без него считаем от создания
+      let timer = 0;
+      const arm = (seen) => {
+        clearTimeout(timer); yes.disabled = no.disabled = true;
+        if (seen) timer = setTimeout(() => { yes.disabled = no.disabled = false; }, 800);
+      };
+      arm(false);
+      new IntersectionObserver((list) => {
+        const x = list[list.length - 1];
+        arm(x.isVisible === undefined || (x.isVisible && x.intersectionRatio > 0.99));
+      }, { trackVisibility: true, delay: 100, threshold: [0, 0.5, 0.99, 1] }).observe(box);
+      // щелчок настоящий, мышью или пальцем, и карточка в этот момент действительно видна и ничем не накрыта
+      const real = (e) => {
+        if (!e.isTrusted || !e.detail) return false;
+        for (const n of [host, document.documentElement, document.body]) { const s = n && getComputedStyle(n); if (s && (+s.opacity < 0.9 || s.visibility !== 'visible' || s.filter !== 'none' || (s.maskImage || 'none') !== 'none')) return false; }
+        return document.elementFromPoint(e.clientX, e.clientY) === host;
+      };
+      yes.addEventListener('click', (e) => { if (!real(e)) return; host.remove(); enable(); });
+      no.addEventListener('click', (e) => {
+        if (!real(e)) return;
+        add('kinopub.skip');
+        box.replaceChildren(el('p', 'Передумаете: значок Violentmonkey → Включить на этом сайте'));
+        setTimeout(() => host.remove(), 4000);
+      });
+    };
+
+    const ask = () => {
+      if (has('kinopub.hosts') || !looks()) return;
+      // пункт меню один на все скрипты: есть на узнанном сайте и после «Не здесь»
+      if (!bus.menu && typeof GM_registerMenuCommand === 'function') { bus.menu = true; GM_registerMenuCommand('Включить на этом сайте', enable); }
+      if (bus.asked || has('kinopub.skip')) return;
+      bus.asked = true;   // вопрос один на все скрипты
+      card();
+    };
+    // после остальных скриптов документа: к этому времени адрес, известный любому из них, уже опубликован
+    const later = () => setTimeout(ask, 0);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later, { once: true }); else later();
+  };
+  if (!(h === 'example.com' || under('zseek.ru') || under('smartkino.ru') || under('sersoap.ru') || under('hlamer.ru') || under('krasview.ru') || under('qanime.ru') || mine())) { kpBus(go); return; }
+  kpBus();
+  go();
+})();

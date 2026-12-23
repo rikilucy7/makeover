@@ -1,0 +1,70 @@
+/* ==== Старый движок: общий вид (html.kt-legacy:not(.kt-off) ставит скрипт). Раскладку не трогаем ==== */
+html.kt-legacy:not(.kt-off) body { background: var(--kl-page) !important; }
+
+/* оранжевые плашки «прокатчики / жанры»: тёмный текст читается в обеих темах */
+html.kt-legacy:not(.kt-off) td[bgcolor="#ff6600"], html.kt-legacy:not(.kt-off) td[bgcolor="#ff6600"] * { color: #111 !important; }
+/* мелкий оранжевый текст на светлом темнее */
+html.kt-light.kt-legacy:not(.kt-off) font[color="#ff6600"], html.kt-light.kt-legacy:not(.kt-off) .cal_news p, html.kt-light.kt-legacy:not(.kt-off) #content_block div.item > span:not(:has(a)) { color: #a84300 !important; }
+/* дата рецензии: белое на сером не читалось */
+html.kt-light.kt-legacy:not(.kt-off) .reviewItem span.date { color: #111418 !important; }
+/* карусель премьер: скрытые за краем названия скан не красит */
+html.kt-dark.kt-legacy:not(.kt-off) #content_block div.item > span > a { color: #8aa8ff !important; }
+/* календарь премьер: картинку-подложку убираем, цвета ячеек даёт палитра */
+html.kt-legacy:not(.kt-off) #datepicker, html.kt-legacy:not(.kt-off) #datepicker_star { background: var(--kl-soft) !important; border-radius: 8px; }
+html.kt-legacy:not(.kt-off) #datepicker table th, html.kt-legacy:not(.kt-off) #datepicker table td { border-color: var(--kl-soft) !important; }
+html.kt-legacy:not(.kt-off) #datepicker table td { background: var(--kl-card) !important; }
+/* сайт красит всё внутри календаря через «#datepicker *», перебиваем тем же id */
+html.kt-legacy:not(.kt-off) #datepicker * { color: var(--kl-text) !important; }
+html.kt-legacy:not(.kt-off) #datepicker .ui-datepicker-unselectable * { color: var(--kl-3) !important; }
+html.kt-dark.kt-legacy:not(.kt-off) #datepicker .ui-datepicker-week-end * { color: #ff8a3d !important; }
+html.kt-light.kt-legacy:not(.kt-off) #datepicker .ui-datepicker-week-end * { color: #9c3f00 !important; }
+/* наведение на день: сайт ставит светлый фон, нужен тёмный текст и на выходных */
+html.kt-dark.kt-legacy:not(.kt-off) #datepicker td a:hover, html.kt-light.kt-legacy:not(.kt-off) #datepicker td a:hover, html.kt-dark.kt-legacy:not(.kt-off) #datepicker .ui-datepicker-week-end a:hover, html.kt-light.kt-legacy:not(.kt-off) #datepicker .ui-datepicker-week-end a:hover { background: #ffbd92 !important; color: #111418 !important; }
+/* числа дат в списке премьер нарисованы картинками на белом */
+html.kt-dark.kt-legacy:not(.kt-off) .prem_day img { filter: invert(.91) hue-rotate(180deg); }
+/* число рядом с заголовком списка (атрибут color="#0000555") */
+html.kt-legacy:not(.kt-off) h1 font[color^="#0000"] { color: var(--kl-3) !important; }
+/* кнопки форм (inputs.gif) — плоские */
+html.kt-legacy:not(.kt-off) input.nice_button { background: var(--kl-soft2) !important; color: var(--kl-text) !important; border: 0 !important; border-radius: 8px; }
+/* рецензии: белая таблица-обёртка давала полосы между карточками; «подробнее» в колонке тоже белое */
+html.kt-legacy:not(.kt-off) #content_block table:has(> tbody > tr > td > .reviewItem), html.kt-legacy:not(.kt-off) #content_block td > table:has(.reviewItem) { background: transparent !important; }
+html.kt-legacy:not(.kt-off) #block_right dl.block dd.more { background: transparent !important; }
+/* кнопка «Мои фильмы» в списке премьер обрезалась по высоте */
+html.kt-legacy:not(.kt-off) .premier_item .MyKP_Folder_Select .select .title { height: 26px !important; line-height: 26px !important; }
+html.kt-legacy:not(.kt-off) .MyKP_Folder_Select .select .title { font-size: 10.5px !important; }
+html.kt-legacy:not(.kt-off) .shadow, html.kt-legacy:not(.kt-off) .shadow-restyle, html.kt-legacy:not(.kt-off) #content_block { box-shadow: none !important; background-image: none !important; }
+html.kt-legacy:not(.kt-off) .shadow-restyle { background: transparent !important; }
+html.kt-legacy:not(.kt-off) #content_block { background: var(--kl-card) !important; border: 0 !important; border-radius: 12px; }
+html.kt-legacy:not(.kt-off) #content_block > table, html.kt-legacy:not(.kt-off) #block_right_wrapper, html.kt-legacy:not(.kt-off) #block_right { background: transparent !important; }
+
+/* правая колонка: спокойные карточки без градиентных шапок */
+html.kt-legacy:not(.kt-off) .right-sidebar dl.block { background: var(--kl-soft) !important; border: 0 !important; border-radius: 12px; overflow: hidden; margin: 0 0 12px !important; padding: 0 0 4px; }
+html.kt-legacy:not(.kt-off) .right-sidebar dl.block > dt, html.kt-legacy:not(.kt-off) .right-sidebar dl.block > dd { background-color: transparent !important; background-image: none !important; border-color: var(--kl-line) !important; }
+html.kt-legacy:not(.kt-off) .right-sidebar dl.block > dt { padding-left: 14px !important; }
+html.kt-legacy:not(.kt-off) .right-sidebar dd.more a { background-image: none !important; }
+html.kt-legacy:not(.kt-off) .right-sidebar .randomMovie .title { background-image: none !important; height: auto !important; color: var(--kl-3); font: 700 11px/24px Tahoma, sans-serif; }
+html.kt-legacy:not(.kt-off) .right-sidebar .randomMovie .title::after { content: "Случайный фильм"; }
+
+/* пунктиры старого дизайна -> тонкая линия */
+html.kt-legacy:not(.kt-off) #content_block [style*="border-bottom"][style*="dotted"] { border-bottom-style: solid !important; border-bottom-color: var(--kl-line) !important; }
+
+/* растровые градиенты, спрайты и светлые плашки, которые перекраска цветов не берёт */
+html.kt-legacy:not(.kt-off) .right-sidebar dl.block dd.more, html.kt-legacy:not(.kt-off) .right-sidebar dl.block dd.more a, html.kt-legacy:not(.kt-off) .right-sidebar dl.block dd.more s { background: transparent !important; }
+html.kt-legacy:not(.kt-off) td.border-tb { background: var(--kl-soft) !important; border-color: var(--kl-line) !important; }
+html.kt-legacy:not(.kt-off) #content_block td[background*="tech-bg"], html.kt-legacy:not(.kt-off) #content_block td[style*="tech-bg"] { background: var(--kl-soft) !important; border-radius: 12px; }
+html.kt-legacy:not(.kt-off) .selectCustom { background: var(--kl-soft) !important; border: 0 !important; border-radius: 8px; color: var(--kl-text) !important; position: relative; }
+html.kt-legacy:not(.kt-off) .selectCustom::after { content: ""; position: absolute; right: 10px; top: 7px; width: 5px; height: 5px; border: solid var(--kl-3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+html.kt-dark.kt-legacy:not(.kt-off) .whiteBlock { filter: invert(.91) hue-rotate(180deg); border-radius: 8px; }
+html.kt-legacy:not(.kt-off) font[color="#999999"], html.kt-legacy:not(.kt-off) font[color="#999"], html.kt-legacy:not(.kt-off) font[color="#666666"] { color: var(--kl-3); }
+html.kt-legacy:not(.kt-off) span.promo { color: var(--kl-2) !important; background: var(--kl-soft2) !important; }
+
+html.kt-legacy:not(.kt-off) td[style*="tech-bg"] td, html.kt-legacy:not(.kt-off) td[style*="tech-bg"] td b { color: var(--kl-2) !important; }
+
+/* вкладки над списками («оценки / Top250 / списки / навигатор») */
+html.kt-legacy:not(.kt-off) div.insert li, html.kt-legacy:not(.kt-off) div.insert li a { background: none !important; border: 0 !important; }
+html.kt-legacy:not(.kt-off) div.insert li a, html.kt-legacy:not(.kt-off) div.insert li.act { background: var(--kl-soft) !important; color: var(--kl-text) !important; border-radius: 0 0 8px 8px !important; }
+html.kt-legacy:not(.kt-off) div.insert li.act { background: #ff6600 !important; color: #111 !important; }
+
+/* формы: поля и списки одним видом */
+html.kt-legacy:not(.kt-off) #content_block select, html.kt-legacy:not(.kt-off) #content_block textarea, html.kt-legacy:not(.kt-off) #content_block input[type="text"] { background-color: var(--kl-soft) !important; color: var(--kl-text) !important; border: 1px solid var(--kl-soft2) !important; border-radius: 6px; }
+html.kt-dark.kt-legacy:not(.kt-off) .whiteBlock input[type="text"] { background-color: #fff !important; color: #111 !important; border-color: #ccc !important; }   /* весь блок инвертирован фильтром */

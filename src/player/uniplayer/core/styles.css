@@ -1,0 +1,268 @@
+//! стили плеера: кнопки, меню, полоса, обложка
+.up-root{position:relative;width:100%;height:100%;min-height:200px;background:#000;overflow:hidden;line-height:normal;text-align:left;
+  font:calc(14px * var(--up-ui,1))/1.3 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+.up-root *{box-sizing:border-box}
+/* тонкая рамка: на светлой странице светлая обложка почти того же цвета, и край плеера теряется. Рисуется внутри (вёрстку и размер видео не меняет,
+   overflow родителя её не срежет) и повторяет скругление; isolation: её слой не поднимается над шапкой сайта. В полном экране не видна */
+.up-root{isolation:isolate}
+.up-root::after{content:"";position:absolute;inset:0;border:1px solid rgba(0,0,0,.28);border-radius:inherit;pointer-events:none;z-index:99}
+html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{border-color:rgba(255,255,255,.2)}
+.up-root:fullscreen::after{display:none}
+.up-root .art-video-player{--art-font-color:#ececf1;--art-widget-background:rgba(20,21,26,.94);--art-tip-background:rgba(20,21,26,.9);
+  --art-control-height:calc(44px * var(--up-ui,1));--art-padding:calc(12px * var(--up-ui,1));--art-progress-height:calc(16px * var(--up-ui,1));--art-progress-top-gap:4px;--art-bottom-gap:0px;
+  --art-progress-color:rgba(255,255,255,.24);--art-loaded-color:rgba(255,255,255,.5);--art-hover-color:rgba(255,255,255,.2);--art-indicator-size:calc(16px * var(--up-ui,1));
+  --art-control-icon-size:calc(34px * var(--up-ui,1));--art-border-radius:10px;--art-subtitle-font-size:calc(22px * var(--up-ui,1));--art-state-size:calc(76px * var(--up-ui,1));--art-state-opacity:1;
+  width:100%;height:100%;font-family:inherit;border-radius:0}
+.up-root .art-video-player video{background:#000}
+/* под обложкой фон того же цвета: иначе на скруглённых углах просвечивает чёрный */
+.up-root.up-cv-on,.up-root.up-cv-on .art-video-player{background:var(--cv-base)}
+.up-root.up-cv-on .art-video-player video{background:transparent}
+/* кадр не затемняем ничем: у Artplayer под нижней панелью чёрный градиент, а наше прежнее свойство background сбрасывало его размер, и градиент
+   шёл на всю высоту плеера (затемнял кадр при показе панели и на паузе). Подложки нет; читаемость даёт тень самих элементов и полосы */
+.up-root .art-video-player .art-bottom{background:none!important;background-image:none!important}
+.up-root .art-controls svg{filter:drop-shadow(0 0 1px rgba(0,0,0,.9)) drop-shadow(0 1px 3px rgba(0,0,0,.75))}
+.up-root .art-controls{text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 4px rgba(0,0,0,.8)}
+.up-root .up-menu{text-shadow:none}
+.up-root .art-control-progress-inner{box-shadow:0 0 0 1px rgba(0,0,0,.4),0 1px 5px rgba(0,0,0,.55)}
+/* полоса перемотки: одна толщина у просмотренного, загруженного и остального; растёт внутри постоянной зоны нажатия 16px, соседи не сдвигаются */
+.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner{height:calc(var(--up-bar,7px) * var(--up-ui,1));border-radius:99px;transition:height .15s ease}
+.up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner{height:calc(var(--up-bar-h,10px) * var(--up-ui,1))}
+.up-root .art-control-progress-inner .art-progress-loaded,.up-root .art-control-progress-inner .art-progress-played,.up-root .art-control-progress-inner .art-progress-hover{border-radius:99px}
+.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(0);box-shadow:0 1px 5px rgba(0,0,0,.6)}
+.up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(1)}
+.up-root.up-cv-on.up-cv-light .art-video-player{--art-progress-color:rgba(38,38,42,.16);--art-loaded-color:rgba(38,38,42,.24)}
+/* включённая кнопка улучшалки: полоска цвета плеера под значком; сам значок остаётся белым */
+.up-root .up-btn.is-on::after,.up-root .up-btn.on::after{content:"";position:absolute;left:22%;right:22%;bottom:calc(2px * var(--up-ui,1));height:calc(3px * var(--up-ui,1));border-radius:2px;background:var(--up-accent);pointer-events:none}
+/* зона «громкость колесом»: рамка и крупный значок только на обложке; во время фильма значок виден вместе с панелью, при прокрутке в нём уровень */
+.up-root .up-wz{position:absolute;right:0;bottom:0;width:50%;height:50%;z-index:41;pointer-events:none;display:none}
+.up-root[data-wz=half] .up-wz{height:100%}
+.up-root[data-wz=quarter] .up-wz,.up-root[data-wz=half] .up-wz,.up-root[data-wz=full] .up-wz{display:block}
+.up-root .up-wz-z{position:absolute;inset:12px 12px calc(78px * var(--up-ui,1)) 0;border:2px dashed var(--up-accent);border-radius:14px;opacity:0;
+  clip-path:polygon(var(--cx,0px) 0,100% 0,100% 100%,0 100%,0 var(--cy,0px),var(--cx,0px) var(--cy,0px))}
+.up-root .up-wz-b{position:absolute;right:calc(26px * var(--up-ui,1));bottom:calc(92px * var(--up-ui,1));display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;
+  background:rgba(20,21,26,.72);color:#fff;font-weight:600;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .2s ease}
+.up-root .up-wz svg{display:block;flex:none;width:calc(52px * var(--up-ui,1));height:calc(36px * var(--up-ui,1))}
+/* у Artplayer своя заливка svg белым: контуры оставляем пустыми */
+.up-root .up-wz svg *{fill:none}
+.up-root .up-wz svg .up-wz-f{fill:currentColor}
+.up-root .up-wz svg .up-wz-w{fill:var(--up-accent)}
+/* обложка: крупный значок с подписью посередине рамки; размер (data-s) выбирает wheel.js, чтобы не задеть название */
+.up-root .up-wz-c{position:absolute;inset:12px 12px calc(78px * var(--up-ui,1)) 0;display:none;align-items:center;justify-content:center}
+.up-root .up-wz-c>div{--k:1;display:flex;flex-direction:column;align-items:center;gap:calc(8px * var(--up-ui,1) * var(--k));opacity:.85}
+.up-root .up-wz .up-wz-c svg{width:calc(130px * var(--up-ui,1) * var(--k));height:calc(90px * var(--up-ui,1) * var(--k))}
+.up-root .up-wz-c b{font-size:1.15em;font-weight:600;line-height:1.2;white-space:nowrap;text-shadow:var(--cv-ts)}
+.up-root .up-wz-c small{margin-top:calc(-4px * var(--up-ui,1));font-size:.85em;line-height:1.2;white-space:nowrap;opacity:.8;text-shadow:var(--cv-ts)}
+.up-root .up-wz-c small{text-align:center}
+.up-root .up-wz[data-w] .up-wz-c small span{display:block}
+.up-root .up-wz-a{display:none}
+.up-root[data-wz=full] .up-wz-q{display:none}
+.up-root[data-wz=full] .up-wz-a{display:block}
+.up-root .up-wz[data-s="3"] .up-wz-c>div{--k:.75}
+.up-root .up-wz[data-s="2"] .up-wz-c>div{--k:.55}
+.up-root .up-wz[data-s="2"] .up-wz-c b{font-size:.95em}
+.up-root .up-wz[data-s="1"] .up-wz-c{align-items:flex-end;justify-content:flex-end}
+.up-root .up-wz[data-s="1"] .up-wz-c>div{--k:.45}
+.up-root .up-wz[data-s="1"] .up-wz-c small,.up-root .up-wz[data-s="1"] .up-wz-c b{display:none}
+/* в полном экране колесо работает по всему кадру: ни рамки, ни подписи */
+.up-root :fullscreen .up-wz-z,.up-root :fullscreen .up-wz-c b,.up-root :fullscreen .up-wz-c small,.up-root:fullscreen .up-wz-z,.up-root:fullscreen .up-wz-c b,.up-root:fullscreen .up-wz-c small{display:none}
+.up-root .up-wz[data-s="0"] .up-wz-c>div{visibility:hidden}
+.up-root .up-wz-n,.up-root .up-wz-l{display:none}
+.up-root .up-wz-l{width:calc(72px * var(--up-ui,1));height:4px;border-radius:2px;background:rgba(255,255,255,.28);overflow:hidden}
+.up-root .up-wz-l i{display:block;height:100%;background:var(--up-accent);transform-origin:left;transform:scaleX(var(--v,0))}
+.up-root .up-wz-n{min-width:2.9em;text-align:right}
+.up-root .art-control-show .up-wz.up-wz-in .up-wz-b,.up-root .art-hover .up-wz.up-wz-in .up-wz-b{opacity:.9}
+.up-root .up-wz.up-wz-act .up-wz-b{opacity:1}
+.up-root .up-wz.up-wz-act .up-wz-n,.up-root .up-wz.up-wz-act .up-wz-l{display:block}
+.up-root.up-cv-on .up-wz{color:var(--cv-fg);z-index:56}
+.up-root.up-cv-on:not([data-wz=full]) .up-wz-z{opacity:.6}
+/* светлая обложка: тонкая тень, иначе белый и бледный цвет плеера на ней не виден */
+.up-root.up-cv-on.up-cv-light:not([data-wz=full]) .up-wz-z{opacity:.8;filter:drop-shadow(0 0 1px rgba(38,38,42,.5))}
+.up-root.up-cv-on .up-wz .up-wz-b{display:none}
+.up-root.up-cv-on .up-wz .up-wz-c{display:flex}
+/* низкий плеер: значок меньше и ближе к углу, при прокрутке вместо него проценты (рядом кнопка +15 с) */
+.up-root .up-wz-sm .up-wz-b{right:12px;bottom:calc(66px * var(--up-ui,1));padding:4px 8px}
+.up-root .up-wz-sm .up-wz-b svg{width:calc(40px * var(--up-ui,1));height:calc(28px * var(--up-ui,1))}
+.up-root .up-wz-sm.up-wz-act .up-wz-b svg,.up-root .up-wz-sm.up-wz-act .up-wz-b .up-wz-l{display:none}
+.up-root .art-controls .art-control{font-size:1em}
+.up-root .art-control-up-text{padding:0 8px;min-width:48px;justify-content:center;font-weight:600;font-variant-numeric:tabular-nums;opacity:.9;cursor:pointer}
+.up-root .art-control-up-text:hover{opacity:1}
+.up-root .art-control-timeleft{padding:0 6px 0 2px;min-width:0;cursor:default;font-variant-numeric:tabular-nums;white-space:nowrap}
+.up-root .art-control{position:relative}
+.up-root .up-btn{display:flex;align-items:center;justify-content:center;height:100%;padding:0 4px;cursor:pointer;opacity:.9}
+.up-root .up-btn:hover{opacity:1}
+.up-root .up-btn.up-off{opacity:.4;cursor:default}
+.up-root .up-menu{position:absolute;right:-6px;bottom:calc(100% + 8px);display:none;min-width:11em;max-width:26em;max-height:min(60vh,26em);overflow:auto;
+  padding:6px;border-radius:12px;background:rgba(20,21,26,.96);box-shadow:0 8px 28px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.07);
+  backdrop-filter:blur(10px);z-index:60;text-align:left;cursor:default}
+.up-root .up-menu.up-open{display:block}
+.up-root .up-menu .up-h{padding:6px 10px 4px;font-size:.8em;letter-spacing:.06em;text-transform:uppercase;opacity:.5}
+.up-root .up-menu .up-it{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;cursor:pointer;white-space:nowrap;color:#ececf1;font-size:1em}
+.up-root .up-menu .up-it:hover{background:rgba(255,255,255,.1)}
+.up-root .up-menu .up-it.up-cur{color:#fff;font-weight:600}
+.up-root .up-menu .up-it.up-cur::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--art-theme);flex:none}
+.up-root .up-menu .up-it:not(.up-cur)::before{content:"";width:6px;height:6px;flex:none}
+.up-root .up-menu .up-extra{margin-left:auto;padding-left:12px;font-size:.85em;font-weight:400;opacity:.6;font-variant-numeric:tabular-nums}
+.up-root .up-menu .up-rec{font-size:.78em;font-weight:400;color:var(--up-accent);opacity:.85}
+.up-root .up-menu .up-need{min-width:6.2em;font-size:.8em;font-weight:400;text-align:right}
+.up-root .up-menu .up-need:empty{display:none}
+.up-root .up-menu .up-ok{color:#7fd99a}.up-root .up-menu .up-mid{color:#ffc53d}.up-root .up-menu .up-no{color:#ff8a8a}
+.up-root .up-menu .up-note{padding:0 10px 6px 24px;max-width:24em;white-space:pre-line;font-size:.82em;line-height:1.35;color:#b9b9c4;font-variant-numeric:tabular-nums}
+.up-root .up-menu .up-note:empty{display:none}
+/* не помещается: сначала плотнее и без заголовка, потом из «почему» только первая строка */
+.up-root .up-menu.up-tight .up-h{display:none}
+.up-root .up-menu.up-tight .up-it{padding-top:2px;padding-bottom:2px}
+.up-root .up-menu.up-tight .up-note{padding-bottom:2px;line-height:1.2;font-size:.75em}
+.up-root .up-menu.up-tiny{font-size:.85em}
+.up-root .up-menu.up-tiny .up-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:1.3em}
+.up-root.up-menu-open .art-bottom{opacity:1!important;visibility:visible!important;pointer-events:auto!important;transform:none!important}
+.up-root .up-title{position:absolute;top:0;left:0;right:0;z-index:61;padding:14px 18px;font-size:1.25em;font-weight:600;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5);
+  background:none;opacity:0;transition:opacity .25s;pointer-events:none;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* название только вместе с панелью (класса art-playing у Artplayer 5.4 нет: прежнее :not(.art-playing) делало название вечным) */
+.up-root .art-video-player.art-control-show .up-title,.up-root .art-video-player.art-hover .up-title{opacity:1}
+/* панель в углу: видна вместе с нижней; contain: правка раз в секунду не пересчитывает вёрстку плеера. Выше субтитров, ниже нижней панели и меню */
+.up-root .up-fps{position:absolute;top:0;right:0;z-index:59;max-width:58%;padding:14px 16px;font-size:.82em;line-height:1.45;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;color:#ececf1;
+  contain:layout style;opacity:0;visibility:hidden;transition:opacity .25s;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85)}
+.up-root .up-fps-row{display:flex;align-items:baseline}
+.up-root .up-fps-row[hidden]{display:none}
+.up-root .up-fps-row b{flex:none;width:4.6em;font-weight:600;opacity:.55;font-size:.9em;text-transform:uppercase;letter-spacing:.04em}
+.up-root .up-fps-row span{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;width:var(--up-fps-w,auto);min-width:0;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.up-root .art-video-player.art-control-show .up-fps,.up-root .art-video-player.art-hover .up-fps,.up-root.up-menu-open .up-fps{opacity:.9;visibility:visible}
+.up-root .up-fps.up-low .up-fps-f{color:#ffc53d}
+.up-root.up-idle .art-video-player .up-fps{visibility:hidden}
+.up-root.up-cv-on .up-fps,.up-root.up-menu-open.up-narrow .up-fps{display:none}
+.up-root.up-fps-on:not(.up-idle) .up-title{padding-right:60%}
+.up-root.up-narrow .up-fps{font-size:.72em;padding:8px 10px;max-width:56%}
+.up-root.up-fps-on.up-narrow:not(.up-idle) .up-title{padding-right:56%}
+/* шапка фильма в левом углу (head.js). Ширина задана (правую часть занимает панель .up-fps), внутри по ширине: сначала уходят плашки,
+   потом оригинальное название. Видна вместе с панелью и всегда на обложке; прозрачность, а не visibility: ссылка берёт фокус с клавиатуры */
+.up-root .up-head{position:absolute;top:0;left:0;z-index:59;width:72%;padding:14px 18px;container-type:inline-size;pointer-events:none;opacity:0;transition:opacity .25s;
+  line-height:1.3;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5)}
+.up-root .up-head:empty{display:none}
+.up-root.up-fps-on .up-head{width:40%}
+.up-root.up-narrow .up-head{padding:8px 10px}
+.up-root.up-narrow.up-fps-on .up-head{width:42%}
+.up-root.up-cv-on .up-head{width:100%;color:var(--cv-title);text-shadow:var(--cv-ts)}
+.up-root .up-head-line{display:flex;align-items:baseline;gap:.6em;white-space:nowrap}
+.up-root .up-head-title{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:1.3em;font-weight:700}
+.up-root .up-head-orig{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:1.05em;opacity:.65}
+.up-root .up-head-ep{display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95em;opacity:.85}
+.up-root .up-head-tags{display:flex;flex-wrap:wrap;gap:calc(4px * var(--up-ui,1));margin-top:calc(6px * var(--up-ui,1))}
+/* плашки как на постерах Kinopub: тёмные, 20px, 10px/700, скругление 6; важное (4K, AC3) цветом сайта, возраст жёлтым */
+.up-root .up-tag{display:inline-flex;align-items:center;height:calc(20px * var(--up-ui,1));padding:0 calc(5px * var(--up-ui,1));border-radius:calc(6px * var(--up-ui,1));
+  background:rgba(8,8,10,.8);color:#eef1f5;font-size:calc(10px * var(--up-ui,1));font-weight:700;line-height:1;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;text-shadow:none;text-decoration:none}
+.up-root .up-tag.up-tag-accent{background:var(--kp-accent,var(--up-accent));color:var(--kp-on-accent,var(--up-on-accent))}
+.up-root .up-tag.up-tag-age{color:#ffc53d}
+/* цвет ссылок темы сайта на тёмную плашку не переносим: на светлой теме синий не читался */
+.up-root a.up-tag.up-tag:not(.up-tag-accent):not(.up-tag-age){color:#eef1f5!important}
+.up-root a.up-tag:hover{filter:brightness(1.3);cursor:pointer!important}
+.up-root .up-tag.up-tag-age:hover{color:#ffc53d}
+.up-root a.up-tag:focus-visible{outline:2px solid var(--up-accent);outline-offset:2px}
+@container (max-width:300px){.up-root .up-head-tags{display:none}}
+@container (max-width:200px){.up-root .up-head-orig{display:none}}
+.up-root .art-video-player.art-control-show .up-head,.up-root .art-video-player.art-hover .up-head,.up-root.up-menu-open .art-video-player .up-head{opacity:1}
+.up-root .art-video-player.art-control-show a.up-tag,.up-root .art-video-player.art-hover a.up-tag{pointer-events:auto}
+/* пауза и мышь стоит: прячем, тем же признаком, что .up-fps */
+.up-root.up-idle .art-video-player .up-head{opacity:0}
+.up-root.up-idle .art-video-player a.up-tag{pointer-events:none}
+/* на обложке и с фокусом клавиатуры не прячется. По :hover и :focus-within не держим: мышь, стоящая на плашке, и фокус после
+   ⌘-клика оставляли бы шапку поверх идущего фильма */
+.up-root.up-cv-on .art-video-player .up-head,.up-root .art-video-player .up-head:has(a:focus-visible){opacity:1}
+.up-root.up-cv-on .art-video-player .up-head a.up-tag{pointer-events:auto}
+.up-root.up-head-on .up-title,.up-root.up-head-on .up-cv-title,.up-root.up-head-on .up-cv-sub{display:none}
+/* сообщения Artplayer («Громкость: 50%») стоят в том же углу: опускаем под блок */
+.up-root.up-head-on .art-video-player .art-notice{top:calc(100px * var(--up-ui,1))}
+.up-root .up-marks{position:absolute;inset:0;pointer-events:none}
+.up-root .up-mark{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.75);border-radius:1px}
+.up-root .up-msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:80%;text-align:center;padding:14px 18px;border-radius:12px;
+  background:rgba(20,21,26,.92);box-shadow:0 0 0 1px rgba(255,255,255,.08);z-index:70;font-size:1.1em}
+.up-root .up-msg button{margin-top:10px;padding:7px 14px;border:0;border-radius:8px;background:var(--up-accent);color:var(--up-on-accent);font:inherit;font-weight:600;cursor:pointer}
+.up-root .art-notice .art-notice-inner{border-radius:10px;background:rgba(20,21,26,.9);padding:8px 14px;font-weight:600}
+.up-root .art-subtitle{font-family:inherit}
+.up-root .art-subtitle .art-subtitle-line{font-weight:600}
+.up-root .art-contextmenus{display:none!important}
+.up-root .art-mini-progress-bar,.up-root [class*="mini-progress"]{display:none!important}
+/* панель скрыта = совсем не рисуется (без остатков внизу кадра): прозрачность гаснет как раньше, затем visibility */
+.up-root .art-video-player .art-bottom{visibility:hidden;transition:opacity .2s ease,visibility 0s linear .2s}
+.up-root .art-video-player.art-control-show .art-bottom,.up-root .art-video-player.art-hover .art-bottom{visibility:visible;transition:opacity .2s ease,visibility 0s}
+.up-root .art-video-player .art-mask .art-state{transition:opacity 350ms ease,background .18s ease;transform:none}
+/* центральная кнопка цветом плеера: на паузе (.art-state) и на обложке (.up-cv-play). Обводка цвета значка и тёмный край с тенью держат её на кадре
+   любого цвета: белую на светлом, чёрную на тёмном, оранжевую на огне */
+.up-root .art-mask .art-state,.up-root .up-cv-play{border-radius:50%;background:var(--up-accent,#ff7a1a);color:var(--up-on-accent,#121212);
+  border:2px solid color-mix(in srgb,var(--up-on-accent,#121212) 45%,var(--up-accent,#ff7a1a));box-shadow:0 0 0 1px rgba(0,0,0,.28),0 3px 18px rgba(0,0,0,.4)}
+.up-root .art-mask .art-state{cursor:pointer}
+.up-root .art-mask .art-state:hover,.up-root .up-cv-play:hover{background:color-mix(in srgb,var(--up-on-accent,#121212) 12%,var(--up-accent,#ff7a1a))}
+.up-root .art-mask .art-state .art-icon{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
+.up-root .art-mask .art-state svg,.up-root .up-cv-play svg{display:block;width:42%;height:42%;fill:currentColor}
+.up-root .art-video-player.up-pause-hide .art-mask .art-state{opacity:0!important;pointer-events:none!important}
+/* кнопки −15 / +15 с по бокам от центральной: видны вместе с интерфейсом Artplayer (мышь двигалась / пауза), на паузе прячутся вместе с центральной
+   (.up-pause-hide), до первого play (обложка) их нет. Пустое место пропускает клики к видео (пауза, двойной клик = полный экран) */
+.up-root .up-skip{position:absolute;left:0;right:0;top:50%;height:0;z-index:40;display:flex;justify-content:center;align-items:center;
+  gap:calc(var(--art-state-size,76px) + 44px * var(--up-ui,1));pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}
+.up-root .art-video-player.art-control-show .up-skip,.up-root .art-video-player.art-hover .up-skip{opacity:1;visibility:visible;transition:opacity .2s ease,visibility 0s}
+.up-root .art-video-player.up-pause-hide .up-skip{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .35s ease,visibility 0s linear .35s}
+.up-root.up-cv-on .up-skip{display:none}
+/* фильм пошёл: все три исчезают вместе и сразу (см. pause-buttons.js) */
+.up-root .art-video-player.up-play .art-mask .art-state,.up-root .art-video-player.up-run .up-skip{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .12s ease,visibility 0s linear .12s}
+.up-root .art-video-player.up-run .up-skip-b{pointer-events:none}
+.up-root .up-skip-b{pointer-events:auto;flex:none;display:flex;align-items:center;justify-content:center;width:calc(52px * var(--up-ui,1));height:calc(52px * var(--up-ui,1));padding:0;
+  border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(20,21,26,.58);color:#fff;cursor:pointer;
+  backdrop-filter:blur(6px);box-shadow:0 2px 14px rgba(0,0,0,.35);transition:background .15s ease,transform .15s ease,border-color .15s ease}
+.up-root .up-skip-b:hover{background:rgba(20,21,26,.72);border-color:rgba(255,255,255,.32)}
+.up-root .up-skip-b:active{transform:scale(.93)}
+.up-root .up-skip-b svg{display:block;width:62%;height:62%}
+/* стартовая обложка (до первого воспроизведения и пока грузится новая серия): тёмный фон или размытый постер, кнопка, название.
+   Родной постер Artplayer (.art-poster) не показываем никогда. Обложка пропускает клики к видео (кроме кнопки). */
+.up-root .art-poster{display:none!important}
+.up-root .up-cover{position:absolute;inset:0;z-index:55;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(18px * var(--up-ui,1));
+  padding:0 8% calc(44px * var(--up-ui,1));overflow:hidden;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s;
+  background-color:var(--cv-base);background-image:var(--cv-vig),var(--cv-tile,none);background-size:auto,var(--cv-tile-px,256px);color:var(--cv-fg)}
+/* палитра обложки: тёмная по умолчанию, светлая (.up-cv-light) почти белая нейтральная «светлая кожа» в тон светлой теме сайта; в режиме «размытый постер» всегда тёмная */
+.up-root{--cv-base:#18171a;--cv-fg:#f2f2f5;--cv-title:#e9e9ee;--cv-sub:rgba(255,255,255,.55);--cv-ts:0 1px 8px rgba(0,0,0,.5);
+  --cv-btn-bg:rgba(255,255,255,.09);--cv-btn-bd:rgba(255,255,255,.2);--cv-btn-bg-h:rgba(255,255,255,.18);--cv-btn-bd-h:rgba(255,255,255,.35);
+  --cv-vig:radial-gradient(115% 100% at 50% 40%,rgba(255,236,214,.045) 0%,rgba(255,236,214,0) 48%,rgba(0,0,0,.5) 100%)}
+.up-root.up-cv-light{--cv-base:#f4f2ee;--cv-fg:#26262a;--cv-title:#232327;--cv-sub:rgba(38,38,42,.66);--cv-ts:none;
+  --cv-btn-bg:rgba(30,30,36,.05);--cv-btn-bd:rgba(30,30,36,.2);--cv-btn-bg-h:rgba(30,30,36,.1);--cv-btn-bd-h:rgba(30,30,36,.34);
+  --cv-vig:radial-gradient(115% 100% at 50% 40%,rgba(255,255,255,.28) 0%,rgba(255,255,255,0) 50%,rgba(70,70,80,.06) 100%)}
+.up-root.up-cv-on.up-cv-light .art-loading svg{filter:brightness(0) opacity(.75)}
+/* свой спиннер вместо SMIL-иконки Artplayer (12 <animate> тикают, даже когда .art-loading скрыт display:none: ~725 пересчётов стилей/с и ядро, не засыпающее на паузе);
+   CSS-анимация у display:none элемента не идёт совсем */
+.up-root .art-loading .up-ld-b{animation:up-ld 1s linear infinite;opacity:1}
+@keyframes up-ld{from{opacity:1}to{opacity:0}}
+/* на светлой обложке подложки нет, панель рисуется тёмным (на кадре она белая с тенью) */
+.up-root.up-cv-on.up-cv-light .art-controls{color:#26262a;text-shadow:none}
+.up-root.up-cv-on.up-cv-light .art-controls svg{fill:#26262a!important;filter:none}
+.up-root.up-cv-on.up-cv-light .art-control-progress-inner{box-shadow:none}
+/* пока обложка «занята» (кнопки нет), спиннер встаёт на место кнопки, а не на название */
+.up-root.up-cv-on:has(.up-cover.up-cv-busy) .art-loading{transform:translateY(calc(-58px * var(--up-ui,1)))}
+.up-root.up-cv-blur .up-cover{background:radial-gradient(120% 95% at 50% 38%,#1b1c21 0%,#101114 55%,#0b0b0b 100%)}
+.up-root.up-cv-on .up-cover{opacity:1;visibility:visible;transition:none}
+.up-root .up-cv-bg{position:absolute;inset:-60px;background:center/cover no-repeat;opacity:0;transition:opacity .5s ease;filter:blur(30px) brightness(.35) saturate(1.1);transform:scale(1.08);display:none}
+.up-root.up-cv-blur .up-cv-bg{display:block}
+.up-root.up-cv-blur .up-cv-bg.up-cv-img{opacity:1}
+.up-root .up-cv-play{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:calc(88px * var(--up-ui,1));height:calc(88px * var(--up-ui,1));
+  cursor:pointer;pointer-events:auto;padding:0;transition:background .18s ease,transform .18s ease}
+.up-root .up-cv-play:hover{transform:scale(1.06)}
+.up-root .up-cv-play:active{transform:scale(.97)}
+.up-root .up-cover.up-cv-busy .up-cv-play{visibility:hidden;pointer-events:none}
+/* «Сначала» (есть сохранённая позиция): рядом с play, выезжает при наведении на плеер; на сенсорных видна сразу */
+.up-root .up-cv-act{position:relative;z-index:1;display:flex;flex:none}
+.up-root .up-cv-re{position:absolute;left:calc(100% + 16px * var(--up-ui,1));top:50%;display:none;align-items:center;gap:.5em;white-space:nowrap;
+  height:calc(40px * var(--up-ui,1));padding:0 1.1em 0 .85em;border-radius:999px;border:1px solid var(--cv-btn-bd);background:var(--cv-btn-bg);color:var(--cv-fg);
+  font:inherit;font-size:.92em;cursor:pointer;pointer-events:none;opacity:0;visibility:hidden;transform:translate(-10px,-50%);
+  transition:opacity .22s ease,transform .22s ease,background .18s ease,border-color .18s ease,visibility 0s .22s}
+.up-root .up-cover.up-cv-has-re .up-cv-re{display:flex}
+.up-root.up-cv-on:hover .up-cv-re,.up-root .up-cv-re:focus-visible,.up-root .up-cv-act:focus-within .up-cv-re{opacity:1;visibility:visible;pointer-events:auto;transform:translate(0,-50%);transition:opacity .22s ease,transform .22s ease,background .18s ease,border-color .18s ease,visibility 0s}
+.up-root .up-cv-re:hover{background:var(--cv-btn-bg-h);border-color:var(--cv-btn-bd-h)}
+.up-root .up-cv-re svg{display:block;width:1.2em;height:1.2em;fill:currentColor}
+.up-root .up-cover.up-cv-busy .up-cv-re{visibility:hidden;pointer-events:none}
+@media (hover:none){.up-root .up-cv-re{opacity:1;visibility:visible;pointer-events:auto;transform:translate(0,-50%)}}
+.up-root .up-cv-resume{margin-top:.5em;font-size:.82em;color:var(--cv-sub);opacity:.85}
+.up-root .up-cv-resume:empty{display:none}
+.up-root .up-cover.up-cv-busy .up-cv-resume{visibility:hidden}
+.up-root .up-cv-text{position:relative;z-index:1;max-width:min(100%,38em);text-align:center;pointer-events:none}
+.up-root .up-cv-title{font-size:1.45em;font-weight:600;line-height:1.25;color:var(--cv-title);text-shadow:var(--cv-ts);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.up-root .up-cv-sub{margin-top:.35em;font-size:1em;color:var(--cv-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up-root .up-cv-title:empty,.up-root .up-cv-sub:empty{display:none}
+.up-root.up-cv-on .up-title{opacity:0!important}

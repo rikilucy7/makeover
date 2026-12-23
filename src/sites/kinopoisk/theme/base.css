@@ -1,0 +1,51 @@
+//! базовые стили темы Кинопоиска (${…} подставляет JS)
+html.kt-dark { color-scheme: dark; background-color: ${BG_DARK}; }
+html.kt-light { color-scheme: light; background-color: ${BG_LIGHT}; }
+html.kt-pending body { visibility: hidden !important; }
+/* на время замеров и сразу после них переходы отключены, иначе getComputedStyle видит промежуточные цвета */
+html.kt-nt, html.kt-nt *, html.kt-nt *::before, html.kt-nt *::after { transition: none !important; }
+html.kt-anim, html.kt-anim *, html.kt-anim *::before, html.kt-anim *::after {
+  transition: background-color .25s ease, color .25s ease, border-color .25s ease, fill .25s ease !important;
+}
+/* монохромные иконки, которые на новом фоне пропали бы */
+html.kt-dark:not(.kt-off) [data-kt-ico="d"][data-kt-reg="l"],
+html.kt-light:not(.kt-off) [data-kt-ico="l"][data-kt-reg="d"] { filter: invert(1); }
+
+/* чужие виджеты-iframe со светлым внутренним фоном (если «Убрать лишнее» выключено) */
+html.kt-dark iframe[src*="music.yandex"] { filter: invert(.92) hue-rotate(180deg); }
+html.kt-dark:not(.kt-off) [data-kt-flat] { background-image: none !important; background-color: var(--kt-ui-bg) !important; }
+
+/* приглушённая подложка героя в светлой теме, чтобы тёмный текст читался */
+html.kt-light:not(.kt-off) [data-kt-dim] { opacity: .3 !important; }
+/* белые иконки меню в шапке, которая в светлой теме стала светлой */
+html.kt-light:not(.kt-off) .kinopoisk-header-featured-menu__item img { filter: invert(1) hue-rotate(180deg); }
+
+/* кнопка темы: маленькая, полупрозрачная, в правом нижнем углу (на всех типах страниц одинаково) */
+#kt-toggle {
+  all: unset; box-sizing: border-box; cursor: pointer; flex: none;
+  position: fixed; right: 14px; bottom: 14px; z-index: 2147483000; width: 36px; height: 36px;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
+  color: var(--kt-ui-fg); background: var(--kt-ui-bg); box-shadow: 0 1px 8px rgba(0,0,0,.3);
+  opacity: .35; transition: opacity .15s;
+}
+#kt-toggle:hover, #kt-toggle:focus-visible { opacity: 1; }
+#kt-toggle:focus-visible { outline: 2px solid #ff5500; outline-offset: 1px; }
+#kt-toggle svg { width: 20px; height: 20px; display: block; }
+/* штатная «наверх» сайта (полоса слева у нового сайта, #GOWrapper у старых страниц) заменена нашей кнопкой */
+button[aria-label="В начало страницы"], #GOWrapper { display: none !important; }
+/* наша «наверх»: над кнопкой темы, появляется после прокрутки примерно на экран */
+#kt-top {
+  all: unset; box-sizing: border-box; cursor: pointer; flex: none;
+  position: fixed; right: 14px; bottom: 60px; z-index: 2147483000; width: 36px; height: 36px;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
+  color: var(--kt-ui-fg); background: var(--kt-ui-bg); box-shadow: 0 1px 8px rgba(0,0,0,.3);
+  opacity: 0; pointer-events: none; transform: translateY(6px); transition: opacity .2s, transform .2s;
+}
+#kt-top.kt-show { opacity: .4; pointer-events: auto; transform: none; }
+#kt-top.kt-show:hover, #kt-top.kt-show:focus-visible { opacity: 1; }
+#kt-top:focus-visible { outline: 2px solid #ff5500; outline-offset: 1px; }
+/* над плеером/трейлером кнопки не показываем */
+#kt-toggle.kt-away, #kt-top.kt-away { opacity: 0 !important; pointer-events: none !important; }
+#kt-top svg { width: 20px; height: 20px; display: block; }
+html.kt-dark { --kt-ui-fg: #c9cad1; --kt-ui-hover: rgba(255,255,255,.1); --kt-ui-bg: #1c1c20; }
+html.kt-light { --kt-ui-fg: #3a3f4a; --kt-ui-hover: rgba(20,24,34,.08); --kt-ui-bg: #ffffff; }

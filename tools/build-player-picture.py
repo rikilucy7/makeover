@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Собирает dist/player-picture.user.js «Плеер: картинка»: доп к «Плееру» из kinopub-vx целиком. Запуск: python3 tools/build-player-picture.py"""
+import json
+import re
+import subprocess
+import rikilib as L
+from rikilib import read, rep, ver, js
+
+VERSION = '1.5.3'
+NAME = 'Плеер: картинка'
+UPDATE_URL = DOWNLOAD_URL = L.update_url('player-picture.user.js')
+
+src = read('addons/picture/index.js')
+vx = L.addon_module(src, [])
+vx = vx.replace("(function () {\n  'use strict';\n", "(function () {\n  'use strict';\n" + L.OWN_BRIDGE, 1)
+vx = rep(vx, "UW.__vxPanel = { addSection: frcAddSection, sync: () => frcSyncUi() }; UW.__vxML = ML;", "publish();")
+vx = rep(vx, "UW.__vxFrc = { lagMs: v, level: S.frc };", "ownBridge('__vxFrc', { lagMs: v, level: S.frc });")
+vx = rep(vx, "if (hdrMq) hdrMq.addEventListener?.('change', () => { syncUi(); kick(); });", "if (hdrMq) LIFE.listen(hdrMq, 'change', () => { syncUi(); kick(); });")
+vx = rep(vx, "  const save = () => {", "  let muteSave = false;\n  const save = () => { if (muteSave) return;")
+vx = rep(vx, "  if ((saved.hdrV | 0) < 3) {", "  if (saved.hdrV !== undefined && (saved.hdrV | 0) < 3) {")   # одно поле со страницы настроек = не старая версия
+# доп выключили, пока собирались шейдеры
+vx = rep(vx, "try { g = await getGpu(); } finally { attaching = null; }", "try { g = await getGpu(); } finally { attaching = null; }\n    if (!LIFE.live) return;")
+vx = L.before_end(vx, '\n' + read('addons/picture/as-addon.js'))
+
+d = L.defaults(src)
+
+MAIN = ('detail', 'sharp', 'shadows', 'vibr', 'hdr', 'frc', 'frcClean')      # «Только главное» в панелях плеера
+view = lambda k, label: "        { key: '%s', type: 'view', see: true, label: %s }," % (k, js(label))
+
+
+# подсказки: тот же текст, что title в панели плеера
+_t = read('addons/picture/tips.js')
+_r = subprocess.run(['node', '-e', _t[_t.index('const TIPS = {'):] + ';console.log(JSON.stringify(TIPS))'], capture_output=True, text=True)
+assert _r.returncode == 0, _r.stderr
+TIPS = json.loads(_r.stdout)
+
+
+def it(k, label, needs='on', hint='', key=None, **kw):
+    v = d[k]
+    hint = hint or TIPS[k]          # пункт без подсказки: сборка падает
+    if k in ('volume', 'vibrance', 'dehaze', 'fine', 'xStreakV', 'xStreakL', 'xBloomV', 'xRaysV', 'xRaysL', 'xAfterL', 'xHeatV', 'xDirtV', 'znStr', 'zbStr', 'frcFps'): hint = ''   # на странице настроек повторяла бы название
+    if not key: kw = {'see': True, **({'main': True} if k in MAIN else {}), **kw}      # есть и в панели плеера (key = общий выключатель сверху, его не скрыть)
+    t = kw.pop('type', 'bool' if isinstance(v, bool) else 'range')
+    if t == 'range': kw = {'min': 0, 'max': 100, 'unit': '%', **kw}
+    f = ', '.join('%s: %s' % (a, js(b)) for a, b in kw.items())
+    cond = needs if needs.startswith('{') or needs.startswith('[') else ''
+    return "        { key: %s, gm: 'settings3', path: %s, type: '%s', def: %s, live: true, %s, label: %s%s%s }," % (js(key or k), js(k), t, js(v), 'when: ' + cond if cond else "needs: '%s'" % needs, js(label), ', hint: ' + js(hint) if hint else '', ', ' + f if f else '')
+
+
+sec = lambda sid, title, hint, rows, when='', fold=False, quiet=False, more=None, move='': "      { id: '%s', title: %s,%s%s%s items: [\n%s\n      ] },\n" % (sid, js(title), (' fold: true,' if fold else '') + (' quiet: true,' if quiet else '') + (' more: true,' if (sid not in ('main', 'panel')) else '') + move, ' hint: %s,' % js(hint) if hint else '', ' when: %s,' % when if when else '', '\n'.join(rows))
+ON = "{ on: 'on' }"
+SIGNED = dict(min=-100, max=100, unit='')
+FRC = [[0, 'Выключена'], [1, 'Только проезды камеры'], [2, 'Обычная'], [3, 'Тщательная']]
+FRC_NET = [[6, 'Нейросеть: кусками (эксперимент)'], [4, 'Нейросеть: быстрая (эксперимент)'], [5, 'Нейросеть: подробная (эксперимент)']]
+# нейросеть на странице настроек есть только у того, у кого есть модель или кто уже выбирал уровень с ней
+HAS_RIFE = "(() => { try { const s = GM_getValue('settings3', null) || {}; return !!GM_getValue('rife:have', 0) || s.frc >= 4 || s.frcLast >= 4; } catch (e) { return false; } })()"
+RIFE = "{ on: 'frc', why: 'Сначала выберите уровень с RIFE' }"
+TILES = "{ on: 'frc', eq: 6, why: 'Сначала выберите уровень «Нейросеть: кусками»' }"
+SMOOTH = "{ on: 'frc', why: 'Сначала выберите уровень плавности' }"
+both = lambda *a: '[%s]' % ', '.join(["{ on: 'on' }", *a])
+HFX = both("{ on: 'gHfx', why: 'Сначала включите «Эффекты HDR»' }", "{ on: 'hdr', why: 'Сначала включите «HDR для бликов и огня»' }")
+GS = "{ on: 'gSmooth', why: 'Сначала включите «Плавность»' }"
+MOTION, CHUNKS = both(GS, SMOOTH), both(GS, TILES)
+NETS = both("{ on: 'gNets', why: 'Сначала включите «Нейросети и зоны»' }")
+sections = ''.join([
+  sec('main', 'Картинка', '', [
+    "        { key: 'on', type: 'bool', def: true, live: true, label: 'Включена', hint: 'Выключено: кнопки и обработка исчезают целиком. Сравнить с оригиналом на ходу: ⌥E или шторка ⌥C в плеере.' },",
+    it('on', 'Улучшать картинку', hint='Быстро сравнить с исходным: ⌥E', key='pic'), it('auto', 'Подстраиваться под сцену'), it('detail', 'Чёткость'), it('sharp', 'Резкость'), it('shadows', 'Тени'),
+    it('vibr', 'Живые цвета'), it('vibrance', 'Живые цвета: сила', 'vibr'), it('split', 'Шторка: слева оригинал'), it('autoEase', 'Облегчать, если компьютер не успевает')]),
+  sec('panel', 'Дополнительные возможности', 'Включённая возможность получает кнопку в плеере. Выключенная не работает и не нагружает компьютер, её настройки сохраняются.', [
+    "        { key: 'btn.vx', type: 'bool', def: true, live: true, needs: 'on', label: 'Картинка (✦)' },",
+    it('gFine', 'Тонкая настройка', see=False, hint='Мелкие настройки, разницу видно редко. Выключено: действуют заводские значения, ваши сохраняются.'),
+    it('gHdr', 'HDR', see=False, hint='Блики и огонь ярче белого. Нужен экран с HDR. Выключено: HDR не работает, ⌥H молчит.'),
+    it('gHfx', 'Эффекты HDR', 'gHdr', see=False, hint='Полосы, ореолы, лучи. Часть портит кадр. Работают только с HDR.'),
+    it('gSmooth', 'Плавность', see=False, hint='Достраивает кадры, движение плавнее. Сильно нагружает видеокарту. Выключено: ⌥M молчит.'),
+    it('gNets', 'Нейросети и зоны', see=False, hint='Почти не видно, нагрузка заметная. Для опытов.'),
+    ], ''),
+  sec('more', 'Картинка: ещё', '', [it('ml', 'Объём'), it('volume', 'Объём: сила', 'ml'), it('dehazeOn', 'Убирать дымку'), it('dehaze', 'Дымка: сила', 'dehazeOn'),
+    it('tone', 'Свет и контраст'), it('bgamma', 'Яркость', 'tone', **SIGNED), it('bcontrast', 'Контраст', 'tone', **SIGNED), it('bsat', 'Насыщенность', 'tone', **SIGNED), it('grain', 'Зерно'),
+    it('scaler', 'Увеличение', hint='Как растянуть видео на весь экран. Чем резче, тем больше нагрузка.', type='choice', warn=[1, 'gFine', 'Для «Среднего» включите «Тонкую настройку»'], options=[[0, 'Как в браузере'], [1, 'Среднее (бикубическое)'], [2, 'Чёткое (Lanczos)'], [4, 'Самое резкое (RAVU)']])], ON, True),
+  sec('fine', 'Тонкая настройка', 'Эти настройки меняют картинку мало.', [it('radius', 'Размер деталей у «Чёткости»', type='choice', options=[[0, 'Мелкие'], [1, 'Средние'], [2, 'Крупные']]),
+    it('sharpMode', 'Вид резкости', type='choice', options=[[0, 'Обычная'], [1, 'Сильная']]), it('fineOn', 'Фактура'), it('fine', 'Фактура: сила', 'fineOn'),
+    it('chroma', 'Чёткие границы цвета'), it('chromaK', 'Границы цвета: сила', 'chroma'), it('deband', 'Убирать ступеньки на градиентах'), it('scalerK', 'Сила способа увеличения'),
+    it('snap', 'По точкам экрана'), it('pf', 'Учитывать фильтры сайта'), it('bypass', 'Без обработки показывать само видео')], "[{ on: 'on' }, { on: 'gFine', why: 'Сначала включите «Тонкая настройка» в разделе «Дополнительные возможности»' }]", True),
+  sec('hdr', 'HDR', 'Блики, лампы и огонь ярче белого. Нужен экран с HDR.', [it('hdr', 'HDR для бликов и огня'), it('hdrStr', 'Блики', 'hdr'), it('hdrFire', 'Огонь и вспышки', 'hdr'), it('hdrGlow', 'Свечение', 'hdr'),
+    it('hdrCeil', 'Предел яркости', 'hdr', min=15, max=40, unit='', div=10), it('hdrZone', 'Не трогать субтитры', 'hdr'), it('hdrCs', 'Темнее вокруг огня', 'hdr'),
+    it('hdrSnd', 'Вспышка по звуку', 'hdr'), it('hdrSplit', 'Шторка: слева без HDR', 'hdr'), it('hdrIdle', 'Отдыхать без огня и бликов', 'hdr')], "[{ on: 'on' }, { on: 'gHdr', why: 'Сначала включите «HDR» в разделе «Дополнительные возможности»' }]", True),
+  sec('film', 'Эффекты HDR', 'Часть эффектов портит кадр.', [it('xStreak', 'Полосы от огней'), it('xStreakV', 'Полосы: сила', 'xStreak'), it('xStreakL', 'Полосы: длина', 'xStreak'),
+    it('xBloom', 'Ореол взрыва'), it('xBloomV', 'Ореол: сила', 'xBloom'), it('xRays', 'Лучи'), it('xRaysV', 'Лучи: сила', 'xRays'), it('xRaysL', 'Лучи: длина', 'xRays'),
+    it('xAfter', 'След искр'), it('xAfterL', 'След: длина', 'xAfter'), it('xHeat', 'Жар огня'), it('xHeatV', 'Жар: сила', 'xHeat'), it('xDirt', 'Грязная линза'), it('xDirtV', 'Линза: сила', 'xDirt'),
+    it('hdrPre', 'Темнее перед ударом')],
+    "[{ on: 'on' }, { on: 'gHfx', why: 'Сначала включите «Эффекты HDR» в разделе «Дополнительные возможности»' }, { on: 'hdr', why: 'Сначала включите «HDR для бликов и огня»' }]", True),
+  sec('smooth', 'Плавность', 'Кадры достраиваются до частоты экрана.', [it('frc', 'Качество', type='choice', options=FRC + FRC_NET).replace(js(FRC + FRC_NET), '[...%s, ...(%s ? %s : [])]' % (js(FRC), HAS_RIFE, js(FRC_NET))),
+    it('frcClean', 'Чистота вместо плавности', SMOOTH, step=5), it('frcFps', 'Частота', SMOOTH, type='choice', options=[[0, 'Как у экрана'], [60, '60'], [48, '48'], [30, '30']]),
+    it('frcChaos', 'Не достраивать хаотичные сцены', SMOOTH),
+    it('frcAdj', 'Сдвиг звука, мс', SMOOTH, min=-60, max=60, unit='')],
+    "[{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность» в разделе «Дополнительные возможности»' }]", True),
+  '      ...(%s ? [\n' % HAS_RIFE + sec('rife', 'Плавность: нейросеть RIFE', 'Действует на уровнях с нейросетью.', ["        { key: 'rife', type: 'view', see: true, label: 'Загрузка моделей', hint: 'Файл модели загружается в панели плеера «Плавность».' },", it('rfDs', 'Разрешение сети', RIFE, type='choice', options=[[0, 'По уровню'], [4, '1/4'], [2, '1/2'], [1, 'Полное']]),
+    it('tlPct', 'Куски: доля кадра', TILES, type='choice', options=[[2, '2%'], [5, '5%'], [10, '10%'], [20, '20%']])], "[{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность» в разделе «Дополнительные возможности»' }]", True, move=" with: 'gSmooth', into: 'check',") + '      ] : []),\n',
+  sec('zones', 'Нейросети и зоны', 'Почти не видно, нагрузка заметная.', [it('zn', 'Резкость по зонам'), it('znStr', 'Зоны: сила', 'zn'), it('zb', 'Задний план'), it('zbStr', 'Задний план: сила', 'zb'),
+    it('nnFire', 'Нейросеть на огне'), it('nnBlik', 'Нейросеть на бликах', 'nnFire'), it('nnText', 'Нейросеть на тексте'), it('nnFace', 'Нейросеть на лицах'), it('nnUL', 'Мощная сеть'), it('nnBig', 'До 30% кадра')],    "[{ on: 'on' }, { on: 'gNets', why: 'Сначала включите «Нейросети и зоны» в разделе «Дополнительные возможности»' }]", True),
+  sec('menu', 'Что ещё показывать в меню плеера', '', [view('stat', 'Строка состояния в панелях'), view('reset', 'Кнопка «Сбросить»')], ON, True),
+  sec('check', 'Для проверки', 'Для обычного просмотра не нужно.', [
+    it('hdrMask', 'Показать, что стало ярче', HFX), it('hdrRing', 'Записывать для пометок', HFX),
+    it('frcDbg', 'Показать расчёт движения', MOTION, type='choice', options=[[i, n] for i, n in enumerate(['Выключено', 'Векторы', 'Доверие', 'Кандидат', 'Маска', 'Куски'])]),
+    it('znDbg', 'Показать зоны', NETS, type='choice', options=[[0, 'Выключено'], [1, 'Зоны'], [2, 'Разница ×8']]),
+    it('nums', 'Показывать числа в панелях', see=False),
+    it('frcVec', 'Точные векторы', MOTION), it('frcHalf', 'Подробный расчёт', MOTION),
+    it('tlF32', 'Куски: точность f32', CHUNKS), it('tlMode', 'Куски: запуск сети', CHUNKS, type='choice', options=[[0, 'Один на пару кадров'], [1, 'Для каждого кадра']]),
+    it('tlPred', 'Куски: выбирать по прошлой паре', CHUNKS)], '', True, True),
+])
+schema = """{
+    id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: %s,
+    shared: [%s, %s],
+    sections: [
+%s    ],
+  }""" % (L.ADDON_WHEN, L.KP_HOSTS, L.NATIVE_PAGES, sections)
+head = L.header(NAME, 'riki.player.picture', VERSION,
+  'Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: ' + L.PAGE,
+  L.player_matches(), inject='content', noframes=False, author=L.AUTHOR, update=UPDATE_URL, download=DOWNLOAD_URL)
+comment = "%s: собрано tools/build-player-picture.py из kinopub-vx %s; не править руками. Без «Плеера» ничего не делает." % (NAME, ver(src))
+runner = """
+let LIFE = null;
+rikiAddon(R, { api: %d, key: 'on', buttons: [['btn.vx', '.art-control-a-vx']], run(life) { LIFE = life; run('vx'); } });
+""" % L.CONTRACT[1]
+L.write('player-picture.user.js', L.bundle(head, comment, schema, [('vx', vx)], runner, early=L.early_exit(L.KRASVIEW), frame=L.FRAME, prelude=L.addon_js(),
+        page=dict(keys=['settings3'], reload=True)))

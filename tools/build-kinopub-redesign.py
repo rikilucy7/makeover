@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Собирает dist/kinopub-redesign.user.js из скриптов интерфейса Kinopub:
+списки без перезагрузки (softnav), сайдбар, тема (light-theme), цвета, длительности, бегунки фильтров, прыжок поиска, пункты меню.
+Запуск: python3 tools/build-kinopub-redesign.py   (исходники в src/sites/kinopub/, сборка не правится руками)
+
+Миры:
+  - softnav и search-jump были `@grant none` (мир страницы: softnav вызывает код ui.js сайта и window.bootstrap, а события
+    kp-softnav:* слушает search-jump), поэтому уходят в мир страницы одним inline-<script>;
+  - остальные работают через GM_* в мире расширения: страница не может ни подменить проверку адреса, ни получить функции GM (см. L.pack).
+Хранилище GM у сборки одно, поэтому у модулей свои префиксы ключей (th., sb., dur., menu.).
+Адреса зеркала внутри нет: скрипт стоит на всех сайтах (@match *://*/*) и на чужом (или пока адрес не задан в настройках) выходит первой же проверкой."""
+import rikilib as L
+from rikilib import read, body, rep, js
+
+VERSION = '1.11.1'
+UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
+
+softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))
+menu = read('sites/kinopub/menu.js')
+film = read('sites/kinopub/softnav-film.js')   # разбор страницы фильма: в одном куске с softnav
+softnav = film + '\n' + softnav
+polish = read('sites/kinopub/polish.js')
+
+# --- проверки допущений сборки ---
+for nm, src in (('softnav', softnav), ('jump', jump)):
+    assert 'GM_' not in src and 'unsafeWindow' not in src, nm + ' зависит от GM: в мир страницы его так не вынести'
+for nm, src in (('sidebar', sidebar), ('light', light), ('colors', colors), ('durations', durations), ('sliders', sliders), ('menu', menu)):
+    assert 'unsafeWindow' not in src and 'GM_xmlhttpRequest' not in src, nm
+assert 'document.body' in sliders   # бегункам нужен body: запускаем после DOMContentLoaded
+
+# --- тема: режим общий у кнопки и страницы настроек (ключ th.mode) ---
+# Старый отдельный light-theme рядом: он возвращает свой data-bs-theme сразу после любой чужой записи. Два таких наблюдателя с разными
+# режимами зациклили бы вкладку, поэтому, пока он включён, темой управляет он, а мы молчим (yieldTo). Узнаём его по стилю с `html.tl-light`.
+light = rep(light, "  let btn = null;", "  let yielded = false, writes = [];\n  let btn = null;")
+light = rep(light, "  GM_addStyle(`\n", "  const OURS = '/* kinopub-redesign: тема */';\n  const foreign = () => [...document.querySelectorAll('style')].some((s) => s.textContent.includes('html.tl-light {') && !s.textContent.includes(OURS));\n  if (foreign()) yielded = true;\n  else GM_addStyle(OURS + `\n")
+light = rep(light, "  function apply(animate) {\n", """  // старый скрипт рядом (или кто-то ещё упорно ставит свою тему): отдаём управление, свою кнопку убираем
+  function yieldTo() {
+    if (yielded) return;
+    yielded = true;
+    watcher.disconnect();
+    if (btn) { btn.remove(); btn = null; }
+    html.classList.toggle('tl-light', html.getAttribute('data-bs-theme') === 'light');
+    adopt();
+  }
+  // режим старого скрипта (подпись его кнопки) запоминаем, пока свой не выбирали: после его выключения тема не изменится
+  function adopt() {
+    const old = document.querySelector('.tl-toggle'), own = GM_getValue('mode', null);
+    if (!old || (own !== null && own !== GM_getValue('adopted', null))) return;
+    const m = MODES.find((k) => LABELS[k] === old.getAttribute('aria-label'));
+    if (m && m !== own) { mode = m; GM_setValue('adopted', m); GM_setValue('mode', m); }
+  }
+
+  function apply(animate) {
+    if (yielded) return;
+""")
+light = rep(light, "  new MutationObserver(() => {\n    const want = isLight() ? 'light' : 'dark';\n    if (html.getAttribute('data-bs-theme') !== want) html.setAttribute('data-bs-theme', want);\n  }).observe(html, { attributes: true, attributeFilter: ['data-bs-theme'] });",
+"""  const watcher = new MutationObserver(() => {
+    const want = isLight() ? 'light' : 'dark';
+    if (html.getAttribute('data-bs-theme') === want) return;
+    const now = performance.now();
+    writes = writes.filter((t) => now - t < 2000); writes.push(now);
+    if (foreign() || writes.length > 5) return yieldTo();
+    html.setAttribute('data-bs-theme', want);
+  });
+  if (!yielded) watcher.observe(html, { attributes: true, attributeFilter: ['data-bs-theme'] });""")
+light = rep(light, "  function setMode(m) {\n    mode = m;\n    GM_setValue('mode', mode);\n    apply(true);\n  }\n",
+"""  function setMode(m) {
+    mode = m;
+    GM_setValue('mode', mode);
+    apply(true);
+  }
+  R.on('mode', (m) => { if (m !== mode) { mode = m; apply(true); } });
+  R.on('themeBtn', (v) => { if (v) mountButton(); else if (btn) { btn.remove(); btn = null; } });
+""")
+light = rep(light, "  function mountButton() {\n    if (document.querySelector('.tl-toggle')) return;\n",
+"""  function mountButton() {
+    if (!yielded && foreign()) yieldTo();   // старый скрипт запустился позже нас с той же темой: наблюдатель этого не видел
+    if (yielded) { setTimeout(adopt, 0); return; }
+    if (!R.val('themeBtn') || document.querySelector('.tl-toggle')) return;
+""")
+light = rep(light, "    const avatar = bar.querySelector('.dropdown');\n    bar.insertBefore(btn, avatar || null);\n",
+"""    let avatar = bar.querySelector('.dropdown');
+    while (avatar && avatar.parentNode !== bar) avatar = avatar.parentNode;   // меню может лежать глубже
+    bar.insertBefore(btn, avatar || null);
+""")
+light = rep(light, "  if (document.readyState === 'loading') {\n", "  document.addEventListener('kp-softnav:load', mountButton);   // шапку softnav не трогает, это на случай, если сайт её перерисовал\n  if (document.readyState === 'loading') {\n")
+
+schema = """{
+    id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: %s,
+    shared: [%s],
+    sections: [
+      { title: 'Пункты меню слева', items: [
+        { key: 'menu.hidden', type: 'checks', def: [], live: true, label: 'Показывать в меню', hint: 'Выключенный пункт пропадёт из меню. Сама страница по ссылке открывается.',
+          empty: 'Откройте Kinopub и обновите эту страницу: здесь появятся пункты его меню.', emptyOff: 'Сначала укажите адрес Kinopub выше.', options: (() => {
+            const a = [].concat(GM_getValue('menu.items') || []).filter((x) => x && x[0] && x[1]);
+            return a.map((x) => [x[0], x[1], a.filter((y) => y[1] === x[1]).length > 1 ? x[2] : '']);
+          })() },
+      ] },
+      { title: 'Списки и поиск', items: [
+        { key: 'softnav', type: 'bool', def: true, label: 'Листать каталог и открывать фильм без перезагрузки' },
+        { key: 'jump', type: 'bool', def: true, label: 'Сразу открывать фильм, если поиск нашёл один' },
+        { key: 'sliders', type: 'bool', def: true, label: 'Удобные бегунки в фильтрах' },
+        { key: 'durations', type: 'bool', def: true, label: 'Длительность и оценки на постерах' },
+      ] },
+      { title: 'Вид', items: [
+        { key: 'mode', gm: 'th.mode', type: 'choice', def: 'auto', live: true, label: 'Тема сайта', options: [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']] },
+        { key: 'themeBtn', type: 'bool', def: true, live: true, label: 'Кнопка темы в шапке' },
+        { key: 'colors', type: 'bool', def: true, label: 'Строгие цвета в обеих темах', hint: 'Почти чёрный фон в тёмной, больше контраста в светлой.' },
+        { key: 'sidebar', type: 'bool', def: true, label: 'Узкое меню слева', hint: 'Раскрывается, когда наводите курсор.' },
+        { key: 'pinned', gm: 'sb.pinned', type: 'bool', def: false, needs: 'sidebar', label: 'Держать меню раскрытым', hint: 'Клавиши ⌘B или Ctrl+B.' },
+        { key: 'overlay', gm: 'sb.overlay', type: 'bool', def: true, needs: 'sidebar', label: 'Полупрозрачное меню поверх страницы' },
+      ] },
+      { title: 'Обслуживание', items: [
+        { key: 'clear', type: 'action', label: 'Собрать длительности заново', hint: 'Если на постерах неверные длительности или оценки.', button: 'Собрать', run() { const g = R.gm('dur.'), k = g.GM_listValues().filter((x) => x.startsWith('v2:')); k.forEach((x) => g.GM_deleteValue(x)); return 'Готово: длительности соберутся заново'; } },
+      ] },
+    ],
+  }""" % (L.KP_WHEN, L.KP_HOSTS)
+
+head = L.header('Kinopub: редизайн', 'rikilucy7.kinopub.redesign', VERSION,
+  'Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: ' + L.PAGE,
+  ['*://*/*'], grants=['GM_addStyle'], inject='content', author=L.AUTHOR, update=UPDATE_URL, download=DOWNLOAD_URL)
+comment = """Kinopub: редизайн = softnav + sidebar + light-theme + colors + durations + range-sliders + search-jump + menu (собрано tools/build-kinopub-redesign.py, не править руками).
+Мир расширения. «Списки без перезагрузки» и «Прыжок из поиска» идут в мир страницы отдельным inline-<script> без функций GM.
+Ключи GM: тема `th.*`, сайдбар `sb.*`, длительности `dur.*`, увиденные пункты меню `menu.items`."""
+runner = """
+const LOG = '[Kinopub: редизайн]';
+// вторая копия (поставили по ссылке поверх прежней): прежняя запущена раньше, уступаем ей
+if ([...document.querySelectorAll('style')].some((s) => s.textContent.includes('/* kinopub-redesign: тема */'))) { console.warn(LOG, 'скрипт стоит дважды: эта копия молчит, лишнюю удалите в Violentmonkey'); return; }
+run('menu', 'menu.');   // первым: прячет пункты до первой отрисовки
+run('light', 'th.');   // до цветов: цвета перекрывают его светлую палитру
+if (R.val('colors')) run('colors', 'col.');
+run('polish', 'pl.');
+if (R.val('sidebar')) run('sidebar', 'sb.');
+if (R.val('durations')) run('durations', 'dur.');
+if (R.val('sliders')) { const go = () => run('sliders', 'rs.'); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go, { once: true }); else go(); }   // бегункам нужен body
+
+// скрытый откат мягкого перехода на фильм: значение softFilm = false во вкладке «Значения» скрипта в Violentmonkey
+if (GM_getValue('softFilm') === false) document.documentElement.setAttribute('data-kpr-nofilm', '1');
+// --- мир страницы: softnav и прыжок из поиска; один inline-<script>, у каждого модуля свой try/catch ---
+(function () {
+  const pageModules = [
+    ['Списки без перезагрузки', R.val('softnav'), %s],
+    ['Прыжок из поиска', R.val('jump'), %s],
+  ].filter((m) => m[1]);
+  if (!pageModules.length) return;
+  const code = '(function(){var L="[Kinopub: редизайн]";\\n' + pageModules.map((m) =>
+    'try{' + m[2] + '\\n}catch(e){console.error(L,"модуль «' + m[0] + '» упал:",e);}').join('\\n') +
+    '\\ndocument.documentElement.setAttribute("data-kpr-page","1");})();';
+  try {
+    const sc = document.createElement('script');
+    sc.textContent = code;
+    (document.head || document.documentElement).appendChild(sc);
+    sc.remove();
+  } catch (e) { console.error(LOG, 'не вставился скрипт в мир страницы:', e); }
+  if (!document.documentElement.hasAttribute('data-kpr-page')) {
+    console.warn(LOG, 'код для мира страницы не выполнился (политика CSP?): списки без перезагрузки и прыжок из поиска не работают');
+  }
+})();
+""" % (js(softnav), js(jump))
+L.write('kinopub-redesign.user.js', L.bundle(head, comment, schema, [('menu', menu), ('light', light), ('colors', colors), ('polish', polish), ('sidebar', sidebar), ('durations', durations), ('sliders', sliders)], runner,
+        early=L.early_exit(), prelude='if (R.page) return;\n'))

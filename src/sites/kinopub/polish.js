@@ -1,0 +1,87 @@
+//! единый вид мелочей сайта: плашки, вкладки, меню, фокус, лента серий, ряды; почти только CSS, цвета и скругления через токены --kp-*
+// Стили вставляются раньше CSS сайта, поэтому у каждого правила в начале html: иначе при равном весе победит сайт.
+(function () {
+  'use strict';
+  GM_addStyle(`
+    /* --- плашки под названием: спокойный тон без рамок; важное (4K, HDR, AC3) темнее и жирнее, а не цветом --- */
+    html .kp-chips { gap: 6px; }
+    html .kp-chip {
+      height: 26px; padding: 0 10px; border: 0; border-radius: var(--kp-radius-xs);
+      background: color-mix(in srgb, var(--kp-text) 8%, transparent);
+      color: var(--kp-text-2); font-size: .8125rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+    }
+    html .kp-chip.kp-chip-accent { color: var(--kp-text); font-weight: 700; }
+    html a.kp-chip:hover { background: color-mix(in srgb, var(--kp-text) 14%, transparent); color: var(--kp-text); }
+
+    /* --- фокус с клавиатуры: одна рамка цвета сайта вместо синей браузерной --- */
+    /* блоки названы поимённо, чтобы правило не касалось плеера: он меняет разметку всё время, пока идёт фильм */
+    html :is(.kp-topbar, .kp-sidebar, .kp-tabbar, .kp-page-head, .kp-seasons, .kp-tabs, .kp-dl, .kp-strip, .kp-grid, .kp-episode-grid, .kp-item-rows, .kp-section-title, .kp-cats-side) :is(a, button):focus-visible:not(.btn) { outline: 2px solid var(--kp-accent); outline-offset: 2px; }
+    html .kp-sidebar .kp-nav-link:focus-visible, html .dropdown-item:focus-visible, html .nav-tabs .nav-link:focus-visible, html .kp-cats-side .nav-link:focus-visible { outline-offset: -2px; }
+
+    /* --- вкладки: подчёркивание вместо «папок» --- */
+    html .nav-tabs { gap: 24px; border-bottom: 1px solid var(--kp-line); }
+    html .nav-tabs .nav-link { margin: 0 0 -1px; padding: 10px 0; border: 0; border-radius: 0; background: none; color: var(--kp-text-2); font-weight: 600; }
+    html .nav-tabs .nav-link:hover { color: var(--kp-text); }
+    html .nav-tabs .nav-link.active { background: none; color: var(--kp-text); box-shadow: inset 0 -2px 0 var(--kp-accent); }
+
+    /* --- страница фильма: линия и заголовок как в остальных разделах, «Добавить» без яркой рамки --- */
+    html .kp-main hr:not(.dropdown-divider) { border-top: 1px solid var(--kp-line); opacity: 1; }
+    /* без :has() по странице с плеером: с ним браузер пересчитывал лишние стили при каждом изменении внутри плеера */
+    html .kp-main hr + .lead { font-size: 1.125rem; font-weight: 700; line-height: 1.2; }
+    html .kp-dl .btn-outline-primary { --bs-btn-border-color: transparent; --bs-btn-bg: rgba(var(--kp-accent-rgb), .1); --bs-btn-hover-border-color: transparent; --bs-btn-border-radius: var(--kp-radius-xs); }
+
+    /* --- выпадающие меню: пункт внутри скруглённой панели сам скруглён --- */
+    html .dropdown-menu { --bs-dropdown-padding-x: 6px; --bs-dropdown-padding-y: 6px; --bs-dropdown-item-padding-x: 10px; --bs-dropdown-divider-margin-y: 6px; --bs-dropdown-link-active-bg: rgba(var(--kp-accent-rgb), .12); --bs-dropdown-link-active-color: var(--kp-text); }
+    html .dropdown-item { border-radius: var(--kp-radius-sm); }
+    html .dropdown-item.active { font-weight: 600; }
+
+    /* --- сообщение сайта: в палитре сайта, а не голубое из Bootstrap --- */
+    html .alert-info { --bs-alert-bg: rgba(var(--kp-accent-rgb), .1); --bs-alert-border-color: transparent; --bs-alert-color: var(--kp-text); }
+
+    /* --- одна высота и одно скругление у соседей в шапке страницы и у страниц --- */
+    html .kp-segment { border-radius: var(--kp-radius-sm); --bs-nav-pills-border-radius: 7px; }
+    html .kp-segment .nav-link.active { box-shadow: none; }
+    html .kp-filter-toggle { --bs-btn-border-radius: var(--kp-radius-sm); min-height: 46px; --bs-btn-border-color: transparent; }
+    html .pagination { --bs-pagination-border-radius: var(--kp-radius-sm); }
+
+    /* --- лента серий: рамка текущей не срезается, погашенная стрелка не висит поверх первой карточки --- */
+    html .kp-strip:not(.kp-strip--posters) > .kp-strip-track { padding-block: 3px; margin-block: -3px; }
+    html .kp-strip-arrow[disabled] { opacity: 0; }   /* элемент остаётся: иначе двойной клик по стрелке попадёт в карточку под ней */
+    html .kp-episode .kp-watched { color: #fff; }   /* зелёная галочка на тёмном круге в светлой теме не читалась */
+    html .kp-strip-track > .kp-episode .kp-watched { display: none; }   /* в ленте сезона то же говорит галочка в углу */
+
+    /* --- поиск и папки закладок: длинное название в две строки, переключатель и корзина на его линии --- */
+    html .kp-item-row.tr-row .kp-item-row-title { flex-wrap: wrap; align-items: center; gap: 4px var(--kp-space-2); }
+    html .kp-item-row.tr-row .kp-item-row-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+    html .kp-item-row.tr-row :is(.kp-item-row-check, .kp-item-row-actions) { margin: -12px -8px 0 calc(-1 * var(--kp-space-2)); }
+
+    /* --- поиск в шапке: в покое незаметный и узкий, при фокусе растёт вправо --- */
+    html .kp-topbar .kp-search :is(.form-control, .kp-search-btn) { border-radius: var(--kp-radius-sm); }
+    /* только сетка шапки (от 992px): там правые кнопки стоят в своей колонке и не сдвигаются; уже поле и так делит строку с кнопками */
+    @media (min-width: 992px) {
+      /* поле сдвинуто влево на отступ значка внутри кнопки: сама лупа стоит на одной линии с названием и не двигается,
+         а фон при наведении и фокусе проявляется вокруг неё */
+      html .kp-topbar .kp-search { left: calc((1.05rem - var(--kp-tap)) / 2); max-width: 210px; transition: max-width .18s ease; }
+      /* правый отступ меньше: иначе подсказка «Название или имя...» обрезается в 210px */
+      html .kp-topbar .kp-search .form-control { padding-right: var(--kp-space-2); background-color: transparent; transition: background-color .18s ease; }
+      html .kp-topbar .kp-search .form-control::placeholder, html .kp-topbar .kp-search .kp-search-btn { color: var(--kp-text-3); }
+      html .kp-topbar .kp-search:hover .form-control { background-color: color-mix(in srgb, var(--kp-text) 5%, transparent); }
+      /* развёрнуто и в обычном виде, пока фокус где-то в форме (поле, лупа, очистка, подсказка) или в поле остался текст;
+         без текста подсказки не открываются */
+      html .kp-topbar .kp-search:is(:focus-within, :has(.form-control:not(:placeholder-shown))) { max-width: 560px; }
+      html .kp-topbar .kp-search:is(:focus-within, :has(.form-control:not(:placeholder-shown))) .form-control { background-color: var(--kp-bg); }
+      html .kp-topbar .kp-search:is(:focus-within, :has(.form-control:not(:placeholder-shown))) .form-control::placeholder,
+      html .kp-topbar .kp-search:is(:focus-within, :has(.form-control:not(:placeholder-shown))) .kp-search-btn { color: var(--kp-text-2); }
+    }
+    @media (prefers-reduced-motion: reduce) { html .kp-topbar .kp-search, html .kp-topbar .kp-search .form-control { transition: none; } }
+
+  `);
+
+  // Мягкий переход оставляет меню на месте, и пункт после клика мышью держит фокус: первая же клавиша (Shift, стрелка, Esc)
+  // зажигала на нём рамку. После клика мышью фокус снимаем; у нажатия с клавиатуры detail = 0, там он остаётся.
+  window.addEventListener('click', (e) => {
+    if (!e.detail || !e.target.closest) return;
+    const el = e.target.closest(':is(.kp-sidebar, .kp-tabbar) :is(a, button), .tl-toggle');
+    if (el && el === document.activeElement) el.blur();
+  });
+})();

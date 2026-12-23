@@ -1,0 +1,63 @@
+//! стили кнопки и панели (текст шаблонной строки JS)
+    #uniplayer .ka-now { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,.12); font-size: 12px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+    #uniplayer .ka-now div { overflow-wrap: anywhere; }
+    #uniplayer .ka-now b { display: inline-block; width: 7em; font-weight: 400; opacity: .55; }
+    #uniplayer .ka-now .ka-bar i { display: inline-block; width: 90px; height: 4px; margin-right: 8px; vertical-align: middle; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden; }
+    #uniplayer .ka-now .ka-bar i i { display: block; margin: 0; height: 4px; background: var(--up-accent, #ff7a1a); }
+    #uniplayer .ka-btn { --kp-accent: var(--art-theme, #7ab0ff); }
+    #uniplayer .ka-btn svg { width: calc(26px * var(--up-ui, 1)); height: calc(26px * var(--up-ui, 1)); }
+    #uniplayer .ka-pop {
+      --kp-accent: var(--art-theme, #7ab0ff); z-index: 85; text-shadow: none;
+      zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) */
+      bottom: calc(44px + 28px); max-height: min(calc(100% - 92px), 640px);
+    }
+    #uniplayer .ka-toast { z-index: 90; }
+    .ka-btn.is-err { color: #ff6b6b; }
+    .ka-pop {
+      position: absolute; right: 12px; bottom: calc(var(--player-bottom-height, 84px) + 8px); z-index: 60;
+      width: 320px; max-height: calc(100% - var(--player-bottom-height, 84px) - 24px); overflow-y: auto; padding: 14px; border-radius: 14px;
+      background: rgba(14, 14, 18, .94); color: #e8e8ec;
+      border: 1px solid rgba(255, 255, 255, .08);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, .55);
+      backdrop-filter: blur(12px);
+      font: 13px/1.35 system-ui, -apple-system, sans-serif;
+      display: none; cursor: default; user-select: none; scrollbar-width: thin;
+    }
+    .ka-pop.open { display: block; }
+    .ka-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+    .ka-feat { margin: 10px 0; }
+    .ka-feat.ka-off .ka-sl { opacity: .4; pointer-events: none; }
+    .ka-ft { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #e8e8ec; font-weight: 500; }
+    .ka-sl { margin-top: 4px; }
+    .ka-lab { display: flex; justify-content: space-between; margin-bottom: 2px; color: #b9bac3; font-size: 12px; }
+    .ka-lab b { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .ka-pop input[type=range] { width: 100%; margin: 0; accent-color: var(--kp-accent, #2ecc71); cursor: pointer; }
+    .ka-note { color: #8f909a; font-size: 11.5px; margin-top: 3px; }
+    .ka-sub { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; color: #b9bac3; font-size: 12px; }
+    .ka-body.ka-off { opacity: .4; pointer-events: none; }
+    .ka-seg { display: flex; gap: 4px; background: rgba(255, 255, 255, .06); border-radius: 8px; padding: 3px; }
+    .ka-seg button { flex: 1; border: 0; border-radius: 6px; padding: 5px 0; background: transparent; color: #c9cad2; font: inherit; cursor: pointer; }
+    .ka-seg button:hover { background: rgba(255, 255, 255, .08); }
+    .ka-seg button.on { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
+    .ka-switch { position: relative; width: 36px; height: 20px; flex: none; cursor: pointer; }
+    .ka-switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+    .ka-switch i { position: absolute; inset: 0; border-radius: 10px; background: rgba(255, 255, 255, .18); transition: background .15s; pointer-events: none; }
+    .ka-switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+    .ka-switch input:checked + i { background: var(--kp-accent, #2ecc71); }
+    .ka-switch input:checked + i::after { background: var(--up-on-accent, #fff); }
+    .ka-switch input:checked + i::after { transform: translateX(16px); }
+    .ka-sep { height: 1px; background: rgba(255, 255, 255, .08); margin: 10px 0; }
+    .ka-pop kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border-radius: 4px; background: rgba(255, 255, 255, .1); color: #ddd; }
+    .ka-prof { color: #b9bac3; font-size: 12px; margin-top: 6px; }
+    .ka-prof b { color: #fff; }
+    .ka-hold { width: 100%; margin-top: 8px; border: 1px solid rgba(255, 255, 255, .15); border-radius: 8px; padding: 6px 0; background: rgba(255, 255, 255, .06); color: #e8e8ec; font: inherit; cursor: pointer; }
+    .ka-hold.on, .ka-hold:active { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
+    .ka-foot { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .08); color: #8f909a; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .ka-foot .err { color: #ff8a80; }
+    .ka-reset { border: 0; background: none; color: #b9bac3; font: inherit; cursor: pointer; padding: 0; margin-top: 6px; }
+    .ka-reset:hover { color: #fff; text-decoration: underline; }
+    .ka-toast {
+      position: absolute; top: 20px; left: 50%; transform: translateX(-50%); z-index: 61;
+      padding: 7px 14px; border-radius: 8px; background: rgba(0, 0, 0, .8); color: #fff;
+      font: 14px/1.3 system-ui, sans-serif; pointer-events: none;
+    }

@@ -1,0 +1,44 @@
+//! клавиши и клики
+    // ---------- ввод ----------
+    function bindInput(art) {
+      const host = S.host;
+      const inField = (t) => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      D.addEventListener('pointerdown', (e) => { S.armed = host.contains(e.target) || !!(D.fullscreenElement && D.fullscreenElement.contains(e.target)); }, true);
+      host.addEventListener('mouseenter', () => { S.armed = true; });
+      const vol = (d, quiet) => {
+        const v = S.video;
+        const nv = Math.min(1, Math.max(0, Math.round((v.muted ? 0 : v.volume) * 100 + d * 100) / 100));
+        v.muted = nv === 0; v.volume = nv;
+        if (!quiet) art.notice.show = 'Громкость: ' + Math.round(nv * 100) + '%';
+      };
+      const seekBy = (d) => {
+        const v = S.video;
+        const t = Math.min((v.duration || 1e9) - 0.5, Math.max(0, seekBase() + d));
+        art.currentTime = t;
+        art.notice.show = (d > 0 ? '+' : '−') + Math.abs(d) + ' с  ·  ' + fmt(t);
+      };
+      D.addEventListener('keydown', (e) => {
+        if (e.altKey || e.metaKey || e.ctrlKey || e.isComposing || inField(e.target)) return;
+        if (!S.armed || !S.video || !S.media) return;
+        const k = e.key, c = e.code;
+        const stop = () => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+        S.gesture = performance.now();
+        if (c === 'Space' || c === 'KeyK') { stop(); art.toggle(); }
+        else if (k === 'ArrowLeft') { stop(); seekBy(e.shiftKey ? -30 : -5); }
+        else if (k === 'ArrowRight') { stop(); seekBy(e.shiftKey ? 30 : 5); }
+        else if (k === 'ArrowUp') { stop(); vol(0.05); }
+        else if (k === 'ArrowDown') { stop(); vol(-0.05); }
+        else if (c === 'KeyF') { stop(); art.fullscreen = !art.fullscreen; }
+        else if (c === 'KeyM') { stop(); S.video.muted = !S.video.muted; art.notice.show = S.video.muted ? 'Звук выключен' : 'Звук включён'; }
+        else if (k === '<' || (c === 'Comma' && !e.shiftKey)) { stop(); stepRate(-1); }
+        else if (k === '>' || (c === 'Period' && !e.shiftKey)) { stop(); stepRate(1); }
+        else if (c === 'KeyN') { stop(); goNext(0, 0); }
+        else if (c === 'KeyP') { stop(); goNext(1, 0); }
+        else if (c === 'KeyA') { stop(); cycleAudio(); }
+        else if (c === 'KeyC') { stop(); toggleSubtitle(); }
+        else if (k === 'Escape') { if (host.classList.contains('up-menu-open')) { stop(); closeMenus(); } }
+        else if (k === 'Home') { stop(); if (S.cover && S.cover.resumeAt > 0 && S.host.classList.contains('up-cv-on')) startOver(); else { art.currentTime = 0; art.notice.show = 'В начало'; } }
+        else if (/^Digit[0-9]$/.test(c) && S.video.duration) { stop(); art.currentTime = S.video.duration * (+c.slice(5)) / 10; art.notice.show = c.slice(5) + '0%  ·  ' + fmt(art.currentTime); }
+      }, true);
+      bindWheel(host, vol);
+    }

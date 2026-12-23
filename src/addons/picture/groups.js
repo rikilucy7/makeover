@@ -1,0 +1,86 @@
+//! группы настроек: каждая прячется своим выключателем в Панели; спрятанная действует как заводская
+  // RAW = что сохранено, S = что действует. Рендер, облегчение, клавиши и панели читают только S.
+  // Все настройки вне групп — это кнопка ✦, она есть всегда.
+  const GROUPS = {
+    fine: { flag: 'gFine', btn: 'a-vxt', index: 12.1,
+      keys: ['radius', 'sharpMode', 'fineOn', 'fine', 'chroma', 'chromaK', 'deband', 'scalerK', 'snap', 'pf', 'bypass'] },
+    hdr: { flag: 'gHdr', btn: 'a-vxh', index: 12.2,
+      keys: ['hdr', 'hdrStr', 'hdrFire', 'hdrGlow', 'hdrCeil', 'hdrIdle', 'hdrZone', 'hdrCs', 'hdrSnd', 'hdrSplit'] },
+    hfx: { flag: 'gHfx', btn: 'a-vxe', index: 12.3, up: 'hdr',
+      keys: ['xBloom', 'xBloomV', 'xStreak', 'xStreakV', 'xStreakL', 'xAfter', 'xAfterL', 'xHeat', 'xHeatV', 'xDirt', 'xDirtV', 'xRays', 'xRaysV', 'xRaysL', 'hdrPre', 'hdrMask', 'hdrRing'] },
+    smooth: { flag: 'gSmooth', btn: 'a-vxf', index: 12.4,
+      keys: ['frc', 'frcLast', 'frcFps', 'frcDbg', 'frcClean', 'frcVec', 'frcChaos', 'frcHalf', 'frcAdj', 'rfDs', 'tlPred', 'tlPct', 'tlMode', 'tlF32'] },
+    nets: { flag: 'gNets', btn: 'a-vxn', index: 12.5,
+      keys: ['zn', 'znStr', 'znDbg', 'nnFire', 'nnBlik', 'nnText', 'nnFace', 'nnUL', 'nnBig', 'zb', 'zbStr'] },
+  };
+  const groupOn = (id) => { const g = GROUPS[id]; return !!RAW[g.flag] && (!g.up || groupOn(g.up)); };
+  // пересчитать действующие настройки из сохранённых
+  function apply() {
+    for (const k in DEFAULTS) S[k] = RAW[k];
+    for (const id in GROUPS) {
+      if (groupOn(id)) continue;
+      for (const k of GROUPS[id].keys) S[k] = DEFAULTS[k];
+    }
+    // бикубическое увеличение живёт в «Тонкой настройке»: без неё действует заводское
+    if (!groupOn('fine') && S.scaler === 1) S.scaler = DEFAULTS.scaler;
+  }
+  function put(k, v) { RAW[k] = v; apply(); }
+  apply();
+
+  // ---- что поднимается и уносится вместе с кнопкой группы ---------------------------------------------------------
+  // остальное (конвейеры, текстуры, сети) создаётся по первому использованию
+  const GROUP_RUN = {
+    fine: {},
+    hdr: { stop() { if (!st) return; hdrFree(st); st.snd = null; if (st.frc) { st.frc.fin = null; st.frc.have = false; } } },
+    hfx: { start: hfxStart, stop: hfxStop },
+    smooth: { start: smoothStart, stop: smoothStop },
+    nets: { stop() { if (st) znFree(st); } },
+  };
+  const groupLive = new Set();
+  function groupSync() {
+    for (const id in GROUPS) {
+      const on = groupOn(id);
+      if (on === groupLive.has(id)) continue;
+      if (on) { groupLive.add(id); GROUP_RUN[id].start?.(); }
+      else { groupLive.delete(id); GROUP_RUN[id].stop?.(); if (st) resetEase(st); }
+    }
+  }
+  // доп выключают: уносим всё, что подняли группы
+  function groupsOff() { for (const id of groupLive) GROUP_RUN[id].stop?.(); groupLive.clear(); }
+
+  function hfxStart() {
+    document.addEventListener('mousemove', marksMouse, { capture: true, passive: true });
+    document.documentElement.addEventListener('mouseleave', marksLeave);
+    document.addEventListener('mousemove', dbgMouse, true);
+    refreshMarks();
+  }
+  function hfxStop() {
+    document.removeEventListener('mousemove', marksMouse, { capture: true });
+    document.documentElement.removeEventListener('mouseleave', marksLeave);
+    document.removeEventListener('mousemove', dbgMouse, true);
+    lastMouse = null;
+    marksMenuOff();
+    if (dbgEl) dbgEl.style.display = 'none';
+    if (!st) return;
+    st.xp?.destroy(); st.xp = null;
+    snapFree(st);
+    st.dbgUv = null;
+    if (st.frc) { st.frc.fin = null; st.frc.have = false; }
+  }
+
+  // давление на процессор и GPU от браузера (учитывает и температуру)
+  let pressure = null;
+  function smoothStart() {
+    rfRefreshModels();
+    try {
+      if (typeof PressureObserver !== 'function') return;
+      pressure = new PressureObserver((rec) => { const l = rec[rec.length - 1]; if (st && st.frc) st.frc.pressure = l.state; });
+      pressure.observe('cpu', { sampleInterval: 2000 }).catch(() => {});
+    } catch (e) { /* без наблюдателя */ }
+  }
+  function smoothStop() {
+    pressure?.disconnect(); pressure = null;
+    if (st && st.frc) { frcOff(st); frcFreeRes(st.frc); st.frc.pressure = ''; }
+    rfStop();
+    tlStop();
+  }

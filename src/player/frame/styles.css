@@ -1,0 +1,71 @@
+//! стили слоёв, кнопки и панели (текст шаблонной строки JS)
+    .kf-prov { overflow: hidden !important; isolation: isolate; }
+    #uniplayer .kf-btn { --kp-accent: var(--art-theme, #7ab0ff); }
+    #uniplayer .kf-btn svg { width: calc(26px * var(--up-ui, 1)); height: calc(26px * var(--up-ui, 1)); }
+    #uniplayer .kf-pop {
+      --kp-accent: var(--art-theme, #7ab0ff); z-index: 85; text-shadow: none;
+      zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) */
+      bottom: calc(44px + 28px); max-height: min(calc(100% - 92px), 640px);
+    }
+    #uniplayer .kf-toast { z-index: 90; }
+    .kf-layer { position: absolute; display: none; z-index: -1; pointer-events: none; visibility: hidden; }
+    .kf-cont { left: 0; top: 0; width: 100%; height: 100%; }
+    .kf-prov.kf-ambi-on.kf-L-basic > .kf-ambi,
+    .kf-prov.kf-ambi-on.kf-L-soft > .kf-soft,
+    .kf-prov.kf-ambi-on.kf-L-cont > .kf-cont { display: block; }
+    .kf-prov.kf-covered > .kf-layer { visibility: hidden !important; }
+    .kf-prov.kf-ambi-on > video { background: transparent !important; }
+    .kf-prov.kf-clip > .vx-canvas, .kf-prov.kf-clip > .ki-canvas { clip-path: inset(var(--kf-t) var(--kf-l)) !important; }
+    .kf-seamS { position: absolute; display: none; z-index: 1; pointer-events: none; }
+    #uniplayer .kf-seamS { z-index: 13; }   /* над видео и холстом картинки (12), под интерфейсом плеера */
+    .kf-prov:not(.kf-seam) > .kf-seamS, .kf-prov.kf-covered > .kf-seamS { display: none !important; }
+
+
+    .kf-pop {
+      position: absolute; right: 12px; bottom: calc(var(--player-bottom-height, 84px) + 8px); z-index: 60;
+      width: 300px; padding: 14px; border-radius: 14px;
+      background: rgba(14, 14, 18, .94); color: #e8e8ec;
+      border: 1px solid rgba(255, 255, 255, .08);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, .55);
+      backdrop-filter: blur(12px);
+      font: 13px/1.35 system-ui, -apple-system, sans-serif;
+      display: none; cursor: default; user-select: none;
+      max-height: calc(100% - var(--player-bottom-height, 84px) - 24px); overflow-y: auto; box-sizing: border-box;
+    }
+    .kf-opt { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; color: #d5d6dd; }
+    .kf-pop.open { display: block; }
+    .kf-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 14px; margin: 4px 0 8px; }
+    .kf-head kbd { font-weight: 400; }
+    .kf-row { margin: 7px 0; }
+    .kf-off { opacity: .4; pointer-events: none; }
+    .kf-lab { display: flex; justify-content: space-between; margin-bottom: 4px; color: #b9bac3; }
+    .kf-lab b { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .kf-pop input[type=range] { width: 100%; margin: 0; accent-color: var(--kp-accent, #2ecc71); cursor: pointer; }
+
+    .kf-seg { display: flex; gap: 4px; background: rgba(255, 255, 255, .06); border-radius: 8px; padding: 3px; }
+    .kf-seg button { flex: 1; border: 0; border-radius: 6px; padding: 5px 0; background: transparent; color: #c9cad2; font: inherit; cursor: pointer; }
+    .kf-seg button:hover { background: rgba(255, 255, 255, .08); }
+    .kf-seg button.on { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
+
+    .kf-switch { position: relative; width: 36px; height: 20px; flex: none; cursor: pointer; }
+    .kf-switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+    .kf-switch i { position: absolute; inset: 0; border-radius: 10px; background: rgba(255, 255, 255, .18); transition: background .15s; pointer-events: none; }
+    .kf-switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+    .kf-switch input:checked + i { background: var(--kp-accent, #2ecc71); }
+    .kf-switch input:checked + i::after { background: var(--up-on-accent, #fff); }
+    .kf-switch input:checked + i::after { transform: translateX(16px); }
+
+    .kf-note { margin: -2px 0 8px; color: #b9bac3; font-size: 12px; line-height: 1.4; }
+    .kf-note[hidden] { display: none; }
+    .kf-sep { height: 1px; background: rgba(255, 255, 255, .08); margin: 12px 0; }
+    .kf-pop kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border-radius: 4px; background: rgba(255, 255, 255, .1); color: #ddd; }
+    .kf-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, .08); color: #8f909a; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .kf-reset { border: 0; background: none; color: #b9bac3; font: inherit; cursor: pointer; padding: 0; flex: none; }
+    .kf-reset:hover { color: #fff; text-decoration: underline; }
+
+    .kf-toast {
+      position: absolute; top: 20px; left: 50%; transform: translateX(-50%); z-index: 61;
+      padding: 7px 14px; border-radius: 8px; background: rgba(0, 0, 0, .8); color: #fff;
+      font: 14px/1.3 system-ui, sans-serif; pointer-events: none;
+    }
