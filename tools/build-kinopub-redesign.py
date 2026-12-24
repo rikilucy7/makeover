@@ -12,7 +12,7 @@
 import rikilib as L
 from rikilib import read, body, rep, js
 
-VERSION = '1.12.0'
+VERSION = '1.12.1'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))
@@ -129,6 +129,16 @@ runner = """
 const LOG = '[Kinopub: редизайн]';
 // вторая копия (поставили по ссылке поверх прежней): прежняя запущена раньше, уступаем ей
 if ([...document.querySelectorAll('style')].some((s) => s.textContent.includes('/* kinopub-redesign: тема */'))) { console.warn(LOG, 'скрипт стоит дважды: эта копия молчит, лишнюю удалите в Violentmonkey'); return; }
+// сайт мог успеть нарисоваться в своей теме: меняем вид сразу, без его плавных переходов
+try {
+  const h = document.documentElement, st = document.createElement('style');
+  st.textContent = 'html.kpr-boot,html.kpr-boot *,html.kpr-boot *::before,html.kpr-boot *::after{transition:none!important}';
+  let done = false;
+  const off = () => { if (done) return; done = true; h.classList.remove('kpr-boot'); st.remove(); };
+  setTimeout(off, 1000);   // фоновая вкладка: rAF не идёт
+  h.appendChild(st); h.classList.add('kpr-boot');
+  requestAnimationFrame(() => requestAnimationFrame(off));
+} catch (e) { console.error(LOG, 'не отключились переходы на старте:', e); }
 run('menu', 'menu.');   // первым: прячет пункты до первой отрисовки
 run('light', 'th.');   // до цветов: цвета перекрывают его светлую палитру
 if (R.val('colors')) run('colors', 'col.');

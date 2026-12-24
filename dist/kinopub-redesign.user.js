@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kinopub: редизайн
 // @namespace    rikilucy7.kinopub.redesign
-// @version      1.12.0
+// @version      1.12.1
 // @description  Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1212,7 +1212,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.12.0" }, {
+const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.12.1" }, {
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: { set: 'shared/kinopub.hosts', why: 'Укажите адрес Kinopub' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -2992,6 +2992,16 @@ function whenReady(f) { if (document.readyState === 'loading') document.addEvent
 const LOG = '[Kinopub: редизайн]';
 // вторая копия (поставили по ссылке поверх прежней): прежняя запущена раньше, уступаем ей
 if ([...document.querySelectorAll('style')].some((s) => s.textContent.includes('/* kinopub-redesign: тема *∕'))) { console.warn(LOG, 'скрипт стоит дважды: эта копия молчит, лишнюю удалите в Violentmonkey'); return; }
+// сайт мог успеть нарисоваться в своей теме: меняем вид сразу, без его плавных переходов
+try {
+  const h = document.documentElement, st = document.createElement('style');
+  st.textContent = 'html.kpr-boot,html.kpr-boot *,html.kpr-boot *::before,html.kpr-boot *::after{transition:none!important}';
+  let done = false;
+  const off = () => { if (done) return; done = true; h.classList.remove('kpr-boot'); st.remove(); };
+  setTimeout(off, 1000);   // фоновая вкладка: rAF не идёт
+  h.appendChild(st); h.classList.add('kpr-boot');
+  requestAnimationFrame(() => requestAnimationFrame(off));
+} catch (e) { console.error(LOG, 'не отключились переходы на старте:', e); }
 run('menu', 'menu.');   // первым: прячет пункты до первой отрисовки
 run('light', 'th.');   // до цветов: цвета перекрывают его светлую палитру
 if (R.val('colors')) run('colors', 'col.');

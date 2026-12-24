@@ -750,10 +750,17 @@
   {
    "id": "kinopub-redesign",
    "name": "Kinopub: редизайн",
-   "version": "1.12.0",
+   "version": "1.12.1",
    "description": "Быстрые списки, узкое меню, тёмная и светлая темы, длительность на постерах.",
    "url": "https://raw.githubusercontent.com/rikilucy7/makeover/main/dist/kinopub-redesign.user.js",
    "changes": [
+    {
+     "v": "1.12.1",
+     "d": "2026-12-24",
+     "better": [
+      "При обновлении страницы оформление встаёт сразу, без плавного перекрашивания"
+     ]
+    },
     {
      "v": "1.12.0",
      "d": "2026-12-24",
