@@ -12,7 +12,7 @@
 import rikilib as L
 from rikilib import read, body, rep, js
 
-VERSION = '1.13.0'
+VERSION = '1.14.0'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))
@@ -91,7 +91,9 @@ schema = """{
     shared: [%s],
     sections: [
       { id: 'color', title: 'Цвет', items: [
-        { key: 'accent', type: 'choice', def: 'green', live: true, label: 'Цвет сайта', find: 'акцент, зелёный, оранжевый', options: [['green', 'Зелёный'], ['orange', 'Оранжевый']] },
+        { key: 'accent', type: 'choice', def: 'green', live: true, label: 'Цвет сайта', find: 'акцент, зелёный, оранжевый, красный, серый',
+          options: [['green', 'Зелёный'], ['orange', 'Оранжевый'], ['blue', 'Синий'], ['red', 'Красный'], ['white', 'Белый'], ['gray', 'Серый'], ['own', 'Свой цвет']] },
+        { key: 'accentOwn', type: 'color', def: '#ff7a1a', live: true, when: { on: 'accent', eq: 'own', why: 'Выберите выше «Свой цвет»' }, label: 'Свой цвет сайта' },
         { key: 'paintPlayer', type: 'bool', def: true, live: true, label: 'Перекрывать цвет плеера', hint: 'Плеер и дополнения на Kinopub берут цвет сайта. Выключено: у плеера свой цвет из настроек «Плеера».' },
       ] },
       { id: 'menu', title: 'Пункты меню слева', items: [

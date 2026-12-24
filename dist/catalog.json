@@ -5,10 +5,17 @@
   {
    "id": "panel",
    "name": "Панель скриптов",
-   "version": "1.6.9",
+   "version": "1.6.10",
    "description": "Одна страница, с которой ставятся, обновляются и настраиваются все скрипты.",
    "url": "https://raw.githubusercontent.com/rikilucy7/makeover/main/dist/panel.user.js",
    "changes": [
+    {
+     "v": "1.6.10",
+     "d": "2026-12-25",
+     "better": [
+      "В списке возможностей: у сайта Kinopub любой цвет"
+     ]
+    },
     {
      "v": "1.6.9",
      "d": "2026-12-25",
@@ -182,10 +189,17 @@
   {
    "id": "player",
    "name": "Плеер",
-   "version": "3.12.0",
+   "version": "3.12.1",
    "description": "Плеер для Kinopub и Krasview: озвучка, качество, субтитры, серии, кадр без чёрных полос.",
    "url": "https://raw.githubusercontent.com/rikilucy7/makeover/main/dist/player.user.js",
    "changes": [
+    {
+     "v": "3.12.1",
+     "d": "2026-12-25",
+     "fix": [
+      "Метки в шапке плеера (4K и подобные) того же цвета, что и сам плеер"
+     ]
+    },
     {
      "v": "3.12.0",
      "d": "2026-12-25",
@@ -779,10 +793,17 @@
   {
    "id": "kinopub-redesign",
    "name": "Kinopub: редизайн",
-   "version": "1.13.0",
+   "version": "1.14.0",
    "description": "Быстрые списки, узкое меню, тёмная и светлая темы, длительность на постерах.",
    "url": "https://raw.githubusercontent.com/rikilucy7/makeover/main/dist/kinopub-redesign.user.js",
    "changes": [
+    {
+     "v": "1.14.0",
+     "d": "2026-12-25",
+     "new": [
+      "«Цвет сайта»: зелёный, оранжевый, синий, красный, белый, серый или любой свой. Оттенки для светлой и тёмной темы подбираются сами, чтобы текст читался"
+     ]
+    },
     {
      "v": "1.13.0",
      "d": "2026-12-25",

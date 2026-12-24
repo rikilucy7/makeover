@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.12.0
+// @version      3.12.1
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «осталось до HH:MM», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1290,7 +1290,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.12.0" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.12.1" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1923,10 +1923,10 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-head-orig{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:1.05em;opacity:.65}
 .up-root .up-head-ep{display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95em;opacity:.85}
 .up-root .up-head-tags{display:flex;flex-wrap:wrap;gap:calc(4px * var(--up-ui,1));margin-top:calc(6px * var(--up-ui,1))}
-/* плашки как на постерах Kinopub: тёмные, 20px, 10px/700, скругление 6; важное (4K, AC3) цветом сайта, возраст жёлтым *∕
+/* плашки как на постерах Kinopub: тёмные, 20px, 10px/700, скругление 6; важное (4K, AC3) цветом плеера, возраст жёлтым *∕
 .up-root .up-tag{display:inline-flex;align-items:center;height:calc(20px * var(--up-ui,1));padding:0 calc(5px * var(--up-ui,1));border-radius:calc(6px * var(--up-ui,1));
   background:rgba(8,8,10,.8);color:#eef1f5;font-size:calc(10px * var(--up-ui,1));font-weight:700;line-height:1;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;text-shadow:none;text-decoration:none}
-.up-root .up-tag.up-tag-accent{background:var(--kp-accent,var(--up-accent));color:var(--kp-on-accent,var(--up-on-accent))}
+.up-root .up-tag.up-tag-accent{background:var(--up-accent);color:var(--up-on-accent)}
 .up-root .up-tag.up-tag-age{color:#ffc53d}
 /* цвет ссылок темы сайта на тёмную плашку не переносим: на светлой теме синий не читался *∕
 .up-root a.up-tag.up-tag:not(.up-tag-accent):not(.up-tag-age){color:#eef1f5!important}
