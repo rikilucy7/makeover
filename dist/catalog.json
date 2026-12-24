@@ -480,11 +480,18 @@
   {
    "id": "player-picture",
    "name": "Плеер: картинка",
-   "version": "1.5.5",
+   "version": "1.5.6",
    "description": "Дополнение к Плееру: чёткость, цвета, тени.",
    "url": "https://raw.githubusercontent.com/rikilucy7/makeover/main/dist/player-picture.user.js",
    "needs": "player",
    "changes": [
+    {
+     "v": "1.5.6",
+     "d": "2026-12-24",
+     "fix": [
+      "Надпись под «Увеличением» честно говорит, когда кадр дотягивает браузер"
+     ]
+    },
     {
      "v": "1.5.5",
      "d": "2026-12-24",

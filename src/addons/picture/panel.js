@@ -241,9 +241,14 @@
   // под списком увеличения: что происходит сейчас (по этому видно, доходит ли до телевизора 4K)
   function scalerText() {
     if (!st || !st.outW || !S.on) return '';
-    if (st.outW <= st.vw) return 'Сейчас увеличивать нечего: видео не меньше экрана';
-    if (S.scaler === 4 && effScaler(frcPlan(st) > 0) !== 4) return 'Сейчас работает Lanczos: ' + (st.eased.includes('scaler') ? 'компьютер не успевает' : 'включена плавность');
-    return `Сейчас: видео ${st.vw}×${st.vh}, вывод ${st.outW}×${st.outH}`;
+    // 1–2 точки разницы = округление, а не увеличение
+    if (st.needW <= st.vw + 2) return 'Сейчас увеличивать нечего: видео не меньше экрана';
+    if (st.outW <= st.vw) {       // холст упёрся в потолок, свой способ не действует
+      return 'Сейчас кадр дотягивает браузер' + (st.needW > st.baseW + 2 && st.baseW <= st.vw + 2 ? ': полосы убраны, видео и так не меньше экрана' : '');
+    }
+    const rest = st.needW > st.outW + 2 ? ', остаток дотягивает браузер' : '';
+    if (S.scaler === 4 && effScaler(frcPlan(st) > 0) !== 4) return 'Сейчас работает Lanczos: ' + (st.eased.includes('scaler') ? 'компьютер не успевает' : 'включена плавность') + rest;
+    return `Сейчас: видео ${st.vw}×${st.vh}, вывод ${st.outW}×${st.outH}${rest}`;
   }
 
   PANELS.main = {

@@ -6,7 +6,7 @@ import subprocess
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '1.5.5'
+VERSION = '1.5.6'
 NAME = 'Плеер: картинка'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player-picture.user.js')
 

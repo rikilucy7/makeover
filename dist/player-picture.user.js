@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.5.5
+// @version      1.5.6
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1284,7 +1284,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.5.5" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.5.6" }, {
     id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -5089,6 +5089,7 @@ fn bil(ch: u32, i0: vec2i, f: vec2f) -> f32 {
     }
     const clip = getComputedStyle(v.parentElement).overflow;
     st.seen = seenRect({ x: x + pr.left, y: y + pr.top, w, h }, pr, /hidden|clip/.test(clip));
+    st.needW = ow; st.baseW = Math.min(pr.width, pr.height * ar) * dpr;   // для надписи в панели: ширина кадра на экране до потолка и без увеличения
     if (ow > MAX_OUT_W) { oh = Math.round(oh * MAX_OUT_W / ow); ow = MAX_OUT_W; }
     const { device, pipes, sampler } = gpu;
     const bg = (pipe, entries) => device.createBindGroup({
@@ -6651,9 +6652,14 @@ fn bil(ch: u32, i0: vec2i, f: vec2f) -> f32 {
   // под списком увеличения: что происходит сейчас (по этому видно, доходит ли до телевизора 4K)
   function scalerText() {
     if (!st || !st.outW || !S.on) return '';
-    if (st.outW <= st.vw) return 'Сейчас увеличивать нечего: видео не меньше экрана';
-    if (S.scaler === 4 && effScaler(frcPlan(st) > 0) !== 4) return 'Сейчас работает Lanczos: ' + (st.eased.includes('scaler') ? 'компьютер не успевает' : 'включена плавность');
-    return `Сейчас: видео ${st.vw}×${st.vh}, вывод ${st.outW}×${st.outH}`;
+    // 1–2 точки разницы = округление, а не увеличение
+    if (st.needW <= st.vw + 2) return 'Сейчас увеличивать нечего: видео не меньше экрана';
+    if (st.outW <= st.vw) {       // холст упёрся в потолок, свой способ не действует
+      return 'Сейчас кадр дотягивает браузер' + (st.needW > st.baseW + 2 && st.baseW <= st.vw + 2 ? ': полосы убраны, видео и так не меньше экрана' : '');
+    }
+    const rest = st.needW > st.outW + 2 ? ', остаток дотягивает браузер' : '';
+    if (S.scaler === 4 && effScaler(frcPlan(st) > 0) !== 4) return 'Сейчас работает Lanczos: ' + (st.eased.includes('scaler') ? 'компьютер не успевает' : 'включена плавность') + rest;
+    return `Сейчас: видео ${st.vw}×${st.vh}, вывод ${st.outW}×${st.outH}${rest}`;
   }
 
   PANELS.main = {

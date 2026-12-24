@@ -415,6 +415,7 @@
     }
     const clip = getComputedStyle(v.parentElement).overflow;
     st.seen = seenRect({ x: x + pr.left, y: y + pr.top, w, h }, pr, /hidden|clip/.test(clip));
+    st.needW = ow; st.baseW = Math.min(pr.width, pr.height * ar) * dpr;   // для надписи в панели: ширина кадра на экране до потолка и без увеличения
     if (ow > MAX_OUT_W) { oh = Math.round(oh * MAX_OUT_W / ow); ow = MAX_OUT_W; }
     const { device, pipes, sampler } = gpu;
     const bg = (pipe, entries) => device.createBindGroup({
