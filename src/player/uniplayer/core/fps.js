@@ -6,7 +6,7 @@
     // САМОГО фильма: когда видео замедляется вслед за звуком, браузер пропусков не считает, а первое число падает.
     const FPS_N = 3, FPS_NARROW = 600;
     const FPS_LINE = 46, FPS_LINE_MID = 39, FPS_LINE_NARROW = 23, FPS_MID = 680;   // длиннее строка не влезает в блок: переносим целыми значениями
-    const FPS = { on: store.get('fps', true) !== false, el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE };
+    const FPS = { on: store.get('fps', true) !== false, el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
     function fpsSample(ms, shown, tot, drop, run) {
       if (FPS.skip) { FPS.skip = false; return; }      // секунда, в которую начали, перемотали или сменили скорость, неполная
       if (run > 0 && run < ms * (S.rate || 1) / 500) { FPS.frames += tot; FPS.secs += run; }
@@ -34,6 +34,9 @@
         const d = t.slice(1).map((x, i) => x - t[i]).sort((a, b) => a - b)[10];
         if (d > 0) FPS.hz = Math.round(1000 / d);
         FPS.timing = false;
+        // около 30 Гц от батареи: так выглядит энергосбережение Chrome
+        FPS.battery = false;
+        if (FPS.hz >= 28 && FPS.hz <= 32) W.navigator.getBattery?.().then((b) => { FPS.battery = !b.charging; }, () => {});
       };
       W.requestAnimationFrame(step);
     }
@@ -81,7 +84,7 @@
         const now = on && !more ? canvas : shown * 1000 / ms;
         low = now < film * 0.85 || drop >= 3;
         const count = more ? Math.round(canvas) + ' к/с · фильм ' + Math.round(film) : Math.round(now) + ' / ' + Math.round(film);
-        out.кадры = fpsLines([[main(count), main('пропущено ' + FPS.lost)], [ext(FPS.hz ? 'экран ' + FPS.hz + ' Гц' : '')]]);
+        out.кадры = fpsLines([[main(count), main('пропущено ' + FPS.lost)], [ext(FPS.hz ? 'экран ' + FPS.hz + ' Гц' : ''), ext(FPS.battery ? 'похоже на энергосбережение' : '')]]);
       }
       const st = S.engine && S.engine.autoState && S.engine.autoState();
       const q = (st && st.shown) || (S.engine && S.engine.currentQuality()) || S.video.videoHeight;

@@ -12,7 +12,7 @@
 import rikilib as L
 from rikilib import read, body, rep, js
 
-VERSION = '1.11.1'
+VERSION = '1.12.0'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))
@@ -89,12 +89,15 @@ schema = """{
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: %s,
     shared: [%s],
     sections: [
-      { title: 'Пункты меню слева', items: [
-        { key: 'menu.hidden', type: 'checks', def: [], live: true, label: 'Показывать в меню', hint: 'Выключенный пункт пропадёт из меню. Сама страница по ссылке открывается.',
-          empty: 'Откройте Kinopub и обновите эту страницу: здесь появятся пункты его меню.', emptyOff: 'Сначала укажите адрес Kinopub выше.', options: (() => {
-            const a = [].concat(GM_getValue('menu.items') || []).filter((x) => x && x[0] && x[1]);
+      { id: 'menu', title: 'Пункты меню слева', items: [
+        { key: 'menu.hidden', type: 'checks', def: ['/concert', '/documovie', '/docuserial', '/tvshow', '/sport', '/watchlist', '/media/new-serial-episodes', '/kinoblog', '/plugin', '/donate', '/contact', '/telegram', 'ext:Спидтест', 'ext:Статус сайта'], live: true, label: 'Показывать в меню', hint: 'Выключенный пункт пропадёт из меню. Сама страница по ссылке открывается.',
+          emptyOff: 'Сначала укажите адрес Kinopub выше.', options: (() => {
+            let a = [].concat(GM_getValue('menu.items') || []).filter((x) => x && x[0] && x[1])
+              .map((x) => [String(x[0]).replace(/^[/]watchlist[/].*/, '/watchlist'), x[1], x[2]]).filter((x) => !x[0].startsWith('ext:/'));
+            if (!a.length) a = [['/popular', 'Новинки'], ['/movie', 'Фильмы'], ['/serial', 'Сериалы'], ['/anime', 'Аниме'], ['/concert', 'Концерты'], ['/documovie', 'Докуфильмы'], ['/docuserial', 'Докусериал'], ['/tvshow', 'ТВ Шоу'], ['/sport', 'Спорт'], ['/watchlist', 'Я смотрю'], ['/favorites', 'Закладки'], ['/history', 'История'], ['/media/new-serial-episodes', 'Новые эпизоды'], ['/selection', 'Подборки'], ['/award', 'Награды'], ['/kinoblog', 'Киноблог'], ['/plugin', 'Инструкции'], ['/donate', 'Продлить Pro'], ['/contact', 'Почта'], ['/telegram', 'Telegram'], ['ext:Спидтест', 'Спидтест'], ['ext:Статус сайта', 'Статус сайта']];   // на сайте ещё не были
             return a.map((x) => [x[0], x[1], a.filter((y) => y[1] === x[1]).length > 1 ? x[2] : '']);
           })() },
+        { key: 'avatar', type: 'bool', def: true, live: true, label: 'Убранное из меню — под аватаркой', hint: 'Пункты, которых нет слева, открываются из меню под вашей аватаркой.' },
       ] },
       { title: 'Списки и поиск', items: [
         { key: 'softnav', type: 'bool', def: true, label: 'Листать каталог и открывать фильм без перезагрузки' },

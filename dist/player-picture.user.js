@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.5.4
+// @version      1.5.5
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1284,7 +1284,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.5.4" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.5.5" }, {
     id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -4705,6 +4705,7 @@ fn bil(ch: u32, i0: vec2i, f: vec2f) -> f32 {
       ubDown: ub(16), ubBlurH: ub(16), ubBlurV: ub(16), ubCoef: ub(16), ubP: ub(192),
       planHead: 0, planAcc: 0, hdrKey: '',          // ресурсы HDR создаёт hdrEnsure по первой карте источников
       hPeak: [], hArea: 0, hFlash: 0, hFire: 0, T: 0.3, Tset: false, hIdle: false, hIdleAt: 0, hSeen: 0, hWake: 0, hIdleMs: 0, hIdleT: 0, snd: null,
+      pollId: 0, probeId: 0, probeT: 0, slow: false, slowN: 0, iv: [], fastN: 0, pts: null, sync: false, pollErr: 0,
       dbgBusy: false, dbgVals: null, inFlight: 0, held: false, vfc: 0, waitQ: 0, relieved: false, vh: video.videoHeight, dhKey: '',
       hdrCfg: false, hdrHave: false, hdrReset: true, hI: 0, hdrCutSeen: 0,
       snap: { key: '', tex: null, W: 0, H: 0, bpr: 0, pool: [], ring: [], mt: -1 }, dbgRbM: null, srcView: null,
@@ -4726,16 +4727,20 @@ fn bil(ch: u32, i0: vec2i, f: vec2f) -> f32 {
     for (const ev of JUMP_EV) video.addEventListener(ev, jumpEvent);
     // рендер только на новый кадр видео (rVFC): 24 fps видео на экране 120 Гц = 24 прогона цепочки в секунду, а не 120
     const my = st;     // цикл живёт ровно столько, сколько его подключение: на паузе запрос кадра ждёт, и после повторного подключения циклов стало бы два
-    const loop = (now, md) => {
-      if (st !== my || my.dead) return;
+    // новый кадр: mt = его время в фильме, shown = когда окажется на экране (оба могут не прийти)
+    const onFrame = (mt, shown) => {
       const nowp = performance.now();
-      let tB = md && md.expectedDisplayTime;
+      let tB = shown;
       if (!(tB > 0) || Math.abs(tB - nowp) > 250) tB = nowp;
       st.frc.tB = tB;
-      if (md && !video.paused) {
-        const rate = video.playbackRate || 1, dm = md.mediaTime - st.lastMT, wall = (nowp - st.lastW) / 1000 * rate, was = st.lastMT >= 0 && !st.jump;
+      if (mt != null && !video.paused) {
+        const rate = video.playbackRate || 1, dm = mt - st.lastMT, wall = (nowp - st.lastW) / 1000 * rate, was = st.lastMT >= 0 && !st.jump;
         st.lastW = nowp; st.jump = false;
-        if (was && dm > 0.004 && dm < 0.2) {
+        if (st.sync) {                                    // сменили источник кадров: шаг между разными часами не считаем
+          st.sync = false;
+          if (!was) { quiet(st); st.frcHard = true; }     // а после паузы и перемотки тишина нужна и тут
+        }
+        else if (was && dm > 0.004 && dm < 0.2) {
           learnFi(st, dm * 1000 / rate);
           st.frc.pairDt = Math.min(120, Math.max(8, dm * 1000 / (video.playbackRate || 1)));
         } else {
@@ -4744,13 +4749,74 @@ fn bil(ch: u32, i0: vec2i, f: vec2f) -> f32 {
           if (!(was && dm >= 0 && dm < 3 && (dm <= 0.004 || Math.abs(dm - wall) < Math.max(0.35, wall * 0.3)))) quiet(st);
           st.frcHard = true; st.frc.pairDt = st.fi;
         }
-        st.lastMT = md.mediaTime;
+        st.lastMT = mt;
       } else { st.lastMT = -1; quiet(st); st.frcHard = true; }
       safeRender(true);
-      if (!my.dead) my.vfc = video.requestVideoFrameCallback(loop);
+    };
+    const usePoll = () => my.slow && !video.paused && S.frc <= 0 && my.pollErr < POLL_ERR && typeof VideoFrame === 'function';
+    const loop = (now, md) => {
+      if (st !== my || my.dead) return;
+      onFrame(md && md.mediaTime, md && md.expectedDisplayTime);
+      if (my.dead) return;
+      if (!video.paused && now - my.probeT > PROBE_MS) probeHz(my);
+      if (!usePoll()) { my.vfc = video.requestVideoFrameCallback(loop); return; }
+      my.pts = null; my.sync = true; my.iv.length = 0; my.fastN = 0;
+      let last = 0;
+      const poll = (t) => {
+        if (st !== my || my.dead) return;
+        my.pollId = 0;
+        if (last) pollHz(my, t - last);
+        const step = last ? Math.min(50, t - last) : 1000 / POLL_ON_HZ;
+        last = t;
+        if (!usePoll()) { my.sync = true; my.vfc = video.requestVideoFrameCallback(loop); return; }
+        const ts = frameStamp(my, video);
+        if (ts !== null && ts !== my.pts) { my.pts = ts; onFrame(ts / 1e6, t + step); }
+        if (!my.dead) my.pollId = requestAnimationFrame(poll);
+      };
+      my.pollId = requestAnimationFrame(poll);
     };
     my.vfc = video.requestVideoFrameCallback(loop);
     kick();
+  }
+
+  // ---- откуда узнаём о новом кадре ------------------------------------------------------------------------------
+  // Обычно requestVideoFrameCallback. Когда Chrome в энергосбережении держит страницу на 30 Гц, он теряет кадры (24 к/с выходят как 16–19):
+  // тогда на каждом кадре страницы спрашиваем у видео отметку текущего кадра. Пороги с запасом: фильму 24 к/с нужно 48 Гц
+  const POLL_ON_HZ = 43, POLL_OFF_HZ = 47, PROBE_MS = 2000, PROBE_N = 9, POLL_ERR = 30;
+
+  const median = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
+
+  // короткий замер частоты страницы; две медленные пробы подряд = страница и правда медленная, а не занята на миг
+  function probeHz(s) {
+    if (s.probeId || document.hidden) return;
+    s.probeT = performance.now();
+    const t = [];
+    const step = (now) => {
+      if (st !== s || s.dead) return;
+      t.push(now);
+      if (t.length <= PROBE_N) { s.probeId = requestAnimationFrame(step); return; }
+      s.probeId = 0;
+      const hz = 1000 / median(t.slice(1).map((x, i) => x - t[i]));
+      if (hz >= POLL_ON_HZ) { s.slowN = 0; if (hz > POLL_OFF_HZ) s.slow = false; return; }
+      if (++s.slowN >= 2) s.slow = true; else s.probeT -= PROBE_MS - 300;
+    };
+    s.probeId = requestAnimationFrame(step);
+  }
+
+  // при опросе частоту видно по самому циклу: два быстрых окна подряд (зарядка, другой экран) возвращают rVFC
+  function pollHz(s, dt) {
+    s.iv.push(dt);
+    if (s.iv.length < 12) return;
+    s.fastN = 1000 / median(s.iv) > POLL_OFF_HZ ? s.fastN + 1 : 0;
+    s.iv.length = 0;
+    if (s.fastN >= 2) { s.slow = false; s.slowN = 0; s.probeT = performance.now(); }
+  }
+
+  // отметка кадра, который сейчас на экране (мкс); VideoFrame держит буфер декодера, поэтому закрываем сразу
+  function frameStamp(s, video) {
+    if (video.readyState < 2) return null;
+    let f = null;
+    try { f = new VideoFrame(video); s.pollErr = 0; return f.timestamp; } catch (e) { s.pollErr++; return null; } finally { f?.close(); }
   }
 
   function destroyRes(s) {
@@ -4787,6 +4853,8 @@ fn bil(ch: u32, i0: vec2i, f: vec2f) -> f32 {
     for (const ev of JUMP_EV) s.video.removeEventListener(ev, jumpEvent);
     s.video.cancelVideoFrameCallback?.(s.vfc);
     cancelAnimationFrame(s.raf);
+    cancelAnimationFrame(s.pollId);
+    cancelAnimationFrame(s.probeId);
     clearTimeout(s.fadeT);
     s.canvas.remove();
     try { destroyRes(s); freeAll(s); } catch (e) { console.warn('[vx] ресурсы', e); }

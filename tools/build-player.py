@@ -4,7 +4,7 @@
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '3.11.3'
+VERSION = '3.11.4'
 NAME = 'Плеер'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player.user.js')   # адрес публикации: L.PUBLISH
 
@@ -79,7 +79,7 @@ schema = """{
       { id: 'cover', title: 'Обложка до запуска', items: [
         { key: 'cover', gm: 'cover', type: 'choice', def: 'dark', live: true, label: 'Вид', options: [['dark', 'Узор'], ['blur', 'Размытый постер']] },
         { key: 'coverTheme', gm: 'coverTheme', type: 'choice', def: 'auto', live: true, label: 'Тема', options: [['auto', 'Как у сайта'], ['dark', 'Тёмная'], ['light', 'Светлая']] },
-        { key: 'coverPat', gm: 'coverPat', type: 'choice', def: 'velvet', live: true, label: 'Рисунок узора', options: [['velvet', 'Замша'], ['linen', 'Лён'], ['diamond', 'Ромбы']] },
+        { key: 'coverPat', gm: 'coverPat', type: 'choice', def: 'velvet', live: true, label: 'Рисунок узора', options: [['velvet', 'Замша'], ['linen', 'Лён'], ['diamond', 'Ромбы'], ['waves', 'Волны'], ['dunes', 'Дюны'], ['facets', 'Грани'], ['leather', 'Кожа'], ['braid', 'Плетёнка']] },
       ] },
       { id: 'buttons', title: 'Кнопки в плеере', fold: true, hint: 'Спрятанная кнопка исчезает только с панели: функция и её клавиши работают. Кнопки дополнений прячутся в их настройках.', items: [
         %s
