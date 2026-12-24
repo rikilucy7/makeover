@@ -16,6 +16,7 @@
         try { v.pause(); } catch (e) { /* ignore */ }
       }
       S.parked = true;
+      AW.ours = false;   // наша пауза относилась к этому фильму
       S.media = null; api.media = null; api.source = null;   // событие pause придёт позже, уже без фильма: место никому не припишется
       renderHead(null, true);                                 // название прошлого фильма не остаётся; уходящую шапку страницы не трогаем
       S.loadToken++; S.pending = null; S.warm = null; S.cold = false; S.coldSeek = null; clearTimeout(S.warmT); retryLater(null); refreshReset();

@@ -298,7 +298,7 @@ def uniplayer():
 # Библиотеки плеера: @require выполнился бы на каждой подходящей странице (Artplayer сразу вставляет свой CSS), в том числе на чужом
 # сайте с адресом /item/view/*. Поэтому это @resource: текст исполняется, только когда плеер действительно нужен.
 # родные ключи GM, которые читает и пишет Uniplayer и «кадр»
-PLAYER_KEYS = ['enabled', 'net:*', 'kp-enabled', 'accent', 'accentOwn', 'bar', 'wheel', 'cover', 'coverPat', 'coverTheme', 'hoverPrewarm:*', 'lazy', 'mediaKeys', 'muted', 'pausehide', 'q', 'rate', 'timeLeft', 'fps', 'vol', 'settings']
+PLAYER_KEYS = ['enabled', 'net:*', 'kp-enabled', 'accent', 'accentOwn', 'bar', 'wheel', 'cover', 'coverPat', 'coverTheme', 'hoverPrewarm:*', 'lazy', 'mediaKeys', 'muted', 'pausehide', 'awayPause', 'q', 'rate', 'timeLeft', 'fps', 'vol', 'settings']
 LIBS_JS = '\n' + read('player/build/libs.js')
 
 

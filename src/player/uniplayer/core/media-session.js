@@ -69,6 +69,7 @@
       const want = (name) => {
         msLog(name, { paused: v.paused, t: Math.round(v.currentTime) });
         MS.want = name;
+        awUser();   // нажал сам, пока был в другом окне: «пауза при уходе» больше не вмешивается
         if (MS.timer) return;
         MS.timer = setTimeout(() => {
           MS.timer = 0;

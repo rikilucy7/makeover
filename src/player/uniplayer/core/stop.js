@@ -5,6 +5,7 @@
       uiStop();
       if (AQ.ro && AQ.ro.disconnect) { AQ.ro.disconnect(); AQ.ro = null; }
       retryLater(null);
+      awUnbind();
       msGuard(false);
       if (MS.timer) { clearTimeout(MS.timer); MS.timer = 0; }
       if (S.adapter && S.adapter.pageHead) S.adapter.pageHead(false);

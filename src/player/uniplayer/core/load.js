@@ -111,6 +111,7 @@
       msBind(art);
       bindTimeLeft(art);
       bindPauseHide(art);
+      bindAway();
       bindJournal(art);
       bindFps(art);
       bindHead(art);

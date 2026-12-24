@@ -143,6 +143,8 @@
 
     /*@include core/pause-buttons.js*/
 
+    /*@include core/away.js*/
+
     /*@include core/skip.js*/
 
     /*@include core/wheel.js*/
@@ -165,7 +167,7 @@
 
     /*@include core/soft.js*/
 
-    return { start, stop, msGuard, api, lib, setAccent: lookSet('accent'), setAccentOwn: lookSet('accentOwn'), setBar: lookSet('bar'), setWheel: lookSet('wheel'), state: S, nativeHere, setQuality, setAudio, goNext, headRefresh: () => renderHead(S.media), log, warn, el, setPauseHide, setTimeLeft, setFps, setCover, setCoverTheme, setCoverPat, saveJournal, park, remount };
+    return { start, stop, msGuard, api, lib, setAccent: lookSet('accent'), setAccentOwn: lookSet('accentOwn'), setBar: lookSet('bar'), setWheel: lookSet('wheel'), state: S, nativeHere, setQuality, setAudio, goNext, headRefresh: () => renderHead(S.media), log, warn, el, setPauseHide, setTimeLeft, setFps, setAwayPause, setCover, setCoverTheme, setCoverPat, saveJournal, park, remount };
   })();
 
   // =====================================================================================================
@@ -204,6 +206,7 @@
       GM_registerMenuCommand('Кнопки на наушниках и клавиши паузы на клавиатуре: ' + (mediaKeysOn() ? 'вкл' : 'выкл') + ' (нажать = переключить, страница перезагрузится)', () => { store.set('mediaKeys', !mediaKeysOn()); W.location.reload(); });
       GM_registerMenuCommand('Осталось и время окончания: ' + (store.get('timeLeft', true) !== false ? 'вкл' : 'выкл') + ' (нажать = переключить)', () => { core.setTimeLeft(store.get('timeLeft', true) === false); });
       GM_registerMenuCommand('Прятать кнопки на паузе: вкл/выкл', () => { core.setPauseHide(!store.get('pausehide', true)); });
+      GM_registerMenuCommand('Пауза, когда уходите в другое окно: вкл/выкл', () => { core.setAwayPause(store.get('awayPause', false) !== true); });
       GM_registerMenuCommand('Загрузка видео: ' + (lazyMode() ? 'по клику' : 'сразу') + ' (нажать = переключить, со следующей загрузки страницы)', () => { store.set('lazy', !lazyMode()); });
       GM_registerMenuCommand('Обложка до старта: ' + (store.get('cover', 'dark') === 'blur' ? 'размытый постер' : 'узор') + ' (нажать = переключить)', () => { core.setCover(store.get('cover', 'dark') === 'blur' ? 'dark' : 'blur'); });
       { const tp = store.get('coverTheme', 'auto'); GM_registerMenuCommand('Тема обложки: ' + (tp === 'dark' ? 'тёмная' : tp === 'light' ? 'светлая' : 'авто') + ' (нажать = авто [по теме сайта] → тёмная → светлая)', () => { const c = store.get('coverTheme', 'auto'); core.setCoverTheme(c === 'auto' ? 'dark' : c === 'dark' ? 'light' : 'auto'); }); }

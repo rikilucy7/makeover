@@ -6,7 +6,7 @@
       if (o && /^(p-)?(vx|vxf|kf|ka)$/.test(o.name)) throw new Error('Старый скрипт картинки, кадра или звука не нужен рядом с новым Плеером: выключите его в Violentmonkey');
       return add0.apply(this, arguments);
     };
-    const look = { accent: 'setAccent', accentOwn: 'setAccentOwn', bar: 'setBar', wheel: 'setWheel' }, live = { cover: 'setCover', coverTheme: 'setCoverTheme', coverPat: 'setCoverPat', timeLeft: 'setTimeLeft', fps: 'setFps', pausehide: 'setPauseHide' };
+    const look = { accent: 'setAccent', accentOwn: 'setAccentOwn', bar: 'setBar', wheel: 'setWheel' }, live = { cover: 'setCover', coverTheme: 'setCoverTheme', coverPat: 'setCoverPat', timeLeft: 'setTimeLeft', fps: 'setFps', pausehide: 'setPauseHide', awayPause: 'setAwayPause' };
     for (const k in look) R.on(k, (v) => core[look[k]](v));
     for (const k in live) R.on(k, (v) => { if (core.state.art && !core.state.destroyed) core[live[k]](v); });
     R.on('cmd:journal', () => core.saveJournal());
