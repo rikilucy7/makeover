@@ -65,24 +65,66 @@
   // плеер всегда на тёмном кадре: слишком тёмный цвет осветляем
   function video(base) { const [L, C, h] = toLch(base); return fit(L, C, h, 0.005, (c) => ratio(c, '#121212') >= 4.5); }
 
+  // наведение на ссылку: в тёмной теме светлее (dir = 1), в светлой темнее (-1); у самого белого и чёрного в обратную сторону
+  function linkHover(c, dir) {
+    const [L, C, h] = toLch(c);
+    const k = dir > 0 && L > 0.93 ? -0.1 : dir < 0 && L < 0.2 ? 0.18 : dir * 0.07;
+    return fromLch(Math.min(1, Math.max(0, L + k)), C, h);
+  }
+
   // ---------- правила сайта ----------
-  const vars = (s) => `--kp-accent: ${s.accent} !important; --kp-accent-rgb: ${rgb(s.accent).join(', ')} !important;
-      --kp-accent-hover: ${s.hover} !important; --kp-accent-active: ${s.active} !important; --kp-on-accent: ${s.on} !important;`;
+  // --kp-accent-2 у сайта отвечает только за цвет ссылок
+  const vars = (s, dir) => {
+    const over = linkHover(s.accent, dir);
+    return `--kp-accent: ${s.accent} !important; --kp-accent-rgb: ${rgb(s.accent).join(', ')} !important;
+      --kp-accent-hover: ${s.hover} !important; --kp-accent-active: ${s.active} !important; --kp-on-accent: ${s.on} !important;
+      --kp-accent-2: ${s.accent} !important; --kp-accent-2-rgb: ${rgb(s.accent).join(', ')} !important; --kp-accent-2-hover: ${over} !important;
+      --bs-link-color: var(--kp-accent-2) !important; --bs-link-color-rgb: var(--kp-accent-2-rgb) !important;
+      --bs-link-hover-color: var(--kp-accent-2-hover) !important; --bs-link-hover-color-rgb: ${rgb(over).join(', ')} !important;`;
+  };
   // белые галочки, точки и бегунки выключателей Bootstrap на почти белом акценте не видны
   const icon = (body) => `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='${body}%3c/svg%3e")`;
   const DARK_MARKS = `
     html:root .form-check-input:checked[type=checkbox] { --bs-form-check-bg-image: ${icon("0 0 20 20'%3e%3cpath fill='none' stroke='%23121212' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e")}; }
     html:root .form-check-input:checked[type=radio] { --bs-form-check-bg-image: ${icon("-4 -4 8 8'%3e%3ccircle r='2' fill='%23121212'/%3e")}; }
     html:root .form-switch .form-check-input:checked { --bs-form-switch-bg: ${icon("-4 -4 8 8'%3e%3ccircle r='3' fill='%23121212'/%3e")}; }`;
-  function site(d, l, mark) {
+  // то, что Bootstrap и браузер красят своим синим, а сайт не перекрыл
+  const knob = (c) => icon(`-4 -4 8 8'%3e%3ccircle r='3' fill='%23${c.slice(1)}'/%3e`);
+  const rest = (d, l) => `
+    html { accent-color: var(--kp-accent); }
+    html ::selection { background: var(--kp-accent); color: var(--kp-on-accent); }
+    html .nav-link:focus-visible, html .btn-close:focus { box-shadow: 0 0 0 .25rem rgba(var(--kp-accent-rgb), .25); }
+    html .btn-link { --bs-btn-focus-shadow-rgb: var(--kp-accent-rgb); }
+    html .progress, html .progress-stacked { --bs-progress-bar-bg: var(--kp-accent); }
+    html .form-check-input[type=checkbox]:indeterminate { background-color: var(--kp-accent); border-color: var(--kp-accent); }
+    html .form-switch .form-check-input:focus:not(:checked) { --bs-form-switch-bg: ${knob(d.accent)}; }
+    html[data-bs-theme="light"] .form-switch .form-check-input:focus:not(:checked) { --bs-form-switch-bg: ${knob(l.accent)}; }
+    html :is(.kp-list-card, .kp-comment, .kp-post-body, .kp-auth-card, .alert, .table, .tab-content) a:not(.btn):focus-visible { outline: 2px solid var(--kp-accent); outline-offset: 2px; }`;
+  // белая или серая ссылка похожа на обычный текст: там, где сайт не подчёркивает, подчёркиваем сами.
+  // Ссылки, которые сайт сам красит цветом текста (названия, «Информация»), не трогаем
+  const PLAIN = '.kp-dl, .kp-cell--row, .kp-media, .kp-item-row-title, .kp-section-title, .kp-post-title, .kp-page-head, .kp-typeahead, .kp-comment .btn-link';
+  const LINKS = `html :is(.kp-main, .kp-auth-main) :is(a:not([class]), a.text-primary, a.btn-link, a.alert-link):not(:is(${PLAIN}) a, .kp-comment .btn-link), html .kp-item-row-genres a`;
+  const UNDERLINE = `
+    ${LINKS} { text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+    :is(${LINKS}):hover { text-decoration-color: currentColor; }
+    /* строка жанров в списке низкая и с overflow: hidden: черту под ней срезает. Добавляем снизу место, высота строки прежняя */
+    html .kp-item-row-genres { padding-bottom: 3px; margin-bottom: -3px; }`;
+  function site(d, l, mark, gray) {
     // селекторы с запасом по весу: colors.js задаёт свой зелёный светлой темы тоже с !important
     return `
-    html:root:root { ${vars(d)} --bs-primary: var(--kp-accent) !important; --bs-primary-rgb: var(--kp-accent-rgb) !important; }
-    html:root:root[data-bs-theme="light"] { ${vars(l)} }
+    html:root:root { ${vars(d, 1)} --bs-primary: var(--kp-accent) !important; --bs-primary-rgb: var(--kp-accent-rgb) !important; }
+    html:root:root[data-bs-theme="light"] { ${vars(l, -1)} }
     /* кнопки бегунков пишут по акценту белым */
     html:root .qp-chip.is-on, html:root .qp-chip.is-reset.is-on { color: var(--kp-on-accent) !important; }
     /* значок «просмотрено» стоит на тёмном круге и в светлой теме: ему яркий оттенок */
-    html .kp-watched { color: ${mark}; }`
+    html .kp-watched { color: ${mark}; }
+    /* у серии он на кадре, в светлой теме почти белом: заливаем круг цветом темы (polish.js задаёт здесь белый значок) */
+    html:root .kp-episode .kp-watched { background: var(--kp-accent); color: var(--kp-on-accent); }
+    /* уголок «просмотрено» (durations.js): почти непрозрачный, чтобы галочка читалась на любом постере; галочка белая или чёрная по контрасту */
+    html .rikilucy7-watched { background: radial-gradient(circle at 100% 0, rgba(var(--kp-accent-rgb), .9) 0 20px, transparent 21px); }
+    html .rikilucy7-watched .bi { color: var(--kp-on-accent); }`
+      + rest(d, l)
+      + (gray ? UNDERLINE : '')
       + (ratio(d.accent, '#ffffff') < 2 ? DARK_MARKS.replace(/html:root /g, 'html:root[data-bs-theme="dark"] ') : '');
   }
 
@@ -94,7 +136,8 @@
     const base = name === 'own' ? (HEX.test(own) ? own : '') : BASE[name] || '';   // пусто = зелёный сайта
     const player = base ? video(base) : GREEN;
     let css = '';
-    if (base) css = name === 'orange' ? site(ORANGE.dark, ORANGE.light, player) : site(dark(base), light(base), player);
+    const gray = !!base && toLch(base)[1] < 0.05;
+    if (base) css = name === 'orange' ? site(ORANGE.dark, ORANGE.light, player) : site(dark(base), light(base), player, gray);
     if (R.val('paintPlayer')) css += `\n    html:root { --kpr-player-accent: ${player}; --kpr-player-on-accent: #121212; }`;
     st.textContent = css;
     if (!css) st.remove(); else if (!st.isConnected) document.documentElement.appendChild(st);
