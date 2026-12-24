@@ -173,7 +173,7 @@ def run_modules(modules, runner):
             + runner.strip() + '\n')
 
 
-def bundle(head, comment, schema, modules, runner, early='', prelude='', page=None, init='', frame=''):
+def bundle(head, comment, schema, modules, runner, early='', prelude='', page=None, init='', frame='', pre=''):
     """schema: JS-литерал описания настроек (без name/version, их добавляет сборка); modules: [(имя, код)]; runner: код запуска (видит R, MODULES, run).
     page=dict(keys=[...], libs=[...], reload=bool): модули, runner и prelude работают в мире страницы без функций GM. keys: какие родные ключи GM им
     можно читать и писать (точное имя или 'начало*'), libs: имена @resource, reload: перезагрузить страницу после возврата кнопкой «Назад».
@@ -183,8 +183,8 @@ def bundle(head, comment, schema, modules, runner, early='', prelude='', page=No
     name = re.search(r'@name\s+(.+)', head).group(1).strip()
     top = head + '/*\n' + '\n'.join(' * ' + l if l else ' *' for l in comment.strip().split('\n')) + '\n */\n\n'
     code = (src_file('settings/index.js').replace("'__PAGE__'", js(PAGE)).replace("'__AUTHOR__'", js(AUTHOR)).replace("'__REPO__'", js(REPO)) + '\n\n'
-            + '// ---------------------------------------------------------------------- настройки этого скрипта\n'
-            + 'const R = rikiInit(Object.assign({ name: %s, version: %s }, %s));\n' % (js(name), js(ver(head)), schema.strip()) + init
+            + '// ---------------------------------------------------------------------- настройки этого скрипта\n' + pre   # pre: объявления для самого описания
+            +'const R = rikiInit(Object.assign({ name: %s, version: %s }, %s));\n' % (js(name), js(ver(head)), schema.strip()) + init
             + 'R.menu();\nif (R.off) return;   // выключен на странице настроек: дальше ни стилей, ни слушателей, ни запросов\n')
     if page is None:
         code += prelude + run_modules(modules, runner)

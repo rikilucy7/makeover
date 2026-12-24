@@ -5,10 +5,17 @@
   {
    "id": "panel",
    "name": "Панель скриптов",
-   "version": "1.6.11",
+   "version": "1.6.12",
    "description": "Одна страница, с которой ставятся, обновляются и настраиваются все скрипты.",
    "url": "https://raw.githubusercontent.com/rikilucy7/makeover/main/dist/panel.user.js",
    "changes": [
+    {
+     "v": "1.6.12",
+     "d": "2026-12-25",
+     "better": [
+      "В списке возможностей: страница настроек на самом Kinopub"
+     ]
+    },
     {
      "v": "1.6.11",
      "d": "2026-12-25",
@@ -807,10 +814,17 @@
   {
    "id": "kinopub-redesign",
    "name": "Kinopub: редизайн",
-   "version": "1.15.0",
+   "version": "1.16.0",
    "description": "Быстрые списки, узкое меню, тёмная и светлая темы, длительность на постерах.",
    "url": "https://raw.githubusercontent.com/rikilucy7/makeover/main/dist/kinopub-redesign.user.js",
    "changes": [
+    {
+     "v": "1.16.0",
+     "d": "2026-12-25",
+     "new": [
+      "Свои настройки прямо на Kinopub: нажмите на аватарку, потом «Настройки оформления». Те же значения видны и в общей Панели"
+     ]
+    },
     {
      "v": "1.15.0",
      "d": "2026-12-25",

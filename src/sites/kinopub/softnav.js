@@ -623,13 +623,17 @@
 
   window.addEventListener('pagehide', () => { if ('scrollRestoration' in history) history.scrollRestoration = 'auto'; });
   window.addEventListener('popstate', (e) => {
+    // тот же фильм под другим адресом: Плеер после play сам дописывает к нему /sNeM
+    const film = (p) => (kpFilm.isFilm(p) ? (p.match(/*@addr kp.viewIdRe*/) || [])[1] : '');
+    const id = film(location.pathname);
+    const samePage = here() === shown || (!!id && id === film(shown.split('?')[0]));
     if (!e.state || !e.state.ksn) {
       // запись без нашей отметки (якорь): браузер не меняет страницу сам, а на экране может быть уже другая
-      const film = (p) => (kpFilm.isFilm(p) ? (p.match(/*@addr kp.viewIdRe*/) || [])[1] : '');
-      const id = film(location.pathname);
-      if (shown && here() !== shown && !(id && id === film(shown.split('?')[0]))) location.reload();
+      if (shown && !samePage) location.reload();
       return;
     }
+    // та же запись той же страницы (вышли из «Настроек оформления» поверх неё или вернулись в них): подменять нечего
+    if (!busy && e.state.k === curK && samePage) return;
     if (!canLeave()) { location.reload(); return; }
     busy = true; curK = e.state.k || 0;
     go(location.href, 'pop', ys[curK]);

@@ -12,7 +12,7 @@
 import rikilib as L
 from rikilib import read, body, rep, js
 
-VERSION = '1.15.0'
+VERSION = '1.16.0'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))
@@ -21,11 +21,12 @@ film = read('sites/kinopub/softnav-film.js')   # разбор страницы �
 softnav = film + '\n' + softnav
 polish = read('sites/kinopub/polish.js')
 accent = read('sites/kinopub/accent.js')
+settings = read('sites/kinopub/settings-page.js')   # «Настройки оформления» на самом сайте, по той же схеме (KPSEC, KPSHARED)
 
 # --- проверки допущений сборки ---
 for nm, src in (('softnav', softnav), ('jump', jump)):
     assert 'GM_' not in src and 'unsafeWindow' not in src, nm + ' зависит от GM: в мир страницы его так не вынести'
-for nm, src in (('sidebar', sidebar), ('light', light), ('colors', colors), ('durations', durations), ('sliders', sliders), ('menu', menu), ('accent', accent)):
+for nm, src in (('sidebar', sidebar), ('light', light), ('colors', colors), ('durations', durations), ('sliders', sliders), ('menu', menu), ('accent', accent), ('settings', settings)):
     assert 'unsafeWindow' not in src and 'GM_xmlhttpRequest' not in src, nm
 assert 'document.body' in sliders   # бегункам нужен body: запускаем после DOMContentLoaded
 
@@ -88,8 +89,8 @@ light = rep(light, "  if (document.readyState === 'loading') {\n", "  document.a
 
 schema = """{
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: %s,
-    shared: [%s],
-    sections: [
+    shared: KPSHARED = [%s],
+    sections: KPSEC = [
       { id: 'color', title: 'Цвет', items: [
         { key: 'accent', type: 'choice', def: 'green', live: true, label: 'Цвет сайта', find: 'акцент, зелёный, оранжевый, красный, серый',
           options: [['green', 'Зелёный'], ['orange', 'Оранжевый'], ['blue', 'Синий'], ['red', 'Красный'], ['white', 'Белый'], ['gray', 'Серый'], ['own', 'Свой цвет']] },
@@ -147,6 +148,10 @@ try {
   requestAnimationFrame(() => requestAnimationFrame(off));
 } catch (e) { console.error(LOG, 'не отключились переходы на старте:', e); }
 run('menu', 'menu.');   // первым: прячет пункты до первой отрисовки
+// страница настроек на сайте: раньше softnav (её popstate) и прячет содержимое до отрисовки, если открыт её адрес
+run('settings', 'ui.');
+// второй вход, когда меню под аватаркой нет (узкое окно, не вошли)
+GM_registerMenuCommand('Настройки оформления Kinopub', () => { if (R.openSettings) R.openSettings(); });
 run('light', 'th.');   // до цветов: цвета перекрывают его светлую палитру
 if (R.val('colors')) run('colors', 'col.');
 run('polish', 'pl.');
@@ -178,5 +183,5 @@ if (GM_getValue('softFilm') === false) document.documentElement.setAttribute('da
   }
 })();
 """ % (js(softnav), js(jump))
-L.write('kinopub-redesign.user.js', L.bundle(head, comment, schema, [('menu', menu), ('light', light), ('colors', colors), ('polish', polish), ('accent', accent), ('sidebar', sidebar), ('durations', durations), ('sliders', sliders)], runner,
-        early=L.early_exit(), prelude='if (R.page) return;\n'))
+L.write('kinopub-redesign.user.js', L.bundle(head, comment, schema, [('menu', menu), ('settings', settings), ('light', light), ('colors', colors), ('polish', polish), ('accent', accent), ('sidebar', sidebar), ('durations', durations), ('sliders', sliders)], runner,
+        early=L.early_exit(), prelude='if (R.page) return;\n', pre='let KPSEC, KPSHARED;\n'))
