@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.11.4
+// @version      3.11.5
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «осталось до HH:MM», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1290,7 +1290,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.11.4" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.11.5" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -2294,7 +2294,18 @@ function injectCss() {
       let autoTop = MAX_NOMINAL;     // потолок «авто»: выше 1080p только с разрешения auto-quality (setAutoTop)
       // 4K, на который «авто» может перейти: тот же диапазон, что у 1080p, и не HDR/10 бит без пометки. Берём самый большой из годных:
       // скорость и декодер проверяют по тому уровню, который откроется
-      const ok4k = (l, base) => !!base && nominalOf(l.width || 0, l.height || 0) > MAX_NOMINAL && l.videoRange === 'SDR' && base.videoRange === 'SDR' && !/^(dvh|hvc1\.2|hev1\.2)/.test(l.videoCodec || '');
+      // HDR или то, что покажется неверно: диапазон не SDR (PQ, HLG), Dolby Vision, 10 бит. Уровень без пометки диапазона обычный
+      const badVideo = (l) => (!!l.videoRange && l.videoRange !== 'SDR') || /^(dvh|hvc1\.2|hev1\.2)/.test(l.videoCodec || '');
+      const ok4k = (l, base) => !!base && nominalOf(l.width || 0, l.height || 0) > MAX_NOMINAL && l.videoRange === 'SDR' && base.videoRange === 'SDR' && !badVideo(l);
+      // Такой уровень, у которого есть обычный той же высоты, hls.js не отдаём вовсе: ни выбор руками, ни «авто», ни замена после ошибки
+      // (она берёт соседний по номеру, не глядя на диапазон, и «авто» потом держится в нём). Нет обычного на этой высоте: остаётся
+      const dropTwins = (h) => {
+        const height = (l) => nominalOf(l.width || 0, l.height || 0);
+        for (let i = h.levels.length - 1; i >= 0; i--) {
+          const x = h.levels[i];
+          if (badVideo(x) && h.levels.some((l) => !badVideo(l) && height(l) === height(x))) h.removeLevel(i);
+        }
+      };
       const top4k = () => { const L = levels(), base = L[nominalIdx(MAX_NOMINAL)]; return L.filter((l) => ok4k(l, base)).pop() || null; };
       const wanted = () => {
         if (mode === 'auto' && autoTop > MAX_NOMINAL) { const i = levels().indexOf(top4k()); return i >= 0 ? i : nominalIdx(MAX_NOMINAL); }
@@ -2375,6 +2386,7 @@ function injectCss() {
             h.on(E.MANIFEST_PARSED, () => {
               if (done) return;
               for (const l of h.levels.slice(0, 8)) jrPut({ что: 'качество в потоке', ширина: l.width, высота: l.height, кодек: jrText(l.videoCodec || 'нет'), диапазон: l.attrs['VIDEO-RANGE'] || 'нет', частота: l.frameRate || 0, пик: l.maxBitrate, средний: +l.attrs['AVERAGE-BANDWIDTH'] || 0 });
+              dropTwins(h);
               // штатное «авто» не переходит в другой кодек: 4K (обычно HEVC) объявляем тем же набором, что 1080p
               const top = top4k(), base = top && h.levels[nominalIdx(MAX_NOMINAL)];
               if (top) for (const l of h.levels) if (ok4k(l, base)) {
