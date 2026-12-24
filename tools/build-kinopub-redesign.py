@@ -12,7 +12,7 @@
 import rikilib as L
 from rikilib import read, body, rep, js
 
-VERSION = '1.12.1'
+VERSION = '1.13.0'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))
@@ -20,11 +20,12 @@ menu = read('sites/kinopub/menu.js')
 film = read('sites/kinopub/softnav-film.js')   # разбор страницы фильма: в одном куске с softnav
 softnav = film + '\n' + softnav
 polish = read('sites/kinopub/polish.js')
+accent = read('sites/kinopub/accent.js')
 
 # --- проверки допущений сборки ---
 for nm, src in (('softnav', softnav), ('jump', jump)):
     assert 'GM_' not in src and 'unsafeWindow' not in src, nm + ' зависит от GM: в мир страницы его так не вынести'
-for nm, src in (('sidebar', sidebar), ('light', light), ('colors', colors), ('durations', durations), ('sliders', sliders), ('menu', menu)):
+for nm, src in (('sidebar', sidebar), ('light', light), ('colors', colors), ('durations', durations), ('sliders', sliders), ('menu', menu), ('accent', accent)):
     assert 'unsafeWindow' not in src and 'GM_xmlhttpRequest' not in src, nm
 assert 'document.body' in sliders   # бегункам нужен body: запускаем после DOMContentLoaded
 
@@ -89,6 +90,10 @@ schema = """{
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: %s,
     shared: [%s],
     sections: [
+      { id: 'color', title: 'Цвет', items: [
+        { key: 'accent', type: 'choice', def: 'green', live: true, label: 'Цвет сайта', find: 'акцент, зелёный, оранжевый', options: [['green', 'Зелёный'], ['orange', 'Оранжевый']] },
+        { key: 'paintPlayer', type: 'bool', def: true, live: true, label: 'Перекрывать цвет плеера', hint: 'Плеер и дополнения на Kinopub берут цвет сайта. Выключено: у плеера свой цвет из настроек «Плеера».' },
+      ] },
       { id: 'menu', title: 'Пункты меню слева', items: [
         { key: 'menu.hidden', type: 'checks', def: ['/concert', '/documovie', '/docuserial', '/tvshow', '/sport', '/watchlist', '/media/new-serial-episodes', '/kinoblog', '/plugin', '/donate', '/contact', '/telegram', 'ext:Спидтест', 'ext:Статус сайта'], live: true, label: 'Показывать в меню', hint: 'Выключенный пункт пропадёт из меню. Сама страница по ссылке открывается.',
           emptyOff: 'Сначала укажите адрес Kinopub выше.', options: (() => {
@@ -143,6 +148,7 @@ run('menu', 'menu.');   // первым: прячет пункты до перв
 run('light', 'th.');   // до цветов: цвета перекрывают его светлую палитру
 if (R.val('colors')) run('colors', 'col.');
 run('polish', 'pl.');
+run('accent', 'ac.');   // цвет сайта и плеера, действует и без «Строгих цветов»
 if (R.val('sidebar')) run('sidebar', 'sb.');
 if (R.val('durations')) run('durations', 'dur.');
 if (R.val('sliders')) { const go = () => run('sliders', 'rs.'); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go, { once: true }); else go(); }   // бегункам нужен body
@@ -170,5 +176,5 @@ if (GM_getValue('softFilm') === false) document.documentElement.setAttribute('da
   }
 })();
 """ % (js(softnav), js(jump))
-L.write('kinopub-redesign.user.js', L.bundle(head, comment, schema, [('menu', menu), ('light', light), ('colors', colors), ('polish', polish), ('sidebar', sidebar), ('durations', durations), ('sliders', sliders)], runner,
+L.write('kinopub-redesign.user.js', L.bundle(head, comment, schema, [('menu', menu), ('light', light), ('colors', colors), ('polish', polish), ('accent', accent), ('sidebar', sidebar), ('durations', durations), ('sliders', sliders)], runner,
         early=L.early_exit(), prelude='if (R.page) return;\n'))

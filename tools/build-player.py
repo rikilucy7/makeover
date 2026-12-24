@@ -4,7 +4,7 @@
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '3.11.5'
+VERSION = '3.12.0'
 NAME = 'Плеер'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player.user.js')   # адрес публикации: L.PUBLISH
 
@@ -48,7 +48,7 @@ schema = """{
     shared: [%s, %s],
     sections: [
       { id: 'look', title: 'Вид', items: [
-        { key: 'accent', gm: 'accent', type: 'choice', def: 'orange', live: true, label: 'Цвет плеера', hint: 'Полоса, отметки в меню и включённые кнопки дополнений.',
+        { key: 'accent', gm: 'accent', type: 'choice', def: 'orange', live: true, label: 'Цвет плеера', hint: 'Полоса, отметки в меню и включённые кнопки дополнений. На Kinopub вместо него берётся «Цвет сайта», если в «Kinopub: редизайн» включено «Перекрывать цвет плеера».',
           options: [['orange', 'Оранжевый'], ['blue', 'Синий'], ['green', 'Зелёный'], ['red', 'Красный'], ['white', 'Белый'], ['own', 'Свой цвет']] },
         { key: 'accentOwn', gm: 'accentOwn', type: 'color', def: '#ff7a1a', live: true, when: { on: 'accent', eq: 'own', why: 'Выберите выше «Свой цвет»' }, label: 'Свой цвет' },
         { key: 'bar', gm: 'bar', type: 'choice', def: 'normal', live: true, label: 'Толщина полосы', options: [['thin', 'Тонкая'], ['normal', 'Обычная'], ['thick', 'Толстая']] },

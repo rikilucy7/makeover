@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.11.5
+// @version      3.12.0
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «осталось до HH:MM», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1290,7 +1290,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.11.5" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.12.0" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1300,7 +1300,7 @@ const R = rikiInit(Object.assign({ name: "Плеер", version: "3.11.5" }, {
       hint: 'На этих страницах Плеер не включается. Чтобы добавить страницу, откройте на ней меню Violentmonkey и нажмите «Настройки».' }],
     sections: [
       { id: 'look', title: 'Вид', items: [
-        { key: 'accent', gm: 'accent', type: 'choice', def: 'orange', live: true, label: 'Цвет плеера', hint: 'Полоса, отметки в меню и включённые кнопки дополнений.',
+        { key: 'accent', gm: 'accent', type: 'choice', def: 'orange', live: true, label: 'Цвет плеера', hint: 'Полоса, отметки в меню и включённые кнопки дополнений. На Kinopub вместо него берётся «Цвет сайта», если в «Kinopub: редизайн» включено «Перекрывать цвет плеера».',
           options: [['orange', 'Оранжевый'], ['blue', 'Синий'], ['green', 'Зелёный'], ['red', 'Красный'], ['white', 'Белый'], ['own', 'Свой цвет']] },
         { key: 'accentOwn', gm: 'accentOwn', type: 'color', def: '#ff7a1a', live: true, when: { on: 'accent', eq: 'own', why: 'Выберите выше «Свой цвет»' }, label: 'Свой цвет' },
         { key: 'bar', gm: 'bar', type: 'choice', def: 'normal', live: true, label: 'Толщина полосы', options: [['thin', 'Тонкая'], ['normal', 'Обычная'], ['thick', 'Толстая']] },
@@ -1760,7 +1760,8 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
     function paintLook() {
       if (!S.host) return;
       const hex = accentHex(), bar = BARS[store.get('bar', 'normal')] || BARS.normal, st = S.host.style;
-      st.setProperty('--up-accent', hex); st.setProperty('--up-on-accent', onAccent(hex));
+      // «Kinopub: редизайн» перекрывает цвет переменными на <html> (пока включено «Перекрывать цвет плеера»), без них свой
+      st.setProperty('--up-accent', 'var(--kpr-player-accent,' + hex + ')'); st.setProperty('--up-on-accent', 'var(--kpr-player-on-accent,' + onAccent(hex) + ')');
       st.setProperty('--up-bar', bar[0] + 'px'); st.setProperty('--up-bar-h', bar[1] + 'px');
       const wz = store.get('wheel', 'quarter');
       S.host.setAttribute('data-wz', ['quarter', 'half', 'full', 'off'].includes(wz) ? wz : 'quarter');

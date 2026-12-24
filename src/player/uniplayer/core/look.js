@@ -12,7 +12,8 @@
     function paintLook() {
       if (!S.host) return;
       const hex = accentHex(), bar = BARS[store.get('bar', 'normal')] || BARS.normal, st = S.host.style;
-      st.setProperty('--up-accent', hex); st.setProperty('--up-on-accent', onAccent(hex));
+      // «Kinopub: редизайн» перекрывает цвет переменными на <html> (пока включено «Перекрывать цвет плеера»), без них свой
+      st.setProperty('--up-accent', 'var(--kpr-player-accent,' + hex + ')'); st.setProperty('--up-on-accent', 'var(--kpr-player-on-accent,' + onAccent(hex) + ')');
       st.setProperty('--up-bar', bar[0] + 'px'); st.setProperty('--up-bar-h', bar[1] + 'px');
       const wz = store.get('wheel', 'quarter');
       S.host.setAttribute('data-wz', ['quarter', 'half', 'full', 'off'].includes(wz) ? wz : 'quarter');

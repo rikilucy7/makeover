@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kinopub: редизайн
 // @namespace    rikilucy7.kinopub.redesign
-// @version      1.12.1
+// @version      1.13.0
 // @description  Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1212,13 +1212,17 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.12.1" }, {
+const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.13.0" }, {
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: { set: 'shared/kinopub.hosts', why: 'Укажите адрес Kinopub' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
     { key: 'kinopub.skip', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Где вы ответили «Не здесь»', move: 'kinopub.hosts', moveLabel: 'Включить',
       hint: '«Включить» переносит адрес в список выше. «Убрать»: скрипты снова спросят на этом сайте.' }],
     sections: [
+      { id: 'color', title: 'Цвет', items: [
+        { key: 'accent', type: 'choice', def: 'green', live: true, label: 'Цвет сайта', find: 'акцент, зелёный, оранжевый', options: [['green', 'Зелёный'], ['orange', 'Оранжевый']] },
+        { key: 'paintPlayer', type: 'bool', def: true, live: true, label: 'Перекрывать цвет плеера', hint: 'Плеер и дополнения на Kinopub берут цвет сайта. Выключено: у плеера свой цвет из настроек «Плеера».' },
+      ] },
       { id: 'menu', title: 'Пункты меню слева', items: [
         { key: 'menu.hidden', type: 'checks', def: ['/concert', '/documovie', '/docuserial', '/tvshow', '/sport', '/watchlist', '/media/new-serial-episodes', '/kinoblog', '/plugin', '/donate', '/contact', '/telegram', 'ext:Спидтест', 'ext:Статус сайта'], live: true, label: 'Показывать в меню', hint: 'Выключенный пункт пропадёт из меню. Сама страница по ссылке открывается.',
           emptyOff: 'Сначала укажите адрес Kinopub выше.', options: (() => {
@@ -1878,6 +1882,43 @@ MODULES.polish = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
     const el = e.target.closest(':is(.kp-sidebar, .kp-tabbar) :is(a, button), .tl-toggle');
     if (el && el === document.activeElement) el.blur();
   });
+})();
+
+};
+
+// ---------------------------------------------------------------------- модуль: accent
+MODULES.accent = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_addValueChangeListener, GM_registerMenuCommand, GM_unregisterMenuCommand) {
+(function () {
+  'use strict';
+  // Оранжевый: в тёмной теме как у Плеера, в светлой темнее, чтобы текст читался (контраст не ниже 4,5:1).
+  // Селекторы с запасом по весу: colors.js задаёт свой зелёный светлой темы тоже с !important.
+  const ORANGE = `
+    html:root:root {
+      --kp-accent: #ff7a1a !important; --kp-accent-rgb: 255, 122, 26 !important;
+      --kp-accent-hover: #ff8f3d !important; --kp-accent-active: #e86a0c !important; --kp-on-accent: #1c0f05 !important;
+      --bs-primary: var(--kp-accent) !important; --bs-primary-rgb: var(--kp-accent-rgb) !important;
+    }
+    html:root:root[data-bs-theme="light"] {
+      --kp-accent: #a04400 !important; --kp-accent-rgb: 160, 68, 0 !important;
+      --kp-accent-hover: #8f3c00 !important; --kp-accent-active: #7d3400 !important; --kp-on-accent: #ffffff !important;
+    }
+    /* кнопки бегунков пишут по акценту белым, на оранжевом это не читается *∕
+    html:root .qp-chip.is-on, html:root .qp-chip.is-reset.is-on { color: var(--kp-on-accent) !important; }
+  `;
+  // плеер всегда на тёмном кадре: ему яркие оттенки тёмной темы, в любой теме сайта
+  const PLAYER = { green: '#2ac07f', orange: '#ff7a1a' };
+  const st = document.createElement('style');
+  st.id = 'kpr-accent';
+  const paint = () => {
+    const color = R.val('accent');
+    const css = (color === 'orange' ? ORANGE : '')
+      + (R.val('paintPlayer') ? `html:root { --kpr-player-accent: ${PLAYER[color]}; --kpr-player-on-accent: #121212; }` : '');
+    st.textContent = css;
+    if (!css) st.remove(); else if (!st.isConnected) document.documentElement.appendChild(st);
+  };
+  R.on('accent', paint);
+  R.on('paintPlayer', paint);
+  paint();
 })();
 
 };
@@ -3006,6 +3047,7 @@ run('menu', 'menu.');   // первым: прячет пункты до перв
 run('light', 'th.');   // до цветов: цвета перекрывают его светлую палитру
 if (R.val('colors')) run('colors', 'col.');
 run('polish', 'pl.');
+run('accent', 'ac.');   // цвет сайта и плеера, действует и без «Строгих цветов»
 if (R.val('sidebar')) run('sidebar', 'sb.');
 if (R.val('durations')) run('durations', 'dur.');
 if (R.val('sliders')) { const go = () => run('sliders', 'rs.'); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go, { once: true }); else go(); }   // бегункам нужен body
