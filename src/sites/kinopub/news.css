@@ -1,0 +1,14 @@
+#kpr-news { color: var(--kp-text); }
+#kpr-news .kp-page { max-width: 52rem; }
+#kpr-news h1:focus { outline: none; }
+.kpr-news-by { margin: 4px 0 0; }
+.kpr-news-by a, .kpr-news-foot a { color: var(--kp-text-2); }
+.kpr-news-script { margin-top: 24px; }
+.kpr-news-script .ver { border-bottom: 1px solid var(--kp-line); }
+.kpr-news-script summary { padding: 12px 0; font-weight: 600; cursor: pointer; }
+.kpr-news-script summary small { margin-left: 10px; color: var(--kp-text-2); font-weight: 400; }
+.kpr-news-script .notes { padding-bottom: 12px; line-height: 1.5; }
+.kpr-news-script .notes h4 { margin: 8px 0 4px; color: var(--kp-text-2); font-size: .875rem; font-weight: 600; }
+.kpr-news-script .notes ul { margin: 0; padding-left: 20px; }
+.kpr-news-script .notes li + li { margin-top: 4px; }
+.kpr-news-wait, .kpr-news-foot { margin: 24px 0; color: var(--kp-text-2); }

@@ -10,23 +10,9 @@ function rikiCatalog(R, urls) {
   'use strict';
   // id приходит из чужого каталога и может совпасть с именем из Object.prototype («constructor»)
   const own = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
-  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-  const str = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, n) : '');
-  const VER = /^\d{1,6}(\.\d{1,6}){0,4}$/;
+  const { isObj, str, VER } = rikiLog;
   const cmp = (a, b) => { const x = String(a).split('.'), y = String(b).split('.'); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (+x[i] || 0) - (+y[i] || 0); if (d) return d; } return 0; };
   const scriptUrl = (s) => { const u = R.urlOf(s); return u && /\.user\.js$/.test(new URL(u).pathname) ? u : ''; };
-
-  // история из каталога: те же пределы, что и на остальное, только текст
-  function logOf(a) {
-    const out = [];
-    for (const x of Array.isArray(a) ? a.slice(0, 40) : []) {
-      if (!isObj(x) || !VER.test(str(x.v, 40))) continue;
-      const e = { v: str(x.v, 40), d: /^\d{4}-\d\d-\d\d$/.test(x.d) ? x.d : '' };
-      for (const [k] of rikiLog.PARTS) e[k] = (Array.isArray(x[k]) ? x[k].slice(0, 30) : []).map((t) => str(t, 400)).filter(Boolean);
-      out.push(e);
-    }
-    return out;
-  }
 
   // разобранный каталог или null
   function parse(text) {
@@ -35,7 +21,7 @@ function rikiCatalog(R, urls) {
     const ids = new Set(), scripts = [];
     for (const x of d.scripts.slice(0, 200)) {
       if (!isObj(x)) continue;
-      const o = { id: str(x.id, 60), name: str(x.name, 80), version: str(x.version, 40), description: str(x.description, 300), url: scriptUrl(x.url), needs: str(x.needs, 60), beta: x.beta === true, changes: logOf(x.changes) };
+      const o = { id: str(x.id, 60), name: str(x.name, 80), version: str(x.version, 40), description: str(x.description, 300), url: scriptUrl(x.url), needs: str(x.needs, 60), beta: x.beta === true, changes: rikiLog.read(x.changes) };
       if (!/^[a-z0-9][a-z0-9-]*$/.test(o.id) || !o.name || !VER.test(o.version) || !o.url || ids.has(o.id)) continue;
       ids.add(o.id); scripts.push(o);
     }

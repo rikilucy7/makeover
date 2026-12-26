@@ -7,8 +7,6 @@ import addresses as A
 from rikilib import read, body, rep, js
 
 VERSION = '2.8.2'
-CREDIT = 'сделано RikiLucy7'
-CREDIT_URL = 'https://t.me/RikiLucy7'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('krasview-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 theme = body(read('sites/krasview/theme/index.js'))
@@ -76,5 +74,5 @@ CAT_MOVE = """if (window.top === window.self && %s.test(location.hostname) && R.
   if (m && !back) { location.replace('https://' + %s['/' + m[1]] + location.pathname + location.search + location.hash); return; }
 }
 """ % (A.CODES['kv.catalogRe'], A.CODES['kv.filmSections'])
-prelude = 'if (R.page) return;\n' + CAT_MOVE + L.limit_xhr(CONNECT) + 'const CREDIT = %s;   // подпись в самом низу страницы; пусто = без подписи\nconst CREDIT_URL = %s;\n' % (js(CREDIT), js(CREDIT_URL))
+prelude = 'if (R.page) return;\n' + CAT_MOVE + L.limit_xhr(CONNECT) + 'const CREDIT = %s;   // подпись в самом низу страницы; пусто = без подписи\nconst CREDIT_URL = %s;\n' % (js(L.CREDIT), js(L.CREDIT_URL))
 L.write('krasview-redesign.user.js', L.bundle(head, comment, schema, [('theme', theme), ('layout', layout), ('speed', speed_wrap)], runner, prelude=prelude, frame=L.FRAME))

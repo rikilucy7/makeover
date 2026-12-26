@@ -49,16 +49,42 @@
     D[f]('play', hush, true); D[f]('playing', hush, true); window[f]('keydown', mute, true);
   }
 
-  // «База фильмов» и «Моя карта»: в меню слева подсвечен их пункт, а не страница под листом. Зовут повторно: после
-  // перехода softnav подсвечивает пункт страницы заново, его и гасим; закрыли лист — возвращаем
-  let ours = false, lit = null;
-  function light(yes) {
-    ours = yes;
-    const mine = D.querySelector('.kp-sidebar a[data-kpr-base]'), other = D.querySelector('.kp-sidebar .kp-nav-link.active:not([data-kpr-base])');
-    if (mine) mine.classList.toggle('active', yes);
-    if (yes) { if (other) { lit = other; other.classList.remove('active'); } return; }
+  // пока открыт лист со своим пунктом в меню слева, подсвечен этот пункт, а не страница под листом. Зовут повторно: после
+  // перехода softnav подсвечивает пункт страницы заново, его и гасим; закрыли лист ('') — возвращаем
+  let ours = '', lit = null;
+  function light(hash) {
+    ours = hash;
+    for (const a of D.querySelectorAll('.kp-sidebar a[data-kpr-sheet]')) a.classList.toggle('active', a.dataset.kprSheet === hash);
+    const other = D.querySelector('.kp-sidebar .kp-nav-link.active:not([data-kpr-sheet])');
+    if (hash) { if (other) { lit = other; other.classList.remove('active'); } return; }
     if (lit && !other) lit.classList.add('active');
     lit = null;
+  }
+
+  // пункты листа: в меню слева (после первого пункта сайта и прежних наших) и под аватаркой, над «Выходом»; on === false убирает
+  function menus(hash, name, icon, on = true) {
+    const had = (box, tag) => box.querySelector(tag + '[data-kpr-sheet="' + hash + '"]');
+    if (!on) { for (const x of D.querySelectorAll('[data-kpr-sheet="' + hash + '"]')) x.remove(); return; }
+    const make = (tag, cls) => { const n = D.createElement(tag); n.className = cls; return n; };
+    const entry = (cls, extra) => {
+      const a = make('a', cls), text = make('span', '');
+      a.href = hash; text.textContent = name;
+      a.append(make('i', 'bi ' + icon + extra), text);
+      R.sheets.link(a, hash);
+      return a;
+    };
+    const nav = D.querySelector('.kp-sidebar .kp-nav');
+    if (nav && !had(nav, 'a')) {
+      const a = entry('kp-nav-link', ''), at = [...nav.querySelectorAll('a[data-kpr-sheet]')].pop() || nav.querySelector('a.kp-nav-link');
+      a.dataset.kprSheet = hash;
+      if (at) at.after(a); else nav.append(a);
+    }
+    const av = D.querySelector('.kp-avatar'), menu = av && av.parentElement.querySelector('.dropdown-menu');
+    if (!menu || had(menu, 'li')) return;
+    const li = make('li', '');
+    li.dataset.kprSheet = hash;
+    li.append(entry('dropdown-item', ' me-2'));
+    menu.insertBefore(li, [...menu.querySelectorAll(':scope > li')].filter((x) => x.querySelector(':scope > hr')).pop() || null);
   }
 
   function show(s) {
@@ -124,7 +150,7 @@
   window.addEventListener('popstate', moved);
   window.addEventListener('hashchange', moved);
   D.addEventListener('kp-softnav:before', () => { if (cur) queueMicrotask(swapped); });
-  D.addEventListener('kp-softnav:load', () => { if (cur) swapped(); else if (wanted()) show(wanted()); if (ours) light(true); });
+  D.addEventListener('kp-softnav:load', () => { if (cur) swapped(); else if (wanted()) show(wanted()); if (ours) light(ours); });
   // вернулись «Назад» из кэша браузера, а пока нас не было что-то поменяли: значения GM в этой вкладке старые
   window.addEventListener('pageshow', (e) => { if (e.persisted && R.stale()) { stale = true; if (cur) location.reload(); } });
 
@@ -136,7 +162,7 @@
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', ready, { once: true });
 
   R.sheets = {
-    light,
+    light, menus,
     add(s) {
       sheets.push(s);
       if (wanted() !== s) return;

@@ -485,7 +485,7 @@
   // ---------- рисование ----------
   async function draw() {
     open = true;
-    R.sheets.light(true);
+    R.sheets.light(BASE_HASH);
     hideHints();
     const turn = ++drawn, at = place();
     const tool = hashTool();
@@ -547,7 +547,7 @@
     open = false;
     drawn++;
     asked++;
-    R.sheets.light(false);
+    R.sheets.light('');
     sieve.shut();
     if (lazy) lazy.disconnect();
     // всё, что держит фильмы, отпускаем
@@ -652,30 +652,8 @@
   });
 
   // ---------- входы: меню слева и под аватаркой ----------
-  function entry(cls, extra) {
-    const a = el('a', cls), icon = el('i', 'bi bi-collection' + extra);
-    a.href = BASE_HASH;
-    a.append(icon, el('span', '', NAME));
-    R.sheets.link(a, BASE_HASH);
-    return a;
-  }
-  function menus() {
-    if (!on) { for (const x of D.querySelectorAll('[data-kpr-base]')) x.remove(); return; }
-    const nav = D.querySelector('.kp-sidebar .kp-nav');
-    if (nav && !nav.querySelector('a[data-kpr-base]')) {
-      const a = entry('kp-nav-link', ''), first = nav.querySelector('a.kp-nav-link');
-      a.setAttribute('data-kpr-base', '');
-      if (first) first.after(a); else nav.append(a);
-    }
-    const av = D.querySelector('.kp-avatar'), menu = av && av.parentElement.querySelector('.dropdown-menu');
-    if (!menu || menu.querySelector('[data-kpr-base]')) return;
-    const li = el('li');
-    li.setAttribute('data-kpr-base', '');
-    li.append(entry('dropdown-item', ' me-2'));
-    menu.insertBefore(li, [...menu.querySelectorAll(':scope > li')].filter((x) => x.querySelector(':scope > hr')).pop() || null);
-  }
-
-  function start() { menus(); if (open) R.sheets.light(true); }
+  const menus = () => R.sheets.menus(BASE_HASH, NAME, 'bi-collection', on);
+  function start() { menus(); if (open) R.sheets.light(BASE_HASH); }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', start, { once: true }); else start();
   D.addEventListener('kp-softnav:load', start);
   window.addEventListener('pagehide', () => save());

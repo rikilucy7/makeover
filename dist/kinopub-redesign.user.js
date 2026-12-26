@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kinopub: редизайн
 // @namespace    rikilucy7.kinopub.redesign
-// @version      1.20.0
+// @version      1.21.0
 // @description  Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, скрытие просмотренного и неинтересного, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1230,7 +1230,7 @@ main>.wide{max-width:1360px}
 
 // ---------------------------------------------------------------------- настройки этого скрипта
 let KPSEC, KPSHARED;
-const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.20.0" }, {
+const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.21.0" }, {
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: { set: 'shared/kinopub.hosts', why: 'Укажите адрес Kinopub' },
     shared: KPSHARED = [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1531,16 +1531,42 @@ MODULES.sheets = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
     D[f]('play', hush, true); D[f]('playing', hush, true); window[f]('keydown', mute, true);
   }
 
-  // «База фильмов» и «Моя карта»: в меню слева подсвечен их пункт, а не страница под листом. Зовут повторно: после
-  // перехода softnav подсвечивает пункт страницы заново, его и гасим; закрыли лист — возвращаем
-  let ours = false, lit = null;
-  function light(yes) {
-    ours = yes;
-    const mine = D.querySelector('.kp-sidebar a[data-kpr-base]'), other = D.querySelector('.kp-sidebar .kp-nav-link.active:not([data-kpr-base])');
-    if (mine) mine.classList.toggle('active', yes);
-    if (yes) { if (other) { lit = other; other.classList.remove('active'); } return; }
+  // пока открыт лист со своим пунктом в меню слева, подсвечен этот пункт, а не страница под листом. Зовут повторно: после
+  // перехода softnav подсвечивает пункт страницы заново, его и гасим; закрыли лист ('') — возвращаем
+  let ours = '', lit = null;
+  function light(hash) {
+    ours = hash;
+    for (const a of D.querySelectorAll('.kp-sidebar a[data-kpr-sheet]')) a.classList.toggle('active', a.dataset.kprSheet === hash);
+    const other = D.querySelector('.kp-sidebar .kp-nav-link.active:not([data-kpr-sheet])');
+    if (hash) { if (other) { lit = other; other.classList.remove('active'); } return; }
     if (lit && !other) lit.classList.add('active');
     lit = null;
+  }
+
+  // пункты листа: в меню слева (после первого пункта сайта и прежних наших) и под аватаркой, над «Выходом»; on === false убирает
+  function menus(hash, name, icon, on = true) {
+    const had = (box, tag) => box.querySelector(tag + '[data-kpr-sheet="' + hash + '"]');
+    if (!on) { for (const x of D.querySelectorAll('[data-kpr-sheet="' + hash + '"]')) x.remove(); return; }
+    const make = (tag, cls) => { const n = D.createElement(tag); n.className = cls; return n; };
+    const entry = (cls, extra) => {
+      const a = make('a', cls), text = make('span', '');
+      a.href = hash; text.textContent = name;
+      a.append(make('i', 'bi ' + icon + extra), text);
+      R.sheets.link(a, hash);
+      return a;
+    };
+    const nav = D.querySelector('.kp-sidebar .kp-nav');
+    if (nav && !had(nav, 'a')) {
+      const a = entry('kp-nav-link', ''), at = [...nav.querySelectorAll('a[data-kpr-sheet]')].pop() || nav.querySelector('a.kp-nav-link');
+      a.dataset.kprSheet = hash;
+      if (at) at.after(a); else nav.append(a);
+    }
+    const av = D.querySelector('.kp-avatar'), menu = av && av.parentElement.querySelector('.dropdown-menu');
+    if (!menu || had(menu, 'li')) return;
+    const li = make('li', '');
+    li.dataset.kprSheet = hash;
+    li.append(entry('dropdown-item', ' me-2'));
+    menu.insertBefore(li, [...menu.querySelectorAll(':scope > li')].filter((x) => x.querySelector(':scope > hr')).pop() || null);
   }
 
   function show(s) {
@@ -1606,7 +1632,7 @@ MODULES.sheets = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
   window.addEventListener('popstate', moved);
   window.addEventListener('hashchange', moved);
   D.addEventListener('kp-softnav:before', () => { if (cur) queueMicrotask(swapped); });
-  D.addEventListener('kp-softnav:load', () => { if (cur) swapped(); else if (wanted()) show(wanted()); if (ours) light(true); });
+  D.addEventListener('kp-softnav:load', () => { if (cur) swapped(); else if (wanted()) show(wanted()); if (ours) light(ours); });
   // вернулись «Назад» из кэша браузера, а пока нас не было что-то поменяли: значения GM в этой вкладке старые
   window.addEventListener('pageshow', (e) => { if (e.persisted && R.stale()) { stale = true; if (cur) location.reload(); } });
 
@@ -1618,7 +1644,7 @@ MODULES.sheets = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', ready, { once: true });
 
   R.sheets = {
-    light,
+    light, menus,
     add(s) {
       sheets.push(s);
       if (wanted() !== s) return;
@@ -5944,7 +5970,21 @@ html:has(.kpr-mm), html:has(.kpr-map) { overscroll-behavior-x: none; }
 .kpr-vw-card .kpr-mm-tip-acts > .kpr-mm-local, .kpr-vw-card .kpr-mm-tip-acts > :nth-child(odd):nth-last-child(2), .kpr-vw-card .kpr-mm-tip-acts > :nth-child(odd):last-child { grid-column: 1 / -1; }
 .kpr-vw-card.sheet { left: 6px; right: 6px; bottom: 6px; width: auto; max-height: 80%; }
 .kpr-mm--narrow .kpr-vw-on > .kpr-mm-side { margin: 8px 0 0; }
-.kpr-mm--narrow .kpr-vw-tabs { order: 3; }`;
+.kpr-mm--narrow .kpr-vw-tabs { order: 3; }
+#kpr-news { color: var(--kp-text); }
+#kpr-news .kp-page { max-width: 52rem; }
+#kpr-news h1:focus { outline: none; }
+.kpr-news-by { margin: 4px 0 0; }
+.kpr-news-by a, .kpr-news-foot a { color: var(--kp-text-2); }
+.kpr-news-script { margin-top: 24px; }
+.kpr-news-script .ver { border-bottom: 1px solid var(--kp-line); }
+.kpr-news-script summary { padding: 12px 0; font-weight: 600; cursor: pointer; }
+.kpr-news-script summary small { margin-left: 10px; color: var(--kp-text-2); font-weight: 400; }
+.kpr-news-script .notes { padding-bottom: 12px; line-height: 1.5; }
+.kpr-news-script .notes h4 { margin: 8px 0 4px; color: var(--kp-text-2); font-size: .875rem; font-weight: 600; }
+.kpr-news-script .notes ul { margin: 0; padding-left: 20px; }
+.kpr-news-script .notes li + li { margin-top: 4px; }
+.kpr-news-wait, .kpr-news-foot { margin: 24px 0; color: var(--kp-text-2); }`;
 const el = (tag, cls, txt) => { const n = D.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
 const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, '');
 // длительность в минутах, как на постерах: 158 → «2ч:38м»
@@ -11783,7 +11823,7 @@ function rikiMyLayout(nodes, o) {
   // ---------- рисование ----------
   async function draw() {
     open = true;
-    R.sheets.light(true);
+    R.sheets.light(BASE_HASH);
     hideHints();
     const turn = ++drawn, at = place();
     const tool = hashTool();
@@ -11845,7 +11885,7 @@ function rikiMyLayout(nodes, o) {
     open = false;
     drawn++;
     asked++;
-    R.sheets.light(false);
+    R.sheets.light('');
     sieve.shut();
     if (lazy) lazy.disconnect();
     // всё, что держит фильмы, отпускаем
@@ -11950,30 +11990,8 @@ function rikiMyLayout(nodes, o) {
   });
 
   // ---------- входы: меню слева и под аватаркой ----------
-  function entry(cls, extra) {
-    const a = el('a', cls), icon = el('i', 'bi bi-collection' + extra);
-    a.href = BASE_HASH;
-    a.append(icon, el('span', '', NAME));
-    R.sheets.link(a, BASE_HASH);
-    return a;
-  }
-  function menus() {
-    if (!on) { for (const x of D.querySelectorAll('[data-kpr-base]')) x.remove(); return; }
-    const nav = D.querySelector('.kp-sidebar .kp-nav');
-    if (nav && !nav.querySelector('a[data-kpr-base]')) {
-      const a = entry('kp-nav-link', ''), first = nav.querySelector('a.kp-nav-link');
-      a.setAttribute('data-kpr-base', '');
-      if (first) first.after(a); else nav.append(a);
-    }
-    const av = D.querySelector('.kp-avatar'), menu = av && av.parentElement.querySelector('.dropdown-menu');
-    if (!menu || menu.querySelector('[data-kpr-base]')) return;
-    const li = el('li');
-    li.setAttribute('data-kpr-base', '');
-    li.append(entry('dropdown-item', ' me-2'));
-    menu.insertBefore(li, [...menu.querySelectorAll(':scope > li')].filter((x) => x.querySelector(':scope > hr')).pop() || null);
-  }
-
-  function start() { menus(); if (open) R.sheets.light(true); }
+  const menus = () => R.sheets.menus(BASE_HASH, NAME, 'bi-collection', on);
+  function start() { menus(); if (open) R.sheets.light(BASE_HASH); }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', start, { once: true }); else start();
   D.addEventListener('kp-softnav:load', start);
   window.addEventListener('pagehide', () => save());
@@ -12978,6 +12996,126 @@ function rikiViewsMake() {
 
   return { mount, unmount, update, keys };
 }
+
+const rikiLog = (function () {
+  'use strict';
+  const PARTS = [['new', 'Добавлено'], ['fix', 'Исправлено'], ['better', 'Улучшено']];
+  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const str = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, n) : '');
+  const VER = /^\d{1,6}(\.\d{1,6}){0,4}$/;
+  // история из каталога: данные недоверенные, берём только текст и с пределами
+  function read(a) {
+    const out = [];
+    for (const x of Array.isArray(a) ? a.slice(0, 40) : []) {
+      if (!isObj(x) || !VER.test(str(x.v, 40))) continue;
+      const e = { v: str(x.v, 40), d: /^\d{4}-\d\d-\d\d$/.test(x.d) ? x.d : '' };
+      for (const [k] of PARTS) e[k] = (Array.isArray(x[k]) ? x[k].slice(0, 30) : []).map((t) => str(t, 400)).filter(Boolean);
+      out.push(e);
+    }
+    return out;
+  }
+  const day = (d) => (d ? new Date(d + 'T12:00').toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+  // что изменилось в одной версии; только текстом
+  function notes(el, e) {
+    const box = el('div', 'notes');
+    for (const [k, label] of PARTS) {
+      if (!e[k].length) continue;
+      const ul = el('ul'); for (const t of e[k]) ul.append(el('li', '', t)); box.append(el('h4', '', label), ul);
+    }
+    return box;
+  }
+  // версии сверху вниз: первая раскрыта, прежние свёрнуты; installed: версия, что стоит здесь
+  function list(api, id, log, installed, newer) {
+    const box = api.el('div');
+    log.forEach((e, i) => {
+      const d = api.el('details', 'ver'), s = api.el('summary', '', 'Версия ' + e.v), note = [day(e.d), installed && newer(e.v, installed) ? 'ещё не установлена' : ''].filter(Boolean).join(' · ');
+      if (note) s.append(api.el('small', '', note));
+      api.folding(d, 'log/' + id + '/' + e.v, !i); d.append(s, notes(api.el, e)); box.append(d);
+    });
+    return box;
+  }
+  return { PARTS, isObj, str, VER, read, day, notes, list };
+})();
+
+(function () {
+  'use strict';
+
+  const HASH = '#riki-news', NAME = 'Что нового';
+  const URL_ = "https://raw.githubusercontent.com/rikilucy7/makeover/main/dist/catalog.json", HISTORY = 'https://github.com/rikilucy7/makeover/blob/main/CHANGELOG.md';
+  const SHOW = [['kinopub-redesign', 'Kinopub'], ['player', 'Плеер'], ['player-picture', 'Картинка в плеере'], ['player-sound', 'Звук в плеере']];
+
+  const credit = (cls) => {
+    const [text, url] = ["сделано RikiLucy7", "https://t.me/RikiLucy7"], p = el('p', cls), a = el('a', '', text);
+    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    p.append(a);
+    return p;
+  };
+
+  let host = null, body = null, ready = null;   // ready: обещание списка; после ошибки сбрасывается
+
+  const load = () => ready || (ready = new Promise((ok, fail) => {
+    rikiXhr({
+      method: 'GET', url: URL_, timeout: 15000, anonymous: true, headers: { 'Cache-Control': 'no-cache' },
+      onload: (r) => {
+        try {
+          if (r.status !== 200) throw new Error('ответ ' + r.status);
+          const all = JSON.parse(r.responseText).scripts;
+          ok(SHOW.map(([id, name]) => ({ id, name, log: rikiLog.read((all.find((s) => s && s.id === id) || {}).changes) })).filter((s) => s.log.length));
+        } catch (e) { fail(e); }
+      },
+      onerror: () => fail(new Error('нет связи')), ontimeout: () => fail(new Error('нет связи')),
+    });
+  }).catch((e) => { ready = null; throw e; }));
+
+  // раскрыты две последние версии: в самой свежей часто одна мелочь
+  const api = { el, folding() {} }, OPEN = 2;
+  function section(s) {
+    const box = el('section', 'kpr-news-script'), log = rikiLog.list(api, s.id, s.log);
+    for (const d of [...log.children].slice(0, OPEN)) d.open = true;
+    box.append(el('h2', 'kp-section-title', s.name), log);
+    return box;
+  }
+  async function draw() {
+    style();
+    R.sheets.light(HASH);
+    if (GM_getValue('news', '') !== R.version) { GM_setValue('news', R.version); dot(); }
+    if (body.childElementCount && ready) return;
+    body.replaceChildren(el('p', 'kpr-news-wait', 'Загружаю список…'));
+    try {
+      const list = await load();
+      body.replaceChildren(...list.map(section));
+    } catch (e) {
+      const again = el('button', 'btn btn-primary', 'Повторить');
+      again.type = 'button'; again.addEventListener('click', draw);
+      body.replaceChildren(el('p', 'kpr-news-wait', 'Список не загрузился: ' + e.message + '. Скрипты работают как обычно.'), again);
+    }
+  }
+
+  function node() {
+    host = el('div', 'kp-main'); host.id = 'kpr-news';
+    const page = el('div', 'kp-page'), h1 = el('h1', '', NAME), foot = el('p', 'kpr-news-foot'), all = el('a', '', 'Все версии всех скриптов');
+    h1.tabIndex = -1;
+    all.href = HISTORY; all.target = '_blank'; all.rel = 'noopener noreferrer';
+    body = el('div'); foot.append(all);
+    page.append(h1, credit('kpr-news-by'), body, foot);
+    host.append(page);
+    return host;
+  }
+
+  const dot = () => D.documentElement.classList.toggle('kpr-news-new', GM_getValue('news', '') !== R.version);
+  function mount() {
+    R.sheets.menus(HASH, NAME, 'bi-megaphone');
+    if (!D.querySelector('.kpr-credit')) D.body.append(credit('kpr-credit'));
+  }
+
+  R.sheets.add({ hash: HASH, title: NAME, node, draw, closed: () => R.sheets.light(''), heading: () => host.querySelector('h1') });
+  GM_addStyle('.kpr-credit{margin:0;padding:8px 16px 24px;text-align:center;font-size:12px}.kpr-credit a{color:var(--kp-text-3);text-decoration:none}.kpr-credit a:hover{color:var(--kp-text-2);text-decoration:underline}'
+    + '@media (max-width:991.98px){.kpr-credit{padding-bottom:calc(var(--kp-tabbar-h,56px) + env(safe-area-inset-bottom) + 16px)}}'
+    + 'html.kpr-news-new [data-kpr-sheet="#riki-news"] span::after{content:"";display:inline-block;width:.5em;height:.5em;margin-left:.5em;border-radius:50%;background:var(--kp-accent);vertical-align:middle}');
+  dot();
+  if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', mount, { once: true }); else mount();
+  D.addEventListener('kp-softnav:load', mount);
+})();
 
 };
 

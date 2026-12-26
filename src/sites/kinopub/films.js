@@ -9,7 +9,8 @@ const CSS = `
 /*@include filmmap.css*/
 /*@include ideas.css*/
 /*@include mymap.css*/
-/*@include mymap-views.css*/`;
+/*@include mymap-views.css*/
+/*@include news.css*/`;
 const el = (tag, cls, txt) => { const n = D.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
 const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, '');
 /*@include ../../shared/clock.js*/

@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 import rikilib as L
 from rikilib import read, body, rep, js
 
-VERSION = '1.20.0'
+VERSION = '1.21.0'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))
@@ -40,6 +40,8 @@ for nm, src in (('softnav', softnav), ('jump', jump)):
     assert 'GM_' not in src and 'unsafeWindow' not in src, nm + ' зависит от GM: в мир страницы его так не вынести'
 for nm, src in (('sidebar', sidebar), ('light', light), ('colors', colors), ('durations', durations), ('sliders', sliders), ('menu', menu), ('accent', accent), ('catalog', catalog), ('settings', settings), ('sheets', sheets)):
     assert 'unsafeWindow' not in src and 'GM_xmlhttpRequest' not in src, nm
+# «Что нового»: список изменений из каталога рядом со скриптами
+similar += '\n' + read('panel/changes.js') + '\n' + rep(rep(read('sites/kinopub/news.js'), "'__CATALOG__'", js(L.PUBLISH + L.CATALOG)), "'__CREDIT__', '__CREDIT_URL__'", js(L.CREDIT) + ', ' + js(L.CREDIT_URL))
 assert 'unsafeWindow' not in similar
 assert 'document.body' in sliders   # бегункам нужен body: запускаем после DOMContentLoaded
 

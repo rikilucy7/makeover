@@ -12,6 +12,7 @@ GMN = ['GM_getValue', 'GM_setValue', 'GM_listValues', 'GM_deleteValue', 'GM_addV
 BASE_GRANTS = ['GM_getValue', 'GM_setValue', 'GM_listValues', 'GM_deleteValue', 'GM_addValueChangeListener', 'GM_registerMenuCommand', 'GM_openInTab']
 KRASVIEW = A.PLAYER_HOSTS
 AUTHOR = 'RikiLucy7'
+CREDIT, CREDIT_URL = 'сделано ' + AUTHOR, 'https://t.me/' + AUTHOR   # подпись на Krasview и Kinopub
 PAGE = 'https://example.com/' + AUTHOR   # страница настроек всех скриптов; по-старому открывается и как example.com/#riki
 
 # АДРЕС ПУБЛИКАЦИИ: где лежат готовые файлы и каталог. Набор один, общий.
