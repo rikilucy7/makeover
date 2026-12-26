@@ -1,0 +1,12 @@
+feel.json: «ощущения» фильмов.
+
+Лицензия файла: Creative Commons Attribution-NonCommercial 3.0 (CC BY-NC 3.0), только некоммерческое использование.
+https://creativecommons.org/licenses/by-nc/3.0/
+
+Источник: Tag Genome 2021, GroupLens, https://grouplens.org/datasets/movielens/tag-genome-2021/
+- Dmitrii Kotkov, Alexandr Maslov, Mats Neovius. 2021. Revisiting the tag relevance prediction problem. SIGIR '21.
+- Jesse Vig, Shilad Sen, John Riedl. 2012. The Tag Genome: Encoding Community Knowledge to Support Novel Interaction.
+  ACM Transactions on Interactive Intelligent Systems 2, 3.
+
+Данные обработаны: отобрана часть тегов и фильмов, названия тегов переведены на русский, оставлены только сильные связи,
+сила сведена к значениям 1–3. Авторы набора это не проверяли и не одобряли. Гарантий нет.

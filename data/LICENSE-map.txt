@@ -1,0 +1,16 @@
+map.bin и map-labels.json: раскладка «Карты кино».
+
+Лицензия файлов: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Построены из основной базы и темы дополнения plus.json (CC BY-SA 4.0), поэтому распространяются на той же лицензии.
+
+Источники:
+- Wikidata, https://www.wikidata.org, CC0 1.0.
+- Wikipedia (английская и русская), https://en.wikipedia.org и https://ru.wikipedia.org: категории статей о фильмах,
+  авторы Википедии, CC BY-SA 4.0. Список авторов каждой статьи в её истории правок.
+- OMDb.org (Open Media Database), https://www.omdb.org: категории и ключевые слова,
+  CC BY 2.0 DE, https://creativecommons.org/licenses/by/2.0/de/
+
+Данные обработаны: по общим темам, жанрам и людям фильмы расставлены по полю, соседние группы подписаны.
+Указанные проекты эти файлы не проверяли и не одобряли. Гарантий нет.

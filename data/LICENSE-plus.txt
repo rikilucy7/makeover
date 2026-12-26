@@ -1,0 +1,14 @@
+plus.json: дополнение к базе фильмов.
+
+Лицензия файла: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Источники:
+- Wikidata, https://www.wikidata.org, CC0 1.0.
+- Wikipedia (английская и русская), https://en.wikipedia.org и https://ru.wikipedia.org: категории статей о фильмах,
+  авторы Википедии, CC BY-SA 4.0. Список авторов каждой статьи в её истории правок.
+- OMDb.org (Open Media Database), https://www.omdb.org: категории и ключевые слова,
+  CC BY 2.0 DE, https://creativecommons.org/licenses/by/2.0/de/
+
+Данные обработаны: отобраны, переведены на русский, объединены из нескольких источников и переупакованы.
+Указанные проекты это дополнение не проверяли и не одобряли. Гарантий нет.
