@@ -57,11 +57,18 @@
         if (!pipe) { pipe = make(); variants.set(key, pipe); }
         return pipe;
       };
-      const mainPipe = (tone, z) => variant((tone ? 'main-t' : 'main') + (z ? 'z' + z : ''), () =>
-        mk((z ? znPatchMain(FS_MAIN, z === 2) : FS_MAIN).replace('const TONE: bool = false;', `const TONE: bool = ${tone};`), 'rgba16float'));
+      // xt: вариант с «Экстра» (без него текст шейдера прежний)
+      const mainPipe = (tone, z, sr, an, xt = false) => variant((tone ? 'main-t' : 'main') + (z ? 'z' + z : '') + (sr ? 's' : '') + (an ? 'a' : '') + (xt ? 'x' : ''), () => {
+        let src = an ? anPatchMain(FS_MAIN) : z ? znPatchMain(FS_MAIN, z === 2) : FS_MAIN;
+        if (sr) src = srPatchMain(src);
+        if (xt) src = xtPatchMain(src);
+        return mk(src.replace('const TONE: bool = false;', `const TONE: bool = ${tone};`), 'rgba16float');
+      });
       // итоговый проход: вариант под масштабирование и под HDR (холст rgba16float + extended; без HDR код прежний)
       // xm: биты «Экспериментов» (1 = слой света xC, 2 = «жар» ядра); при 0 код и привязки ровно прежние
-      const finalPipe = (scaler, hdr, xm = 0) => variant('final' + scaler + (hdr ? 'h' + xm : ''), () => {
+      // sr: добавить мелочь ×2 от сети чёткости
+      // xg: зерно «Экстра»
+      const finalPipe = (scaler, hdr, xm = 0, sr = false, xg = false) => variant('final' + scaler + (hdr ? 'h' + xm : '') + (sr ? 's' : '') + (xg ? 'g' : ''), () => {
         const fn = !hdr ? HDR_STUB : HDR_FN
           .replace('//@XDECL', (xm & 1 ? '@group(0) @binding(7) var xC: texture_2d<f32>;\n' : '') + (xm & 2 ? '@group(0) @binding(8) var hwx: texture_2d<f32>;' : ''))
           .replace('//@XL', xm & 1 ? 'xl = textureSampleLevel(xC, samp, uv, 0.0).rgb * w.zone * smoothstep(0.10, 0.25, luma(c));' : '')
@@ -72,6 +79,8 @@
           const i = src.indexOf('fn scaled(');
           src = src.slice(0, i) + SC_RAVU + src.slice(src.indexOf('\n}', i) + 2);
         }
+        if (sr) src = srPatchFinal(src);
+        if (xg) src = xtPatchFinal(src);
         return mk(src.replace('const SCALER: f32 = 0.0;', `const SCALER: f32 = ${scaler}.0;`)
           .replace('const HDR: bool = false;', `const HDR: bool = ${!!hdr};`)
           .replace('//@HDR_FN', fn), hdr ? 'rgba16float' : format);
@@ -133,6 +142,8 @@
         ks: mk(FS_XKS, 'rgba16float'), kv: mk(FS_XKV, 'rgba16float'), sk: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_XSK), entryPoint: 'cs' } }), ag: mk(FS_XAG, 'rgba16float'), sm: mk(FS_XSM, 'rgba16float'), ray: mk(FS_XRAY, 'rgba16float'), comp: mk(FS_XCOMP, 'rgba16float'),
         pt: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_XPT), entryPoint: 'cs' } }),
       });
+      let xtp = null;
+      g.xtPipes = () => (xtp ||= xtPipes(device, mod, mk));
       mainPipe(false); finalPipe(0, false);       // варианты по умолчанию проверяем здесь же
       const verr = await device.popErrorScope();
       if (verr) throw new Error('шейдеры: ' + verr.message);

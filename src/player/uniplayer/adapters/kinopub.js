@@ -181,10 +181,15 @@
       lastSent[e.media_id] = t;
       post(G.markEp, form([['media_id', e.media_id], ['time', t]])).catch(() => {});
     }
+    // досмотрен весь фильм (все части) или весь сериал: кнопка «Просмотрено» на странице обновляется без перезагрузки
+    function tellWatched() {
+      const all = list.every((x) => Number(x.completed) === 1) && G.seasons.every((s) => String(s.season) === String(seasonNo) || !!s.allWatched);
+      if (all && G.itemId != null) D.dispatchEvent(new W.CustomEvent('kp-player-watched', { detail: String(G.itemId) }));
+    }
     function sendCompleted(e, c) {
       if (!e.media_id || completedSent[e.media_id] === c) return;
       completedSent[e.media_id] = c;
-      post(G.updEp, form([['media_id', e.media_id], ['c', c]])).then((r) => { if (!r.ok) delete completedSent[e.media_id]; }).catch(() => { delete completedSent[e.media_id]; });
+      post(G.updEp, form([['media_id', e.media_id], ['c', c]])).then((r) => { if (!r.ok) delete completedSent[e.media_id]; else if (c === 1) tellWatched(); }).catch(() => { delete completedSent[e.media_id]; });
     }
 
     async function fetchSeason(n, fresh) {

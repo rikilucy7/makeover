@@ -46,6 +46,13 @@
         });
       },
     };
+    // убранная третья сеть чёткости: скачанный файл с этого сайта удаляется один раз. Только свой ключ; пустое хранилище ради этого не заводим
+    (async () => {
+      const done = 'vx-ml:no-huge';
+      if (localStorage.getItem(done)) return;
+      if ((await indexedDB.databases()).some((d) => d.name === 'vx-ml')) await store.del('sr:efrlfn-2x');
+      localStorage.setItem(done, '1');
+    })().catch(() => { /* хранилище недоступно: попробуем в следующий раз */ });
     // обычный fetch: модуль работает в мире страницы, функций GM здесь нет
     const download = async (url) => {
       let r;

@@ -27,6 +27,7 @@
     const u = urlOf(a);
     if (!u) return '';
     if (u.host !== location.host) return 'ext:' + nameOf(a);
+    if (/^#riki-/.test(u.hash)) return u.hash;   // наши листы поверх страницы: не путать с пунктом этой страницы
     const q = u.search.includes(location.hostname) ? '' : u.search;   // «вернуться на …» с адресом внутри
     return norm((u.pathname.replace(/\/+$/, '') || '/') + q);
   }

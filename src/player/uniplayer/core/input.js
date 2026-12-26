@@ -15,7 +15,7 @@
         const v = S.video;
         const t = Math.min((v.duration || 1e9) - 0.5, Math.max(0, seekBase() + d));
         art.currentTime = t;
-        art.notice.show = (d > 0 ? '+' : '−') + Math.abs(d) + ' с  ·  ' + fmt(t);
+        secNote(d, t);
       };
       D.addEventListener('keydown', (e) => {
         if (e.altKey || e.metaKey || e.ctrlKey || e.isComposing || inField(e.target)) return;
@@ -36,9 +36,10 @@
         else if (c === 'KeyP') { stop(); goNext(1, 0); }
         else if (c === 'KeyA') { stop(); cycleAudio(); }
         else if (c === 'KeyC') { stop(); toggleSubtitle(); }
+        else if (c === 'KeyO' && store.get('origBtn', true) !== false) { stop(); if (!e.repeat) omPress(); }
         else if (k === 'Escape') { if (host.classList.contains('up-menu-open')) { stop(); closeMenus(); } }
         else if (k === 'Home') { stop(); if (S.cover && S.cover.resumeAt > 0 && S.host.classList.contains('up-cv-on')) startOver(); else { art.currentTime = 0; art.notice.show = 'В начало'; } }
-        else if (/^Digit[0-9]$/.test(c) && S.video.duration) { stop(); art.currentTime = S.video.duration * (+c.slice(5)) / 10; art.notice.show = c.slice(5) + '0%  ·  ' + fmt(art.currentTime); }
+        else if (/^Digit[0-9]$/.test(c) && S.video.duration) { stop(); art.currentTime = S.video.duration * (+c.slice(5)) / 10; seekNote(blind() ? 'Перемотано' : c.slice(5) + '0%', art.currentTime); }
       }, true);
       bindWheel(host, vol);
     }

@@ -41,13 +41,17 @@
     }
     // есть ли что продолжать: позиция > 30 с и не у самого конца (длительность известна: раньше max(конец − 60 с, 95%))
     const worthResume = (t, dur) => t > 30 && !(dur > 0 && t >= Math.max(dur - 60, dur * 0.95));
+    function coverResume(c) {
+      const text = c.resumeAt > 0 ? 'Продолжить' + (blind() ? '' : ' с ' + fmt(c.resumeAt)) : '';
+      c.resume.textContent = text;
+      c.btn.setAttribute('aria-label', text || 'Играть');
+    }
     function showCover(media, auto, resumeAt) {
       const c = S.cover;
       if (!c) return;
       c.resumeAt = !auto && worthResume(resumeAt || 0, media.duration) ? resumeAt : 0;
       c.el.classList.toggle('up-cv-has-re', c.resumeAt > 0);
-      c.resume.textContent = c.resumeAt > 0 ? 'Продолжить с ' + fmt(c.resumeAt) : '';
-      c.btn.setAttribute('aria-label', c.resumeAt > 0 ? 'Продолжить с ' + fmt(c.resumeAt) : 'Играть');
+      coverResume(c);
       c.title.textContent = media.coverTitle != null ? media.coverTitle : (media.title || '');
       c.sub.textContent = media.coverSub || '';
       c.el.classList.toggle('up-cv-busy', !!auto);

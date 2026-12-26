@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: звук
 // @namespace    riki.player.sound
-// @version      1.3.7
+// @version      1.3.8
 // @description  Дополнение к Плееру: ровная громкость (ночной режим), разборчивая речь, тихий режим, объём и бас, отдельно для наушников и телевизора. ⌥X звук вкл/выкл, ⌥N ровная громкость. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -535,9 +535,10 @@ h1,h2,h3,h4,p{margin:0}
 .side>*{flex:none}
 .side>nav{flex:1 0 auto}
 .foot{position:sticky;bottom:0;display:grid;gap:8px;margin-top:12px;padding:10px 10px 14px;border-top:1px solid var(--ln);background:var(--side);font-size:12px;color:var(--tx2)}
-.themes{display:flex;gap:2px;width:max-content;padding:2px;border:1px solid var(--ln);border-radius:10px}
-.themes button{display:inline-flex;align-items:center;justify-content:center;width:40px;height:30px;border:0;border-radius:7px;background:none;cursor:pointer}
-.themes button[aria-pressed=true]{background:var(--sel)}
+.seg{display:flex;gap:2px;width:max-content;padding:2px;border:1px solid var(--ln);border-radius:10px}
+.seg button{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:30px;padding:0 10px;border:0;border-radius:7px;background:none;font-size:13px;white-space:nowrap;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sel);font-weight:600}
+.themes button{width:40px;padding:0}
 .themes .ico{width:18px;height:18px}
 .themes [aria-pressed=true] .ico{color:var(--ac)}
 .by a{color:var(--tx2);text-underline-offset:3px}
@@ -710,13 +711,18 @@ main>.wide{max-width:1360px}
     top.append(burger, box); body.append(main, tools); page.append(top, body);
     // низ меню: тема (та же настройка, что «Общее» → «Вид») и титры
     const foot = el('div', 'foot'), themes = el('div', 'themes'), by = el('div', 'by', 'сделано '), me = el('a', '', AUTHOR);
-    themes.setAttribute('role', 'group'); themes.setAttribute('aria-label', 'Тема');
     me.href = 'https://t.me/' + AUTHOR; me.target = '_blank'; me.rel = 'noopener noreferrer'; by.append(me);
     const code = el('a', '', 'Исходный код'); code.href = 'https://github.com/' + REPO; code.target = '_blank'; code.rel = 'noopener noreferrer';
     by.append(' · ', code); foot.append(themes, by);
     side.append(el('h1', '', 'Настройки'), nav, foot); app.append(side, veil, page);
     D.body.replaceChildren(app, toast);
     const say = (t, ms) => { toast.textContent = t; toast.classList.add('s'); clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('s'), ms || 2600); };
+    // в буфер обмена; false = не получилось, строку тогда показывают в поле
+    async function copy(str) {
+      try { await navigator.clipboard.writeText(str); return true; } catch (e) {
+        const t = el('textarea'); let ok = false; t.value = str; D.body.append(t); t.select(); try { ok = D.execCommand('copy'); } catch (x) { /* ignore *∕ } t.remove(); return ok;
+      }
+    }
     function drawer(v) { app.classList.toggle('menu', v); burger.setAttribute('aria-expanded', String(v)); if (v) { const b = nav.querySelector('[aria-current=true]'); if (b) b.focus(); } }
     drawer(false);
     veil.addEventListener('click', () => drawer(false));
@@ -782,13 +788,17 @@ main>.wide{max-width:1360px}
       root.style.setProperty('--ac', 'rgb(' + c.join() + ')');
       root.style.setProperty('--kn', ratio(c, [255, 255, 255]) >= 2.9 ? '#fff' : '#121212');
       root.style.setProperty('--on', ratio(c, [18, 18, 18]) >= ratio(c, [255, 255, 255]) ? '#121212' : '#fff');
-      for (const b of themes.children) b.setAttribute('aria-pressed', String(b.dataset.theme === v));
+      for (const b of themes.children) b.setAttribute('aria-pressed', String(b.dataset.v === v));
+    }
+    // переключатель из кнопок: выбранная помечена aria-pressed, id кнопки = uid + значение
+    function seg(box, label, options, uid, cur, pick) {
+      box.classList.add('seg'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', label);
+      for (const [v, name] of options) { const b = btn('', name, () => pick(v, b.id)); b.id = uid + v; b.dataset.v = v; b.setAttribute('aria-pressed', String(v === cur)); box.append(b); }
+      return box;
     }
     function themeButtons() {
-      for (const [v, name] of UI_ITEM.options) {
-        const b = btn('', '', () => { set('shared/ui.theme', UI_ITEM, v); keep(b.id); });
-        b.id = 'riki-th-' + v; b.dataset.theme = v; b.title = 'Тема: ' + name.toLowerCase(); b.setAttribute('aria-label', b.title); b.append(glyph(ICONS[v])); themes.append(b);
-      }
+      seg(themes, 'Тема', UI_ITEM.options, 'riki-th-', null, (v, id) => { set('shared/ui.theme', UI_ITEM, v); keep(id); });
+      for (const b of themes.children) { b.title = 'Тема: ' + b.textContent.toLowerCase(); b.setAttribute('aria-label', b.title); b.replaceChildren(glyph(ICONS[b.dataset.v])); }
     }
     mq.addEventListener('change', theme);
 
@@ -927,10 +937,15 @@ main>.wide{max-width:1360px}
       }
       return r;
     }
+    // простая строка: слева название и пояснение (первый ребёнок, в него можно дописать), справа управление
+    function basicRow(label, hint, ctl) {
+      const r = el('div', 'row'), l = el('div', 'l'), c = el('div', 'c');
+      l.append(label); if (hint) l.append(el('div', 'hint', hint)); if (ctl) c.append(ctl); r.append(l, c); return r;
+    }
     // список с выключателями: своя строка на каждый пункт, в значении лежат выключенные
     function checks(prefix, it, redraw) {
       const id = prefix + '/' + it.key, uid = uidOf(id), off = !!blockedAt(id), out = D.createDocumentFragment(), hid = new Set(get(id, it));
-      const line = (label, hint, ctl) => { const r = el('div', off ? 'row dis' : 'row'), l = el('div', 'l'), c = el('div', 'c'); r.dataset.id = id; l.append(label); if (hint) l.append(el('div', 'hint', hint)); if (ctl) c.append(ctl); r.append(l, c); out.append(r); };
+      const line = (label, hint, ctl) => { const r = basicRow(label, hint, ctl); if (off) r.classList.add('dis'); r.dataset.id = id; out.append(r); };
       if (!it.options.length) { line(el('div', 'hint', (off && it.emptyOff) || it.empty || 'Пока пусто'), '', null); return out; }
       const all = btn('b', 'Показать все', () => { set(id, it, []); redraw(uid + '-0'); });
       all.id = uid; all.disabled = off || !hid.size;
@@ -1030,10 +1045,7 @@ main>.wide{max-width:1360px}
       const c = sect(MOVE, 'Копируются настройки всех скриптов: что включено, все значения и адреса сайтов. Нажмите «Скопировать настройки» здесь, отправьте себе строку, на другом компьютере откройте эту же страницу и нажмите «Вставить настройки». Сами скрипты там должны быть уже установлены.', { id: 'move', wide: true });
       const r = el('div', 'row col'), bar = el('div', 'add wr'); c.append(r);
       const exp = btn('b', 'Скопировать настройки', async () => {
-        const str = text.encode(snapshot()); let ok = false;
-        try { await navigator.clipboard.writeText(str); ok = true; } catch (e) {
-          const t = el('textarea'); t.value = str; D.body.append(t); t.select(); try { ok = D.execCommand('copy'); } catch (x) { /* ignore *∕ } t.remove();
-        }
+        const str = text.encode(snapshot()), ok = await copy(str);
         strBox = ok ? null : { paste: false, v: str }; keep('riki-exp');
         if (!ok) { const t = D.getElementById('riki-str'); t.focus(); t.select(); }
         say(ok ? 'Настройки скопированы. Откройте эту страницу на другом компьютере и нажмите «Вставить настройки»' : 'Буфер обмена недоступен: скопируйте строку из поля сами', 5000);
@@ -1255,7 +1267,7 @@ main>.wide{max-width:1360px}
     const typing = () => { const a = D.activeElement; return !!a && a !== find && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox' && !!a.value; };
     // для своей вкладки хозяина
     const api = {
-      main, el, btn, sect, head, say, urlOf, glyph, low, peers: () => peers, open,
+      main, el, btn, sect, head, say, copy, seg, basicRow, urlOf, glyph, low, peers: () => peers, open,
       why: (p) => why(p.id, p.def),
       // выключатель: null (нет) или { on, live }
       power(p) { const it = powerOf(p); return it && { on: !isOff(p), live: !!it.live }; },
@@ -1284,7 +1296,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: звук", version: "1.3.7" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: звук", version: "1.3.8" }, {
     id: 'player-sound', icon: 'M2 10v4M6 6v12M10 3v18M14 8v8M18 5v14M22 10v4', order: 5.1, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1624,12 +1636,16 @@ MODULES.audio = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
   // Параметры обработки из настроек (+ текущая громкость плеера)
   // ======================================================================
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  // «Как в оригинале» в Плеере просит речь громче, пока идёт отрывок: сила 0–100, 0 = не просит. Действует и при выключенной
+  // обработке, но тогда только речь: остальное, что человек выключил, не включаем
+  let voiceAsk = 0;
+  const OFF = { on: false, str: 0 };
   function effective(vol) {
     const prof = activeProfile();
-    const P = S[prof];
+    const P = S.master ? S[prof] : { night: OFF, speech: OFF, quiet: OFF, space: OFF, bass: OFF };
     const nightOn = !!P.night.on;
     const ns = P.night.str / 100;
-    const ss = P.speech.str / 100;
+    const ss = Math.max(P.speech.on ? P.speech.str : 0, voiceAsk) / 100;
     const sp = P.space.str / 100;
     // Тихий режим: 0 дБ при громкости ≥ 0.8, максимум при 0.15 и ниже
     const t = clamp((0.8 - vol) / (0.8 - 0.15), 0, 1) * (P.quiet.str / 100);
@@ -1644,7 +1660,8 @@ MODULES.audio = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
         scream: nightOn && !!P.night.scream,
         scH: 18 - 8 * ns,             // запас над средней громкостью, выше которого резко гасим
       },
-      speech: { on: P.speech.on, pres: 5 * ss, side: -4 * ss, hp: 35 + 45 * ss },
+      // gain: когда просит Плеер, голос ещё и громче целиком, до +6 дБ; пики держит лимитер в конце цепочки
+      speech: { on: ss > 0, pres: 5 * ss, side: -4 * ss, hp: 35 + 45 * ss, gain: 6 * voiceAsk / 100 },
       quiet: { on: P.quiet.on, low: 8 * t, high: 4 * t },
       cross: { on: prof === 'hp' && P.space.on, k: Math.pow(10, atten / 20) },
       wide: { on: prof === 'tv' && P.space.on, db: 4 * sp },
@@ -1898,12 +1915,13 @@ registerProcessor('kpa-night', KpaNight);
     const midPres = biquad(ctx, 'peaking', 2000, 0.7, 0);
     const sideWide = biquad(ctx, 'highshelf', 300, 0.7, 0);
     const sideGain = gainNode(ctx, 1);
-    midBus.connect(midHp); midHp.connect(midPres);
+    const midOut = gainNode(ctx, 1);
+    midBus.connect(midHp); midHp.connect(midPres); midPres.connect(midOut);
     sideBus.connect(sideWide); sideWide.connect(sideGain);
     const msMerge = ctx.createChannelMerger(2);
     const sideInv = gainNode(ctx, -1);
-    midPres.connect(msMerge, 0, 0); sideGain.connect(msMerge, 0, 0);       // L = M + S
-    midPres.connect(msMerge, 0, 1); sideGain.connect(sideInv); sideInv.connect(msMerge, 0, 1); // R = M − S
+    midOut.connect(msMerge, 0, 0); sideGain.connect(msMerge, 0, 0);       // L = M + S
+    midOut.connect(msMerge, 0, 1); sideGain.connect(sideInv); sideInv.connect(msMerge, 0, 1); // R = M − S
     const afterMs = stereoGain(ctx);
     msMerge.connect(afterMs);
 
@@ -1977,6 +1995,7 @@ registerProcessor('kpa-night', KpaNight);
       // речь
       ramp(midHp.frequency, e.speech.on ? e.speech.hp : 0, ctx);
       ramp(midPres.gain, e.speech.on ? e.speech.pres : 0, ctx);
+      ramp(midOut.gain, Math.pow(10, (e.speech.on ? e.speech.gain : 0) / 20), ctx);
       ramp(sideGain.gain, Math.pow(10, (e.speech.on ? e.speech.side : 0) / 20), ctx);
       ramp(sideWide.gain, e.wide.on ? e.wide.db : 0, ctx);
       // кроссфид
@@ -2034,6 +2053,7 @@ registerProcessor('kpa-night', KpaNight);
   } catch (e) { /* без моста *∕ }
   // Источник <video> забирается навсегда, вернуть его браузер не даёт: берём, только когда с ним есть что делать
   function needed(video) {
+    if (voiceAsk > 0) return true;
     if (!S.master) return false;
     if (sndAsked || frcLagMs() > 0) return true;
     const p = S[activeProfile()];
@@ -2141,7 +2161,7 @@ registerProcessor('kpa-night', KpaNight);
       }
     }
 
-    wetWanted() { return LIFE.live && S.master && !this.hold && !!this.chain && !this.chainErr; }
+    wetWanted() { return LIFE.live && (S.master || voiceAsk > 0) && !this.hold && !!this.chain && !this.chainErr; }
     // Обработка выключена: через ~0,4 с, когда её громкость уже 0, цепочка отсоединяется с обеих сторон и не считается. Включили: сначала
     // соединяем (её громкость ещё 0) и даём фильтрам FILL_MS наполниться звуком, потом обычный переход. Прямой путь не разрывается никогда.
     park(w) {
@@ -2680,6 +2700,14 @@ registerProcessor('kpa-night', KpaNight);
       if (curVideo && !curVideo.paused) ensureOwn(curVideo).then(settle);
     },
   });
+  try {
+    UW.__uniplayer.on('original', ({ voice }) => {
+      voiceAsk = clamp(+voice || 0, 0, 100);
+      if (!LIFE.live) return;
+      for (const e of engines.values()) e.refresh();
+      if (voiceAsk) resumeOwn();
+    });
+  } catch (e) { /* плеер сайта: просить некому *∕ }
   // журнал просадок Плеера: переключатели и состояние звука. ход = сколько секунд звука прошло за секунду часов (1 = ровно)
   const flat = () => { const p = S[S.mode]; return { обработка: S.master, наушники: S.mode === 'hp', 'ровная громкость': p.night.on, речь: p.speech.on, тихий: p.quiet.on, колонки: p.space.on, бас: p.bass.on }; };
   let was = flat(), clock = null;

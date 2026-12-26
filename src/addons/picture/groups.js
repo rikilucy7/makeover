@@ -11,9 +11,14 @@
     smooth: { flag: 'gSmooth', btn: 'a-vxf', index: 12.4,
       keys: ['frc', 'frcLast', 'frcFps', 'frcDbg', 'frcClean', 'frcVec', 'frcChaos', 'frcHalf', 'frcAdj', 'rfDs', 'tlPred', 'tlPct', 'tlMode', 'tlF32'] },
     nets: { flag: 'gNets', btn: 'a-vxn', index: 12.5,
-      keys: ['zn', 'znStr', 'znDbg', 'nnFire', 'nnBlik', 'nnText', 'nnFace', 'nnUL', 'nnBig', 'zb', 'zbStr'] },
+      keys: ['zn', 'znStr', 'znDbg', 'nnFire', 'nnBlik', 'nnText', 'nnFace', 'nnUL', 'nnBig', 'zb', 'zbStr', 'sr', 'srPct1', 'srPct2', 'srMix', 'srAuto', 'srSharp', 'srTiles', 'srSplit'] },
+    extra: { flag: 'gExtra', btn: 'a-vxx', index: 12.05,
+      keys: ['eOn', 'eWin', 'ePlans', 'eEye', 'eHdr', 'eDense', 'eApart', 'eTone', 'eGrab', 'eGrabC', 'eStyle', 'eStyleK', 'eSaved'] },
+    anime: { flag: 'gAnime', btn: 'a-vxa', index: 12.6, keys: ['amode', 'asize'] },
   };
   const groupOn = (id) => { const g = GROUPS[id]; return !!RAW[g.flag] && (!g.up || groupOn(g.up)); };
+  // действует ли сама настройка: из спрятанной группы — нет, сколько её ни двигай
+  const keyLive = (k) => Object.keys(GROUPS).every((id) => groupOn(id) || !GROUPS[id].keys.includes(k));
   // пересчитать действующие настройки из сохранённых
   function apply() {
     for (const k in DEFAULTS) S[k] = RAW[k];
@@ -31,10 +36,12 @@
   // остальное (конвейеры, текстуры, сети) создаётся по первому использованию
   const GROUP_RUN = {
     fine: {},
+    extra: {},
     hdr: { stop() { if (!st) return; hdrFree(st); st.snd = null; if (st.frc) { st.frc.fin = null; st.frc.have = false; } } },
     hfx: { start: hfxStart, stop: hfxStop },
     smooth: { start: smoothStart, stop: smoothStop },
-    nets: { stop() { if (st) znFree(st); } },
+    nets: { stop() { if (st) { znFree(st); srFree(st); st.srOn = false; } } },
+    anime: { stop() { if (st && st.an) { st.an.quit = false; anFree(st); } } },
   };
   const groupLive = new Set();
   function groupSync() {

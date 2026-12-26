@@ -45,10 +45,11 @@
     openPanel(null);
   }, true);
 
-  function toast(text, ms = 1200) {
+  function toast(text, ms = 1200, corner = false) {
     if (!ui) return;
     let t = ui.player.querySelector('.vx-toast');
     if (!t) { t = document.createElement('div'); t.className = 'vx-toast'; ui.player.appendChild(t); }
+    t.classList.toggle('vx-corner', corner);
     t.textContent = text;
     clearTimeout(toast.timer);
     toast.timer = setTimeout(() => t.remove(), ms);
@@ -59,7 +60,7 @@
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (e.code === 'Escape' && openId) { openPanel(null); return; }
     if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    const g = { KeyH: 'hdr', KeyB: 'hfx', KeyM: 'smooth' }[e.code];
+    const g = { KeyH: 'hdr', KeyB: 'hfx', KeyM: 'smooth', KeyQ: 'nets' }[e.code];
     if (g && !groupOn(g)) return;
     if (e.code === 'KeyE') { set('on', !S.on); toast(S.on ? 'Улучшение: вкл' : 'Улучшение: выкл'); }
     else if (e.code === 'KeyC') { set('split', !S.split); toast(S.split ? (S.hdr && hdrWant() && S.hdrSplit ? 'Шторка: слева без HDR' : 'Шторка: слева оригинал') : 'Шторка выключена'); }
@@ -69,6 +70,7 @@
     }
     else if (e.code === 'KeyB') { if (!e.repeat) markNow(); }
     else if (e.code === 'KeyM') { if (e.repeat) return; frcSet('frc', S.frc > 0 ? 0 : (S.frcLast || 2)); toast(S.frc > 0 ? 'Плавность: ' + FRC_NAMES[Math.min(S.frc, FRC_MAX)] : 'Плавность: выкл'); }
+    else if (e.code === 'KeyQ') { if (!e.repeat) srCompare(); }
     else return;
     e.preventDefault();
     e.stopImmediatePropagation();

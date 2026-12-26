@@ -4,7 +4,7 @@ import re
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '1.3.7'
+VERSION = '1.3.8'
 NAME = 'Плеер: звук'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player-sound.user.js')
 
@@ -20,7 +20,7 @@ au = rep(au, "|| 2000;", "|| 250;")
 i = au.index('    W.__kaSnd = {'); j = au.index('\n    };', i)
 au = au[:i] + "    ownBridge('__kaSnd', LIFE.snd = {" + au[i + len('    W.__kaSnd = {'):j] + '\n    });' + au[j + len('\n    };'):]
 au = rep(au, "  const save = () => {", "  let muteSave = false;\n  const save = () => { if (muteSave) return;")
-au = rep(au, "wetWanted() { return S.master &&", "wetWanted() { return LIFE.live && S.master &&")
+au = rep(au, "wetWanted() { return (S.master ||", "wetWanted() { return LIFE.live && (S.master ||")
 au = rep(au, "const frcLagMs = () => { try {", "const frcLagMs = () => { if (!LIFE.live) return 0; try {")
 au = rep(au, "|| ownPending || !needed(video) ||", "|| ownPending || !LIFE.live || !needed(video) ||")
 au = L.before_end(au, '\n' + read('addons/sound/as-addon.js'))

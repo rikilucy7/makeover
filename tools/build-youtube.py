@@ -4,7 +4,7 @@
 import rikilib as L
 from rikilib import read, body, rep
 
-VERSION = '1.3.4'
+VERSION = '1.3.5'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('youtube.user.js')   # адреса публикации: L.PUBLISH
 
 fast, wheel, theme, sidebar = (body(read('sites/youtube/' + n)) for n in ('fast-start.js', 'wheel-volume.js', 'theme-sync/index.js', 'sidebar.js'))

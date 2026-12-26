@@ -56,6 +56,17 @@
 
   /*@include scene.js*/
 
+  /*@include auto.js*/
+
+  /*@include extra.js*/
+
+  const DEPTH = (() => {
+  /*@include depth/net.js*/
+  /*@include depth/shaders.js*/
+  /*@include depth/own.js*/
+  /*@include depth/engine.js*/
+  })();
+
   /*@include pipeline/attach.js*/
 
   /*@include pipeline/experiments.js*/
@@ -82,6 +93,10 @@
 
   /*@include panel.js*/
 
+  /*@include style-strip.js*/
+
+  /*@include extra-panel.js*/
+
   /*@include fine-panel.js*/
 
   /*@include hdr-panel.js*/
@@ -95,6 +110,7 @@
   /*@include smooth/panel.js*/
 
   /*@include smooth/ml.js*/
+  /*@include models.js*/
 
   /*@include smooth/rife-ort.js*/
 
@@ -112,6 +128,15 @@
 
   /*@include zones/panel.js*/
 
+  /*@include sr/weights.js*/
+  /*@include sr/nets.js*/
+  /*@include sr/shaders.js*/
+  /*@include sr/engine.js*/
+  /*@include sr/still.js*/
+  /*@include sr/panel.js*/
+  /*@include anime/weights.js*/
+  /*@include anime/engine.js*/
+  /*@include anime/panel.js*/
   /*@include host.js*/
 
   // ======================================================================

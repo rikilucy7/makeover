@@ -135,6 +135,8 @@
 
     /*@include core/subtitles.js*/
 
+    /*@include core/original.js*/
+
     /*@include core/episodes.js*/
 
     /*@include core/position.js*/
@@ -167,7 +169,7 @@
 
     /*@include core/soft.js*/
 
-    return { start, stop, msGuard, api, lib, setAccent: lookSet('accent'), setAccentOwn: lookSet('accentOwn'), setBar: lookSet('bar'), setWheel: lookSet('wheel'), state: S, nativeHere, setQuality, setAudio, goNext, headRefresh: () => renderHead(S.media), log, warn, el, setPauseHide, setTimeLeft, setFps, setAwayPause, setCover, setCoverTheme, setCoverPat, saveJournal, park, remount };
+    return { start, stop, msGuard, api, lib, setAccent: lookSet('accent'), setAccentOwn: lookSet('accentOwn'), setBar: lookSet('bar'), setWheel: lookSet('wheel'), state: S, nativeHere, setQuality, setAudio, goNext, headRefresh: () => renderHead(S.media), log, warn, el, setPauseHide, setHideTime, setOrigLook, setTimeLeft, setFps, setAwayPause, setOrigBtn, setCover, setCoverTheme, setCoverPat, saveJournal, park, remount };
   })();
 
   // =====================================================================================================

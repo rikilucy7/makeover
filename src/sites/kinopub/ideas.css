@@ -1,0 +1,93 @@
+.kpr-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+@media (max-width: 1199px) { .kpr-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* как пункты меню слева: тонкий серый значок без подложки, цвет только при наведении */
+.kpr-tool { display: flex; align-items: center; gap: 14px; min-height: 4rem; padding: 10px 16px; border: 1px solid var(--kp-line); border-radius: var(--kp-radius-sm); color: var(--kp-text); background: var(--kp-surface-2); text-decoration: none; }
+.kpr-tool:hover, .kpr-tool:focus-visible { border-color: var(--kp-text-3); color: var(--kp-text); }
+.kpr-tool i { flex: 0 0 auto; font-size: 1.25rem; line-height: 1; color: var(--kp-text-2); }
+.kpr-tool:hover i, .kpr-tool:focus-visible i { color: var(--kp-accent); }
+.kpr-tool-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.kpr-tool-text b { font-size: 1rem; font-weight: 600; }
+.kpr-tool-text span { color: var(--kp-text-2); font-size: .8125rem; }
+
+.kpr-tiles:empty { display: none; }
+.kpr-cut-rated { display: flex; flex-direction: column; gap: 6px; }
+.kpr-cut-rated[hidden], .kpr-cut-panel .kpr-cut-line[hidden] { display: none; }
+.kpr-cut-offer { font-weight: 600; }
+/* пояснения под карточкой, в одном блоке с плашками */
+.kpr-idea-why { margin: 0; padding: 0 4px; color: var(--kp-text-2); font-size: .8125rem; line-height: 1.3; overflow-wrap: anywhere; }
+.kpr-idea-shift { color: var(--kp-text); font-weight: 600; }
+.kpr-idea-approx { color: var(--kp-text-2); font-size: .75rem; font-style: italic; }
+/* «Смешать два»: от первого и от второго — своим тоном: цвет сайта и обычный текст */
+.kpr-card-under .kpr-idea-a, .kpr-card-under .kpr-idea-b, .kpr-card-under .kpr-idea-both { align-items: center; }
+.kpr-idea-both b { color: var(--kp-text-2); }
+.kpr-idea-a b, .kpr-idea-b b, .kpr-idea-both b { flex: 0 0 100%; font-size: .75rem; overflow-wrap: anywhere; }
+.kpr-idea-a b { color: var(--kp-accent); }
+.kpr-idea-b b { color: var(--kp-text); }
+.kpr-idea-a .kpr-sim-chip { border-color: var(--kp-accent); }
+.kpr-idea-b .kpr-sim-chip { border-color: var(--kp-text); }
+.kpr-idea-sub { margin: 0 0 12px; color: var(--kp-text-2); }
+/* «Как этот, но…»: исходный фильм в первом столбце той же сетки, что и похожие, рядом всё о нём */
+.kpr-idea-seed { align-items: start; margin: 8px 0 24px; }
+.kpr-idea-info { grid-column: 2 / -1; min-width: 0; }
+.kpr-idea-title { margin: 0; font-size: clamp(1.4rem, 2.6vw, 2rem); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.kpr-idea-orig { margin: 2px 0 0; color: var(--kp-text-2); font-size: 1.05rem; overflow-wrap: anywhere; }
+.kpr-idea-meta { margin: 8px 0 0; overflow-wrap: anywhere; }
+.kpr-idea-info > .kpr-sim-chips { gap: 6px; padding: 10px 0 0; }
+.kpr-idea-info .kpr-sim-chip { padding: 3px 10px; font-size: .8125rem; }
+.kpr-idea-label { margin: 24px 0 10px; font-size: 1.15rem; font-weight: 700; }
+.kpr-idea-slot > .kpr-idea-title { margin-bottom: 8px; font-size: 1.15rem; }
+.kpr-idea-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-bottom: 12px; }
+.kpr-idea-knobs { display: flex; flex-wrap: wrap; gap: 8px; }
+.kpr-idea-knobs .kpr-pill, .kpr-idea-bar .kpr-idea-filters { padding: 8px 16px; font-size: .9rem; font-weight: 600; }
+.kpr-idea-bar .kpr-idea-filters { border-style: dashed; }
+.kpr-idea-panel[hidden] { display: none; }
+.kpr-idea-panel .kpr-base-chosen { margin-bottom: 8px; min-height: 0; }
+.kpr-idea-panel .kpr-base-chosen:empty { display: none; }
+.kpr-base-note .kpr-pick { margin: 0 auto; text-align: left; }
+.kpr-idea-slots { display: grid; grid-template-columns: minmax(0, 14rem) auto minmax(0, 14rem); gap: 16px; align-items: center; justify-content: center; margin: 8px 0 16px; }
+.kpr-idea-slot { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; padding: 12px; border: 2px dashed var(--kp-line); border-radius: 16px; min-height: 8rem; justify-content: center; }
+.kpr-idea-slot--a { border-color: var(--kp-accent); }
+.kpr-idea-slot--b { border-color: var(--kp-text); }
+.kpr-idea-swap { font-size: 1.3rem; line-height: 1; padding: 10px 14px; }
+.kpr-idea-wild { margin: 4px 0 8px; font-size: clamp(1.6rem, 4vw, 2.6rem); font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.kpr-idea-next { margin-bottom: 16px; min-width: 10rem; }
+.kpr-idea-offer { max-width: 40rem; }
+.kpr-base-body > .btn { margin: 12px 0 16px; }
+/* у «ощущений» фильмов на каждое берётся поровну: одинаковое число на всех плитках ничего не говорит */
+.kpr-tile[href*="feel="] .kpr-tile-n { display: none; }
+
+.kpr-pick { position: relative; max-width: 28rem; margin-bottom: 12px; }
+.kpr-idea-slot .kpr-pick { margin: 0; }
+.kpr-pick .kpr-base-hints { left: 0; right: 0; min-width: min(18rem, calc(100vw - 48px)); }
+.kpr-pick-item { display: block; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--kp-text); text-align: left; cursor: pointer; }
+.kpr-pick-item:hover, .kpr-pick-item:focus-visible { background: var(--kp-surface-2); }
+
+.kpr-about { max-width: 38rem; margin: 0 auto; text-align: center; }
+.kpr-about-kicker { margin: 16px 0 4px; font-size: .8125rem; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; color: var(--kp-text-2); }
+.kpr-about-figures { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 32px; margin: 0 0 8px; }
+.kpr-about-figures div { display: flex; flex-direction: column-reverse; }
+.kpr-about-figures dt { color: var(--kp-text-2); font-weight: 400; font-size: .8125rem; }
+.kpr-about-figures dd { margin: 0; font-size: 2rem; font-weight: 900; line-height: 1.1; }
+.kpr-about-h { margin: 40px 0 16px; font-size: .8125rem; font-weight: 800; letter-spacing: .25em; text-transform: uppercase; color: var(--kp-text-2); }
+.kpr-about-source { margin-bottom: 28px; }
+.kpr-about-source h4 { margin: 0 0 4px; font-size: 1.2rem; font-weight: 800; }
+.kpr-about-source p { margin: 0 0 2px; }
+.kpr-about-lic { font-size: .875rem; color: var(--kp-text-2); }
+.kpr-about-why { font-weight: 600; }
+.kpr-about-end { margin: 48px 0 24px; font-weight: 800; letter-spacing: .4em; text-transform: uppercase; }
+
+@media (max-width: 576px) {
+  .kpr-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .kpr-tool { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; }
+  /* узко: всё о фильме — под карточкой во всю ширину */
+  .kpr-idea-info { grid-column: 1 / -1; }
+  .kpr-idea-label { margin-top: 16px; }
+  /* в одну строку с прокруткой: иначе кнопки занимают пол-экрана и результатов не видно */
+  .kpr-idea-bar { min-width: 0; }
+  .kpr-idea-knobs { flex-wrap: nowrap; overflow-x: auto; min-width: 0; max-width: 100%; }
+  .kpr-idea-bar .kpr-idea-filters { padding: 7px 12px; }
+  .kpr-idea-knobs .kpr-pill { flex: 0 0 auto; padding: 7px 12px; }
+  .kpr-idea-slots { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; }
+  .kpr-idea-slot { padding: 8px; }
+  .kpr-idea-swap { padding: 8px 10px; }
+}

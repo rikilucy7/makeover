@@ -37,6 +37,7 @@
       let mode = 'auto';      // 'best' | 'auto' | число (nominal)
       let curAudio = null;    // NAME выбранной озвучки
       let netRetry = 0, mediaRetry = 0, mediaAt = 0, netTimer = 0, broken = '';   // broken: чья загрузка сорвалась ('main', 'audio', '?')
+      let ahead = null;
       let detour = -1, bad = null;      // временный уровень и кусок, ради которого он взят
       let held = false, waiting = [];   // «только подготовка»: плейлисты грузятся, запросы кусков ждут play
       const release = () => { held = false; for (const l of waiting.splice(0)) if (l.go) l.go(); };
@@ -113,7 +114,7 @@
             mode = o.quality || 'auto';
             curAudio = o.audio || null;
             held = !!o.hold; waiting = [];
-            netRetry = 0; mediaRetry = 0; broken = ''; detour = -1; bad = null; autoTop = MAX_NOMINAL; aqReset(); clearTimeout(netTimer); netTimer = 0;
+            netRetry = 0; mediaRetry = 0; broken = ''; detour = -1; bad = null; ahead = null; autoTop = MAX_NOMINAL; aqReset(); clearTimeout(netTimer); netTimer = 0;
             W.addEventListener('online', online);
             const cfg = {
               autoStartLoad: false, startPosition: o.startTime > 0 ? o.startTime : -1,
@@ -194,7 +195,12 @@
             // счётчики сбрасывает только кусок той дорожки, что сорвалась: идущий звук не значит, что пошло и видео
             h.on(E.FRAG_BUFFERED, (ev, d) => {
               const f = d.frag;
-              if (f.type === 'main') { netRetry = 0; onChunk(); }
+              if (f.type === 'main') {
+                netRetry = 0; onChunk();
+                // с какой секунды в буфере начинается нынешнее качество
+                const l = h.levels[f.level], n = l && f.sn !== 'initSegment' ? nominalOf(l.width || 0, l.height || 0) : 0;
+                if (n && (!ahead || ahead.n !== n || f.start < ahead.start)) ahead = { n, start: f.start };
+              }
               if (detour >= 0 && f.type === bad.type && (f.end > bad.start + 0.5 || f.end < bad.start - 20)) { detour = -1; pin(); }
               if (broken && (broken === '?' || broken === f.type)) { broken = ''; pin(); jrPut({ что: 'сеть вернулась', качество: eng.currentQuality() }); }
             });
@@ -258,16 +264,18 @@
         // для меню и угла: что играет и почему. Только чтение, решений не принимает
         autoState() {
           if (!hls) return null;
+          const shown = this.currentQuality(), coming = ahead && ahead.n > shown && video ? ahead.start - video.currentTime : 0;
           const c = hls.abrController, a = c && c.aq, L = levels(), f = hls.config, top = top4k(), open = autoTop > MAX_NOMINAL;
           const at = a ? a.at : 0, lv = c ? L[c.lastLoadedFragLevel] : null;
           let why = mode !== 'auto' ? 'manual' : a ? a.why : null;
           if (why === 'top' && !open) why = top ? aqWhy(top) || 'check' : L.some((l) => nominalOf(l.width || 0, l.height || 0) > MAX_NOMINAL) ? 'skip4k' : 'top';
+          if (why === 'top' && open && lv && nominalOf(lv.width || 0, lv.height || 0) <= MAX_NOMINAL) why = 'up';   // только что разрешили
           const sh = L[hls.currentLevel >= 0 ? hls.currentLevel : hls.loadLevel], tr = (hls.audioTracks || [])[hls.audioTrack];
           return {
             codec: (sh && sh.videoCodec) || '', bitrate: (sh && (sh.averageBitrate || sh.bitrate)) || 0, ttfb: (a && a.ttfb) || 0, host: (a && a.host) || '',
             audio: tr ? { name: tr.name, codec: (sh && sh.audioCodec) || '', channels: (tr.attrs && tr.attrs.CHANNELS) || '' } : null,
             mode, speed: hls.bandwidthEstimate, speedFrom: at ? 'net' : netSpeed('hls') * 0.8 >= 10e6 ? 'memory' : 'default', speedAge: at ? performance.now() - at : null,
-            buffer: a ? c.aqBuf() : 0, shown: this.currentQuality(), loading: lv ? nominalOf(lv.width || 0, lv.height || 0) : 0, top: autoTop, why,
+            buffer: a ? c.aqBuf() : 0, shown, coming: coming > 0 && coming < 180 ? coming : 0, next: coming > 0 && coming < 180 ? ahead.n : 0, loading: lv ? nominalOf(lv.width || 0, lv.height || 0) : 0, top: autoTop, why,
             // up: чтобы подняться, keep: чтобы хватало без траты запаса
             need: this.qualities().map((q) => {
               const l = L[q.idx], avg = l.averageBitrate || l.bitrate || 0, up = avg / f.abrBandWidthUpFactor;
@@ -275,18 +283,21 @@
             }),
           };
         },
-        // flush: играющее выше нового потолка заменить сразу, а не доиграть (видеокарта)
+        // flush: накачанное заменить сразу, а не доиграть: вниз — видеокарта не тянет, вверх — линия с большим запасом
         setAutoTop(n, flush) {
           autoTop = n; detour = -1;
           if (!hls || mode !== 'auto') return;
           const idx = wanted();
           hls.autoLevelCapping = idx;
-          if (flush && idx >= 0 && hls.currentLevel > idx) hls.nextLevel = -1;
+          if (!flush || idx < 0 || hls.currentLevel === idx) return;
+          const a = hls.abrController && hls.abrController.aq;
+          if (hls.currentLevel < idx) { if (!a) return; a.jump = performance.now() + 20000; }
+          hls.nextLevel = -1;
         },
         // субтитры из master: [{id, label, lang, forced, url}]
         subtitles() {
           if (!hls) return [];
-          return (hls.subtitleTracks || []).map((t, i) => ({ id: 'hls-subtitles-' + i, label: t.name || t.lang || ('Субтитры ' + (i + 1)), lang: t.lang, forced: !!t.forced, url: t.url && t.url[0] || t.url, resolve: () => resolveHlsVtt(Array.isArray(t.url) ? t.url[0] : t.url) }));
+          return (hls.subtitleTracks || []).map((t, i) => ({ id: 'hls-subtitles-' + i, label: t.name || t.lang || ('Субтитры ' + (i + 1)), lang: t.lang, forced: !!t.forced, url: t.url && t.url[0] || t.url, resolve: () => resolveHlsVtt(Array.isArray(t.url) ? t.url[0] : t.url), segments: () => hlsVttList(Array.isArray(t.url) ? t.url[0] : t.url) }));
         },
         // перемотка до первого кадра: hls.js помнит точку старта и сам вернул бы на неё, поэтому перезапуск с новой
         startFrom(t) {
@@ -300,6 +311,24 @@
         raw() { return hls; },
       };
       return eng;
+    }
+
+    // для «Как было в оригинале»: {segs: [{u, a, b}]} (куски с их местом в фильме) или {text}, если это сам файл
+    async function hlsVttList(playlistUrl) {
+      const r = await W.fetch(playlistUrl, { mode: 'cors', credentials: 'omit' });
+      if (!r.ok) throw new Error('subs playlist ' + r.status);
+      const text = await r.text();
+      if (!/^\s*#EXTM3U/.test(text)) return { text };
+      const segs = [];
+      let at = 0, dur = 0;
+      for (const line of text.split(/\r?\n/)) {
+        const l = line.trim();
+        if (l.startsWith('#EXTINF:')) dur = parseFloat(l.slice(8)) || 0;
+        else if (l && !l.startsWith('#')) { segs.push({ u: new URL(l, playlistUrl).href, a: at, b: dur ? at + dur : Infinity }); at += dur; dur = 0; }
+      }
+      if (!segs.length) throw new Error('subs: нет сегментов');
+      segs[segs.length - 1].b = Infinity;   // длина в плейлисте бывает неверной: последний кусок нужен и после неё
+      return { segs };
     }
 
     // HLS-плейлист субтитров (сегменты .vtt) -> один WebVTT blob: Artplayer рисует его сам

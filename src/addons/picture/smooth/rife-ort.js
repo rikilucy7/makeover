@@ -26,7 +26,7 @@
   const rfWanted = () => { try { return window.localStorage.getItem('vx-rife') === '1'; } catch (e) { return false; } };
   const rfShown = () => RF.models.length > 0 || S.frc >= 4 || S.frcLast >= 4 || rfWanted();
   async function rfRefreshModels() {
-    try { RF.models = (await ML.store.list()).filter((m) => !m.key.startsWith('ort-wasm:')); } catch (e) { RF.models = []; }
+    try { RF.models = (await ML.store.list()).filter((m) => !m.key.startsWith('ort-wasm:') && !m.key.startsWith('sr:')); } catch (e) { RF.models = []; }
     TL.models = RF.models.filter((m) => m.key.startsWith('wgsl:'));
     if (RF.models.length) { try { GM_setValue('rife:have', 1); } catch (e) { /* без хранилища страница настроек узнаёт по выбранному уровню */ } }
     frcSyncUi();
@@ -253,47 +253,50 @@
     if (rf && rf.n > 0) enc.copyTextureToTexture({ texture: src }, { texture: rf.ring[(rf.n - 1) % 3] }, [s.pw, s.ph]);
   }
 
+  // модели в хранилище изменились: сбросить всё, что на них построено, без перезагрузки страницы
+  async function rfReload() {
+    if (RF.sess) { try { await RF.sess.release(); } catch (e) { /* уже освобождена */ } RF.sess = null; }
+    RF.status = 'idle'; RF.noneChecked = false; RF.errKey = ''; RF.dims = null;
+    TL.status = 'idle'; TL.noneChecked = false; TL.errKey = ''; TL.wname = '';
+    TL.epoch = (TL.epoch | 0) + 1;
+    tlFreeNets(); if (TL.wbuf) { TL.wbuf.destroy(); TL.wbuf = null; }
+    await rfRefreshModels();
+    if (st && st.frc) st.frc.have = false;
+    kick();
+  }
+
   // панель: секция «Нейросеть RIFE»
   frcAddSection({
     id: 'rife',
-    html: `<div data-see="rife frc"><div class="vx-lab"><span>Нейросеть RIFE (уровни 4 и 5), загрузка весов для кусков</span></div>
+    html: `<div data-see="rife frc"><div class="vx-lab"><span>«Быстрая» и «Подробная»</span></div>
       <div class="vx-note" data-rf-note></div></div>
       <div data-see="rfDs frc"><div class="vx-lab"><span>Разрешение сети</span></div>
       <div class="vx-seg" data-rf-ds><button type="button" data-v="0">По уровню</button><button type="button" data-v="4">1/4</button><button type="button" data-v="2">1/2</button><button type="button" data-v="1">Полное</button></div></div>
-      <div class="vx-seg" data-see="rife frc"><button type="button" data-rf-load>Загрузить модель…</button><button type="button" data-rf-del>Удалить модели</button></div>
-      <input type="file" accept=".onnx,.bin" multiple hidden data-rf-file>`,
+      <details class="vx-more" data-see="rife frc"><summary>Для опытов: свои модели .onnx</summary>
+      <div class="vx-note">Для уровней «быстрая» и «подробная»: выберите файл rife425_h.onnx или rife425.onnx.</div>
+      <div class="vx-seg"><button type="button" data-rf-load>Загрузить .onnx…</button><button type="button" data-rf-del>Удалить .onnx</button></div></details>
+      <input type="file" accept=".onnx" multiple hidden data-rf-file>`,
     bind(el) {
       const fi = el.querySelector('[data-rf-file]');
       el.querySelectorAll('[data-rf-ds] button').forEach((b) => b.addEventListener('click', () => { frcSet('rfDs', +b.dataset.v); if (st && st.frc) st.frc.have = false; kick(); }));
       el.querySelector('[data-rf-load]').addEventListener('click', () => fi.click());
       fi.addEventListener('change', async () => {
         for (const f of fi.files) {
-          const wg = /\.bin$/i.test(f.name);       // .bin = веса WGSL для «кусков» (rife425_wgsl_f16.bin), .onnx = модели ORT
-          try { await ML.store.put(wg ? 'wgsl:' + f.name.replace(/\.bin$/i, '').toLowerCase() : f.name.replace(/\.onnx$/i, '').toLowerCase(), await f.arrayBuffer()); } catch (e) { RF.err = 'не удалось сохранить: ' + (e && e.message || e); RF.status = 'error'; }
+          try { await ML.store.put(f.name.replace(/\.onnx$/i, '').toLowerCase(), await f.arrayBuffer()); } catch (e) { RF.err = 'не удалось сохранить: ' + (e && e.message || e); RF.status = 'error'; }
         }
         fi.value = '';
-        TL.status = 'idle'; TL.noneChecked = false; TL.errKey = ''; TL.wname = '';
-        RF.status = 'idle'; RF.noneChecked = false; RF.errKey = ''; RF.dims = null;
-        await rfRefreshModels();
-        if (st && st.frc) st.frc.have = false;
-        kick();
+        await rfReload();
       });
       el.querySelector('[data-rf-del]').addEventListener('click', async () => {
-        if (!confirm('Удалить загруженные модели RIFE из хранилища страницы?')) return;
-        for (const m of RF.models) await ML.store.del(m.key);
-        if (RF.sess) { try { await RF.sess.release(); } catch (e) { /* ок */ } RF.sess = null; }
-        RF.status = 'idle'; RF.noneChecked = false; RF.dims = null;
-        TL.status = 'idle'; TL.noneChecked = false; TL.errKey = ''; TL.wname = '';
-        tlFreeNets(); if (TL.wbuf) { TL.wbuf.destroy(); TL.wbuf = null; }
-        await rfRefreshModels();
-        if (st && st.frc) st.frc.have = false;
-        kick();
+        if (!confirm('Удалить свои .onnx из хранилища этого сайта?')) return;
+        for (const m of RF.models) if (!m.key.startsWith('wgsl:')) await ML.store.del(m.key);
+        await rfReload();
       });
     },
     sync(el) {
       const mb = (n) => (n / 1048576).toFixed(1) + ' МБ';
       const lines = [];
-      lines.push('Модели: ' + (RF.models.length ? RF.models.map((m) => m.key + ' ' + mb(m.size)).join(', ') : 'нет (кнопка ниже: rife425_h.onnx или rife425.onnx для уровней 4 и 5; rife425_wgsl_f16.bin для кусков)'));
+      lines.push('Модели: ' + (RF.models.length ? RF.models.map((m) => m.key + ' ' + mb(m.size)).join(', ') : 'нет'));
       if (RF.status === 'loading') lines.push('Загрузка ORT и модели…');
       if (RF.status === 'none') lines.push('Модель не загружена: «Быстрая» и «Подробная» работают как «Тщательная».');
       if (RF.status === 'error') lines.push('Ошибка: ' + RF.err + ' (пока работает «Тщательная»)');

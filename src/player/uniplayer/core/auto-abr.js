@@ -9,7 +9,7 @@
       return class extends Base {
         constructor(hls) {
           super(hls);
-          this.aq = { downT: -1e9, upT: -1e9, hold: P.hold, fast: [], why: 'start', at: 0 };
+          this.aq = { downT: -1e9, upT: -1e9, hold: P.hold, fast: [], why: 'start', at: 0, jump: 0 };
           const abandon = this._abandonRulesCheck;                     // аварийный спуск посреди куска: при запасе не нужен
           if (P.calm && typeof abandon === 'function') this._abandonRulesCheck = (x) => { if (this.aqBuf() < P.calm) abandon(x); };
         }
@@ -42,7 +42,7 @@
           if (!(cur >= 0) || !L[cur]) return say('start', next);       // аварийный спуск и первый кусок: как решил hls.js
           if (forced) return say('forced', next);
           const buf = this.aqBuf(), bw = Math.max(1, hls.bandwidthEstimate);
-          if (cur >= hls.maxAutoLevel && (next === cur || cur > hls.maxAutoLevel)) return say('top', next);
+          if (cur >= hls.maxAutoLevel && (next === cur || cur > hls.maxAutoLevel)) { a.jump = 0; return say('top', next); }
           if (next === cur) return say(up && (up.loadError || up.fragmentError) && bw * hls.config.abrBandWidthUpFactor >= up.averageBitrate ? 'error' : 'speed', next);
           const d = L[cur].details, dur = d ? d.averagetargetduration || d.targetduration : 6;
           if (next < cur && !L[cur].loadError) {
@@ -52,7 +52,7 @@
             return say('down', next);
           }
           if (next < cur) return say('error', next);                     // уровень отвечает ошибкой: держаться за него нельзя
-          if (buf < P.upBuf) return say('buffer', cur);
+          if (buf < P.upBuf && !(now < a.jump)) return say('buffer', cur);        // jump: запас сами сбросили ради 4K
           if (now - a.downT < a.hold) return say('wait', cur);
           a.upT = now;
           return say('up', next);

@@ -4,12 +4,16 @@
   // Третий элемент: подпись в панели и в журнале. Четвёртый: шаг виден глазом, поэтому нужен только при отставании холста (lagging), а не
   // при паре потерянных кадров. Пятый: своя доля опоздавших кадров (без HDR на 25–30 % фильм ещё идёт ровно, холст убираем только с 40 %).
   const EASE_STEPS = [
+    ['sr', () => !!st && st.srOn, 'без нейросети чёткости'],          // самое дорогое и добавленное поверх: уходит первым
+    ['depthRare', () => DEPTH.on(), 'карта глубины реже'],
     ['scaler', () => scalerNow() === 4, 'увеличение проще'],          // на глаз заметно меньше всего остального
+    ['xt', () => !!st && st.xtBlur, 'без «Цвета врозь» и ореола стиля'],
     ['nnUL', () => nnWanted() && S.nnUL, 'нейро-режимы: Мощный → обычные'],
     ['nn', () => nnWanted(), 'без нейро-режимов'],
     ['adaptive', () => S.sharpMode === 1, 'Adaptive → RCAS'],
     ['fine', () => S.fineOn && S.fine > 0, 'без Фактуры'],
     ['dehaze', () => !!S.dehazeOn, 'без дымки'],
+    ['depth', () => DEPTH.on(), 'без «Глубины»', true],
     ['smooth', () => frcPlan(st) > 0, 'без плавности', true],
     ['hdr', () => hdrWant(), 'без HDR', true],
     ['canvas', () => !S.split, 'без обработки, исходное видео', true, 0.4],
@@ -37,7 +41,7 @@
   const HDR_GLOW_K = 3;                       // «Свечение» 100% = избыточная энергия источника × 3 после размытия
   const droppedOf = (s) => s.video.getVideoPlaybackQuality?.().droppedVideoFrames || 0;
 
-  function quiet(s) { const now = performance.now(); s.quietUntil = now + 2500; s.dropLog.length = 0; s.lagLog.length = 0; s.calmT = now + 2500; s.hdrReset = true; s.znReset = true; if (s.trial) s.trial = now; }
+  function quiet(s) { const now = performance.now(); s.quietUntil = now + 2500; s.dropLog.length = 0; s.lagLog.length = 0; s.calmT = now + 2500; s.hdrReset = true; s.znReset = true; s.srReset = true; if (s.trial) s.trial = now; }
   function easeFresh(s, now) { s.easeT = s.calmT = now; s.msHist = []; s.dropLog.length = 0; s.lagLog.length = 0; easeTell(); }
   // ---- договор с «Авто» Плеера: сначала уходим с 4K, потом снимаем видимое ----------------------------------------
   const QUALITY_WAIT = 15000;       // столько ждём эффекта от 1080p, прежде чем снимать видимое
@@ -136,11 +140,13 @@
     const now = performance.now();
     if (now < cur.quietUntil) return;
     dropSeen(cur, now);
+    if (cur === st && anDrop(cur)) return;        // «Аниме» на «Авто» сначала уменьшает свою сеть
     if (!S.autoEase || cur !== st) return;
     const n = cur.lagLog.length, share = lagShare(cur, lagLimit(cur)), rife = rifeOn(cur), can = (x) => !cur.eased.includes(x[0]) && x[1]();
     let steps = [], isHeavy = false;
     const back = EASE_STEPS.find((x) => x[0] === EASE.last);
-    if (!rife && heavy(cur, now)) { steps = EASE_STEPS.filter((x) => x[3] && can(x)); isHeavy = steps.length > 0; }
+    const srStep = EASE_STEPS[0];
+    if (!rife && heavy(cur, now)) { steps = can(srStep) ? [srStep] : EASE_STEPS.filter((x) => x[3] && can(x)); isHeavy = steps.length > 0; }   // с сетью сначала только она
     // только что вернули шаг, а кадры снова опаздывают: снимаем его же, не дожидаясь полного окна
     else if (!rife && back && now - EASE.backT < BACK_WATCH && lagSpan(cur) >= 1000 && n >= 8 && share >= 0.4 && can(back)) steps = [back];
     const med = cur.msHist.length >= 9 ? cur.msHist.slice().sort((a, b) => a - b)[4] : 0;   // медиана: разовые скачки (компиляция) не в счёт
@@ -201,11 +207,24 @@
     kick();
   }
 
+  // сколько времени видеокарты уходит на один показанный кадр и какая это доля его срока. Цепочка считается на каждый показанный кадр
+  // (с «Плавностью» их столько, сколько у экрана), нейросеть один раз на кадр видео. 1 = кадр готов ровно к сроку
+  function gpuLoad(s) {
+    if (!s.vis || !(s.ms > 0) || !(s.fi > 0)) return null;
+    const film = 1000 / s.fi, smooth = s.frc.lastDraw && performance.now() - s.frc.lastDraw < 1000 && s.frc.hz > 0;
+    const need = Math.max(film, smooth ? Math.min(S.frcFps || s.frc.hz, s.frc.hz) : 0);
+    const net = !gpu.ts ? 0 : anWanted(s) ? (s.an && s.an.set && s.an.set.n ? s.an.set.ms : 0) : s.srOn && s.sr && s.sr.msN && !stillShown(s) ? s.sr.ms : 0;
+    // без плавности метки времени цепочки и сети на части видеокарт накладываются: та же поправка, что в панели сетей
+    const chain = smooth || s.ms < net ? s.ms : Math.max(0, s.ms - net);
+    const load = (chain * need + net * film) / 1000;
+    return { load, ms: load * 1000 / need };
+  }
   // строка журнала: зовёт Плеер раз в 10 секунд
   let canvasFrames = 0;     // сколько кадров холст показал за всё время: по нему счётчик Плеера в углу считает честно
   function easeJournal() {
     const s = st;
     if (!s || s.dead) return { вкл: false };
     const l = s.lagLog.map((x) => x[1]).sort((a, b) => a - b), at = (p) => (l.length ? Math.round(l[Math.min(l.length - 1, Math.floor(l.length * p))]) : 0);
-    return { вкл: S.on, холст: s.vis, HDR: !!s.hdrCfg && s.vis, кадров_холста: canvasFrames, gpu: s.vis ? +s.ms.toFixed(1) : 0, задержка: at(0.5), задержка95: at(0.95), облегчено: easeText(s) };
+    const g = gpuLoad(s);
+    return { вкл: S.on, холст: s.vis, HDR: !!s.hdrCfg && s.vis, кадров_холста: canvasFrames, gpu: s.vis ? +s.ms.toFixed(1) : 0, gpu_кадр: g ? +g.ms.toFixed(1) : 0, gpu_доля: g ? +g.load.toFixed(3) : 0, задержка: at(0.5), задержка95: at(0.95), облегчено: easeText(s), нейро: neuroLine(s) };
   }

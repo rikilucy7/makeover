@@ -6,7 +6,7 @@ import rikilib as L
 import addresses as A
 from rikilib import read, body, rep, js
 
-VERSION = '2.8.1'
+VERSION = '2.8.2'
 CREDIT = 'сделано RikiLucy7'
 CREDIT_URL = 'https://t.me/RikiLucy7'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('krasview-redesign.user.js')   # адреса публикации: L.PUBLISH

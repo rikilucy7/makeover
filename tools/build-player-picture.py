@@ -6,7 +6,7 @@ import subprocess
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '1.5.6'
+VERSION = '1.6.0'
 NAME = 'Плеер: картинка'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player-picture.user.js')
 
@@ -24,7 +24,7 @@ vx = L.before_end(vx, '\n' + read('addons/picture/as-addon.js'))
 
 d = L.defaults(src)
 
-MAIN = ('detail', 'sharp', 'shadows', 'vibr', 'hdr', 'frc', 'frcClean')      # «Только главное» в панелях плеера
+MAIN = ('pilot', 'pilotK', 'detail', 'sharp', 'shadows', 'vibr', 'hdr', 'frc', 'frcClean')      # «Только главное» в панелях плеера
 view = lambda k, label: "        { key: '%s', type: 'view', see: true, label: %s }," % (k, js(label))
 
 
@@ -62,10 +62,17 @@ HFX = both("{ on: 'gHfx', why: 'Сначала включите «Эффекты
 GS = "{ on: 'gSmooth', why: 'Сначала включите «Плавность»' }"
 MOTION, CHUNKS = both(GS, SMOOTH), both(GS, TILES)
 NETS = both("{ on: 'gNets', why: 'Сначала включите «Нейросети и зоны»' }")
+SRON = "{ on: 'sr', why: 'Сначала выберите сеть' }"
+SR_WHY = "{ on: 'gNets', why: 'Сначала включите «Нейросети и зоны» в разделе «Дополнительные возможности»' }"
+SRW = both(SR_WHY, SRON)
+SR1, SR2 = (both(SR_WHY, "{ on: 'sr', eq: %d, why: 'Доля своя у каждой сети' }" % n) for n in (1, 2))
 sections = ''.join([
   sec('main', 'Картинка', '', [
     "        { key: 'on', type: 'bool', def: true, live: true, label: 'Включена', hint: 'Выключено: кнопки и обработка исчезают целиком. Сравнить с оригиналом на ходу: ⌥E или шторка ⌥C в плеере.' },",
-    it('on', 'Улучшать картинку', hint='Быстро сравнить с исходным: ⌥E', key='pic'), it('auto', 'Подстраиваться под сцену'), it('detail', 'Чёткость'), it('sharp', 'Резкость'), it('shadows', 'Тени'),
+    it('on', 'Улучшать картинку', hint='Быстро сравнить с исходным: ⌥E', key='pic'), it('pilot', 'Настройка картинки', type='choice', options=[[0, 'Вручную'], [1, 'Авто']]),
+    it('pilotK', 'Авто: сила', both("{ on: 'pilot', eq: 1, why: 'Сначала выберите «Авто»' }"), max=150, step=5),
+    it('pilotLook', 'Авто: характер', both("{ on: 'pilot', eq: 1, why: 'Сначала выберите «Авто»' }"), type='choice', options=[[0, 'Чисто'], [1, 'Кино'], [2, 'Дерзко']]),
+    it('auto', 'Учитывать сцену'), it('detail', 'Чёткость'), it('sharp', 'Резкость'), it('shadows', 'Тени'),
     it('vibr', 'Живые цвета'), it('vibrance', 'Живые цвета: сила', 'vibr'), it('split', 'Шторка: слева оригинал'), it('autoEase', 'Облегчать, если компьютер не успевает')]),
   sec('panel', 'Дополнительные возможности', 'Включённая возможность получает кнопку в плеере. Выключенная не работает и не нагружает компьютер, её настройки сохраняются.', [
     "        { key: 'btn.vx', type: 'bool', def: true, live: true, needs: 'on', label: 'Картинка (✦)' },",
@@ -74,6 +81,8 @@ sections = ''.join([
     it('gHfx', 'Эффекты HDR', 'gHdr', see=False, hint='Полосы, ореолы, лучи. Часть портит кадр. Работают только с HDR.'),
     it('gSmooth', 'Плавность', see=False, hint='Достраивает кадры, движение плавнее. Сильно нагружает видеокарту. Выключено: ⌥M молчит.'),
     it('gNets', 'Нейросети и зоны', see=False, hint='Почти не видно, нагрузка заметная. Для опытов.'),
+    it('gAnime', 'Аниме', see=False),
+    it('gExtra', 'Экстра', see=False, hint='Киношные стили, «Глубина» и цвет кадра. «Авто» работает и без неё.'),
     ], ''),
   sec('more', 'Картинка: ещё', '', [it('ml', 'Объём'), it('volume', 'Объём: сила', 'ml'), it('dehazeOn', 'Убирать дымку'), it('dehaze', 'Дымка: сила', 'dehazeOn'),
     it('tone', 'Свет и контраст'), it('bgamma', 'Яркость', 'tone', **SIGNED), it('bcontrast', 'Контраст', 'tone', **SIGNED), it('bsat', 'Насыщенность', 'tone', **SIGNED), it('grain', 'Зерно'),
@@ -97,6 +106,22 @@ sections = ''.join([
     "[{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность» в разделе «Дополнительные возможности»' }]", True),
   '      ...(%s ? [\n' % HAS_RIFE + sec('rife', 'Плавность: нейросеть RIFE', 'Действует на уровнях с нейросетью.', ["        { key: 'rife', type: 'view', see: true, label: 'Загрузка моделей', hint: 'Файл модели загружается в панели плеера «Плавность».' },", it('rfDs', 'Разрешение сети', RIFE, type='choice', options=[[0, 'По уровню'], [4, '1/4'], [2, '1/2'], [1, 'Полное']]),
     it('tlPct', 'Куски: доля кадра', TILES, type='choice', options=[[2, '2%'], [5, '5%'], [10, '10%'], [20, '20%']])], "[{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность» в разделе «Дополнительные возможности»' }]", True, move=" with: 'gSmooth', into: 'check',") + '      ] : []),\n',
+  sec('anime', 'Аниме', 'Нейросети Anime4K для рисованного кадра.', [
+    it('amode', 'Режим', type='choice', options=[[0, 'Выкл'], [1, 'A: мыльное и старое, большинство 1080p'], [2, 'B: почти чистое, большинство 720p']]),
+    it('asize', 'Размер сети', type='choice', options=[[0, 'Авто'], [1, 'S'], [2, 'M'], [3, 'L'], [4, 'VL'], [5, 'UL']])],
+    "[{ on: 'on' }, { on: 'gAnime', why: 'Сначала включите «Аниме» в разделе «Дополнительные возможности»' }]", True),
+  sec('extra', 'Экстра', 'Объём, цвет и стили поверх ваших настроек.', [
+    it('eOn', 'Включена', see=False),
+    it('eStyle', 'Стиль', 'eOn', type='choice', options=[[i, n] for i, n in enumerate(['Нет'] + re.findall(r"\{ name: '([^']+)'", read('addons/picture/styles-data.js')))]),
+    it('eStyleK', 'Сила стиля', 'eOn'), it('ePlans', 'Глубина', 'eOn'), it('eEye', 'Глаз', 'eOn'), it('eHdr', 'HDR из кадра', 'eOn'),
+    it('eDense', 'Плотность', 'eOn'), it('eApart', 'Цвет врозь', 'eOn'), it('eTone', 'Тонирование', 'eOn'), it('eGrab', 'Забрать цвет', 'eOn')],
+    "[{ on: 'on' }, { on: 'gExtra', why: 'Сначала включите «Экстра» в разделе «Дополнительные возможности»' }]", True),
+  sec('srnet', 'Нейросеть чёткости ×2', 'Для опытов. Дорисовывает мелкие детали, когда экран крупнее видео.', [
+    it('sr', 'Сеть', type='choice', options=[[0, 'Выключена'], [1, 'Маленькая'], [2, 'Большая']]),
+    it('srPct1', 'Сколько кадра (маленькая)', SR1), it('srPct2', 'Сколько кадра (большая)', SR2),
+    it('srMix', 'Сила сети', SRW, step=5), it('srSharp', 'Резкость рядом с сетью', SRW, step=5), it('srAuto', '«Авто»: держать долю', SRW),
+    it('srSplit', 'До / после', SRW), it('srTiles', 'Показать куски', SRW)],
+    "[{ on: 'on' }, %s]" % SR_WHY, True),
   sec('zones', 'Нейросети и зоны', 'Почти не видно, нагрузка заметная.', [it('zn', 'Резкость по зонам'), it('znStr', 'Зоны: сила', 'zn'), it('zb', 'Задний план'), it('zbStr', 'Задний план: сила', 'zb'),
     it('nnFire', 'Нейросеть на огне'), it('nnBlik', 'Нейросеть на бликах', 'nnFire'), it('nnText', 'Нейросеть на тексте'), it('nnFace', 'Нейросеть на лицах'), it('nnUL', 'Мощная сеть'), it('nnBig', 'До 30% кадра')],    "[{ on: 'on' }, { on: 'gNets', why: 'Сначала включите «Нейросети и зоны» в разделе «Дополнительные возможности»' }]", True),
   sec('menu', 'Что ещё показывать в меню плеера', '', [view('stat', 'Строка состояния в панелях'), view('reset', 'Кнопка «Сбросить»')], ON, True),
@@ -115,13 +140,21 @@ schema = """{
     sections: [
 %s    ],
   }""" % (L.ADDON_WHEN, L.KP_HOSTS, L.NATIVE_PAGES, sections)
+# модели по кнопке: запрос идёт из мира расширения (CSP сайта на него не действует), адреса вшиты, страница называет только id
+HOSTS = ['raw.githubusercontent.com', 'huggingface.co']
+_models = read('addons/picture/models.js')
+MODEL_URLS = {
+    'rife': re.search(r"MODEL_BASE = '([^']+)'", _models).group(1) + re.search(r"MODEL_BASE \+ '([^']+)'", _models).group(1),
+    'depth': re.search(r"url: \(\) => '(https://huggingface[^']+)'", _models).group(1),
+}
+fetcher = L.limit_xhr(HOSTS) + '\nconst MODEL_URLS = %s;\n' % js(MODEL_URLS) + read('addons/picture/models-bridge.js')
 head = L.header(NAME, 'riki.player.picture', VERSION,
   'Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: ' + L.PAGE,
-  L.player_matches(), inject='content', noframes=False, author=L.AUTHOR, update=UPDATE_URL, download=DOWNLOAD_URL)
+  L.player_matches(), grants=['GM_xmlhttpRequest'], connects=HOSTS, inject='content', noframes=False, author=L.AUTHOR, update=UPDATE_URL, download=DOWNLOAD_URL)
 comment = "%s: собрано tools/build-player-picture.py из kinopub-vx %s; не править руками. Без «Плеера» ничего не делает." % (NAME, ver(src))
 runner = """
 let LIFE = null;
 rikiAddon(R, { api: %d, key: 'on', buttons: [['btn.vx', '.art-control-a-vx']], run(life) { LIFE = life; run('vx'); } });
 """ % L.CONTRACT[1]
-L.write('player-picture.user.js', L.bundle(head, comment, schema, [('vx', vx)], runner, early=L.early_exit(L.KRASVIEW), frame=L.FRAME, prelude=L.addon_js(),
+L.write('player-picture.user.js', L.bundle(head, comment, schema, [('vx', vx)], runner, early=L.early_exit(L.KRASVIEW), frame=L.FRAME, prelude=L.addon_js(), init=fetcher,
         page=dict(keys=['settings3'], reload=True)))

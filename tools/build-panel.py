@@ -3,9 +3,10 @@
 С неё начинают: одна ссылка, остальное ставится из каталога. Если панели нет, страницу настроек рисует любой другой скрипт.
 Запуск: python3 tools/build-panel.py   (модули src/shared/settings/ и src/panel/catalog.js, сборку руками не править)"""
 import json
+import os
 import rikilib as L
 
-VERSION = '1.6.12'
+VERSION = '1.6.17'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('panel.user.js')   # адреса публикации: L.PUBLISH
 
 # Основной каталог в настройки не пишется: сменится адрес, и панель сразу откроет новый. Прежние адреса по умолчанию из сохранённых списков убираем.
@@ -40,4 +41,7 @@ prelude = (L.read('panel/changes.js') + L.read('panel/catalog.js') + L.read('pan
            + "const catalog = rikiCatalog(R, () => [%s, ...R.val('catalogs')]);\n" % L.js(MAIN)
            # свои вкладки: страница рисуется не раньше следующего такта, к этому времени они на месте
            + "R.tab(catalog); R.tab(rikiFeatures(%s));\n" % L.js(features))
+# вкладка «Бета» только в личной сборке (tools/beta.py): в открытой нет ни данных, ни кода
+if os.environ.get('RIKI_BETA') == '1':
+    prelude += L.read('panel/beta.js') + "R.tab(rikiBeta(R, %s));\n" % L.js(json.loads((L.SRC / 'panel/beta.json').read_text(encoding='utf-8')))
 L.write('panel.user.js', L.bundle(head, comment, schema, [], '', prelude=prelude))

@@ -13,6 +13,7 @@
     }
     async function setSubtitle(id, quiet) {
       const media = S.media;
+      if (!quiet) omDrop('subs');   // человек выбрал сам: «Как было в оригинале» снимается, его субтитры остаются
       if (id == null) {
         S.subId = null;
         S.art.subtitle.show = false;
@@ -28,7 +29,7 @@
         const su = s.resolve ? await s.resolve() : absUrl(s.url);
         if (S.subId !== id || S.media !== media) return;   // за время загрузки выбрали другое
         await S.art.subtitle.switch(su, { type: s.format || 'srt', name: quiet ? '' : s.label });
-        S.art.subtitle.show = true;
+        S.art.subtitle.show = omSubsShown();   // в режиме «Как было в оригинале» на экране свои два ряда
       } catch (e) { warn('субтитры не загрузились', e && e.message); S.art.notice.show = 'Субтитры не загрузились'; S.subId = null; return; }
       if (S.adapter.saveSubtitle) S.adapter.saveSubtitle(media, s);
       api.emit('subtitle', { id });

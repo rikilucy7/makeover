@@ -1,5 +1,6 @@
 //! остановка и уборка за собой
     function stop() {
+      omDrop();
       S.destroyed = true;
       try { netSave(); } catch (e) { /* уборка не зависит от записи памяти */ }
       uiStop();

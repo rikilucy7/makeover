@@ -11,26 +11,41 @@
     p.end();
   }
 
-  // итоговые параметры шейдера = ползунки × автоподстройка
-  function params() {
-    const A = S.auto ? st.A : MANUAL;
+  // итоговые параметры шейдера = ползунки (или «Авто») × автоподстройка, сверху «Экстра»
+  function fields(V, A, blackPt) {
     return {
-      detail: S.detail / 100 * 1.5 * A.detailMul,
-      shadowK: S.shadows / 100 * A.shadowMul,
-      blackPt: S.auto ? A.blackPt * Math.min(1, S.detail / 40) : 0,
-      sharp: S.sharp / 100 * A.sharpMul,
+      detail: V.detail / 100 * 1.5 * A.detailMul,
+      shadowK: V.shadows / 100 * A.shadowMul,
+      blackPt,
+      sharp: V.sharp / 100 * A.sharpMul,
       debandThr: S.deband ? 0.010 * A.debandMul : 0,
       grain: S.grain / 100 * 0.08,
       chromaK: S.chroma ? S.chromaK / 100 : 0,
-      vibr: S.vibr ? S.vibrance / 100 * 0.8 : 0,
+      vibr: V.vibr ? V.vibrance / 100 * 0.8 : 0,
       fine: S.fineOn && !st.eased.includes('fine') ? S.fine / 100 : 0,
-      coarse: S.ml ? S.volume / 100 * 0.8 : 0,
-      bgamma: S.tone ? S.bgamma / 100 : 0,
-      bcontrast: S.tone ? S.bcontrast / 100 : 0,
-      bsat: S.tone ? S.bsat / 100 : 0,
+      coarse: V.ml ? V.volume / 100 * 0.8 : 0,
+      bgamma: V.tone ? V.bgamma / 100 : 0,
+      bcontrast: V.tone ? V.bcontrast / 100 : 0,
+      bsat: V.tone ? V.bsat / 100 : 0,
       scaler: scalerNow(),
       scalerK: scalerNow() ? S.scalerK / 100 : 0,
     };
+  }
+  // поле шейдера → имя параметра в «Что крутит «Авто»»
+  const PILOT_FIELDS = { detail: 'detail', shadowK: 'shadows', blackPt: 'black', sharp: 'sharp', vibr: 'vibrance', coarse: 'volume', bgamma: 'bgamma', bcontrast: 'bcontrast', bsat: 'bsat' };
+  function params() {
+    const P = fields(S, S.auto ? st.A : MANUAL, manualBlack(st));
+    if (S.pilot) {
+      // включённое берём из расчёта «Авто», выключенное остаётся ровно как вручную
+      const V = pilotNow(st), au = fields(V, PILOT_A, V.black);
+      for (const f in PILOT_FIELDS) if (pilotOn(PILOT_FIELDS[f])) P[f] = au[f];
+      const m = xtMix();
+      if (m && pilotOn('fine') && !st.eased.includes('fine')) P.fine = Math.max(P.fine, Math.min(1, m.fine * PILOT_LOOK[S.pilotLook] * S.pilotK / 10000));
+      if (m && S.pilotK > 0 && pilotOn('deband') && m.deband) P.debandThr = Math.max(P.debandThr, 0.010);
+      st.now = { bgamma: P.bgamma * 100, bcontrast: P.bcontrast * 100, bsat: P.bsat * 100, shadows: P.shadowK * 100, black: P.blackPt * 1000, detail: P.detail / 0.015,
+        sharp: P.sharp * 100, vibrance: P.vibr / 0.008, volume: P.coarse / 0.008, fine: P.fine * 100, deband: P.debandThr > 0 ? 100 : 0 };
+    }
+    return extraParams(P);
   }
 
   // увеличивать нечего (видео не меньше экрана) — способ не действует; до первого кадра размер холста ещё не известен
@@ -40,7 +55,7 @@
 
   // «всё по нулям»: ни один эффект не меняет картинку, база тоже нейтральна
   function isNeutral(P, dhOn) {
-    const fx = P.detail <= 0 && P.shadowK <= 0 && P.blackPt <= 0 && P.vibr <= 0 && P.fine <= 0 && P.coarse <= 0 && P.sharp <= 0 && !dhOn;
+    const fx = P.detail <= 0 && P.shadowK <= 0 && P.blackPt <= 0 && P.vibr <= 0 && P.fine <= 0 && P.coarse <= 0 && P.sharp <= 0 && !dhOn && !P.xt;
     const base = P.scaler === 0 && P.bgamma === 0 && P.bcontrast === 0 && P.bsat === 0;
     return { fx, pass: fx && base && P.grain <= 0 && P.debandThr <= 0 && P.chromaK <= 0 };
   }

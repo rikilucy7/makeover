@@ -4,7 +4,7 @@
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '3.13.0'
+VERSION = '3.14.0'
 NAME = 'Плеер'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player.user.js')   # адрес публикации: L.PUBLISH
 
@@ -58,10 +58,19 @@ schema = """{
           options: [['quarter', 'Правая нижняя четверть'], ['half', 'Правая половина'], ['full', 'Весь плеер'], ['off', 'Выключено']] },
         { key: 'mediaKeys', gm: 'mediaKeys', type: 'bool', def: true, label: 'Кнопки на наушниках и клавиши паузы на клавиатуре' },
         { key: 'awayPause', gm: 'awayPause', type: 'bool', def: false, live: true, label: 'Пауза, когда уходите в другое окно', find: 'фокус, вкладка, свернуть', hint: 'Вернётесь, и фильм продолжится сам. Щелчок в адресную строку или меню браузера тоже ставит паузу.' },
+        { key: 'origBtn', gm: 'origBtn', type: 'bool', def: true, live: true, label: 'Кнопки «Как в оригинале» на экране', find: 'оригинал, субтитры, озвучка, шутка, перемотать', hint: 'Отматывает назад, включает оригинальную озвучку и субтитры на двух языках, потом всё возвращает. Клавиша O.' },
+        { key: 'origSec', gm: 'origSec', type: 'choice', def: 10, live: true, when: { on: 'origBtn', eq: true, why: 'Включите кнопку выше' }, label: 'На сколько отматывают большая кнопка и клавиша O', options: [[5, '5 секунд'], [10, '10 секунд'], [15, '15 секунд'], [20, '20 секунд'], [30, '30 секунд'], [60, '1 минута']] },
+        { key: 'origBack', gm: 'origBack', type: 'bool', def: true, live: true, when: { on: 'origBtn', eq: true, why: 'Включите кнопку выше' }, label: 'Возвращать озвучку самому', hint: 'Когда фильм дойдёт до места, где вы нажали кнопку. Выключено: вернуть кнопкой в углу кадра.' },
+        { key: 'origTop', gm: 'origTop', type: 'bool', def: true, live: true, when: { on: 'origBtn', eq: true, why: 'Включите кнопку выше' }, label: '«Как в оригинале»: субтитры оригинала' },
+        { key: 'origRu', gm: 'origRu', type: 'bool', def: true, live: true, when: { on: 'origBtn', eq: true, why: 'Включите кнопку выше' }, label: '«Как в оригинале»: перевод под ними' },
+        { key: 'origSubs', gm: 'origSubs', type: 'range', min: 70, max: 250, unit: '%%', def: 100, live: true, when: { on: 'origBtn', eq: true, why: 'Включите кнопку выше' }, label: '«Как в оригинале»: размер субтитров' },
+        { key: 'origVoiceOn', gm: 'origVoiceOn', type: 'bool', def: false, live: true, when: { on: 'origBtn', eq: true, why: 'Включите кнопку выше' }, label: '«Как в оригинале»: речь громче', hint: 'Пока идёт отрывок, голоса громче и чётче, остальное чуть тише. Нужен скрипт «Звук».' },
+        { key: 'origVoice', gm: 'origVoice', type: 'range', min: 5, max: 100, unit: '%%', def: 50, live: true, when: { on: 'origVoiceOn', eq: true, why: 'Включите «речь громче» выше' }, label: '«Как в оригинале»: насколько громче речь' },
         { key: 'lazy', gm: 'lazy', type: 'bool', def: true, label: 'Загружать видео только после «Играть»', hint: 'Выключено: видео готовится сразу при открытии страницы.' },
         { key: 'pausehide', gm: 'pausehide', type: 'bool', def: true, live: true, label: 'Прятать большой значок на паузе' },
         { key: 'timeLeft', gm: 'timeLeft', type: 'bool', def: true, live: true, label: 'Сколько осталось и во сколько закончится' },
-        { key: 'fps', gm: 'fps', type: 'bool', def: true, live: true, label: 'Сведения о видео в углу', hint: 'Кадры, качество, сеть и звук. Видны вместе с кнопками. Жёлтая строка: кадры теряются.' },
+        { key: 'hideTime', gm: 'hideTime', type: 'bool', def: false, live: true, label: 'Скрыть время и полосу', find: 'время, полоса, осталось, прошло, длительность', hint: 'Не видно, сколько прошло и сколько осталось. То же самое в плеере: щёлкните по времени, вернуть — «Показать время».' },
+        { key: 'fps', gm: 'fps', type: 'bool', def: true, live: true, label: 'Сведения о видео в углу', hint: 'Кадры, качество, сеть и звук. Видны вместе с кнопками; щёлкните по ним, и они останутся. Жёлтая строка: кадры теряются.' },
       ] },
       { id: 'frame', title: 'Полосы и подсветка', items: [
         { key: 'frame', type: 'bool', def: true, live: true, label: 'Работать с полосами и подсветкой', hint: 'Выключено: кнопка и обработка исчезают целиком.' },

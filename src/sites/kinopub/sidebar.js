@@ -27,6 +27,7 @@
   let animTimer = null;
   const setPinned = (v) => {
     GM_setValue('pinned', v);
+    if (typeof R !== 'undefined' && R.changed) R.changed();
     // анимация сдвига страницы — только при переключении кнопкой, не при загрузке
     html.classList.add('ks-anim');
     clearTimeout(animTimer);
@@ -38,6 +39,7 @@
   // режим «полупрозрачная полоска поверх контента» (по умолчанию вкл), ключ GM `overlay`
   const setOverlay = (v) => {
     GM_setValue('overlay', v);
+    if (typeof R !== 'undefined' && R.changed) R.changed();
     html.classList.add('ks-anim');
     clearTimeout(animTimer);
     animTimer = setTimeout(() => html.classList.remove('ks-anim'), ANIM + 100);

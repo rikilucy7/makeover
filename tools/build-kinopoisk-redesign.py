@@ -6,7 +6,7 @@ import rikilib as L
 import addresses as A
 from rikilib import read, header_of, body, rep
 
-VERSION = '1.4.3'
+VERSION = '1.4.4'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopoisk-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 tsrc = read('sites/kinopoisk/theme/index.js')

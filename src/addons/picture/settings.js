@@ -64,8 +64,23 @@
     nnFire: false, nnBlik: false, nnText: false, nnFace: false,   // сети: огонь (и блики), текст, лица
     nnUL: false, nnBig: false,           // «Мощный» (Anime4K UL вместо Soft_M/M/VL), лимит 30% кадра вместо 15%
     zb: false, zbStr: 50,                // «Задний план»: пережатый фон (deblock + средние частоты), сила 0..100 %
+    sr: 0, srPct1: 50, srPct2: 12,       // нейросеть чёткости ×2: 0 выкл, 1 маленькая, 2 большая; доля кадра у каждой своя, %
+    amode: 0, asize: 0,                  // «Аниме» (Anime4K по всему кадру): 0 выкл, 1 режим A, 2 режим B; размер 0 = Авто, 1..5 = S M L VL UL
+    srMix: 100, srAuto: true, srSharp: 50,   // сила сети; «Авто» держит долю в бюджете времени; резкость рядом с сетью, % от обычной
+    srTiles: false, srSplit: false,      // «Показать куски», шторка «до/после» только для сети
+    srPct4: 1, srWhere: 0, srBlur: 2,   // без увеличения: доля кадра у 1440p/4K и размытых мест; 0 фокус, 1 размытые места (опыт); ужатие 2 или 4
+    stillNet: 2, stillWhere: 0, stillPct: 25, stillBlur: 2, stillMix: 100,   // стоп-кадр: свои настройки, на движение не переносятся
+    pilot: 0, pilotK: 100, pilotLook: 1,  // 0 = вручную, 1 = «Авто»: бегунки ✦ ставит auto.js; сила 0..150 %; характер: 0 Чисто, 1 Кино, 2 Дерзко
+    pilotOff: [], pilotOpen: false,      // что «Авто» не трогает; раскрыт ли список
+    // «Экстра» (поверх ручных настроек или «Авто»; на нулях картинка не меняется)
+    eOn: true, eWin: 0,                  // выключатель раздела; eWin («Окно») спрятан и не действует
+    ePlans: 0, eEye: 0,                  // «Глубина» (по своей карте, depth/), «Глаз»
+    eHdr: 0, eDense: 0, eApart: 0, eTone: 0,   // HDR из кадра, плотность, цвет врозь, тонирование
+    eGrab: 0, eGrabC: null,              // «Забрать цвет»: сила и запомненные числа кадра
+    eStyle: 0, eStyleK: 70,              // стиль (0 = нет) и его сила
+    eSaved: null, eOpen: false,          // что было до готового набора («Вернуть моё»); раскрыты ли «Свои ручки»
     // выключатели кнопок в плеере (что в какой группе: groups.js); «Картинка» ✦ есть всегда
-    gFine: false, gHdr: false, gHfx: false, gSmooth: false, gNets: false,
+    gFine: false, gHdr: false, gHfx: false, gSmooth: false, gNets: false, gAnime: true, gExtra: false,
     gV: 1,                               // версия раскладки по группам (перенос настроек 1.3.x — один раз)
     nums: false,                         // числа в панелях (время GPU, размеры, доли кадра)
   };
@@ -97,6 +112,9 @@
   const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌥' : 'Alt+';
 
   const saved = { ...GM_getValue('settings3', {}) };
+  // третьей («огромной») сети больше нет: в стоп-кадре вместо неё «Большая», в движении «Выкл»
+  function dropHuge(o) { if (o.sr === 3) o.sr = 0; if (o.stillNet === 3) o.stillNet = 2; delete o.srPct3; return o; }
+  dropHuge(saved);
   if ((saved.hdrV | 0) < 3) { delete saved.hdrCeil; delete saved.hdrGlow; }   // 0.8.2: потолок ×3 (раньше ×2,5 застревал в сохранённых настройках), свечение 20
   if (saved.hdrV !== undefined && (saved.hdrV | 0) < 4) delete saved.hdrRing;   // пометки писались у всех по умолчанию: один раз выключаем
   // перенос с 1.3.x: кнопки появляются по тому, что человек менял, картинка на экране не меняется

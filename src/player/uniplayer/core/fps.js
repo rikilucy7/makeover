@@ -1,4 +1,4 @@
-//! панель в правом верхнем углу: кадры, видео, сеть, звук. Счёт кадров даёт журнал, остальное autoState() и пробы допов
+//! панель в правом верхнем углу: кадры, видео, видеокарта, нейросеть, сеть, звук. Счёт кадров даёт журнал, остальное autoState() и пробы допов
     // ---------- панель ----------
     // Видна ровно тогда же, когда нижняя панель; пока не видна, ничего не считаем и DOM не трогаем. Показываем только измеренное:
     // чего не знаем, того в строке нет. На узком плеере остаётся главное (второстепенное помечено ext).
@@ -6,7 +6,7 @@
     // САМОГО фильма: когда видео замедляется вслед за звуком, браузер пропусков не считает, а первое число падает.
     const FPS_N = 3, FPS_NARROW = 600;
     const FPS_LINE = 46, FPS_LINE_MID = 39, FPS_LINE_NARROW = 23, FPS_MID = 680;   // длиннее строка не влезает в блок: переносим целыми значениями
-    const FPS = { on: store.get('fps', true) !== false, el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
+    const FPS = { on: store.get('fps', true) !== false, pin: store.get('fpsPin', false) === true, el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
     function fpsSample(ms, shown, tot, drop, run) {
       if (FPS.skip) { FPS.skip = false; return; }      // секунда, в которую начали, перемотали или сменили скорость, неполная
       if (run > 0 && run < ms * (S.rate || 1) / 500) { FPS.frames += tot; FPS.secs += run; }
@@ -21,6 +21,7 @@
       if (!FPS.el || !FPS.on || S.destroyed) return false;
       const c = S.art.template.$player.classList;
       const h = S.host.classList;
+      if (FPS.pin) return !h.contains('up-cv-on');
       return (c.contains('art-control-show') || c.contains('art-hover') || h.contains('up-menu-open')) && !h.contains('up-cv-on') && !h.contains('up-idle');
     };
     // частота экрана: короткий замер при каждом появлении панели (окно могли перенести на другой экран)
@@ -68,8 +69,13 @@
       }
       return lines.join('\n');
     }
+    // 100 % = кадр готов ровно к своему сроку, больше: видеокарта не успевает. Старая «Картинка» доли не отдаёт, тогда только время
+    const gpuText = (pic) => {
+      const load = pic['gpu_доля'], ms = load > 0 ? pic['gpu_кадр'] : pic.gpu;
+      return (load > 0 ? Math.max(1, Math.round(load * 100)) + ' % · ' : '') + (ms < 9.95 ? ms.toFixed(1).replace('.', ',') : Math.round(ms)) + ' мс на кадр';
+    };
     function fpsRows() {
-      const out = { кадры: '', видео: '', сеть: '', звук: '' };
+      const out = { кадры: '', видео: '', GPU: '', нейро: '', сеть: '', звук: '' };
       let low = false;
       let pic = null, snd = null;
       try { const f = JR.probes.get('картинка'); pic = f && f(); } catch (x) { /* доп ошибся: без его данных */ }
@@ -86,12 +92,15 @@
         const count = more ? Math.round(canvas) + ' к/с · фильм ' + Math.round(film) : Math.round(now) + ' / ' + Math.round(film);
         out.кадры = fpsLines([[main(count), main('пропущено ' + FPS.lost)], [ext(FPS.hz ? 'экран ' + FPS.hz + ' Гц' : ''), ext(FPS.battery ? 'похоже на энергосбережение' : '')]]);
       }
+      // нейросеть «Картинки»: строку даёт сама «Картинка» и только пока сеть работает (старая «Картинка» поля не отдаёт)
+      out.GPU = pic && pic.gpu > 0 ? gpuText(pic) : '';
+      out.нейро = fpsLines([String((pic && pic['нейро']) || '').split(' · ').map(main)]);
       const st = S.engine && S.engine.autoState && S.engine.autoState();
       const q = (st && st.shown) || (S.engine && S.engine.currentQuality()) || S.video.videoHeight;
       const w = aqWidth(), v = S.video;
       out.видео = fpsLines([
         [main(q ? q + 'p' : ''), main(pic && pic['облегчено'] ? 'облегчено' : ''), ext(w && v.videoWidth ? '→ ' + Math.round(w) + '×' + Math.round(w * v.videoHeight / v.videoWidth) : '')],
-        [ext(st && codecName(st.codec)), ext(st && st.bitrate ? mbit(st.bitrate) + ' Мбит/с' : ''), ext(pic && pic.gpu > 0 ? 'ГП ' + pic.gpu.toFixed(1).replace('.', ',') + ' мс' : '')],
+        [ext(st && codecName(st.codec)), ext(st && st.bitrate ? mbit(st.bitrate) + ' Мбит/с' : '')],
       ]);
       if (st) {
         const need = st.need.find((n) => n.id === st.shown), k = need && need.keep > 0 && st.speedFrom !== 'default' ? st.speed / need.keep : 0;
@@ -149,14 +158,21 @@
     function bindFps(art) {
       FPS.el = el('div', { class: 'up-fps', 'aria-hidden': 'true' });
       FPS.rows = {};
-      for (const k of ['кадры', 'видео', 'сеть', 'звук']) {
-        const row = el('div', { class: 'up-fps-row up-fps-' + ({ кадры: 'f', видео: 'v', сеть: 'n', звук: 'a' })[k] }), text = el('span');
+      for (const k of ['кадры', 'видео', 'GPU', 'нейро', 'сеть', 'звук']) {
+        const row = el('div', { class: 'up-fps-row up-fps-' + ({ кадры: 'f', видео: 'v', GPU: 'g', нейро: 'r', сеть: 'n', звук: 'a' })[k] }), text = el('span');
         row.hidden = true;
         row.append(el('b', null, k), text);
         FPS.el.appendChild(row);
         FPS.rows[k] = { row, text };
       }
+      // щелчок закрепляет: цифры остаются, когда кнопки спрятались. До плеера щелчок не доходит (пауза, полный экран)
+      for (const n of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend']) FPS.el.addEventListener(n, (e) => e.stopPropagation());
+      FPS.el.addEventListener('click', () => {
+        setPin(!FPS.pin);
+        art.notice.show = FPS.pin ? 'Цифры закреплены' : 'Цифры прячутся вместе с кнопками';
+      });
       art.template.$player.appendChild(FPS.el);
+      setPin(FPS.pin, true);
       FPS.el.style.display = FPS.on ? '' : 'none';
       // control приходит на каждое движение мыши: сразу рисуем только при появлении, дальше раз в секунду по таймеру
       const wake = (on) => { if (on !== false && FPS.on) { if (!UI.timer) { if (fpsVisible()) fpsScreen(); fpsPaint(true); } uiWake(); } };
@@ -164,6 +180,7 @@
       art.on('control', wake);
       art.on('hover', wake);
       for (const ev of ['seeking', 'ratechange', 'play']) S.video.addEventListener(ev, fpsGap);
+      S.video.addEventListener('playing', () => { if (FPS.pin) wake(true); });      // закреплённые появляются и без мыши: старт, новая серия
       S.video.addEventListener('pause', () => wake(true));
       S.video.addEventListener('emptied', () => {
         fpsGap(); FPS.lost = FPS.frames = FPS.secs = FPS.w = 0; S.host.classList.remove('up-fps-on');
@@ -175,6 +192,12 @@
         if (max !== FPS.max) { FPS.narrow = n; FPS.max = max; FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w'); }
         S.host.classList.toggle('up-narrow', n);
       }).observe(S.host); } catch (x) { /* без наблюдателя показываем всё */ }
+    }
+    function setPin(on, quiet) {
+      FPS.pin = !!on;
+      S.host.classList.toggle('up-fps-pin', FPS.pin);
+      FPS.el.title = FPS.pin ? 'Щёлкните, чтобы цифры снова прятались' : 'Щёлкните, чтобы цифры не пропадали';
+      if (!quiet) store.set('fpsPin', FPS.pin);
     }
     function setFps(on) {
       FPS.on = !!on;

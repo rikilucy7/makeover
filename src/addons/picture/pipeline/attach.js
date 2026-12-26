@@ -25,7 +25,7 @@
     const histBytes = HIST_BINS * 4;
     st = {
       video, canvas, ctx, dead: false, frame: 0, ms: 0, msSrc: g.ts ? 'gpu' : 'wall', raf: 0, cssKey: '',
-      outW: 0, outH: 0, pw: 0, ph: 0, vw: 0, vh: 0, cuts: 0, vis: false, pageFilter: '', pass: false,
+      outW: 0, outH: 0, pw: 0, ph: 0, vw: 0, cuts: 0, vis: false, pageFilter: '', pass: false,
       fi: 1000 / 24, lastMT: -1, msHist: [], eased: [], easeT: 0, dropLog: [], lagLog: [], calmT: 0, probeN: 0, probeTex: null, quietUntil: 0, base: 0, baseT: 0, fiLog: [], fiDrop: 0, lastW: 0, jump: false, trial: 0, soft: false, fadeT: 0,   // интервал кадров видео, последние замеры GPU, шаги облегчения, потерянные кадры за окно
       A: { ...AUTO_START }, scene: null, prevNorm: null, statsT: 0,
       ubDown: ub(16), ubBlurH: ub(16), ubBlurV: ub(16), ubCoef: ub(16), ubP: ub(192),
@@ -45,7 +45,8 @@
       qsBuf: g.ts ? device.createBuffer({ size: 256, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC }) : null,
       dropped0: video.getVideoPlaybackQuality?.().droppedVideoFrames || 0,
       ro: new ResizeObserver(() => kick()),
-      frc: frcNew(), frcHard: false, zn: null, znReset: true,
+      pilot: null, pilotMem: null,      // «Авто»: замер и память фильма
+      frc: frcNew(), frcHard: false, zn: null, znReset: true, sr: null, srOn: false, srWhy: '', srErr: '', srA: null, srReset: true,
     };
     st.ro.observe(prov);
     easeTell();
@@ -147,13 +148,19 @@
 
   function destroyRes(s) {
     s.rv?.destroy(); s.rv = null;
+    DEPTH.free();
+    s.dpPre?.destroy(); s.dpPre = null;
     for (const t of [s.mid, s.ae, s.sh, s.qY, s.qT, s.qM, s.qAB, s.q16A, s.q16B]) t?.destroy();
     dhFree(s);
     hdrFree(s);
     frcFree(s);
     s.xp?.destroy(); s.xp = null;
     znFree(s);
+    srFree(s);
+    if (s.an) { s.an.quit = false; anFree(s); }
+    if (s.anT) { s.anT.qs.destroy(); s.anT.buf.destroy(); for (const r of s.anT.rb) r.buf.destroy(); s.anT = null; }
     s.probeTex?.destroy();
+    pilotFree(s);
   }
 
   // всё, что осталось у <video> на видеокарте: буферы, текстуры, замеры времени. Без этого каждое выключение допа оставляло ~45 буферов
@@ -188,6 +195,7 @@
 
   function detach() {
     if (!st) return;
+    srStillDrop();
     release(st);
     document.documentElement.classList.remove('vx-on');
     st = null;
@@ -197,17 +205,19 @@
   function fail(e) {
     console.error('[vx]', (e && e.message) || e);
     lastError = String((e && e.message) || e);
+    // упало на только что включённой сети «Аниме»: переподключаемся уже без неё
+    if (st && st.an && st.an.set && st.an.set.n < AN_WARM + AN_SAMPLES) anBroken = lastError;
     if (st && !st.freed) { release(st); gpuAgain(st, lastError); }
     document.documentElement.classList.remove('vx-on');
     syncUi();
   }
 
   const JUMP_EV = ['seeking', 'pause', 'emptied'];
-  function jumpEvent(e) { if (st) { st.jump = true; if (e.type === 'emptied') { st.fi = 1000 / 24; st.fiLog.length = 0; st.base = 0; st.waitQ = 0; st.relieved = false; st.vh = 0; } } }
+  function jumpEvent(e) { if (st) { st.jump = true; if (e.type === 'emptied') { DEPTH.free(); pilotReset(st, true); st.srHide = false; if (st.an) { st.an.quit = false; st.an.vkey = ''; st.an.want = ''; st.an.token++; }st.fi = 1000 / 24; st.fiLog.length = 0; st.base = 0; st.waitQ = 0; st.relieved = false; st.vh = 0; } } }
 
   // кадр сменился не по rVFC (перемотка, новый файл, смена размера): карту HDR считаем заново, без сглаживания с прошлым
-  function vidEvent() {
-    if (st) { easeVideo(st); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
+  function vidEvent(e) {
+    if (st) { if (e.type === 'seeked') pilotReset(st); easeVideo(st); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; if (st.sr) st.sr.have = false; if (st.an && st.an.set) st.an.set.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
     kick();
   }
 
@@ -406,7 +416,11 @@
       x = ax / dpr - pr.left; y = ay / dpr - pr.top; w = ow / dpr; h = oh / dpr;
     }
     // при обработке в размере экрана (видео больше экрана) итоговый проход идёт 1:1: второй раз не пересэмплируем
-    const one = ow < v.videoWidth || oh < v.videoHeight;
+    st.needH = oh;
+    // с «Аниме» «видео» для дальнейших проходов = кадр после сетей (обычно вдвое крупнее)
+    const an = anWanted(st) && st.an && st.an.set;
+    const [srcW, srcH] = an && an.w === v.videoWidth && an.h === v.videoHeight ? [an.aw, an.ah] : [v.videoWidth, v.videoHeight];
+    const one = ow < srcW || oh < srcH;
     st.fitX = fw && !one ? ow / fw - 1 : 0; st.fitY = fh && !one ? oh / fh - 1 : 0;
     const key = [x, y, w, h].map((n) => Math.round(n * 64)).join();
     if (key !== st.cssKey) {
@@ -430,7 +444,7 @@
     }
 
     // разрешение обработки: родное разрешение видео; если экран меньше видео, то размер экрана (дальше только 1:1)
-    const [pw, ph] = one ? [ow, oh] : [v.videoWidth, v.videoHeight];
+    const [pw, ph] = one ? [ow, oh] : [srcW, srcH];
     if (pw !== st.pw || ph !== st.ph) {
       st.pw = pw; st.ph = ph;
       for (const t of [st.mid, st.ae, st.sh]) t?.destroy();

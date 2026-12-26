@@ -8,7 +8,7 @@
       v.addEventListener('pause', () => { S.wantPlay = false; });
       art.on('video:seeked', () => flushPosition(true, 'seeked'));
       art.on('video:playing', () => {
-        if (!S.started) { S.started = true; S.startedAt = performance.now(); if (S.engine) S.engine.boost(); }
+        if (!S.started) { S.started = true; S.startedAt = performance.now(); if (S.engine) S.engine.boost(); omRefresh(); }
       });
       art.on('video:play', () => { if (S.engine && !S.started) S.engine.boost(); if (!S.coverGuard) hideCover(); });
       art.on('video:playing', () => { if (!S.coverGuard) hideCover(); });

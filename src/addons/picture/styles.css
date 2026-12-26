@@ -11,6 +11,7 @@
       bottom: calc(44px + 28px); max-height: min(calc(100% - 92px), 640px);
     }
     #uniplayer .vx-toast { z-index: 90; }
+    .vx-toast.vx-corner { left: 20px; transform: none; max-width: 70%; }
 
     .vx-btn.is-err { color: #ff6b6b; }
 
@@ -41,6 +42,30 @@
     .vx-navb { display: flex; align-items: center; justify-content: center; flex: 1; height: 30px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .06); color: #e8e8ec; cursor: pointer; padding: 0; }
     #uniplayer .vx-navb svg { width: 20px; height: 20px; fill: none; }
     .vx-back { margin-bottom: 6px; }
+    .vx-presets { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 6px; }
+    .vx-presets button { flex: 1 1 auto; border: 0; border-radius: 8px; padding: 6px 8px; background: rgba(255, 255, 255, .08); color: #e8e8ec; font: inherit; cursor: pointer; }
+    .vx-presets button:hover { background: rgba(255, 255, 255, .14); }
+    .vx-pop.vx-pop-extra { width: 520px; }
+    #uniplayer .vx-pop.vx-pop-extra { width: min(520px, calc(100% - 24px)); }
+    .vx-now { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 8px 0 2px; font-size: 20px; font-weight: 700; color: #fff; }
+    .vx-now b { font-variant-numeric: tabular-nums; }
+    .vx-reel { display: flex; align-items: flex-start; gap: 6px; }
+    .vx-arrow { flex: 0 0 46px; height: 76px; border: 0; border-radius: 8px; padding: 0 0 6px; background: rgba(255, 255, 255, .16); color: #fff; font: 700 38px/1 system-ui, sans-serif; cursor: pointer; user-select: none; touch-action: none; }
+    .vx-arrow:hover { background: rgba(255, 255, 255, .28); }
+    .vx-groups { display: flex; gap: 2px; margin: 6px 0; }
+    .vx-groups button { flex: 1; border: 0; border-bottom: 2px solid transparent; padding: 4px 0; background: transparent; color: #a9aab3; font: inherit; font-size: 14px; cursor: pointer; }
+    .vx-groups button.on { color: #fff; border-bottom-color: var(--kp-accent, #2ecc71); }
+    .vx-strip { flex: 1; min-width: 0; position: relative; display: flex; align-items: flex-start; gap: 6px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; cursor: grab; }
+    .vx-strip::-webkit-scrollbar { display: none; }
+    .vx-tile { flex: 0 0 144px; border: 0; padding: 0; background: transparent; color: #c9cad2; font: inherit; font-size: 14px; line-height: 1.2; text-align: center; cursor: pointer; }
+    .vx-tile i { display: block; box-sizing: border-box; height: 76px; border: 3px solid transparent; border-radius: 4px; background: #000; overflow: hidden; }
+    .vx-tile canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .vx-tile span { display: block; margin-top: 4px; min-height: 34px; }
+    .vx-tile.on { color: #fff; }
+    .vx-tile.on i { border-color: var(--kp-accent, #2ecc71); }
+    .vx-before { display: block; width: 100%; margin: 6px 0; border: 0; border-radius: 8px; padding: 6px; background: rgba(255, 255, 255, .08); color: #e8e8ec; font: inherit; cursor: pointer; touch-action: none; user-select: none; }
+    .vx-before:hover { background: rgba(255, 255, 255, .14); }
+    .vx-before.on { background: rgba(255, 255, 255, .28); }
     .vx-btn2 { display: block; width: 100%; margin: 4px 0 8px; border: 0; border-radius: 8px; padding: 6px; background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); font: inherit; cursor: pointer; }
     .vx-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 14px; margin-bottom: 8px; }
     .vx-row { margin: 9px 0; }
@@ -93,3 +118,9 @@
       padding: 7px 14px; border-radius: 8px; background: rgba(0, 0, 0, .8); color: #fff;
       font: 14px/1.3 system-ui, sans-serif; pointer-events: none;
     }
+/* «Что крутит «Авто»» */
+.vx-plist { max-height: 220px; overflow-y: auto; }
+.vx-plist label { cursor: pointer; }
+.vx-pg { display: block; margin: 6px 0 2px; }
+.vx-pr { display: grid; grid-template-columns: 1fr auto; align-items: center; padding-left: 14px; }
+.vx-pr input[type=range] { grid-column: 1 / -1; }

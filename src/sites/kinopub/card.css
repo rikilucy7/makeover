@@ -1,0 +1,22 @@
+/* карточка фильма из базы (site-cards.js): сама она — родная .kp-poster; здесь только то, чего у сайта нет */
+.kpr-sim-item { display: flex; flex-direction: column; min-width: 0; }
+.kpr-sim-card { position: relative; }
+.kpr-sim-card .kp-poster-img img { position: relative; }
+.kpr-sim-noimg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8px; text-align: center; font-weight: 700; color: var(--kp-text-2); overflow-wrap: anywhere; }
+.kpr-sim-miss { position: absolute; left: 4px; right: 4px; bottom: 4px; z-index: 3; padding: 3px 6px; border-radius: 6px; background: rgba(8, 8, 10, .85); color: #eef1f5; font-size: .6875rem; font-weight: 700; line-height: 1.3; text-align: center; }
+/* оценка запасной карточки не ложится на «нет на Kinopub» */
+.kp-poster-img:has(> .kpr-sim-miss) > .kp-rating { bottom: 30px !important; }
+/* durations.js дописал свою длительность — наша уходит */
+.kp-poster .kp-flags:has(> .rikilucy7-flag) > .kpr-card-len { display: none !important; }
+.kpr-sim-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 4px 0; }
+.kpr-sim-chip { max-width: 100%; overflow: hidden; padding: 2px 8px; border: 1px solid var(--kp-line); border-radius: 999px; background: var(--kp-surface-2); color: var(--kp-text-2); font-size: .6875rem; font-weight: 600; line-height: 1.4; white-space: nowrap; text-overflow: ellipsis; }
+a.kpr-sim-chip { text-decoration: none; }
+a.kpr-sim-chip:hover, a.kpr-sim-chip:focus-visible { color: var(--kp-text); border-color: var(--kp-text-2); }
+
+/* в сетках «Базы фильмов»: белые карточки ряда одной высоты, плашки под ними с одной линии */
+.kpr-base-grid > .kpr-base-card { display: grid; grid-row: span 2; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+.kpr-card-under { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.kpr-card-under > * { min-width: 0; max-width: 100%; }
+.kpr-card-under:not(:empty) { padding-top: 6px; }
+.kpr-card-under .kpr-sim-chips { gap: 4px; padding: 0 2px; }
+.kpr-card-under .kpr-sim-chip { font-size: .75rem; }

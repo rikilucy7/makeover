@@ -9,6 +9,7 @@
       const art = S.art, v = S.video;
       if (art && v && !S.parked) {
         flushPosition(true, 'hide');        // место уходит сразу (sendBeacon); до первого play ничего не шлётся
+        omDrop();
         try { if (art.fullscreen) art.fullscreen = false; } catch (e) { /* ignore */ }
         try { if (D.fullscreenElement && (D.fullscreenElement.contains(S.host) || S.host.contains(D.fullscreenElement))) D.exitFullscreen(); } catch (e) { /* ignore */ }
         try { if (D.pictureInPictureElement === v) D.exitPictureInPicture(); } catch (e) { /* ignore */ }

@@ -19,6 +19,9 @@
       return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
     };
     const ICON = {
+      eye: '<svg viewBox="0 0 24 24" width="1.35em" height="1.35em" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></g></svg>',
+      // «Как было в оригинале»: стрелка назад по кругу и «ор» внутри
+      orig: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M4.2 9.200a8.500 8.500 0 1 0 2.300-3.700"/><path fill="currentColor" d="M3.2 2.800l.5 6.300 6.100-1.200z"/><text x="12.300" y="15.600" text-anchor="middle" font-size="8.600" font-weight="800" font-family="system-ui,-apple-system,Segoe UI,Arial,sans-serif" fill="currentColor">ор</text></svg>',
       play: '<svg viewBox="0.083 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
       audio: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" fill="currentColor" fill-rule="evenodd"><path d="M5 3.5h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-8.2L5.5 21.2a.6.6 0 0 1-1-.46V17.5A2.5 2.5 0 0 1 2.5 15V6A2.5 2.5 0 0 1 5 3.5zM6.5 8v1.6h11V8zm0 3.4V13h7v-1.6z"/></svg>',
       // Значки перемотки, серий и субтитров — по Material Icons (Google, Apache-2.0)

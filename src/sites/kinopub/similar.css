@@ -1,0 +1,17 @@
+/* ряд «Похожих» на странице фильма; сама карточка — card.css */
+/* своих «Похожих» у сайта нет: раздел встаёт прямо под колонку кнопок */
+.kpr-sim-own { margin-top: var(--kp-space-6); }
+.kp-strip-track.kpr-sim-host, .kp-grid.kpr-sim-host { align-items: flex-start; }
+.kp-strip-track > .kpr-sim-item { flex: 0 0 auto; width: var(--kpr-w, 170px); scroll-snap-align: start; }
+.kpr-sim-sep { display: flex; align-items: center; justify-content: center; color: var(--kp-text-2); font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.kp-strip-track > .kpr-sim-sep { flex: 0 0 auto; align-self: stretch; flex-direction: column; gap: 8px; width: 24px; }
+.kp-strip-track > .kpr-sim-sep::before, .kp-strip-track > .kpr-sim-sep::after { content: ""; flex: 1 1 0; border-left: 2px dashed var(--kp-text-2); opacity: .45; }
+.kp-strip-track > .kpr-sim-sep span { writing-mode: vertical-rl; transform: rotate(180deg); }
+.kp-grid > .kpr-sim-sep { grid-column: 1 / -1; gap: 12px; }
+.kp-grid > .kpr-sim-sep::before, .kp-grid > .kpr-sim-sep::after { content: ""; flex: 1 1 0; border-top: 2px dashed var(--kp-text-2); opacity: .45; }
+.kpr-sim-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.kp-strip-track > .kpr-sim-tools { flex: 0 0 auto; align-self: center; flex-direction: column; align-items: stretch; scroll-snap-align: start; }
+.kpr-sim-but { padding: 6px 14px; border: 1px solid var(--kp-line); border-radius: 999px; background: var(--kp-surface-2); color: var(--kp-text); font-size: .8125rem; font-weight: 700; text-align: center; white-space: nowrap; text-decoration: none; }
+.kpr-sim-but:hover, .kpr-sim-but:focus-visible { border-color: var(--kp-text); color: var(--kp-text); }
+.kp-strip-track > .kpr-sim-more { flex: 0 0 auto; align-self: center; padding: 0 12px; scroll-snap-align: start; }
+.kp-grid > .kpr-sim-more { grid-column: 1 / -1; justify-self: center; }

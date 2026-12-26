@@ -6,6 +6,7 @@
       $p.appendChild(S.titleEl);
       buildCover(art);
       buildSkip(art);
+      buildOriginal(art);
       // кнопки серий слева
       const addSimple = (name, index, html, tooltip, click) => art.controls.add({
         name, position: 'left', index, html: '', tooltip,
@@ -37,8 +38,8 @@
           const mode = S.engine.mode();
           const now = S.engine.currentQuality();
           const st = S.engine.autoState && S.engine.autoState();
-          const info = (id) => { const n = st && st.need.find((x) => x.id === id); return n && n.bitrate ? { extra: mbit(n.bitrate) + ' Мбит/с', mark: needMark(st, n) } : {}; };
-          return [{ id: 'auto', label: mode === 'auto' && now ? 'Авто (' + now + 'p)' : 'Авто', cur: mode === 'auto', tag: 'рекомендуем', note: whyLines(st).concat(serverText() || []),
+          const info = (id) => { const n = st && st.need.find((x) => x.id === id); return n && n.bitrate ? { extra: mbit(n.bitrate) + ' Мбит/с', mark: id === now ? { cls: 'up-ok', text: 'на экране' } : id === (st.next || 0) ? { cls: 'up-mid', text: 'на подходе' } : needMark(st, n) } : {}; };
+          return [{ id: 'auto', label: mode === 'auto' && now ? autoLabel(now, st) : 'Авто', cur: mode === 'auto', tag: 'рекомендуем', note: whyLines(st).concat(serverText() || []),
             tip: 'Скорость, с которой грузится сам фильм с его сервера, а не скорость интернета вообще.' + (st && st.host && st.host !== W.location.hostname ? ' Куски идут с ' + st.host + '.' : '') }].concat(q.map((x) => ({
             id: x.id, label: x.label + (x.width ? ' (' + x.width + '×' + x.height + ')' : ''),
             cur: mode !== 'auto' && (mode === 'best' ? x.id === now : mode === x.id), ...info(x.id),
@@ -49,6 +50,8 @@
       D.addEventListener('click', (ev) => { if (!S.host.contains(ev.target) || !ev.target.closest('.up-menu, .up-btn')) closeMenus(); }, true);
     }
 
+    // «Авто (1080p → 2160p)»: на экране одно, а накачано уже другое
+    const autoLabel = (now, st) => 'Авто (' + now + 'p' + (st && st.next ? ' → ' + st.next + 'p' : '') + ')';
     // вариант один: показываем, что играет, без «Авто» и без выбора. Битрейт только если он есть в .mpd / плейлисте
     function oneQuality(x) {
       const h = S.engine ? S.engine.currentQuality() : 0;
@@ -64,6 +67,7 @@
     }
 
     function refreshMenus() {
+      omRefresh();
       if (!S.menus.audio) return;
       const na = audioItems().length;
       const ns = (S.media.subtitles || []).length;
@@ -80,7 +84,7 @@
       if (b && b.parentElement) b.parentElement.style.display = cur || many ? '' : 'none';
       if (!q || !S.engine) return;
       const auto = many && S.engine.mode() === 'auto';
-      q.textContent = !cur ? (auto ? 'Авто' : '—') : auto && !S.host.classList.contains('up-narrow') ? 'Авто (' + cur + 'p)' : cur + 'p';
+      q.textContent = !cur ? (auto ? 'Авто' : '—') : auto && !S.host.classList.contains('up-narrow') ? autoLabel(cur, S.engine.autoState && S.engine.autoState()) : cur + 'p';
     }
 
     // Shaka во время буферизации сам ставит playbackRate=0, поэтому «желаемую» скорость держим в S.rate
@@ -97,23 +101,26 @@
       setRate(RATES[j]);
     }
 
-    function setAudio(id) {
+    // temp: дорожку на время ставит «Как было в оригинале»: выбор не записываем и подпись не показываем
+    function setAudio(id, temp) {
+      if (!temp) omDrop('audio', id);   // человек выбрал сам: режим снимается, его дорожка остаётся
       const media = S.media;
       const a = (media.audios || []).find((x) => x.id === id) || audioItems().find((x) => x.id === id);
       S.currentAudio = id;
       media.audioId = id;
-      if (S.adapter.saveAudio) S.adapter.saveAudio(media, a || { id });
+      if (!temp && S.adapter.saveAudio) S.adapter.saveAudio(media, a || { id });
       if (a && a.url) {
         // у этого сайта озвучка = отдельный адрес: перезагрузка с той же позиции (до первого play только запоминаем выбор)
         if (S.pending) { /* media.audioId уже стоит, loadMedia возьмёт его при первом play */ } else {
-        const t = S.cold && S.coldSeek != null ? S.coldSeek : here(), play = !S.video.paused;   // пока идёт прогрев, у видео ещё 0
+        const t = S.cold && S.coldSeek != null ? S.coldSeek : here();   // пока идёт прогрев, у видео ещё 0
+        const play = temp ? false : OM.hold ? OM.play : !S.video.paused;   // temp: пустит «Как было в оригинале», когда будет готово
         loadMedia(media, { startAt: t, autoplay: play });
         }
       } else if (S.engine) {
         S.engine.setAudio(id);
       }
       const label = (audioItems().find((x) => x.id === id) || {}).label || id;
-      S.art.notice.show = 'Озвучка: ' + label;
+      if (!temp) S.art.notice.show = 'Озвучка: ' + label;
       api.emit('audio', { id, label });
       setTimeout(() => { updateQualityLabel(); }, 300);
     }

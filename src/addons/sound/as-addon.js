@@ -22,6 +22,14 @@
       if (curVideo && !curVideo.paused) ensureOwn(curVideo).then(settle);
     },
   });
+  try {
+    UW.__uniplayer.on('original', ({ voice }) => {
+      voiceAsk = clamp(+voice || 0, 0, 100);
+      if (!LIFE.live) return;
+      for (const e of engines.values()) e.refresh();
+      if (voiceAsk) resumeOwn();
+    });
+  } catch (e) { /* плеер сайта: просить некому */ }
   // журнал просадок Плеера: переключатели и состояние звука. ход = сколько секунд звука прошло за секунду часов (1 = ровно)
   const flat = () => { const p = S[S.mode]; return { обработка: S.master, наушники: S.mode === 'hp', 'ровная громкость': p.night.on, речь: p.speech.on, тихий: p.quiet.on, колонки: p.space.on, бас: p.bass.on }; };
   let was = flat(), clock = null;

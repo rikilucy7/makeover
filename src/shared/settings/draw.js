@@ -25,13 +25,18 @@
     top.append(burger, box); body.append(main, tools); page.append(top, body);
     // низ меню: тема (та же настройка, что «Общее» → «Вид») и титры
     const foot = el('div', 'foot'), themes = el('div', 'themes'), by = el('div', 'by', 'сделано '), me = el('a', '', AUTHOR);
-    themes.setAttribute('role', 'group'); themes.setAttribute('aria-label', 'Тема');
     me.href = 'https://t.me/' + AUTHOR; me.target = '_blank'; me.rel = 'noopener noreferrer'; by.append(me);
     const code = el('a', '', 'Исходный код'); code.href = 'https://github.com/' + REPO; code.target = '_blank'; code.rel = 'noopener noreferrer';
     by.append(' · ', code); foot.append(themes, by);
     side.append(el('h1', '', 'Настройки'), nav, foot); app.append(side, veil, page);
     D.body.replaceChildren(app, toast);
     const say = (t, ms) => { toast.textContent = t; toast.classList.add('s'); clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('s'), ms || 2600); };
+    // в буфер обмена; false = не получилось, строку тогда показывают в поле
+    async function copy(str) {
+      try { await navigator.clipboard.writeText(str); return true; } catch (e) {
+        const t = el('textarea'); let ok = false; t.value = str; D.body.append(t); t.select(); try { ok = D.execCommand('copy'); } catch (x) { /* ignore */ } t.remove(); return ok;
+      }
+    }
     function drawer(v) { app.classList.toggle('menu', v); burger.setAttribute('aria-expanded', String(v)); if (v) { const b = nav.querySelector('[aria-current=true]'); if (b) b.focus(); } }
     drawer(false);
     veil.addEventListener('click', () => drawer(false));
@@ -192,7 +197,7 @@
     const typing = () => { const a = D.activeElement; return !!a && a !== find && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox' && !!a.value; };
     // для своей вкладки хозяина
     const api = {
-      main, el, btn, sect, head, say, urlOf, glyph, low, peers: () => peers, open,
+      main, el, btn, sect, head, say, copy, seg, basicRow, urlOf, glyph, low, peers: () => peers, open,
       why: (p) => why(p.id, p.def),
       // выключатель: null (нет) или { on, live }
       power(p) { const it = powerOf(p); return it && { on: !isOff(p), live: !!it.live }; },

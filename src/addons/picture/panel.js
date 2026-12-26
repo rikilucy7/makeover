@@ -139,7 +139,7 @@
     if (!h.up) { btn.type = 'button'; btn.className = 'control-button vx-btn'; } else btn.className = 'vx-btn';
     btn.setAttribute('aria-label', p.title);
     btn.title = p.title + (p.key ? ` (${MOD}${p.key} вкл/выкл)` : '');
-    btn.innerHTML = p.icon;
+    if (typeof p.icon === 'function') btn.append(p.icon()); else btn.innerHTML = p.icon;
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick']) btn.addEventListener(ev, (e) => e.stopPropagation());
     btn.addEventListener('click', (e) => { e.stopPropagation(); openPanel(openId === id ? null : id); });
     return btn;
@@ -223,7 +223,8 @@
     if (changed) {
       const nav = POP.main.querySelector('[data-nav]');
       nav.hidden = !(narrow && live.length);
-      nav.innerHTML = narrow ? live.map((id) => `<button type="button" class="vx-navb" data-open="${id}" title="${esc(PANELS[id].title)}" aria-label="${esc(PANELS[id].title)}">${PANELS[id].icon}</button>`).join('') : '';
+      nav.innerHTML = narrow ? live.map((id) => `<button type="button" class="vx-navb" data-open="${id}" title="${esc(PANELS[id].title)}" aria-label="${esc(PANELS[id].title)}">${typeof PANELS[id].icon === 'function' ? '' : PANELS[id].icon}</button>`).join('') : '';
+      nav.querySelectorAll('[data-open]').forEach((b) => { const icon = PANELS[b.dataset.open].icon; if (typeof icon === 'function') b.append(icon()); });
       syncUi();
     }
   }
@@ -251,27 +252,96 @@
     return `Сейчас: видео ${st.vw}×${st.vh}, вывод ${st.outW}×${st.outH}${rest}`;
   }
 
+  const PILOT_NAMES = [['detail', 'чёткость'], ['sharp', 'резкость'], ['shadows', 'тени'], ['vibrance', 'цвет'], ['volume', 'объём'], ['bgamma', 'яркость'], ['bcontrast', 'контраст']];
+  // «Что крутит «Авто»»: [имя, подпись, ручной бегунок (если есть)]
+  const PILOT_LIST = [
+    ['Свет', [['bgamma', 'Яркость', 'bgamma', -50], ['bcontrast', 'Контраст', 'bcontrast', -50], ['shadows', 'Тени', 'shadows'], ['black', 'Чёрная точка'], ['eHdr', 'HDR из кадра', 'eHdr'],
+      ['eEye', 'Глаз', 'eEye'], ['film', 'Мягкие света'], ['clean', 'Чистые тени'], ['con', 'Контраст сцены']]],
+    ['Цвет', [['vibrance', 'Живые цвета', 'vibrance'], ['bsat', 'Насыщенность', 'bsat', -50], ['eDense', 'Плотность', 'eDense'], ['eApart', 'Цвет врозь', 'eApart'], ['nature', 'Память цвета'],
+      ['sat', 'Цветность'], ['toneS', 'Цвет теней', 'eTone'], ['toneL', 'Цвет светов', 'eTone']]],
+    ['Детали', [['detail', 'Чёткость', 'detail'], ['sharp', 'Резкость', 'sharp'], ['volume', 'Объём', 'volume'], ['fine', 'Фактура', 'fine'], ['calm', 'Спокойный фон'], ['deband', 'Ступеньки']]],
+    ['Плёнка', [['grain', 'Зерно', 'grain'], ['hal', 'Ореол у ламп']]],
+    ['Стили', ['Плёнка', 'Серебро', 'Огонь и лёд', 'Золотой час', 'Пустынный зной', 'Трёхцветка', 'Лунный холод', 'Холодный триллер', 'Северный холод', 'Неон', 'Ночной город'].map((n) => [n, n])],
+  ];
+  const pilotListHtml = () => PILOT_LIST.map(([group, rows], g) => `<label class="vx-pg"><input type="checkbox" data-pgroup="${g}"> <b>${group}</b></label>`
+    + rows.map(([k, n, own, min = 0]) => `<div class="vx-pr"><label><input type="checkbox" data-pp="${k}"> ${n}</label><b data-pv="${k}"></b>${own ? `<input type="range" min="${min}" max="${min ? 50 : 100}" data-pown="${own}" hidden>` : ''}</div>`).join('')).join('');
+  function pilotSetOff(off) {
+    set('pilotOff', off);
+    if (st && st.pilot) { pilotReset(st); if (st.video.paused) st.pilotMem.have = false; }
+    kick();
+  }
+  function pilotBind(pop) {
+    pop.querySelectorAll('[data-pp]').forEach((c) => c.addEventListener('change', () => pilotSetOff(S.pilotOff.filter((n) => n !== c.dataset.pp).concat(c.checked ? [] : [c.dataset.pp]))));
+    pop.querySelectorAll('[data-pgroup]').forEach((c) => c.addEventListener('change', () => {
+      const names = PILOT_LIST[+c.dataset.pgroup][1].map((r) => r[0]);
+      pilotSetOff(S.pilotOff.filter((n) => !names.includes(n)).concat(c.checked ? [] : names));
+    }));
+    pop.querySelector('[data-pall]').addEventListener('click', () => pilotSetOff([]));
+    pop.querySelectorAll('[data-pown]').forEach((r) => r.addEventListener('input', () => { set(r.dataset.pown, +r.value); if (st && st.pilot) pilotReset(st); kick(); }));
+  }
+  function pilotListShow(pop) {
+    const w = (xtMix() || {}).w || {}, now = (st && st.now) || {};
+    pop.querySelectorAll('[data-pp]').forEach((c) => {
+      const k = c.dataset.pp, row = c.closest('.vx-pr'), on = pilotOn(k), own = row.querySelector('[data-pown]');
+      c.checked = on;
+      row.querySelector('[data-pv]').textContent = own && !on && keyLive(own.dataset.pown) ? S[own.dataset.pown] : k in now ? Math.round(now[k]) : k in w ? Math.round(w[k] * 100) + ' %' : '';
+      if (own) { own.hidden = on || !keyLive(own.dataset.pown); if (!on) own.value = S[own.dataset.pown]; }
+    });
+    pop.querySelectorAll('[data-pgroup]').forEach((c) => { c.checked = PILOT_LIST[+c.dataset.pgroup][1].every((r) => pilotOn(r[0])); });
+  }
+  const pilotSceneText = () => {
+    const F = st && st.pilotMem && st.pilotMem.F;
+    if (!F) return '';
+    const w = (xtMix() || {}).w || {};
+    const list = Object.entries(w).filter(([, x]) => x >= 0.05).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([n, x]) => `${n} ${Math.round(x * 100)} %`);
+    return 'Сейчас: ' + PILOT.label(F) + (list.length ? ' · ' + list.join(', ') : '');
+  };
+  let pilotShown = 0;
+  function pilotShow(pop) {
+    const V = pilotNow(st);
+    pilotShown = performance.now();
+    pop.querySelector('[data-pilotscene]').textContent = S.pilot ? pilotSceneText() : '';
+    if (S.pilot) pilotListShow(pop);
+    pop.querySelector('[data-pilotnow]').textContent = !S.pilot ? '' : PILOT_NAMES.map(([k, n]) => `${n} ${(k[0] === 'b' ? signed : String)(Math.round(V[k]))}`)
+      .concat(xtAutoOn() ? XT_AUTO.map(([k, n]) => `${n} ${Math.round((st && st.now && st.now[k]) || 0)}`) : []).join(' · ');
+  }
+
   PANELS.main = {
     btn: 'a-vx', index: 12, title: 'Картинка', key: 'E', icon: ICON, see: 'main',
-    reset: ['auto', 'detail', 'sharp', 'shadows', 'vibr', 'vibrance', 'ml', 'volume', 'dehazeOn', 'dehaze', 'tone', 'bgamma', 'bcontrast', 'bsat', 'grain', 'scaler'],
+    // в «Авто» ручные бегунки спрятаны, и «Сбросить» их не трогает
+    get reset() {
+      const own = S.pilot ? ['pilotK', 'pilotLook', 'pilotOff'] : ['pilotK', 'auto', 'detail', 'sharp', 'shadows', 'vibr', 'vibrance', 'ml', 'volume', 'tone', 'bgamma', 'bcontrast', 'bsat'];
+      return own.concat('dehazeOn', 'dehaze', 'grain', 'scaler');
+    },
     lit: () => S.on && !lastError,
     err: () => !!lastError,
+    bind: pilotBind,
     build: () => `${headHtml('Картинка', 'on')}
       <div class="vx-nav" data-nav hidden></div>
       <div class="vx-body">
-        ${sw('auto', 'Подстраиваться под сцену')}
+        ${seg('pilot', '', [[0, 'Вручную'], [1, 'Авто']])}
+        <div data-dep="pilot">
+          ${slider('pilotK', 'Сила', { max: 150 })}
+          ${seg('pilotLook', '', [[0, 'Чисто'], [1, 'Кино'], [2, 'Дерзко']])}
+          <div class="vx-note" data-pilotscene ${seeAttr('pilot')}></div>
+          <div class="vx-note" data-pilotnow ${seeAttr('pilot')}></div>
+          ${sect('pilot', 'Что крутит «Авто»', `<div class="vx-plist" ${seeAttr('pilot')}${tip('pilotList')}>${pilotListHtml()}</div><button type="button" class="vx-btn2" data-pall>Включить всё</button>`, { open: S.pilotOpen, flag: 'pilotOpen' })}
+        </div>
+        <div data-manual>
+        ${sw('auto', 'Учитывать сцену')}
         ${slider('detail', 'Чёткость')}
         ${slider('sharp', 'Резкость')}
         ${slider('shadows', 'Тени')}
         ${sw('vibr', 'Живые цвета')}
         ${slider('vibrance', 'Сила', { dep: 'vibr' })}
+        </div>
         ${sect('main', 'Ещё', `
-          ${sw('ml', 'Объём')}${slider('volume', 'Сила', { dep: 'ml' })}
+          <div data-manual>${sw('ml', 'Объём')}${slider('volume', 'Сила', { dep: 'ml' })}</div>
           ${sw('dehazeOn', 'Убирать дымку')}${slider('dehaze', 'Сила', { dep: 'dehazeOn' })}
-          ${sw('tone', 'Свет и контраст')}
+          <div data-manual>${sw('tone', 'Свет и контраст')}
           ${slider('bgamma', 'Яркость', { dep: 'tone', min: -100 })}
           ${slider('bcontrast', 'Контраст', { dep: 'tone', min: -100 })}
-          ${slider('bsat', 'Насыщенность', { dep: 'tone', min: -100 })}
+          ${slider('bsat', 'Насыщенность', { dep: 'tone', min: -100 })}</div>
           ${slider('grain', 'Зерно')}
           <div class="vx-s vx-pick" ${seeAttr('scaler')}${tip('scaler')}><span>Увеличение</span><select data-k="scaler">${SCALER_LIST.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></div>
           <div class="vx-note" data-scnow ${seeAttr('scaler')}></div>`,
@@ -283,8 +353,11 @@
       const bic = pop.querySelector('option[value="1"]');
       bic.hidden = bic.disabled = S.scaler !== 1;
       pop.querySelector('[data-scnow]').textContent = scalerText();
+      pop.querySelectorAll('[data-manual]').forEach((el) => { el.hidden = !!S.pilot; });
+      pilotShow(pop);
     },
     tick(pop) {
+      if (performance.now() - pilotShown >= 990) pilotShow(pop);
       pop.querySelector('[data-scnow]').textContent = scalerText();
       const lines = stateLines();
       if (!S.nums || lastError || !st || !S.on) return setStat(pop, lines || [], lastError);
@@ -295,7 +368,7 @@
       out.push(`пропуск: ${droppedRecent(st)} за ${DROP_WINDOW / 1000} с, ${dropped} всего`);
       if (S.pf && st.pageFilter && !st.pass) out.push('фильтр страницы перенесён на холст');
       if (S.dehazeOn && st.dh) out.push(`дымка: A = (${st.dh.A.map((x) => x.toFixed(2)).join(', ')}) · t̄ ${st.dh.tmean.toFixed(2)}`);
-      if (S.auto && st.scene) {
+      if (S.auto && !S.pilot && st.scene) {
         out.push(`сцена: яркость ${Math.round(st.scene.mean * 100)}% · чёрный ${Math.round(st.scene.p1 * 100)}%`);
         out.push(`авто: тени ×${st.A.shadowMul.toFixed(1)} · чёткость ×${st.A.detailMul.toFixed(1)} · чёрная точка ${(st.A.blackPt * 100).toFixed(1)}%`);
       }
@@ -304,13 +377,15 @@
   };
 
   // эти настройки меняют цену кадра: после правки облегчение начинается заново
-  const EASE_KEYS = ['sharpMode', 'ml', 'fineOn', 'fine', 'volume', 'dehazeOn', 'autoEase', 'scaler', 'chroma', 'vibr', 'on', 'hdr', 'split'];
+  const EASE_KEYS = ['pilot', 'sharpMode', 'ml', 'fineOn', 'fine', 'volume', 'dehazeOn', 'autoEase', 'scaler', 'chroma', 'vibr', 'on', 'hdr', 'split', 'sr', 'srPct1', 'srPct2', 'srPct4', 'srAuto', 'srWhere', 'srBlur', 'amode', 'asize'];
 
-  const NOTE = { on: 'обработка', hdr: 'HDR', split: 'шторка', auto: 'автоподстройка', autoEase: 'облегчение', ml: 'многослойная чёткость', dehazeOn: 'дымка' };
+  const NOTE = { pilot: '«Авто»', on: 'обработка', hdr: 'HDR', split: 'шторка', auto: 'автоподстройка', autoEase: 'облегчение', ml: 'многослойная чёткость', dehazeOn: 'дымка' };
 
   function set(k, val) {
     if (NOTE[k] && S[k] !== val) easeNote(NOTE[k] + (val ? ': вкл' : ': выкл'));
     put(k, val);
+    if (k === 'sr' && st) st.srHide = false;
+    if (k === 'amode' || k === 'asize' || k === 'on') anChanged();
     if (/^g[A-Z]/.test(k)) { groupSync(); const h = HOST.find(); if (h && ui) mountPanels(h); }
     if (st && EASE_KEYS.includes(k)) resetEase(st);
     if (k === 'hdr' && val) hdrBad = '';         // новая попытка включить extended-холст

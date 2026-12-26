@@ -10,20 +10,21 @@
     const needMark = (st, n) => (st.speedFrom === 'default' || !(n.up > 0) ? null : st.speed >= n.up ? { cls: 'up-ok', text: 'с запасом' } : st.speed >= n.keep ? { cls: 'up-mid', text: 'впритык' } : { cls: 'up-no', text: 'не хватает' });
     function whyReason(st) {
       const above = st.need.filter((n) => n.id > (st.loading || st.shown)).sort((a, b) => a.id - b.id)[0], k4 = st.need.find((n) => n.id > MAX_NOMINAL);
+      if (st.next) return st.next + 'p уже скачано: на экране через ' + Math.max(1, Math.round(st.coming)) + ' с просмотра';
       const from = (n) => 'нужно от ' + mbit(n.up) + ' Мбит/с';
       return ({
         start: 'начинаю', forced: 'кусок не успевал: качество снижено', speed: above && !(st.speed >= above.up) ? 'до ' + above.id + 'p не хватает: ' + from(above) : '',
         error: 'сервер не отдаёт это качество', hold: 'скорость упала, держу за счёт запаса', down: 'скорость упала, снижаю',
         buffer: 'коплю запас перед повышением', wait: 'недавно снижал, жду перед повышением', up: 'повышаю',
-        top: k4 ? 'лучшее, что есть' : 'лучшее, что есть: в фильме нет 4K', skip4k: '4K здесь только HDR или несовместимый',
-        gpu: 'держим 1080p: видеокарта не успевает', window: '4K: кадр на экране мал', early: '4K позже: разгоняемся', speed4k: k4 ? 'до 4K не хватает: ' + from(k4) : '',
+        top: k4 ? 'это максимум для этого фильма' : 'это максимум: в фильме нет 4K', skip4k: '4K здесь только HDR или несовместимый',
+        gpu: 'держим 1080p: видеокарта не успевает', window: '4K не нужно: кадр на экране мал', early: '4K включу через несколько секунд просмотра', speed4k: k4 ? 'до 4K не хватает: ' + from(k4) : '',
         decode: '4K: устройство не тянет', check: 'проверяю 4K', shaka: 'качество выбирает плеер по скорости',
       })[st.why] || '';
     }
     // строки под пунктом «Авто»
     function whyLines(st) {
       if (!st || st.mode !== 'auto') return [];
-      const out = [(st.shown ? 'Сейчас ' + st.shown + 'p · ' : '') + 'с сервера ' + speedText(st)];
+      const out = [(st.shown ? 'На экране ' + st.shown + 'p · ' : '') + 'с сервера ' + speedText(st)];
       const n = st.need.find((x) => x.id === st.shown);
       if (n && n.keep > 0 && st.speedFrom !== 'default') {
         const k = st.speed / n.keep;

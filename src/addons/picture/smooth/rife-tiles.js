@@ -448,7 +448,7 @@
     const L = [];
     const mb = (n) => (n / 1048576).toFixed(0);
     if (!fr.tlOn) {
-      if (TL.status === 'none') L.push('Куски RIFE: нет весов WGSL (rife425_wgsl_f16.bin, раздел «Нейросеть RIFE» → «Загрузить модель…»): пока «Тщательная»');
+      if (TL.status === 'none') L.push('Куски RIFE: модель не скачана (кнопка «Скачать» в «Плавности»): пока «Тщательная»');
       else if (TL.status === 'loading') L.push('Куски RIFE: строю сеть…');
       else if (TL.status === 'error') L.push('Куски RIFE: ошибка ' + TL.err + ' (пока «Тщательная»)');
       else L.push('Куски RIFE: ждём кадры…');
@@ -485,7 +485,7 @@
     sync(el) {
       const lines = [];
       const m = TL.models.length ? TL.models[0] : null;
-      lines.push('Веса WGSL: ' + (m ? m.key.slice(5) + ' ' + (m.size / 1048576).toFixed(1) + ' МБ' : 'нет: «Загрузить модель…» в разделе «Нейросеть RIFE» ниже, файл rife425_wgsl_f16.bin (models/ в проекте)') + '.');
+      lines.push('Веса WGSL: ' + (m ? m.key.slice(5) + ' ' + (m.size / 1048576).toFixed(1) + ' МБ' : 'нет: кнопка «Скачать» выше в этой панели') + '.');
       lines.push('Считает куски кадра нейросетью на своём устройстве WebGPU (не ORT). По умолчанию уровень выкл; вне кусков работает «Тщательная» с маскировкой.');
       el.querySelector('[data-tl-note]').textContent = lines.join('\n');
       el.querySelectorAll('[data-tl-pct] button').forEach((b) => b.classList.toggle('on', +b.dataset.v === S.tlPct));

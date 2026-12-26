@@ -80,6 +80,7 @@ if (fr.rfOn) {
     build: () => `<div class="vx-head"${tip('frc')}><span>Плавность</span><label class="vx-switch"><input type="checkbox" data-frcon><i></i></label></div>
       <div class="vx-body">
         <div class="vx-s vx-pick" ${seeAttr('frc')}${tip('frc')}><span>Качество</span><select data-frcq>${FRC_PICK.map(([g, list]) => `<optgroup label="${g}">${list.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</optgroup>`).join('')}</select></div>
+        ${mdRow('rife', 'frc')}
         ${slider('frcClean', 'Чистота вместо плавности', { step: 5 })}
         ${sect('smooth', 'Точность', `
           ${seg('frcFps', 'Частота', [[0, 'Как у экрана'], [60, '60'], [48, '48'], [30, '30']])}
@@ -87,16 +88,18 @@ if (fr.rfOn) {
           ${sw('frcChaos', 'Не достраивать хаотичные сцены')}
           ${sw('frcHalf', 'Подробный расчёт')}
           ${slider('frcAdj', 'Сдвиг звука, мс', { min: -60, max: 60 })}`)}
-        <div data-rife style="display:none">${sect('smooth', 'Нейросеть RIFE', '<div class="vx-secs" data-see-box></div>')}</div>
+        <div data-rife style="display:none">${sect('smooth', 'Настройки RIFE', '<div class="vx-secs" data-see-box></div>')}</div>
         ${sect('smooth', 'Для проверки', seg('frcDbg', '', ['Выкл', 'Векторы', 'Доверие', 'Кандидат', 'Маска', 'Куски'].map((n, i) => [i, n])))}
       </div>
       ${footHtml()}`,
     bind(pop) {
+      mdBind(pop);
       pop.querySelector('[data-frcon]').addEventListener('change', (e) => frcSet('frc', e.target.checked ? (S.frcLast || 2) : 0));
       pop.querySelector('[data-frcq]').addEventListener('change', (e) => frcSet('frc', +e.target.value));
     },
     mounted() { for (const sec of FRC_SECTIONS) frcMountSection(sec); rfRefreshModels(); },
     sync(pop) {
+      mdSync(pop);
       pop.querySelector('[data-frcon]').checked = S.frc > 0;
       const rife = rfShown();
       for (const n of pop.querySelectorAll('[data-frcq] optgroup:last-child, [data-rife]')) { n.style.display = rife ? '' : 'none'; n.disabled = !rife; }

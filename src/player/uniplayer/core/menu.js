@@ -6,7 +6,7 @@
     }
     function makeMenu(art, o) {
       // o: name, position, index, html (кнопка), tooltip, cls, header, items() -> [{id,label,cur,tag,extra,mark,note}], pick(id)
-      // note: строки под пунктом; tag: пометка сразу после названия; extra и mark: текст справа. Открытое меню качества обновляется на месте (клик не теряется)
+      // body(menu): вместо пунктов своё содержимое. note: строки под пунктом; tag: пометка сразу после названия; extra и mark: текст справа. Открытое меню качества обновляется на месте (клик не теряется)
       art.controls.add({
         name: o.name, position: o.position || 'right', index: o.index, html: '',
         mounted: ($el) => {
@@ -17,6 +17,7 @@
           $el.appendChild(btn); $el.appendChild(menu);
           let parts = [];
           const fill = (p, it) => {
+            if (p.t.data !== it.label) p.t.data = it.label;
             const x = it.extra || '';
             if (p.x.textContent !== x) p.x.textContent = x;
             const mark = it.mark || null, cls = 'up-need ' + (mark ? mark.cls : '');
@@ -27,14 +28,15 @@
             if (p.n.title !== (it.tip || '')) p.n.title = it.tip || '';
           };
           const render = () => {
-            const items = o.items();
             menu.innerHTML = '';
             menu.classList.remove('up-tight', 'up-tiny');
             if (o.header) menu.appendChild(el('div', { class: 'up-h' }, o.header));
+            if (o.body) { o.body(menu); return 1; }
+            const items = o.items();
             parts = items.map((it) => {
               const row = el('div', { class: 'up-it' + (it.cur ? ' up-cur' : '') });
-              row.textContent = it.label;
-              const p = { id: it.id, cur: !!it.cur, x: el('span', { class: 'up-extra' }), k: el('span', { class: 'up-need' }), n: el('div', { class: 'up-note' }) };
+              const p = { t: D.createTextNode(it.label), id: it.id, cur: !!it.cur, x: el('span', { class: 'up-extra' }), k: el('span', { class: 'up-need' }), n: el('div', { class: 'up-note' }) };
+              row.append(p.t);
               if (it.tag) row.append(el('span', { class: 'up-rec' }, it.tag));
               row.append(p.x, p.k);
               row.addEventListener('click', (ev) => { ev.stopPropagation(); closeMenus(); o.pick(it.id); });

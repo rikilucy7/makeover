@@ -84,10 +84,7 @@
       const c = sect(MOVE, 'Копируются настройки всех скриптов: что включено, все значения и адреса сайтов. Нажмите «Скопировать настройки» здесь, отправьте себе строку, на другом компьютере откройте эту же страницу и нажмите «Вставить настройки». Сами скрипты там должны быть уже установлены.', { id: 'move', wide: true });
       const r = el('div', 'row col'), bar = el('div', 'add wr'); c.append(r);
       const exp = btn('b', 'Скопировать настройки', async () => {
-        const str = text.encode(snapshot()); let ok = false;
-        try { await navigator.clipboard.writeText(str); ok = true; } catch (e) {
-          const t = el('textarea'); t.value = str; D.body.append(t); t.select(); try { ok = D.execCommand('copy'); } catch (x) { /* ignore */ } t.remove();
-        }
+        const str = text.encode(snapshot()), ok = await copy(str);
         strBox = ok ? null : { paste: false, v: str }; keep('riki-exp');
         if (!ok) { const t = D.getElementById('riki-str'); t.focus(); t.select(); }
         say(ok ? 'Настройки скопированы. Откройте эту страницу на другом компьютере и нажмите «Вставить настройки»' : 'Буфер обмена недоступен: скопируйте строку из поля сами', 5000);

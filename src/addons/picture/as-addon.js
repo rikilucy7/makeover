@@ -1,10 +1,12 @@
 //! вставка сборки: «Картинка» как доп, живые настройки, включение и выключение
   GM_addValueChangeListener('settings3', (_k, _o, v) => {
     if (!v) return;
+    v = dropHuge({ ...v });
     muteSave = true;
     try {
       for (const k in DEFAULTS) {
         if (!(k in v) || typeof v[k] !== typeof DEFAULTS[k] || RAW[k] === v[k] || /Open$|^more$|^hdrV$|^gV$/.test(k)) continue;
+        if (typeof v[k] === 'object' && JSON.stringify(RAW[k]) === JSON.stringify(v[k])) continue;   // числа кадра и «своё»: сравниваем по содержимому
         (/^(frc|rf|tl)/.test(k) ? frcSet : /^(zn|nn|zb)/.test(k) ? znSet : set)(k, v[k]);
       }
     } finally { muteSave = false; }

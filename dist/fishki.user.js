@@ -2,7 +2,7 @@
 // @name         Фишки
 // @name:ru      Быстрое копирование
 // @namespace    riki.fishki
-// @version      1.3.4
+// @version      1.3.5
 // @description  Выделили текст, и он уже скопирован; рядом кнопка «Google» для поиска. Настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -459,9 +459,10 @@ h1,h2,h3,h4,p{margin:0}
 .side>*{flex:none}
 .side>nav{flex:1 0 auto}
 .foot{position:sticky;bottom:0;display:grid;gap:8px;margin-top:12px;padding:10px 10px 14px;border-top:1px solid var(--ln);background:var(--side);font-size:12px;color:var(--tx2)}
-.themes{display:flex;gap:2px;width:max-content;padding:2px;border:1px solid var(--ln);border-radius:10px}
-.themes button{display:inline-flex;align-items:center;justify-content:center;width:40px;height:30px;border:0;border-radius:7px;background:none;cursor:pointer}
-.themes button[aria-pressed=true]{background:var(--sel)}
+.seg{display:flex;gap:2px;width:max-content;padding:2px;border:1px solid var(--ln);border-radius:10px}
+.seg button{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:30px;padding:0 10px;border:0;border-radius:7px;background:none;font-size:13px;white-space:nowrap;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sel);font-weight:600}
+.themes button{width:40px;padding:0}
 .themes .ico{width:18px;height:18px}
 .themes [aria-pressed=true] .ico{color:var(--ac)}
 .by a{color:var(--tx2);text-underline-offset:3px}
@@ -634,13 +635,18 @@ main>.wide{max-width:1360px}
     top.append(burger, box); body.append(main, tools); page.append(top, body);
     // низ меню: тема (та же настройка, что «Общее» → «Вид») и титры
     const foot = el('div', 'foot'), themes = el('div', 'themes'), by = el('div', 'by', 'сделано '), me = el('a', '', AUTHOR);
-    themes.setAttribute('role', 'group'); themes.setAttribute('aria-label', 'Тема');
     me.href = 'https://t.me/' + AUTHOR; me.target = '_blank'; me.rel = 'noopener noreferrer'; by.append(me);
     const code = el('a', '', 'Исходный код'); code.href = 'https://github.com/' + REPO; code.target = '_blank'; code.rel = 'noopener noreferrer';
     by.append(' · ', code); foot.append(themes, by);
     side.append(el('h1', '', 'Настройки'), nav, foot); app.append(side, veil, page);
     D.body.replaceChildren(app, toast);
     const say = (t, ms) => { toast.textContent = t; toast.classList.add('s'); clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('s'), ms || 2600); };
+    // в буфер обмена; false = не получилось, строку тогда показывают в поле
+    async function copy(str) {
+      try { await navigator.clipboard.writeText(str); return true; } catch (e) {
+        const t = el('textarea'); let ok = false; t.value = str; D.body.append(t); t.select(); try { ok = D.execCommand('copy'); } catch (x) { /* ignore */ } t.remove(); return ok;
+      }
+    }
     function drawer(v) { app.classList.toggle('menu', v); burger.setAttribute('aria-expanded', String(v)); if (v) { const b = nav.querySelector('[aria-current=true]'); if (b) b.focus(); } }
     drawer(false);
     veil.addEventListener('click', () => drawer(false));
@@ -706,13 +712,17 @@ main>.wide{max-width:1360px}
       root.style.setProperty('--ac', 'rgb(' + c.join() + ')');
       root.style.setProperty('--kn', ratio(c, [255, 255, 255]) >= 2.9 ? '#fff' : '#121212');
       root.style.setProperty('--on', ratio(c, [18, 18, 18]) >= ratio(c, [255, 255, 255]) ? '#121212' : '#fff');
-      for (const b of themes.children) b.setAttribute('aria-pressed', String(b.dataset.theme === v));
+      for (const b of themes.children) b.setAttribute('aria-pressed', String(b.dataset.v === v));
+    }
+    // переключатель из кнопок: выбранная помечена aria-pressed, id кнопки = uid + значение
+    function seg(box, label, options, uid, cur, pick) {
+      box.classList.add('seg'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', label);
+      for (const [v, name] of options) { const b = btn('', name, () => pick(v, b.id)); b.id = uid + v; b.dataset.v = v; b.setAttribute('aria-pressed', String(v === cur)); box.append(b); }
+      return box;
     }
     function themeButtons() {
-      for (const [v, name] of UI_ITEM.options) {
-        const b = btn('', '', () => { set('shared/ui.theme', UI_ITEM, v); keep(b.id); });
-        b.id = 'riki-th-' + v; b.dataset.theme = v; b.title = 'Тема: ' + name.toLowerCase(); b.setAttribute('aria-label', b.title); b.append(glyph(ICONS[v])); themes.append(b);
-      }
+      seg(themes, 'Тема', UI_ITEM.options, 'riki-th-', null, (v, id) => { set('shared/ui.theme', UI_ITEM, v); keep(id); });
+      for (const b of themes.children) { b.title = 'Тема: ' + b.textContent.toLowerCase(); b.setAttribute('aria-label', b.title); b.replaceChildren(glyph(ICONS[b.dataset.v])); }
     }
     mq.addEventListener('change', theme);
 
@@ -851,10 +861,15 @@ main>.wide{max-width:1360px}
       }
       return r;
     }
+    // простая строка: слева название и пояснение (первый ребёнок, в него можно дописать), справа управление
+    function basicRow(label, hint, ctl) {
+      const r = el('div', 'row'), l = el('div', 'l'), c = el('div', 'c');
+      l.append(label); if (hint) l.append(el('div', 'hint', hint)); if (ctl) c.append(ctl); r.append(l, c); return r;
+    }
     // список с выключателями: своя строка на каждый пункт, в значении лежат выключенные
     function checks(prefix, it, redraw) {
       const id = prefix + '/' + it.key, uid = uidOf(id), off = !!blockedAt(id), out = D.createDocumentFragment(), hid = new Set(get(id, it));
-      const line = (label, hint, ctl) => { const r = el('div', off ? 'row dis' : 'row'), l = el('div', 'l'), c = el('div', 'c'); r.dataset.id = id; l.append(label); if (hint) l.append(el('div', 'hint', hint)); if (ctl) c.append(ctl); r.append(l, c); out.append(r); };
+      const line = (label, hint, ctl) => { const r = basicRow(label, hint, ctl); if (off) r.classList.add('dis'); r.dataset.id = id; out.append(r); };
       if (!it.options.length) { line(el('div', 'hint', (off && it.emptyOff) || it.empty || 'Пока пусто'), '', null); return out; }
       const all = btn('b', 'Показать все', () => { set(id, it, []); redraw(uid + '-0'); });
       all.id = uid; all.disabled = off || !hid.size;
@@ -954,10 +969,7 @@ main>.wide{max-width:1360px}
       const c = sect(MOVE, 'Копируются настройки всех скриптов: что включено, все значения и адреса сайтов. Нажмите «Скопировать настройки» здесь, отправьте себе строку, на другом компьютере откройте эту же страницу и нажмите «Вставить настройки». Сами скрипты там должны быть уже установлены.', { id: 'move', wide: true });
       const r = el('div', 'row col'), bar = el('div', 'add wr'); c.append(r);
       const exp = btn('b', 'Скопировать настройки', async () => {
-        const str = text.encode(snapshot()); let ok = false;
-        try { await navigator.clipboard.writeText(str); ok = true; } catch (e) {
-          const t = el('textarea'); t.value = str; D.body.append(t); t.select(); try { ok = D.execCommand('copy'); } catch (x) { /* ignore */ } t.remove();
-        }
+        const str = text.encode(snapshot()), ok = await copy(str);
         strBox = ok ? null : { paste: false, v: str }; keep('riki-exp');
         if (!ok) { const t = D.getElementById('riki-str'); t.focus(); t.select(); }
         say(ok ? 'Настройки скопированы. Откройте эту страницу на другом компьютере и нажмите «Вставить настройки»' : 'Буфер обмена недоступен: скопируйте строку из поля сами', 5000);
@@ -1179,7 +1191,7 @@ main>.wide{max-width:1360px}
     const typing = () => { const a = D.activeElement; return !!a && a !== find && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox' && !!a.value; };
     // для своей вкладки хозяина
     const api = {
-      main, el, btn, sect, head, say, urlOf, glyph, low, peers: () => peers, open,
+      main, el, btn, sect, head, say, copy, seg, basicRow, urlOf, glyph, low, peers: () => peers, open,
       why: (p) => why(p.id, p.def),
       // выключатель: null (нет) или { on, live }
       power(p) { const it = powerOf(p); return it && { on: !isOff(p), live: !!it.live }; },
@@ -1208,7 +1220,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Фишки", version: "1.3.4" }, {
+const R = rikiInit(Object.assign({ name: "Фишки", version: "1.3.5" }, {
     id: 'fishki', name: 'Быстрое копирование', icon: 'M9 9h11v11H9zM15 9V4H4v11h5', order: 9, shared: [],
     sections: [
       { title: 'Выделенный текст', items: [

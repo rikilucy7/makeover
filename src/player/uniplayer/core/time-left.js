@@ -1,4 +1,37 @@
-//! «осталось N мин · до HH:MM»
+//! «осталось N мин · до HH:MM» и «Скрыть время»
+    // ---------- «Скрыть время» (GM-ключ hideTime) ----------
+    // Щелчок по времени убирает всё, по чему видно, какое место фильма идёт: полосу, время, «осталось», время в подсказках перемотки
+    // и на обложке. На их месте кнопка «Показать время». Выбор запоминается
+    const blind = () => store.get('hideTime', false) === true;
+    // подсказка перемотки: «−15 с · 1:02:03», а при скрытом времени только «−15 с»
+    const seekNote = (what, t) => { S.art.notice.show = blind() ? what : what + '  ·  ' + fmt(t); };
+    const secNote = (d, t) => seekNote((d > 0 ? '+' : '−') + Math.abs(d) + ' с', t);
+    function setHideTime(on) {
+      store.set('hideTime', !!on);
+      if (!S.art || S.destroyed) return;
+      S.host.classList.toggle('up-blind', !!on);
+      if (S.cover) coverResume(S.cover);
+      TL.sig = '';
+      tlTick();
+    }
+    function bindHideTime(art) {
+      art.controls.add({
+        name: 'showtime', position: 'left', index: 36, html: '',
+        mounted: ($el) => {
+          $el.classList.add('art-control-showtime');
+          $el.innerHTML = ICON.eye + '<span>Показать время</span>';
+          $el.title = 'Вернуть полосу, время и сколько осталось';
+          $el.addEventListener('click', (e) => { e.stopPropagation(); setHideTime(false); });
+        },
+      });
+      for (const n of [art.template.$player.querySelector('.art-control-time'), TL.el]) {
+        if (!n) continue;
+        n.classList.add('up-hidetime');
+        n.title = 'Нажмите, чтобы скрыть время и полосу: не будет видно, сколько прошло и сколько осталось';
+        n.addEventListener('click', (e) => { e.stopPropagation(); setHideTime(true); });
+      }
+      S.host.classList.toggle('up-blind', blind());
+    }
     // ---------- «осталось N мин · до HH:MM» рядом со временем ----------
     // Осталось = (длительность − позиция) / скорость; время окончания = сейчас + осталось (на паузе едет вперёд). Обновление раз в секунду
     // и на событиях плеера. Нет конечной длительности (live, NaN, Infinity): не показываем. Если плеер уже 600 px (или правые кнопки
@@ -45,6 +78,7 @@
         name: 'timeleft', position: 'left', index: 35, html: '',
         mounted: ($el) => { TL.el = $el; $el.classList.add('art-control-timeleft'); tlTick(); },
       });
+      bindHideTime(art);
       const v = S.video;
       for (const ev of ['loadedmetadata', 'durationchange']) v.addEventListener(ev, () => { TL.sig = ''; tlTick(); });
       for (const ev of ['seeked', 'ratechange', 'play', 'pause']) v.addEventListener(ev, tlTick);

@@ -9,25 +9,38 @@
   - остальные работают через GM_* в мире расширения: страница не может ни подменить проверку адреса, ни получить функции GM (см. L.pack).
 Хранилище GM у сборки одно, поэтому у модулей свои префиксы ключей (th., sb., dur., menu.).
 Адреса зеркала внутри нет: скрипт стоит на всех сайтах (@match *://*/*) и на чужом (или пока адрес не задан в настройках) выходит первой же проверкой."""
+from urllib.parse import urlsplit
 import rikilib as L
 from rikilib import read, body, rep, js
 
-VERSION = '1.16.0'
+VERSION = '1.20.0'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))
+jump = read('shared/kp-find.js') + '\n' + jump   # общее правило поиска
 menu = read('sites/kinopub/menu.js')
 film = read('sites/kinopub/softnav-film.js')   # разбор страницы фильма: в одном куске с softnav
 softnav = film + '\n' + softnav
 polish = read('sites/kinopub/polish.js')
 accent = read('sites/kinopub/accent.js')
+sheets = read('sites/kinopub/sheets.js')   # свои страницы поверх сайта: общий механизм настроек и кладбища
+catalog = read('sites/kinopub/catalog.js')   # скрыть просмотренное, «Неинтересно», кладбище
 settings = read('sites/kinopub/settings-page.js')   # «Настройки оформления» на самом сайте, по той же схеме (KPSEC, KPSHARED)
+# «Ещё похожие» и «База фильмов»: база с GitHub (GM_xmlhttpRequest только на этот адрес), читалка, общее, блок и раздел
+DATA_HOST = urlsplit(L.DATA).hostname
+# дополнения (plus.json, feel.json) лежат там же; оценки IMDb браузер берёт у самого IMDb по кнопке в разделе
+IMDB_HOST = 'datasets.imdbws.com'
+similar = '\n'.join([L.limit_xhr([DATA_HOST, IMDB_HOST]), L.filmdb(), L.filmdb_plus(), read('shared/filmideas.js'), read('shared/films-cut.js'), read('shared/wheel.js'), read('shared/kp-find.js')]
+                    + [read('sites/kinopub/%s.js' % n) for n in ('ideas-data', 'films', 'site-cards', 'similar', 'filmmap', 'ideas', 'backup', 'my-films', 'absent', 'mymap-graph', 'mymap-layout', 'mymap', 'base')])
 
+# другие виды «Моей карты»: внутри только объявления функций, поэтому порядок с остальными не важен
+similar += '\n' + '\n'.join(read('sites/kinopub/%s.js' % n) for n in ('mymap-views-calc', 'mymap-views'))
 # --- проверки допущений сборки ---
 for nm, src in (('softnav', softnav), ('jump', jump)):
     assert 'GM_' not in src and 'unsafeWindow' not in src, nm + ' зависит от GM: в мир страницы его так не вынести'
-for nm, src in (('sidebar', sidebar), ('light', light), ('colors', colors), ('durations', durations), ('sliders', sliders), ('menu', menu), ('accent', accent), ('settings', settings)):
+for nm, src in (('sidebar', sidebar), ('light', light), ('colors', colors), ('durations', durations), ('sliders', sliders), ('menu', menu), ('accent', accent), ('catalog', catalog), ('settings', settings), ('sheets', sheets)):
     assert 'unsafeWindow' not in src and 'GM_xmlhttpRequest' not in src, nm
+assert 'unsafeWindow' not in similar
 assert 'document.body' in sliders   # бегункам нужен body: запускаем после DOMContentLoaded
 
 # --- тема: режим общий у кнопки и страницы настроек (ключ th.mode) ---
@@ -69,6 +82,7 @@ light = rep(light, "  function setMode(m) {\n    mode = m;\n    GM_setValue('mod
 """  function setMode(m) {
     mode = m;
     GM_setValue('mode', mode);
+    R.changed();
     apply(true);
   }
   R.on('mode', (m) => { if (m !== mode) { mode = m; apply(true); } });
@@ -107,11 +121,21 @@ schema = """{
           })() },
         { key: 'avatar', type: 'bool', def: true, live: true, label: 'Убранное из меню — под аватаркой', hint: 'Пункты, которых нет слева, открываются из меню под вашей аватаркой.' },
       ] },
+      { id: 'catalog', title: 'Каталог', items: [
+        { key: 'watched', type: 'bool', def: true, live: true, label: 'Кнопка «Скрыть просмотренное»', hint: 'Стоит в шапке каталога и поиска, рядом с вкладками. История и закладки не меняются.' },
+        { key: 'seen', type: 'bool', def: true, live: true, label: 'Кнопка «Просмотрено» на постере и на странице фильма', hint: 'Один щелчок, и фильм отмечен просмотренным на самом Kinopub. Повторный снимает отметку. На странице фильма такая же кнопка под постером, а на плеере плашка. Сериалы отмечаются на своей странице.' },
+        { key: 'bury', type: 'bool', def: true, live: true, label: 'Кнопка «Неинтересно» и кладбище', hint: 'Фильм пропадает из каталога, поиска и похожих. Вернуть можно на странице «Кладбище» из меню под аватаркой.' },
+        { key: 'later', type: 'bool', def: true, live: true, label: 'Кнопка «Посмотреть позже»', find: 'закладки, папка, отложить', hint: 'Фильм или сериал ложится в вашу папку закладок на самом Kinopub. Повторный щелчок убирает.' },
+        { key: 'laterFolder', type: 'action', needs: 'later', label: 'Папка для «Посмотреть позже»', find: 'закладки, папка', button: 'Выбрать', hint: 'Выбирается на самом сайте. Пока не выбрана, спросим при первом нажатии.', run() { return R.laterPick ? R.laterPick() : 'Папка выбирается на сайте Kinopub: меню под аватаркой, «Настройки оформления»'; } },
+        { key: 'similar', type: 'bool', def: true, live: true, label: 'Ещё похожие под фильмом', find: 'похожие, рекомендации, что посмотреть', hint: 'После похожих сайта — фильмы из открытой базы, сначала новые. База (около 2,3 МБ) скачивается один раз. Карточки такие же, как на сайте: о каждом фильме скрипт один раз спрашивает поиск сайта и помнит ответ.' },
+        { key: 'filmbase', type: 'bool', def: true, live: true, label: 'Раздел «База фильмов»', find: 'база, темы, подборки, серии, режиссёр, актёр, поиск фильмов', hint: 'Пункт в меню слева: темы, серии, поиск и простые фильтры по открытой базе. Пока раздел закрыт, база не читается.' },
+      ] },
       { title: 'Списки и поиск', items: [
         { key: 'softnav', type: 'bool', def: true, label: 'Листать каталог и открывать фильм без перезагрузки' },
         { key: 'jump', type: 'bool', def: true, label: 'Сразу открывать фильм, если поиск нашёл один' },
         { key: 'sliders', type: 'bool', def: true, label: 'Удобные бегунки в фильтрах' },
         { key: 'durations', type: 'bool', def: true, label: 'Длительность и оценки на постерах' },
+        { key: 'years', type: 'bool', def: true, needs: 'durations', label: 'Год выхода под постером', find: 'год, дата', hint: 'Перед оригинальным названием. У новых для скрипта фильмов появляется не сразу: год один раз берётся со страницы фильма.' },
       ] },
       { title: 'Вид', items: [
         { key: 'mode', gm: 'th.mode', type: 'choice', def: 'auto', live: true, label: 'Тема сайта', options: [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']] },
@@ -122,17 +146,19 @@ schema = """{
         { key: 'overlay', gm: 'sb.overlay', type: 'bool', def: true, needs: 'sidebar', label: 'Полупрозрачное меню поверх страницы' },
       ] },
       { title: 'Обслуживание', items: [
-        { key: 'clear', type: 'action', label: 'Собрать длительности заново', hint: 'Если на постерах неверные длительности или оценки.', button: 'Собрать', run() { const g = R.gm('dur.'), k = g.GM_listValues().filter((x) => x.startsWith('v2:')); k.forEach((x) => g.GM_deleteValue(x)); return 'Готово: длительности соберутся заново'; } },
+        { key: 'clear', type: 'action', label: 'Собрать длительности и годы заново', hint: 'Если на постерах неверные длительности, годы или оценки.', button: 'Собрать', run() { const g = R.gm('dur.'), k = g.GM_listValues().filter((x) => x.startsWith('v2:') || x.startsWith('years')); k.forEach((x) => g.GM_deleteValue(x)); return 'Готово: длительности и годы соберутся заново'; } },
       ] },
     ],
   }""" % (L.KP_WHEN, L.KP_HOSTS)
 
 head = L.header('Kinopub: редизайн', 'rikilucy7.kinopub.redesign', VERSION,
-  'Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: ' + L.PAGE,
-  ['*://*/*'], grants=['GM_addStyle'], inject='content', author=L.AUTHOR, update=UPDATE_URL, download=DOWNLOAD_URL)
+  'Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, скрытие просмотренного и неинтересного, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: ' + L.PAGE,
+  ['*://*/*'], grants=['GM_addStyle', 'GM_xmlhttpRequest'], connects=[DATA_HOST, IMDB_HOST], inject='content', author=L.AUTHOR, update=UPDATE_URL, download=DOWNLOAD_URL)
 comment = """Kinopub: редизайн = softnav + sidebar + light-theme + colors + durations + range-sliders + search-jump + menu (собрано tools/build-kinopub-redesign.py, не править руками).
 Мир расширения. «Списки без перезагрузки» и «Прыжок из поиска» идут в мир страницы отдельным inline-<script> без функций GM.
-Ключи GM: тема `th.*`, сайдбар `sb.*`, длительности `dur.*`, увиденные пункты меню `menu.items`."""
+Ключи GM: тема `th.*`, сайдбар `sb.*`, длительности `dur.*`, увиденные пункты меню `menu.items`.
+«Ещё похожие» берёт базу фильмов с GitHub, хранит её в IndexedDB сайта. Оценки IMDb — только по кнопке, прямо с datasets.imdbws.com;
+больше GM_xmlhttpRequest никуда не ходит."""
 runner = """
 const LOG = '[Kinopub: редизайн]';
 // вторая копия (поставили по ссылке поверх прежней): прежняя запущена раньше, уступаем ей
@@ -148,7 +174,10 @@ try {
   requestAnimationFrame(() => requestAnimationFrame(off));
 } catch (e) { console.error(LOG, 'не отключились переходы на старте:', e); }
 run('menu', 'menu.');   // первым: прячет пункты до первой отрисовки
-// страница настроек на сайте: раньше softnav (её popstate) и прячет содержимое до отрисовки, если открыт её адрес
+run('sheets', 'sh.');   // раньше каталога и настроек: они регистрируют в нём свои страницы
+run('catalog', 'cat.');   // тоже до первой отрисовки: скрытые карточки не должны мелькнуть
+run('similar', 'sm.');   // похожие под фильмом и раздел «База фильмов», оба из своей базы
+// страница настроек на сайте: раньше softnav и прячет содержимое до отрисовки, если открыт её адрес
 run('settings', 'ui.');
 // второй вход, когда меню под аватаркой нет (узкое окно, не вошли)
 GM_registerMenuCommand('Настройки оформления Kinopub', () => { if (R.openSettings) R.openSettings(); });
@@ -183,5 +212,5 @@ if (GM_getValue('softFilm') === false) document.documentElement.setAttribute('da
   }
 })();
 """ % (js(softnav), js(jump))
-L.write('kinopub-redesign.user.js', L.bundle(head, comment, schema, [('menu', menu), ('settings', settings), ('light', light), ('colors', colors), ('polish', polish), ('accent', accent), ('sidebar', sidebar), ('durations', durations), ('sliders', sliders)], runner,
+L.write('kinopub-redesign.user.js', L.bundle(head, comment, schema, [('menu', menu), ('sheets', sheets), ('catalog', catalog), ('similar', similar), ('settings', settings), ('light', light), ('colors', colors), ('polish', polish), ('accent', accent), ('sidebar', sidebar), ('durations', durations), ('sliders', sliders)], runner,
         early=L.early_exit(), prelude='if (R.page) return;\n', pre='let KPSEC, KPSHARED;\n'))

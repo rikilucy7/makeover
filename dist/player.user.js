@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.13.0
+// @version      3.14.0
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «осталось до HH:MM», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -541,9 +541,10 @@ h1,h2,h3,h4,p{margin:0}
 .side>*{flex:none}
 .side>nav{flex:1 0 auto}
 .foot{position:sticky;bottom:0;display:grid;gap:8px;margin-top:12px;padding:10px 10px 14px;border-top:1px solid var(--ln);background:var(--side);font-size:12px;color:var(--tx2)}
-.themes{display:flex;gap:2px;width:max-content;padding:2px;border:1px solid var(--ln);border-radius:10px}
-.themes button{display:inline-flex;align-items:center;justify-content:center;width:40px;height:30px;border:0;border-radius:7px;background:none;cursor:pointer}
-.themes button[aria-pressed=true]{background:var(--sel)}
+.seg{display:flex;gap:2px;width:max-content;padding:2px;border:1px solid var(--ln);border-radius:10px}
+.seg button{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:30px;padding:0 10px;border:0;border-radius:7px;background:none;font-size:13px;white-space:nowrap;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sel);font-weight:600}
+.themes button{width:40px;padding:0}
 .themes .ico{width:18px;height:18px}
 .themes [aria-pressed=true] .ico{color:var(--ac)}
 .by a{color:var(--tx2);text-underline-offset:3px}
@@ -716,13 +717,18 @@ main>.wide{max-width:1360px}
     top.append(burger, box); body.append(main, tools); page.append(top, body);
     // низ меню: тема (та же настройка, что «Общее» → «Вид») и титры
     const foot = el('div', 'foot'), themes = el('div', 'themes'), by = el('div', 'by', 'сделано '), me = el('a', '', AUTHOR);
-    themes.setAttribute('role', 'group'); themes.setAttribute('aria-label', 'Тема');
     me.href = 'https://t.me/' + AUTHOR; me.target = '_blank'; me.rel = 'noopener noreferrer'; by.append(me);
     const code = el('a', '', 'Исходный код'); code.href = 'https://github.com/' + REPO; code.target = '_blank'; code.rel = 'noopener noreferrer';
     by.append(' · ', code); foot.append(themes, by);
     side.append(el('h1', '', 'Настройки'), nav, foot); app.append(side, veil, page);
     D.body.replaceChildren(app, toast);
     const say = (t, ms) => { toast.textContent = t; toast.classList.add('s'); clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('s'), ms || 2600); };
+    // в буфер обмена; false = не получилось, строку тогда показывают в поле
+    async function copy(str) {
+      try { await navigator.clipboard.writeText(str); return true; } catch (e) {
+        const t = el('textarea'); let ok = false; t.value = str; D.body.append(t); t.select(); try { ok = D.execCommand('copy'); } catch (x) { /* ignore *∕ } t.remove(); return ok;
+      }
+    }
     function drawer(v) { app.classList.toggle('menu', v); burger.setAttribute('aria-expanded', String(v)); if (v) { const b = nav.querySelector('[aria-current=true]'); if (b) b.focus(); } }
     drawer(false);
     veil.addEventListener('click', () => drawer(false));
@@ -788,13 +794,17 @@ main>.wide{max-width:1360px}
       root.style.setProperty('--ac', 'rgb(' + c.join() + ')');
       root.style.setProperty('--kn', ratio(c, [255, 255, 255]) >= 2.9 ? '#fff' : '#121212');
       root.style.setProperty('--on', ratio(c, [18, 18, 18]) >= ratio(c, [255, 255, 255]) ? '#121212' : '#fff');
-      for (const b of themes.children) b.setAttribute('aria-pressed', String(b.dataset.theme === v));
+      for (const b of themes.children) b.setAttribute('aria-pressed', String(b.dataset.v === v));
+    }
+    // переключатель из кнопок: выбранная помечена aria-pressed, id кнопки = uid + значение
+    function seg(box, label, options, uid, cur, pick) {
+      box.classList.add('seg'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', label);
+      for (const [v, name] of options) { const b = btn('', name, () => pick(v, b.id)); b.id = uid + v; b.dataset.v = v; b.setAttribute('aria-pressed', String(v === cur)); box.append(b); }
+      return box;
     }
     function themeButtons() {
-      for (const [v, name] of UI_ITEM.options) {
-        const b = btn('', '', () => { set('shared/ui.theme', UI_ITEM, v); keep(b.id); });
-        b.id = 'riki-th-' + v; b.dataset.theme = v; b.title = 'Тема: ' + name.toLowerCase(); b.setAttribute('aria-label', b.title); b.append(glyph(ICONS[v])); themes.append(b);
-      }
+      seg(themes, 'Тема', UI_ITEM.options, 'riki-th-', null, (v, id) => { set('shared/ui.theme', UI_ITEM, v); keep(id); });
+      for (const b of themes.children) { b.title = 'Тема: ' + b.textContent.toLowerCase(); b.setAttribute('aria-label', b.title); b.replaceChildren(glyph(ICONS[b.dataset.v])); }
     }
     mq.addEventListener('change', theme);
 
@@ -933,10 +943,15 @@ main>.wide{max-width:1360px}
       }
       return r;
     }
+    // простая строка: слева название и пояснение (первый ребёнок, в него можно дописать), справа управление
+    function basicRow(label, hint, ctl) {
+      const r = el('div', 'row'), l = el('div', 'l'), c = el('div', 'c');
+      l.append(label); if (hint) l.append(el('div', 'hint', hint)); if (ctl) c.append(ctl); r.append(l, c); return r;
+    }
     // список с выключателями: своя строка на каждый пункт, в значении лежат выключенные
     function checks(prefix, it, redraw) {
       const id = prefix + '/' + it.key, uid = uidOf(id), off = !!blockedAt(id), out = D.createDocumentFragment(), hid = new Set(get(id, it));
-      const line = (label, hint, ctl) => { const r = el('div', off ? 'row dis' : 'row'), l = el('div', 'l'), c = el('div', 'c'); r.dataset.id = id; l.append(label); if (hint) l.append(el('div', 'hint', hint)); if (ctl) c.append(ctl); r.append(l, c); out.append(r); };
+      const line = (label, hint, ctl) => { const r = basicRow(label, hint, ctl); if (off) r.classList.add('dis'); r.dataset.id = id; out.append(r); };
       if (!it.options.length) { line(el('div', 'hint', (off && it.emptyOff) || it.empty || 'Пока пусто'), '', null); return out; }
       const all = btn('b', 'Показать все', () => { set(id, it, []); redraw(uid + '-0'); });
       all.id = uid; all.disabled = off || !hid.size;
@@ -1036,10 +1051,7 @@ main>.wide{max-width:1360px}
       const c = sect(MOVE, 'Копируются настройки всех скриптов: что включено, все значения и адреса сайтов. Нажмите «Скопировать настройки» здесь, отправьте себе строку, на другом компьютере откройте эту же страницу и нажмите «Вставить настройки». Сами скрипты там должны быть уже установлены.', { id: 'move', wide: true });
       const r = el('div', 'row col'), bar = el('div', 'add wr'); c.append(r);
       const exp = btn('b', 'Скопировать настройки', async () => {
-        const str = text.encode(snapshot()); let ok = false;
-        try { await navigator.clipboard.writeText(str); ok = true; } catch (e) {
-          const t = el('textarea'); t.value = str; D.body.append(t); t.select(); try { ok = D.execCommand('copy'); } catch (x) { /* ignore *∕ } t.remove();
-        }
+        const str = text.encode(snapshot()), ok = await copy(str);
         strBox = ok ? null : { paste: false, v: str }; keep('riki-exp');
         if (!ok) { const t = D.getElementById('riki-str'); t.focus(); t.select(); }
         say(ok ? 'Настройки скопированы. Откройте эту страницу на другом компьютере и нажмите «Вставить настройки»' : 'Буфер обмена недоступен: скопируйте строку из поля сами', 5000);
@@ -1261,7 +1273,7 @@ main>.wide{max-width:1360px}
     const typing = () => { const a = D.activeElement; return !!a && a !== find && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox' && !!a.value; };
     // для своей вкладки хозяина
     const api = {
-      main, el, btn, sect, head, say, urlOf, glyph, low, peers: () => peers, open,
+      main, el, btn, sect, head, say, copy, seg, basicRow, urlOf, glyph, low, peers: () => peers, open,
       why: (p) => why(p.id, p.def),
       // выключатель: null (нет) или { on, live }
       power(p) { const it = powerOf(p); return it && { on: !isOff(p), live: !!it.live }; },
@@ -1290,7 +1302,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.13.0" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.14.0" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1310,10 +1322,19 @@ const R = rikiInit(Object.assign({ name: "Плеер", version: "3.13.0" }, {
           options: [['quarter', 'Правая нижняя четверть'], ['half', 'Правая половина'], ['full', 'Весь плеер'], ['off', 'Выключено']] },
         { key: 'mediaKeys', gm: 'mediaKeys', type: 'bool', def: true, label: 'Кнопки на наушниках и клавиши паузы на клавиатуре' },
         { key: 'awayPause', gm: 'awayPause', type: 'bool', def: false, live: true, label: 'Пауза, когда уходите в другое окно', find: 'фокус, вкладка, свернуть', hint: 'Вернётесь, и фильм продолжится сам. Щелчок в адресную строку или меню браузера тоже ставит паузу.' },
+        { key: 'origBtn', gm: 'origBtn', type: 'bool', def: true, live: true, label: 'Кнопки «Как в оригинале» на экране', find: 'оригинал, субтитры, озвучка, шутка, перемотать', hint: 'Отматывает назад, включает оригинальную озвучку и субтитры на двух языках, потом всё возвращает. Клавиша O.' },
+        { key: 'origSec', gm: 'origSec', type: 'choice', def: 10, live: true, when: { on: 'origBtn', eq: true, why: 'Включите кнопку выше' }, label: 'На сколько отматывают большая кнопка и клавиша O', options: [[5, '5 секунд'], [10, '10 секунд'], [15, '15 секунд'], [20, '20 секунд'], [30, '30 секунд'], [60, '1 минута']] },
+        { key: 'origBack', gm: 'origBack', type: 'bool', def: true, live: true, when: { on: 'origBtn', eq: true, why: 'Включите кнопку выше' }, label: 'Возвращать озвучку самому', hint: 'Когда фильм дойдёт до места, где вы нажали кнопку. Выключено: вернуть кнопкой в углу кадра.' },
+        { key: 'origTop', gm: 'origTop', type: 'bool', def: true, live: true, when: { on: 'origBtn', eq: true, why: 'Включите кнопку выше' }, label: '«Как в оригинале»: субтитры оригинала' },
+        { key: 'origRu', gm: 'origRu', type: 'bool', def: true, live: true, when: { on: 'origBtn', eq: true, why: 'Включите кнопку выше' }, label: '«Как в оригинале»: перевод под ними' },
+        { key: 'origSubs', gm: 'origSubs', type: 'range', min: 70, max: 250, unit: '%', def: 100, live: true, when: { on: 'origBtn', eq: true, why: 'Включите кнопку выше' }, label: '«Как в оригинале»: размер субтитров' },
+        { key: 'origVoiceOn', gm: 'origVoiceOn', type: 'bool', def: false, live: true, when: { on: 'origBtn', eq: true, why: 'Включите кнопку выше' }, label: '«Как в оригинале»: речь громче', hint: 'Пока идёт отрывок, голоса громче и чётче, остальное чуть тише. Нужен скрипт «Звук».' },
+        { key: 'origVoice', gm: 'origVoice', type: 'range', min: 5, max: 100, unit: '%', def: 50, live: true, when: { on: 'origVoiceOn', eq: true, why: 'Включите «речь громче» выше' }, label: '«Как в оригинале»: насколько громче речь' },
         { key: 'lazy', gm: 'lazy', type: 'bool', def: true, label: 'Загружать видео только после «Играть»', hint: 'Выключено: видео готовится сразу при открытии страницы.' },
         { key: 'pausehide', gm: 'pausehide', type: 'bool', def: true, live: true, label: 'Прятать большой значок на паузе' },
         { key: 'timeLeft', gm: 'timeLeft', type: 'bool', def: true, live: true, label: 'Сколько осталось и во сколько закончится' },
-        { key: 'fps', gm: 'fps', type: 'bool', def: true, live: true, label: 'Сведения о видео в углу', hint: 'Кадры, качество, сеть и звук. Видны вместе с кнопками. Жёлтая строка: кадры теряются.' },
+        { key: 'hideTime', gm: 'hideTime', type: 'bool', def: false, live: true, label: 'Скрыть время и полосу', find: 'время, полоса, осталось, прошло, длительность', hint: 'Не видно, сколько прошло и сколько осталось. То же самое в плеере: щёлкните по времени, вернуть — «Показать время».' },
+        { key: 'fps', gm: 'fps', type: 'bool', def: true, live: true, label: 'Сведения о видео в углу', hint: 'Кадры, качество, сеть и звук. Видны вместе с кнопками; щёлкните по ним, и они останутся. Жёлтая строка: кадры теряются.' },
       ] },
       { id: 'frame', title: 'Полосы и подсветка', items: [
         { key: 'frame', type: 'bool', def: true, live: true, label: 'Работать с полосами и подсветкой', hint: 'Выключено: кнопка и обработка исчезают целиком.' },
@@ -1428,7 +1449,7 @@ function rikiBridge(R, code, o) {
   };
   if (D.documentElement) put(); else { const mo = new MutationObserver(() => { if (D.documentElement) { mo.disconnect(); put(); } }); mo.observe(D, { childList: true }); }
 }
-R.whenOn(() => rikiBridge(R, PAGE_CODE, {"keys": ["enabled", "net:*", "kp-enabled", "accent", "accentOwn", "bar", "wheel", "cover", "coverPat", "coverTheme", "hoverPrewarm:*", "lazy", "mediaKeys", "muted", "pausehide", "awayPause", "q", "rate", "timeLeft", "fps", "vol", "settings"], "libs": ["artplayer", "shaka", "hls"], "reload": true, "menu": {"journal": "Сохранить журнал просадок в файл"}}));
+R.whenOn(() => rikiBridge(R, PAGE_CODE, {"keys": ["enabled", "net:*", "kp-enabled", "accent", "accentOwn", "bar", "wheel", "cover", "coverPat", "coverTheme", "hoverPrewarm:*", "lazy", "mediaKeys", "muted", "pausehide", "fpsPin", "awayPause", "origBtn", "origSec", "origBack", "origTop", "origRu", "origSubs", "origVoiceOn", "origVoice", "q", "rate", "timeLeft", "hideTime", "fps", "vol", "settings"], "libs": ["artplayer", "shaka", "hls"], "reload": true, "menu": {"journal": "Сохранить журнал просадок в файл"}}));
 
 */};
   const PAGE = function () {/*
@@ -1738,6 +1759,9 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
       return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
     };
     const ICON = {
+      eye: '<svg viewBox="0 0 24 24" width="1.35em" height="1.35em" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></g></svg>',
+      // «Как было в оригинале»: стрелка назад по кругу и «ор» внутри
+      orig: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M4.2 9.200a8.500 8.500 0 1 0 2.300-3.700"/><path fill="currentColor" d="M3.2 2.800l.5 6.300 6.100-1.200z"/><text x="12.300" y="15.600" text-anchor="middle" font-size="8.600" font-weight="800" font-family="system-ui,-apple-system,Segoe UI,Arial,sans-serif" fill="currentColor">ор</text></svg>',
       play: '<svg viewBox="0.083 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
       audio: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" fill="currentColor" fill-rule="evenodd"><path d="M5 3.5h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-8.2L5.5 21.2a.6.6 0 0 1-1-.46V17.5A2.5 2.5 0 0 1 2.5 15V6A2.5 2.5 0 0 1 5 3.5zM6.5 8v1.6h11V8zm0 3.4V13h7v-1.6z"/></svg>',
       // Значки перемотки, серий и субтитров — по Material Icons (Google, Apache-2.0)
@@ -1864,9 +1888,63 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-control-up-text:hover{opacity:1}
 .up-root .art-control-timeleft{padding:0 6px 0 2px;min-width:0;cursor:default;font-variant-numeric:tabular-nums;white-space:nowrap}
 .up-root .art-control{position:relative}
+/* «Скрыть время»: щелчок по времени убирает полосу и все цифры, остаётся кнопка «Показать время» *∕
+.up-root .art-control.up-hidetime{cursor:pointer}
+.up-root .art-control.up-hidetime:hover{opacity:1;text-decoration:underline dotted;text-underline-offset:.3em}
+.up-root .art-control-showtime{display:none!important;gap:.45em;padding:0 8px;cursor:pointer;opacity:.75;white-space:nowrap}
+.up-root .art-control-showtime:hover{opacity:1}
+.up-root.up-blind .art-control-showtime{display:flex!important}
+.up-root.up-blind .up-hidetime,.up-root.up-blind .art-progress{display:none!important}
+.up-root.up-narrow .art-control-showtime span{display:none}
 .up-root .up-btn{display:flex;align-items:center;justify-content:center;height:100%;padding:0 4px;cursor:pointer;opacity:.9}
 .up-root .up-btn:hover{opacity:1}
 .up-root .up-btn.up-off{opacity:.4;cursor:default}
+/* «Как было в оригинале»: сверху язык оригинала (крупный белый), под ним русский (меньше, жёлтый). Ряды в одной колонке и не
+   пересекаются; над панелью колонка поднимается. Размер от ширины плеера (cqw): читается и на 4K *∕
+.up-root .up-om-subs{position:absolute;left:0;right:0;bottom:4.5%;z-index:55;container-type:inline-size;display:flex;flex-direction:column;align-items:center;gap:.35em;pointer-events:none;text-align:center}
+.up-root .art-video-player.art-control-show .up-om-subs,.up-root .art-video-player.art-hover .up-om-subs{bottom:max(4.5%,calc(var(--art-control-height) + var(--art-progress-height) + 14px))}
+.up-root .up-om-orig,.up-root .up-om-ru{max-width:86%;line-height:1.28;text-wrap:balance}
+.up-root .up-om-orig{font-size:calc(clamp(15px,2.7cqw,112px)*var(--up-om-k,1));font-weight:600;color:#fff}
+.up-root .up-om-ru{font-size:calc(clamp(13px,2.15cqw,90px)*var(--up-om-k,1));font-weight:500;color:#ffd977}
+.up-root .up-om-subs span{padding:.04em .4em;border-radius:.22em;background:rgba(0,0,0,.66);-webkit-box-decoration-break:clone;box-decoration-break:clone;text-shadow:0 1px 2px #000}
+/* ниже строк «видео, сеть, звук» в правом верхнем углу *∕
+.up-root .up-om-tag{position:absolute;right:12px;top:max(7.4em,17%);z-index:62;max-width:calc(100% - 24px);display:flex;flex-direction:column;align-items:flex-end;gap:.45em;padding:.6em .7em;border-radius:.7em;
+  background:rgba(14,15,19,.78);font-size:clamp(12px,1.05vw,34px);line-height:1.25;opacity:.6;transition:opacity .2s;cursor:default}
+.up-root .art-video-player.art-control-show .up-om-tag,.up-root .art-video-player.art-hover .up-om-tag,.up-root .up-om-tag:hover{opacity:1}
+/* меню кружка «ор»: субтитры и речь; образец стоит вверху кадра, чтобы меню его не закрывало *∕
+.up-root .up-om-set{display:grid;grid-template-columns:1fr auto;gap:.35em 1em;padding:8px 10px;white-space:nowrap}
+.up-root .up-om-set input{grid-column:1/-1;width:100%;height:1.6em;margin:0;accent-color:var(--up-accent);cursor:pointer}
+.up-root .up-om-set input[type=checkbox]{grid-column:auto;width:1.35em;height:1.35em;align-self:center}
+.up-root.up-om-notop .up-om-orig,.up-root.up-om-noru .up-om-ru{display:none}
+.up-root .up-om-set small{grid-column:1/-1;white-space:normal;opacity:.75}
+.up-root .up-om-set.up-off b,.up-root .up-om-set.up-off input{opacity:.35}
+.up-root .art-control-up-orig .up-menu{min-width:19em}
+.up-root .art-control-up-orig .up-menu button{width:calc(100% - 20px);margin:6px 10px 8px;min-height:2.6em;font:inherit;font-weight:600;color:var(--up-on-accent,#000);background:var(--up-accent);border:0;border-radius:.6em;cursor:pointer}
+.up-root .art-video-player.art-video-player .up-om-sample{top:4%;bottom:auto}
+/* «Остаться в оригинале»: фильм смотрят дальше, метка видна только вместе с панелью *∕
+.up-root .art-video-player .up-om-tag.up-om-stay{opacity:0;pointer-events:none}
+.up-root .art-video-player.art-control-show .up-om-tag.up-om-stay{opacity:1;pointer-events:auto}
+/* «Как в оригинале» на кадре: справа посередине, вместе с остальными кнопками; без движения мыши прячется и на паузе *∕
+.up-root .up-orig{position:absolute;right:calc(26px * var(--up-ui,1));top:50%;transform:translateY(-50%);z-index:42;display:flex;flex-direction:column;gap:calc(8px * var(--up-ui,1));
+  font-size:calc(15px * var(--up-ui,1));opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}
+.up-root .up-orig[hidden],.up-root.up-cv-on .up-orig,.up-root.up-narrow .up-orig,.up-root.up-menu-open .up-orig{display:none}
+.up-root .art-video-player.art-control-show .up-orig,.up-root .art-video-player.art-hover .up-orig{opacity:.8;visibility:visible;transition:opacity .2s ease,visibility 0s}
+.up-root .art-video-player .up-orig:hover{opacity:1}
+.up-root.up-idle .art-video-player .up-orig{opacity:0;visibility:hidden}
+.up-root .up-orig-row{display:flex;gap:inherit}
+.up-root .up-orig-b{flex:1;min-height:calc(46px * var(--up-ui,1));padding:0 .8em;font:inherit;font-weight:600;line-height:1.2;color:#fff;white-space:nowrap;cursor:pointer;
+  border:1px solid rgba(255,255,255,.16);border-radius:.9em;background:rgba(20,21,26,.62);backdrop-filter:blur(6px);transition:background .15s ease,color .15s ease}
+.up-root .up-orig-main{display:flex;align-items:center;gap:.7em;min-height:calc(66px * var(--up-ui,1));text-align:left}
+.up-root .up-orig-main svg{flex:none;width:2.2em;height:2.2em}
+.up-root .up-orig-main b{display:block;font-size:1.25em}
+.up-root .up-orig-b:hover,.up-root .up-orig-b:focus-visible{background:var(--up-accent);color:var(--up-on-accent,#000)}
+.up-root .up-om-head{font-weight:700}
+.up-root .up-om-note{opacity:.8;font-size:.92em;text-align:right}
+.up-root .up-om-row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4em}
+.up-root .up-om-row button{font:inherit;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:.5em;padding:.45em .75em;cursor:pointer}
+.up-root .up-om-row button:hover{background:var(--up-accent);color:var(--up-on-accent,#000)}
+/* пока переключается дорожка: видно, что плеер не завис *∕
+.up-root.up-om-wait .up-om-head::after{content:" · переключаю…";font-weight:400;opacity:.8}
 .up-root .up-menu{position:absolute;right:-6px;bottom:calc(100% + 8px);display:none;min-width:11em;max-width:26em;max-height:min(60vh,26em);overflow:auto;
   padding:6px;border-radius:12px;background:rgba(20,21,26,.96);box-shadow:0 8px 28px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.07);
   backdrop-filter:blur(10px);z-index:60;text-align:left;cursor:default}
@@ -1897,7 +1975,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 /* название только вместе с панелью (класса art-playing у Artplayer 5.4 нет: прежнее :not(.art-playing) делало название вечным) *∕
 .up-root .art-video-player.art-control-show .up-title,.up-root .art-video-player.art-hover .up-title{opacity:1}
 /* панель в углу: видна вместе с нижней; contain: правка раз в секунду не пересчитывает вёрстку плеера. Выше субтитров, ниже нижней панели и меню *∕
-.up-root .up-fps{position:absolute;top:0;right:0;z-index:59;max-width:58%;padding:14px 16px;font-size:.82em;line-height:1.45;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;color:#ececf1;
+.up-root .up-fps{position:absolute;top:0;right:0;z-index:59;max-width:58%;padding:14px 16px;font-size:.82em;line-height:1.45;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none;color:#ececf1;
   contain:layout style;opacity:0;visibility:hidden;transition:opacity .25s;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85)}
 .up-root .up-fps-row{display:flex;align-items:baseline}
 .up-root .up-fps-row[hidden]{display:none}
@@ -1906,6 +1984,8 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-video-player.art-control-show .up-fps,.up-root .art-video-player.art-hover .up-fps,.up-root.up-menu-open .up-fps{opacity:.9;visibility:visible}
 .up-root .up-fps.up-low .up-fps-f{color:#ffc53d}
 .up-root.up-idle .art-video-player .up-fps{visibility:hidden}
+/* закреплены щелчком: видны и без кнопок, и на паузе *∕
+.up-root.up-fps-pin .art-video-player .up-fps{opacity:.9;visibility:visible}
 .up-root.up-cv-on .up-fps,.up-root.up-menu-open.up-narrow .up-fps{display:none}
 .up-root.up-fps-on:not(.up-idle) .up-title{padding-right:60%}
 .up-root.up-narrow .up-fps{font-size:.72em;padding:8px 10px;max-width:56%}
@@ -2183,7 +2263,7 @@ function injectCss() {
       return class extends Base {
         constructor(hls) {
           super(hls);
-          this.aq = { downT: -1e9, upT: -1e9, hold: P.hold, fast: [], why: 'start', at: 0 };
+          this.aq = { downT: -1e9, upT: -1e9, hold: P.hold, fast: [], why: 'start', at: 0, jump: 0 };
           const abandon = this._abandonRulesCheck;                     // аварийный спуск посреди куска: при запасе не нужен
           if (P.calm && typeof abandon === 'function') this._abandonRulesCheck = (x) => { if (this.aqBuf() < P.calm) abandon(x); };
         }
@@ -2216,7 +2296,7 @@ function injectCss() {
           if (!(cur >= 0) || !L[cur]) return say('start', next);       // аварийный спуск и первый кусок: как решил hls.js
           if (forced) return say('forced', next);
           const buf = this.aqBuf(), bw = Math.max(1, hls.bandwidthEstimate);
-          if (cur >= hls.maxAutoLevel && (next === cur || cur > hls.maxAutoLevel)) return say('top', next);
+          if (cur >= hls.maxAutoLevel && (next === cur || cur > hls.maxAutoLevel)) { a.jump = 0; return say('top', next); }
           if (next === cur) return say(up && (up.loadError || up.fragmentError) && bw * hls.config.abrBandWidthUpFactor >= up.averageBitrate ? 'error' : 'speed', next);
           const d = L[cur].details, dur = d ? d.averagetargetduration || d.targetduration : 6;
           if (next < cur && !L[cur].loadError) {
@@ -2226,7 +2306,7 @@ function injectCss() {
             return say('down', next);
           }
           if (next < cur) return say('error', next);                     // уровень отвечает ошибкой: держаться за него нельзя
-          if (buf < P.upBuf) return say('buffer', cur);
+          if (buf < P.upBuf && !(now < a.jump)) return say('buffer', cur);        // jump: запас сами сбросили ради 4K
           if (now - a.downT < a.hold) return say('wait', cur);
           a.upT = now;
           return say('up', next);
@@ -2273,6 +2353,7 @@ function injectCss() {
       let mode = 'auto';      // 'best' | 'auto' | число (nominal)
       let curAudio = null;    // NAME выбранной озвучки
       let netRetry = 0, mediaRetry = 0, mediaAt = 0, netTimer = 0, broken = '';   // broken: чья загрузка сорвалась ('main', 'audio', '?')
+      let ahead = null;
       let detour = -1, bad = null;      // временный уровень и кусок, ради которого он взят
       let held = false, waiting = [];   // «только подготовка»: плейлисты грузятся, запросы кусков ждут play
       const release = () => { held = false; for (const l of waiting.splice(0)) if (l.go) l.go(); };
@@ -2349,7 +2430,7 @@ function injectCss() {
             mode = o.quality || 'auto';
             curAudio = o.audio || null;
             held = !!o.hold; waiting = [];
-            netRetry = 0; mediaRetry = 0; broken = ''; detour = -1; bad = null; autoTop = MAX_NOMINAL; aqReset(); clearTimeout(netTimer); netTimer = 0;
+            netRetry = 0; mediaRetry = 0; broken = ''; detour = -1; bad = null; ahead = null; autoTop = MAX_NOMINAL; aqReset(); clearTimeout(netTimer); netTimer = 0;
             W.addEventListener('online', online);
             const cfg = {
               autoStartLoad: false, startPosition: o.startTime > 0 ? o.startTime : -1,
@@ -2430,7 +2511,12 @@ function injectCss() {
             // счётчики сбрасывает только кусок той дорожки, что сорвалась: идущий звук не значит, что пошло и видео
             h.on(E.FRAG_BUFFERED, (ev, d) => {
               const f = d.frag;
-              if (f.type === 'main') { netRetry = 0; onChunk(); }
+              if (f.type === 'main') {
+                netRetry = 0; onChunk();
+                // с какой секунды в буфере начинается нынешнее качество
+                const l = h.levels[f.level], n = l && f.sn !== 'initSegment' ? nominalOf(l.width || 0, l.height || 0) : 0;
+                if (n && (!ahead || ahead.n !== n || f.start < ahead.start)) ahead = { n, start: f.start };
+              }
               if (detour >= 0 && f.type === bad.type && (f.end > bad.start + 0.5 || f.end < bad.start - 20)) { detour = -1; pin(); }
               if (broken && (broken === '?' || broken === f.type)) { broken = ''; pin(); jrPut({ что: 'сеть вернулась', качество: eng.currentQuality() }); }
             });
@@ -2494,16 +2580,18 @@ function injectCss() {
         // для меню и угла: что играет и почему. Только чтение, решений не принимает
         autoState() {
           if (!hls) return null;
+          const shown = this.currentQuality(), coming = ahead && ahead.n > shown && video ? ahead.start - video.currentTime : 0;
           const c = hls.abrController, a = c && c.aq, L = levels(), f = hls.config, top = top4k(), open = autoTop > MAX_NOMINAL;
           const at = a ? a.at : 0, lv = c ? L[c.lastLoadedFragLevel] : null;
           let why = mode !== 'auto' ? 'manual' : a ? a.why : null;
           if (why === 'top' && !open) why = top ? aqWhy(top) || 'check' : L.some((l) => nominalOf(l.width || 0, l.height || 0) > MAX_NOMINAL) ? 'skip4k' : 'top';
+          if (why === 'top' && open && lv && nominalOf(lv.width || 0, lv.height || 0) <= MAX_NOMINAL) why = 'up';   // только что разрешили
           const sh = L[hls.currentLevel >= 0 ? hls.currentLevel : hls.loadLevel], tr = (hls.audioTracks || [])[hls.audioTrack];
           return {
             codec: (sh && sh.videoCodec) || '', bitrate: (sh && (sh.averageBitrate || sh.bitrate)) || 0, ttfb: (a && a.ttfb) || 0, host: (a && a.host) || '',
             audio: tr ? { name: tr.name, codec: (sh && sh.audioCodec) || '', channels: (tr.attrs && tr.attrs.CHANNELS) || '' } : null,
             mode, speed: hls.bandwidthEstimate, speedFrom: at ? 'net' : netSpeed('hls') * 0.8 >= 10e6 ? 'memory' : 'default', speedAge: at ? performance.now() - at : null,
-            buffer: a ? c.aqBuf() : 0, shown: this.currentQuality(), loading: lv ? nominalOf(lv.width || 0, lv.height || 0) : 0, top: autoTop, why,
+            buffer: a ? c.aqBuf() : 0, shown, coming: coming > 0 && coming < 180 ? coming : 0, next: coming > 0 && coming < 180 ? ahead.n : 0, loading: lv ? nominalOf(lv.width || 0, lv.height || 0) : 0, top: autoTop, why,
             // up: чтобы подняться, keep: чтобы хватало без траты запаса
             need: this.qualities().map((q) => {
               const l = L[q.idx], avg = l.averageBitrate || l.bitrate || 0, up = avg / f.abrBandWidthUpFactor;
@@ -2511,18 +2599,21 @@ function injectCss() {
             }),
           };
         },
-        // flush: играющее выше нового потолка заменить сразу, а не доиграть (видеокарта)
+        // flush: накачанное заменить сразу, а не доиграть: вниз — видеокарта не тянет, вверх — линия с большим запасом
         setAutoTop(n, flush) {
           autoTop = n; detour = -1;
           if (!hls || mode !== 'auto') return;
           const idx = wanted();
           hls.autoLevelCapping = idx;
-          if (flush && idx >= 0 && hls.currentLevel > idx) hls.nextLevel = -1;
+          if (!flush || idx < 0 || hls.currentLevel === idx) return;
+          const a = hls.abrController && hls.abrController.aq;
+          if (hls.currentLevel < idx) { if (!a) return; a.jump = performance.now() + 20000; }
+          hls.nextLevel = -1;
         },
         // субтитры из master: [{id, label, lang, forced, url}]
         subtitles() {
           if (!hls) return [];
-          return (hls.subtitleTracks || []).map((t, i) => ({ id: 'hls-subtitles-' + i, label: t.name || t.lang || ('Субтитры ' + (i + 1)), lang: t.lang, forced: !!t.forced, url: t.url && t.url[0] || t.url, resolve: () => resolveHlsVtt(Array.isArray(t.url) ? t.url[0] : t.url) }));
+          return (hls.subtitleTracks || []).map((t, i) => ({ id: 'hls-subtitles-' + i, label: t.name || t.lang || ('Субтитры ' + (i + 1)), lang: t.lang, forced: !!t.forced, url: t.url && t.url[0] || t.url, resolve: () => resolveHlsVtt(Array.isArray(t.url) ? t.url[0] : t.url), segments: () => hlsVttList(Array.isArray(t.url) ? t.url[0] : t.url) }));
         },
         // перемотка до первого кадра: hls.js помнит точку старта и сам вернул бы на неё, поэтому перезапуск с новой
         startFrom(t) {
@@ -2536,6 +2627,24 @@ function injectCss() {
         raw() { return hls; },
       };
       return eng;
+    }
+
+    // для «Как было в оригинале»: {segs: [{u, a, b}]} (куски с их местом в фильме) или {text}, если это сам файл
+    async function hlsVttList(playlistUrl) {
+      const r = await W.fetch(playlistUrl, { mode: 'cors', credentials: 'omit' });
+      if (!r.ok) throw new Error('subs playlist ' + r.status);
+      const text = await r.text();
+      if (!/^\s*#EXTM3U/.test(text)) return { text };
+      const segs = [];
+      let at = 0, dur = 0;
+      for (const line of text.split(/\r?\n/)) {
+        const l = line.trim();
+        if (l.startsWith('#EXTINF:')) dur = parseFloat(l.slice(8)) || 0;
+        else if (l && !l.startsWith('#')) { segs.push({ u: new URL(l, playlistUrl).href, a: at, b: dur ? at + dur : Infinity }); at += dur; dur = 0; }
+      }
+      if (!segs.length) throw new Error('subs: нет сегментов');
+      segs[segs.length - 1].b = Infinity;   // длина в плейлисте бывает неверной: последний кусок нужен и после неё
+      return { segs };
     }
 
     // HLS-плейлист субтитров (сегменты .vtt) -> один WebVTT blob: Artplayer рисует его сам
@@ -2739,6 +2848,7 @@ function injectCss() {
 
     async function loadMedia(media, opts = {}) {
       const token = ++S.loadToken;
+      omDrop();   // серия, повтор, свежая ссылка: «Как было в оригинале» снимается, у нового потока настройки человека
       S.pending = null;
       retryLater(null);
       if (!S.media || S.media.id !== media.id) { refreshReset(); S.noWarm = false; }
@@ -2892,7 +3002,7 @@ function injectCss() {
 
     // место фильма и намерение смотреть. Пока новый поток не пошёл, <video> показывает 0 и паузу: берём то, с чем его запускали
     const here = () => { const t = S.video.currentTime; return S.started || t > 1 ? t : S.startAt || 0; };
-    const wantsPlay = () => (S.started ? !S.video.paused : S.wantPlay);
+    const wantsPlay = () => (OM.hold ? OM.play : S.started ? !S.video.paused : S.wantPlay);   // OM.hold: на паузе стоим мы сами
     // есть ли запасной источник. Тот же адрес через другой движок не поможет, если отказывает сам сервер
     const hasSpare = (http) => { const n = pickSources(S.media)[S.sourceIdx + 1]; return !!n && !(GONE({ code: http }) && api.source && n.url === api.source.url); };
     const NO_VIDEO = (code) => 'Сервер не отдаёт видео (' + code + ')';
@@ -3038,14 +3148,16 @@ function injectCss() {
       }
       AQ.wide = wide ? AQ.wide + ms : 0;
       const why = aqWhy(top);
-      if (!why) aqTopSet(2160, 'скорость и экран', false); else if (why === 'check' && AQ.can === null) aqDecode(top);
+      if (!why) aqTopSet(2160, 'скорость и экран', aqFast(top)); else if (why === 'check' && AQ.can === null) aqDecode(top);
     }
+    // линия с двойным запасом: 4K открываем рано и сразу заменяем накачанное вперёд 1080p, а не доигрываем его до минуты
+    function aqFast(top) { const s = S.engine.stats(); return !!s && s.bandwidth >= 2 * top.maxBitrate; }
     // '' = можно открывать 4K, иначе код причины: решение и подпись в меню из одной функции
     function aqWhy(top) {
       const now = performance.now(), s = S.engine.stats();
       if (now < AQ.until || AQ.busy.size || (AQ.freeAt && now - AQ.freeAt < 60000)) return 'gpu';
       if (aqWidth() < AQ_WIDTH) return 'window';
-      if (AQ.wide < 3000 || AQ.played < 20000) return 'early';
+      if (AQ.wide < 3000 || AQ.played < (aqFast(top) ? 5000 : 20000)) return 'early';
       if (!s || !(s.bandwidth >= 1.1 * top.maxBitrate)) return 'speed4k';
       if (AQ.can === null || AQ.can === 'wait') return 'check';
       return AQ.can === true ? '' : 'decode';
@@ -3104,20 +3216,21 @@ function injectCss() {
     const needMark = (st, n) => (st.speedFrom === 'default' || !(n.up > 0) ? null : st.speed >= n.up ? { cls: 'up-ok', text: 'с запасом' } : st.speed >= n.keep ? { cls: 'up-mid', text: 'впритык' } : { cls: 'up-no', text: 'не хватает' });
     function whyReason(st) {
       const above = st.need.filter((n) => n.id > (st.loading || st.shown)).sort((a, b) => a.id - b.id)[0], k4 = st.need.find((n) => n.id > MAX_NOMINAL);
+      if (st.next) return st.next + 'p уже скачано: на экране через ' + Math.max(1, Math.round(st.coming)) + ' с просмотра';
       const from = (n) => 'нужно от ' + mbit(n.up) + ' Мбит/с';
       return ({
         start: 'начинаю', forced: 'кусок не успевал: качество снижено', speed: above && !(st.speed >= above.up) ? 'до ' + above.id + 'p не хватает: ' + from(above) : '',
         error: 'сервер не отдаёт это качество', hold: 'скорость упала, держу за счёт запаса', down: 'скорость упала, снижаю',
         buffer: 'коплю запас перед повышением', wait: 'недавно снижал, жду перед повышением', up: 'повышаю',
-        top: k4 ? 'лучшее, что есть' : 'лучшее, что есть: в фильме нет 4K', skip4k: '4K здесь только HDR или несовместимый',
-        gpu: 'держим 1080p: видеокарта не успевает', window: '4K: кадр на экране мал', early: '4K позже: разгоняемся', speed4k: k4 ? 'до 4K не хватает: ' + from(k4) : '',
+        top: k4 ? 'это максимум для этого фильма' : 'это максимум: в фильме нет 4K', skip4k: '4K здесь только HDR или несовместимый',
+        gpu: 'держим 1080p: видеокарта не успевает', window: '4K не нужно: кадр на экране мал', early: '4K включу через несколько секунд просмотра', speed4k: k4 ? 'до 4K не хватает: ' + from(k4) : '',
         decode: '4K: устройство не тянет', check: 'проверяю 4K', shaka: 'качество выбирает плеер по скорости',
       })[st.why] || '';
     }
     // строки под пунктом «Авто»
     function whyLines(st) {
       if (!st || st.mode !== 'auto') return [];
-      const out = [(st.shown ? 'Сейчас ' + st.shown + 'p · ' : '') + 'с сервера ' + speedText(st)];
+      const out = [(st.shown ? 'На экране ' + st.shown + 'p · ' : '') + 'с сервера ' + speedText(st)];
       const n = st.need.find((x) => x.id === st.shown);
       if (n && n.keep > 0 && st.speedFrom !== 'default') {
         const k = st.speed / n.keep;
@@ -3176,7 +3289,7 @@ function injectCss() {
     }
     function makeMenu(art, o) {
       // o: name, position, index, html (кнопка), tooltip, cls, header, items() -> [{id,label,cur,tag,extra,mark,note}], pick(id)
-      // note: строки под пунктом; tag: пометка сразу после названия; extra и mark: текст справа. Открытое меню качества обновляется на месте (клик не теряется)
+      // body(menu): вместо пунктов своё содержимое. note: строки под пунктом; tag: пометка сразу после названия; extra и mark: текст справа. Открытое меню качества обновляется на месте (клик не теряется)
       art.controls.add({
         name: o.name, position: o.position || 'right', index: o.index, html: '',
         mounted: ($el) => {
@@ -3187,6 +3300,7 @@ function injectCss() {
           $el.appendChild(btn); $el.appendChild(menu);
           let parts = [];
           const fill = (p, it) => {
+            if (p.t.data !== it.label) p.t.data = it.label;
             const x = it.extra || '';
             if (p.x.textContent !== x) p.x.textContent = x;
             const mark = it.mark || null, cls = 'up-need ' + (mark ? mark.cls : '');
@@ -3197,14 +3311,15 @@ function injectCss() {
             if (p.n.title !== (it.tip || '')) p.n.title = it.tip || '';
           };
           const render = () => {
-            const items = o.items();
             menu.innerHTML = '';
             menu.classList.remove('up-tight', 'up-tiny');
             if (o.header) menu.appendChild(el('div', { class: 'up-h' }, o.header));
+            if (o.body) { o.body(menu); return 1; }
+            const items = o.items();
             parts = items.map((it) => {
               const row = el('div', { class: 'up-it' + (it.cur ? ' up-cur' : '') });
-              row.textContent = it.label;
-              const p = { id: it.id, cur: !!it.cur, x: el('span', { class: 'up-extra' }), k: el('span', { class: 'up-need' }), n: el('div', { class: 'up-note' }) };
+              const p = { t: D.createTextNode(it.label), id: it.id, cur: !!it.cur, x: el('span', { class: 'up-extra' }), k: el('span', { class: 'up-need' }), n: el('div', { class: 'up-note' }) };
+              row.append(p.t);
               if (it.tag) row.append(el('span', { class: 'up-rec' }, it.tag));
               row.append(p.x, p.k);
               row.addEventListener('click', (ev) => { ev.stopPropagation(); closeMenus(); o.pick(it.id); });
@@ -3555,13 +3670,17 @@ function injectCss() {
     }
     // есть ли что продолжать: позиция > 30 с и не у самого конца (длительность известна: раньше max(конец − 60 с, 95%))
     const worthResume = (t, dur) => t > 30 && !(dur > 0 && t >= Math.max(dur - 60, dur * 0.95));
+    function coverResume(c) {
+      const text = c.resumeAt > 0 ? 'Продолжить' + (blind() ? '' : ' с ' + fmt(c.resumeAt)) : '';
+      c.resume.textContent = text;
+      c.btn.setAttribute('aria-label', text || 'Играть');
+    }
     function showCover(media, auto, resumeAt) {
       const c = S.cover;
       if (!c) return;
       c.resumeAt = !auto && worthResume(resumeAt || 0, media.duration) ? resumeAt : 0;
       c.el.classList.toggle('up-cv-has-re', c.resumeAt > 0);
-      c.resume.textContent = c.resumeAt > 0 ? 'Продолжить с ' + fmt(c.resumeAt) : '';
-      c.btn.setAttribute('aria-label', c.resumeAt > 0 ? 'Продолжить с ' + fmt(c.resumeAt) : 'Играть');
+      coverResume(c);
       c.title.textContent = media.coverTitle != null ? media.coverTitle : (media.title || '');
       c.sub.textContent = media.coverSub || '';
       c.el.classList.toggle('up-cv-busy', !!auto);
@@ -3599,6 +3718,7 @@ function injectCss() {
       $p.appendChild(S.titleEl);
       buildCover(art);
       buildSkip(art);
+      buildOriginal(art);
       // кнопки серий слева
       const addSimple = (name, index, html, tooltip, click) => art.controls.add({
         name, position: 'left', index, html: '', tooltip,
@@ -3630,8 +3750,8 @@ function injectCss() {
           const mode = S.engine.mode();
           const now = S.engine.currentQuality();
           const st = S.engine.autoState && S.engine.autoState();
-          const info = (id) => { const n = st && st.need.find((x) => x.id === id); return n && n.bitrate ? { extra: mbit(n.bitrate) + ' Мбит/с', mark: needMark(st, n) } : {}; };
-          return [{ id: 'auto', label: mode === 'auto' && now ? 'Авто (' + now + 'p)' : 'Авто', cur: mode === 'auto', tag: 'рекомендуем', note: whyLines(st).concat(serverText() || []),
+          const info = (id) => { const n = st && st.need.find((x) => x.id === id); return n && n.bitrate ? { extra: mbit(n.bitrate) + ' Мбит/с', mark: id === now ? { cls: 'up-ok', text: 'на экране' } : id === (st.next || 0) ? { cls: 'up-mid', text: 'на подходе' } : needMark(st, n) } : {}; };
+          return [{ id: 'auto', label: mode === 'auto' && now ? autoLabel(now, st) : 'Авто', cur: mode === 'auto', tag: 'рекомендуем', note: whyLines(st).concat(serverText() || []),
             tip: 'Скорость, с которой грузится сам фильм с его сервера, а не скорость интернета вообще.' + (st && st.host && st.host !== W.location.hostname ? ' Куски идут с ' + st.host + '.' : '') }].concat(q.map((x) => ({
             id: x.id, label: x.label + (x.width ? ' (' + x.width + '×' + x.height + ')' : ''),
             cur: mode !== 'auto' && (mode === 'best' ? x.id === now : mode === x.id), ...info(x.id),
@@ -3642,6 +3762,8 @@ function injectCss() {
       D.addEventListener('click', (ev) => { if (!S.host.contains(ev.target) || !ev.target.closest('.up-menu, .up-btn')) closeMenus(); }, true);
     }
 
+    // «Авто (1080p → 2160p)»: на экране одно, а накачано уже другое
+    const autoLabel = (now, st) => 'Авто (' + now + 'p' + (st && st.next ? ' → ' + st.next + 'p' : '') + ')';
     // вариант один: показываем, что играет, без «Авто» и без выбора. Битрейт только если он есть в .mpd / плейлисте
     function oneQuality(x) {
       const h = S.engine ? S.engine.currentQuality() : 0;
@@ -3657,6 +3779,7 @@ function injectCss() {
     }
 
     function refreshMenus() {
+      omRefresh();
       if (!S.menus.audio) return;
       const na = audioItems().length;
       const ns = (S.media.subtitles || []).length;
@@ -3673,7 +3796,7 @@ function injectCss() {
       if (b && b.parentElement) b.parentElement.style.display = cur || many ? '' : 'none';
       if (!q || !S.engine) return;
       const auto = many && S.engine.mode() === 'auto';
-      q.textContent = !cur ? (auto ? 'Авто' : '—') : auto && !S.host.classList.contains('up-narrow') ? 'Авто (' + cur + 'p)' : cur + 'p';
+      q.textContent = !cur ? (auto ? 'Авто' : '—') : auto && !S.host.classList.contains('up-narrow') ? autoLabel(cur, S.engine.autoState && S.engine.autoState()) : cur + 'p';
     }
 
     // Shaka во время буферизации сам ставит playbackRate=0, поэтому «желаемую» скорость держим в S.rate
@@ -3690,23 +3813,26 @@ function injectCss() {
       setRate(RATES[j]);
     }
 
-    function setAudio(id) {
+    // temp: дорожку на время ставит «Как было в оригинале»: выбор не записываем и подпись не показываем
+    function setAudio(id, temp) {
+      if (!temp) omDrop('audio', id);   // человек выбрал сам: режим снимается, его дорожка остаётся
       const media = S.media;
       const a = (media.audios || []).find((x) => x.id === id) || audioItems().find((x) => x.id === id);
       S.currentAudio = id;
       media.audioId = id;
-      if (S.adapter.saveAudio) S.adapter.saveAudio(media, a || { id });
+      if (!temp && S.adapter.saveAudio) S.adapter.saveAudio(media, a || { id });
       if (a && a.url) {
         // у этого сайта озвучка = отдельный адрес: перезагрузка с той же позиции (до первого play только запоминаем выбор)
         if (S.pending) { /* media.audioId уже стоит, loadMedia возьмёт его при первом play *∕ } else {
-        const t = S.cold && S.coldSeek != null ? S.coldSeek : here(), play = !S.video.paused;   // пока идёт прогрев, у видео ещё 0
+        const t = S.cold && S.coldSeek != null ? S.coldSeek : here();   // пока идёт прогрев, у видео ещё 0
+        const play = temp ? false : OM.hold ? OM.play : !S.video.paused;   // temp: пустит «Как было в оригинале», когда будет готово
         loadMedia(media, { startAt: t, autoplay: play });
         }
       } else if (S.engine) {
         S.engine.setAudio(id);
       }
       const label = (audioItems().find((x) => x.id === id) || {}).label || id;
-      S.art.notice.show = 'Озвучка: ' + label;
+      if (!temp) S.art.notice.show = 'Озвучка: ' + label;
       api.emit('audio', { id, label });
       setTimeout(() => { updateQualityLabel(); }, 300);
     }
@@ -3740,6 +3866,7 @@ function injectCss() {
     }
     async function setSubtitle(id, quiet) {
       const media = S.media;
+      if (!quiet) omDrop('subs');   // человек выбрал сам: «Как было в оригинале» снимается, его субтитры остаются
       if (id == null) {
         S.subId = null;
         S.art.subtitle.show = false;
@@ -3755,7 +3882,7 @@ function injectCss() {
         const su = s.resolve ? await s.resolve() : absUrl(s.url);
         if (S.subId !== id || S.media !== media) return;   // за время загрузки выбрали другое
         await S.art.subtitle.switch(su, { type: s.format || 'srt', name: quiet ? '' : s.label });
-        S.art.subtitle.show = true;
+        S.art.subtitle.show = omSubsShown();   // в режиме «Как было в оригинале» на экране свои два ряда
       } catch (e) { warn('субтитры не загрузились', e && e.message); S.art.notice.show = 'Субтитры не загрузились'; S.subId = null; return; }
       if (S.adapter.saveSubtitle) S.adapter.saveSubtitle(media, s);
       api.emit('subtitle', { id });
@@ -3767,11 +3894,577 @@ function injectCss() {
       else setSubtitle((subs.find((s) => s.default) || subs[0]).id);
     }
 
+    // ---------- «Как было в оригинале» (кнопка и клавиша O; GM-ключи origBtn, origSec, origBack) ----------
+    // Режим временный: выбор озвучки и субтитров НЕ записывается (setAudio с temp, субтитры рисуем сами, Artplayer только прячем).
+    // Переключение: пауза, отмотка, дорожка, ждём буфер, пуск: два звука сразу не играют. Пока режим выключен, здесь нет ни
+    // слушателей на кадр, ни таймеров, ни запросов. Любая загрузка видео (серия, повтор, обновление ссылки) и уход со страницы
+    // снимают режим (omDrop). Ручной выбор озвучки или субтитров тоже: выбранное остаётся, остальное возвращается.
+    const OM_WAIT = 10000, OM_TICK = 80, OM_BACK = 15, OM_AHEAD = 1.5;
+    // on: режим включён; T: место нажатия (самое дальнее); from..endAt: окно режима; snap: что вернуть; phase: in | play | back
+    // hold: пока переключаемся, фильм стоит по нашей вине, а паузу и пуск человека принимаем как намерение (play)
+    // userSubs: в режиме человек сам выбрал субтитры, наши ряды убраны
+    const OM = { on: false, phase: '', seq: 0, T: 0, from: 0, endAt: 0, stay: false, snap: null, plan: null, media: null, own: false, seekTo: -1,
+      t: 0, poll: 0, ac: null, hold: null, play: false, userSubs: false, switched: true, changedAt: -1e9, audioSeq: 0, box: null, tag: null,
+      rows: [null, null], cues: [null, null], shown: ['', ''], load: 0 };
+
+    const OM_NAMES = { ru: 'русский', en: 'английский', fr: 'французский', de: 'немецкий', es: 'испанский', it: 'итальянский', ja: 'японский',
+      ko: 'корейский', zh: 'китайский', uk: 'украинский', da: 'датский', sv: 'шведский', no: 'норвежский', pl: 'польский', tr: 'турецкий',
+      hi: 'хинди', pt: 'португальский', cs: 'чешский', fi: 'финский', nl: 'нидерландский', fa: 'персидский', th: 'тайский', hu: 'венгерский',
+      ro: 'румынский', el: 'греческий', he: 'иврит', is: 'исландский', sr: 'сербский', hr: 'хорватский', sk: 'словацкий', sl: 'словенский',
+      bg: 'болгарский', et: 'эстонский', lv: 'латышский', lt: 'литовский', kk: 'казахский', ka: 'грузинский', hy: 'армянский',
+      be: 'белорусский', ar: 'арабский', vi: 'вьетнамский', id: 'индонезийский', ta: 'тамильский', te: 'телугу' };
+    const OM_CODES = { rus: 'ru', eng: 'en', fre: 'fr', fra: 'fr', ger: 'de', deu: 'de', spa: 'es', ita: 'it', jpn: 'ja', kor: 'ko', chi: 'zh', zho: 'zh',
+      ukr: 'uk', dan: 'da', swe: 'sv', nor: 'no', nob: 'no', pol: 'pl', tur: 'tr', hin: 'hi', por: 'pt', cze: 'cs', ces: 'cs', fin: 'fi', dut: 'nl', nld: 'nl',
+      per: 'fa', fas: 'fa', tha: 'th', hun: 'hu', rum: 'ro', ron: 'ro', gre: 'el', ell: 'el', heb: 'he', ice: 'is', isl: 'is', srp: 'sr', hrv: 'hr',
+      slo: 'sk', slk: 'sk', slv: 'sl', bul: 'bg', est: 'et', lav: 'lv', lit: 'lt', kaz: 'kk', geo: 'ka', kat: 'ka', arm: 'hy', hye: 'hy', bel: 'be',
+      ara: 'ar', vie: 'vi', ind: 'id', tam: 'ta', tel: 'te' };
+    const OM_WORDS = [['en', /english|англ/i], ['ru', /russian|русск/i], ['uk', /ukrain|украин/i], ['ko', /korean|корей/i], ['fr', /french|франц/i],
+      ['de', /german|немец/i], ['es', /spanish|испан/i], ['it', /italian|итальян/i], ['ja', /japan|япон/i], ['zh', /chinese|китай/i],
+      ['hu', /hungarian|венгер/i], ['da', /danish|датск/i], ['sv', /swedish|шведск/i], ['no', /norwegian|норвежск/i], ['pl', /polish|польск/i],
+      ['tr', /turkish|турец/i], ['hi', /hindi|хинди/i], ['pt', /portuguese|португал/i], ['cs', /czech|чешск/i],
+      // русские переводы часто подписаны только видом: «Дубляж», «Многоголосый. LostFilm»
+      ['ru', /дубл|голосый|голосный|закадр|перевод/i]];
+    const OM_COUNTRY = [['ru', /росси|ссср/i], ['en', /сша|великобритани|австрали|канада|ирланди|новая зеландия|юар/i], ['fr', /франци/i], ['de', /германи|фрг|австрия/i],
+      ['es', /испани|мексик|аргентин|чили|колумби/i], ['it', /итали/i], ['ja', /япони/i], ['ko', /корея/i], ['zh', /китай|гонконг|тайвань/i], ['da', /дани[яи]/i],
+      ['sv', /швеци/i], ['no', /норвеги/i], ['pl', /польша/i], ['tr', /турци/i], ['hi', /инди[яи]/i], ['pt', /бразили|португали/i], ['uk', /украин/i], ['cs', /чехи/i],
+      ['fi', /финлянди/i], ['nl', /нидерланд/i], ['fa', /иран/i], ['th', /таиланд/i], ['hu', /венгри/i], ['ro', /румыни/i], ['el', /греци/i], ['he', /израил/i],
+      ['is', /исланди/i], ['sr', /серби/i], ['hr', /хорвати/i], ['sk', /словаки/i], ['sl', /словени/i], ['bg', /болгари/i], ['et', /эстони/i], ['lv', /латви/i],
+      ['lt', /литва/i], ['kk', /казахстан/i], ['ka', /грузи/i], ['hy', /армени/i], ['vi', /вьетнам/i], ['id', /индонези/i]];
+    const OM_COMMENT = /comment|коммент|тифло|audio.?descr|descriptive|слабовидящ/i;
+    const omName = (l) => OM_NAMES[l] || String(l || '').toUpperCase();
+
+    // язык дорожки или субтитров: код в скобках из названия, потом атрибут потока, потом слова; незнакомый код потока отдаём как есть
+    function omLang(x) {
+      const label = String((x && x.label) || '');
+      const raw = String((x && x.lang) || '').toLowerCase().split(/[-_]/)[0];
+      const known = (s) => { const c = String(s || '').toLowerCase(); return OM_CODES[c] || (OM_NAMES[c] ? c : null); };
+      const m = /[([]\s*([a-z]{2,3})\s*[)\]]/i.exec(label) || /(?:^|[^a-zа-яё])(rus|eng|ukr|fre|fra|ger|deu|spa|ita|jpn|kor|chi|zho)(?![a-zа-яё])/i.exec(label);
+      if (m && known(m[1])) return known(m[1]);
+      if (known(raw)) return known(raw);
+      const w = OM_WORDS.find((e) => e[1].test(label));
+      if (w) return w[0];
+      return /^[a-z]{2,3}$/.test(raw) && !/^(und|mul|mis|zxx)$/.test(raw) ? raw : null;
+    }
+    const omForced = (s) => !!s.forced || /forced|форс|надпис|signs/i.test(s.label || '');
+
+    // страны фильма со страницы: подпись «Страна» и то, что рядом, плюс плашки над плеером. '??' = страна есть, языка её мы не знаем.
+    // Читаем только по нажатию и при смене фильма
+    function omCountries() {
+      const block = [], tags = [], out = [];
+      const split = (s, into) => { for (const p of String(s || '').slice(0, 300).split(/[,;/·|\n]+/)) { const t = p.trim(); if (t.length > 1 && t.length < 40) into.push(t); } };
+      try {
+        for (const n of D.querySelectorAll('dt, th, td, span, div, b, strong')) {
+          if (n.childElementCount || !/^\s*стран[аы]\s*:?\s*$/i.test(n.textContent || '')) continue;
+          let v = n.nextElementSibling || (n.parentElement && n.parentElement.nextElementSibling);
+          if (!v) continue;
+          // страны ссылками берём по одной: их общий текст слипается («ФранцияСША»)
+          if (v.tagName === 'A') { for (; v && v.tagName === 'A'; v = v.nextElementSibling) split(v.textContent, block); }
+          else { const links = v.querySelectorAll('a'); if (links.length) for (const a of links) split(a.textContent, block); else split(v.textContent, block); }
+        }
+        const h = S.media && S.media.head;
+        if (h && h.tags) for (const t of h.tags) split(t.text, tags);
+      } catch (e) { /* без стран: судим по дорожкам *∕ }
+      const add = (text, unknown) => { const c = OM_COUNTRY.find((x) => x[1].test(text)); const k = c ? c[0] : unknown; if (k && !out.includes(k)) out.push(k); };
+      for (const t of block) add(t, '??');
+      for (const t of tags) add(t, null);
+      return out;
+    }
+
+    // оригинальная дорожка: {item, lang} или {item: null, why}. Сомнительно: честно говорим, а не угадываем
+    function omPickAudio(items, countries) {
+      const list = items.filter((a) => !OM_COMMENT.test(a.label || '')).map((a) => ({ item: a, lang: omLang(a), orig: /ориг|original/i.test(a.label || '') }));
+      const none = (why, lang) => ({ item: null, lang: lang || null, why });
+      const want = countries.filter((c) => c !== 'ru');
+      const marked = list.find((x) => x.orig);
+      if (marked) {
+        const lang = marked.lang || want.find((c) => c !== '??') || null;
+        return lang === 'ru' ? none('Фильм русский', 'ru') : { item: marked.item, lang };
+      }
+      if (countries.includes('ru')) {
+        if (!want.length) return none('Фильм русский', 'ru');
+        if (countries[0] === 'ru') return none('Похоже, фильм русский', 'ru');
+        return none('Россия и другая страна: язык оригинала не понять');
+      }
+      const foreign = list.filter((x) => x.lang && x.lang !== 'ru');
+      for (const c of want) { const x = foreign.find((f) => f.lang === c); if (x) return x; }
+      // страна известна и не англоязычная, а дорожки на её языке нет: английская тут тоже перевод
+      if (want.length && !want.includes('en')) return none('Озвучки на языке оригинала нет', want[0] === '??' ? null : want[0]);
+      const en = foreign.find((f) => f.lang === 'en');
+      if (want.includes('en')) return en || none('Оригинальной дорожки нет');
+      // страны не знаем: берём, только если иностранный язык один (украинский не в счёт)
+      const langs = new Set(foreign.filter((f) => f.lang !== 'uk').map((f) => f.lang));
+      if (langs.size > 1) return none('Не понять, какая озвучка оригинальная');
+      return foreign.find((f) => f.lang !== 'uk') || none('Оригинальной дорожки нет');
+    }
+
+    // что включать: озвучка, верхний ряд (язык оригинала или английский), нижний (русский), надпись о недостающем
+    function omPlan() {
+      const items = audioItems(), a = omPickAudio(items, omCountries());
+      const subs = (S.media && S.media.subtitles) || [];
+      const byLang = (l) => { const m = subs.filter((s) => omLang(s) === l); return m.find((s) => !omForced(s)) || m[0] || null; };
+      let top = null;
+      if (a.lang && a.lang !== 'ru') top = byLang(a.lang);
+      if (!top && a.lang !== 'ru') top = byLang('en');
+      if (top && omForced(top) && a.lang !== 'en') { const en = byLang('en'); if (en && !omForced(en)) top = en; }
+      const ru = byLang('ru');
+      const lack = [];
+      if (a.why) lack.push(a.why);
+      if (a.lang !== 'ru') {
+        if (!top) lack.push(a.item ? 'субтитров оригинала нет' : 'иностранных субтитров нет');
+        else if (a.lang && omLang(top) !== a.lang) lack.push('субтитры на языке: ' + omName(omLang(top)));
+      }
+      if (!ru) lack.push('русских субтитров нет');
+      else if (omForced(ru)) lack.push('русские только форсированные');
+      const audio = a.item ? a.item.id : null;
+      return { audio, lang: a.lang, top, ru, note: lack.join(' · '), ok: !!(audio != null || top || ru) };
+    }
+
+    // ----- кнопка -----
+    const omEnabled = () => store.get('origBtn', true) !== false;
+    const OM_SECS = [10, 20, 30, 60];
+    const omSec = () => { const n = +store.get('origSec', 10); return [5, 15, ...OM_SECS].includes(n) ? n : 10; };
+    // показывать ли субтитры Artplayer (subtitles.js): в режиме на экране наши два ряда
+    const omSubsShown = () => !OM.on || OM.phase === 'back' || OM.userSubs;
+    // панель на кадре справа: крупная кнопка (сколько секунд, задано в настройках) и под ней другие отмотки. Видна, пока двигается
+    // мышь. Нечего включать или режим уже идёт (там своя метка с «Ещё») — её нет. Клавиша O работает всегда
+    // ----- вид субтитров и речь (меню кнопки внизу; GM-ключи origTop, origRu, origSubs, origVoiceOn, origVoice) -----
+    const omNum = (key, def, lo, hi) => { const n = +store.get(key, def); return n >= lo && n <= hi ? n : def; };
+    const omSize = () => omNum('origSubs', 100, 70, 250), omLoud = () => omNum('origVoice', 50, 5, 100);
+    const omTop = () => store.get('origTop', true) !== false, omRu = () => store.get('origRu', true) !== false, omLouder = () => store.get('origVoiceOn', false) === true;
+    let omAsked = 0;
+    // речь поднимает доп «Звук», и только пока идёт оригинал
+    function omVoice() {
+      const voice = OM.on && OM.phase !== 'back' && omLouder() ? omLoud() : 0;
+      if (voice !== omAsked) { omAsked = voice; api.emit('original', { voice }); }
+    }
+    function setOrigLook() {
+      S.host.style.setProperty('--up-om-k', omSize() / 100);
+      S.host.classList.toggle('up-om-notop', !omTop());
+      S.host.classList.toggle('up-om-noru', !omRu());
+      omVoice();
+    }
+    function omSettings(menu) {
+      const check = (name, key, on, after) => {
+        const row = el('label', { class: 'up-om-set' }), c = el('input', { type: 'checkbox' });
+        c.checked = on;
+        c.addEventListener('change', () => { store.set(key, c.checked); setOrigLook(); if (after) after(c.checked); });
+        row.append(el('span', null, name), c);
+        return row;
+      };
+      const slider = (name, key, value, min, max, step, text) => {
+        const row = el('label', { class: 'up-om-set' }), out = el('b', null, text(value));
+        const r = el('input', { type: 'range', min, max, step });
+        r.value = value;
+        r.addEventListener('input', () => { store.set(key, +r.value); out.textContent = text(+r.value); setOrigLook(); });
+        row.append(el('span', null, name), out, r);
+        return row;
+      };
+      const loud = slider('Сила', 'origVoice', omLoud(), 5, 100, 5, (n) => n + '%');
+      const able = (on) => { loud.classList.toggle('up-off', !on); loud.querySelector('input').disabled = !on; };
+      const louder = check('Речь громче', 'origVoiceOn', omLouder(), able);
+      able(omLouder());
+      if (!W.__kaSnd) {
+        able(false);
+        louder.classList.add('up-off');
+        louder.querySelector('input').disabled = true;
+        loud.append(el('small', null, 'Нужен скрипт «Звук»: поставьте или включите его в Панели'));
+      }
+      const go = el('button', { type: 'button' }, `Отмотать на ${omSec()} с и включить`);
+      go.addEventListener('click', () => { closeMenus(); omPress(); });
+      menu.append(check('Субтитры оригинала', 'origTop', omTop()), check('Перевод под ними', 'origRu', omRu()), slider('Размер субтитров', 'origSubs', omSize(), 70, 250, 10, (n) => n + '%'), louder, loud, go);
+      omSample();
+    }
+    // пока меню открыто, на кадре образец: размер видно сразу. Идут настоящие субтитры — образец не нужен
+    function omSample() {
+      if (OM.on) return;
+      const box = el('div', { class: 'up-om-subs up-om-sample' });
+      box.append(el('div', { class: 'up-om-orig' }, '<span>This is how it looks</span>'), el('div', { class: 'up-om-ru' }, '<span>Так это будет выглядеть</span>'));
+      S.art.template.$player.appendChild(box);   // во всю ширину кадра: размер букв считается от неё
+      const done = setInterval(() => { if (!S.host.classList.contains('up-menu-open') || !box.isConnected) { clearInterval(done); box.remove(); } }, 150);
+    }
+
+    function omRefresh() {
+      const box = S.origEl, b = S.menus.orig;
+      if (!box) return;
+      if (b) { b.parentElement.style.display = omEnabled() ? '' : 'none'; b.classList.toggle('on', OM.on); }
+      box.hidden = !omEnabled() || !S.media || !S.started || OM.on || !omPlan().ok;
+      const main = omSec();
+      if (+box.dataset.sec === main) return;
+      box.dataset.sec = main;
+      const mk = (sec, cls, html) => {
+        const b = el('button', { class: cls, type: 'button', title: `Назад на ${sec} с, с оригинальной озвучкой и субтитрами` + (sec === main ? ' (O)' : '') }, html);
+        b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); closeMenus(); omPress(sec); });
+        return b;
+      };
+      const row = el('div', { class: 'up-orig-row' });
+      row.append(...OM_SECS.filter((n) => n !== main).slice(0, 3).map((n) => mk(n, 'up-orig-b', n < 60 ? `−${n} с` : `−${n / 60} мин`)));
+      box.replaceChildren(mk(main, 'up-orig-b up-orig-main', `${ICON.orig}<span>Как в оригинале<b>−${main} с</b></span>`), row);
+    }
+    function buildOriginal(art) {
+      const box = S.origEl = el('div', { class: 'up-orig' });
+      overVideo(box);
+      box.addEventListener('click', (e) => e.stopPropagation());   // промах между кнопками не ставит паузу
+      art.template.$player.appendChild(box);
+      makeMenu(art, { name: 'orig', index: 4, html: ICON.orig, tooltip: 'Как в оригинале: субтитры и громкость речи', header: 'Как в оригинале', body: omSettings });
+      setOrigLook();
+      omRefresh();
+    }
+    function setOrigBtn() { if (!omEnabled() && OM.on) omBack(); omRefresh(); }
+
+    // ----- нажатие -----
+    // sec: на сколько; клавиша O — сколько в настройках, «Ещё» — столько же, сколько в этот раз
+    function omPress(sec = omSec()) {
+      const v = S.video, art = S.art;
+      if (!omEnabled() || !art || !v) return;
+      if (!S.media || !S.started || S.pending) { art.notice.show = 'Сначала запустите фильм'; return; }
+      const again = OM.on;
+      OM.sec = sec;
+      if (!again) {
+        const plan = omPlan();
+        if (!plan.ok) { art.notice.show = 'Нет ни оригинальной дорожки, ни субтитров'; return; }
+        const T = here();
+        Object.assign(OM, { on: true, plan, media: S.media, T, from: T, endAt: 0, stay: false, userSubs: false, switched: true, heard: S.currentAudio,
+          snap: { audio: S.currentAudio, audioId: S.media.audioId, sub: !!S.subId } });
+        omBind();
+      } else if (OM.phase !== 'in' && !OM.stay) OM.T = Math.max(OM.T, v.currentTime);
+      const back = OM.phase === 'back';   // нажали, пока возвращалась прежняя озвучка: ряды уже убраны, ставим заново
+      if (back) OM.stay = false;
+      const own = OM.userSubs;            // нажали после своего выбора субтитров: он остаётся тем, что вернуть, ряды ставим заново
+      if (own) { OM.snap.sub = !!S.subId; OM.userSubs = false; }
+      const base = again && OM.phase === 'in' ? OM.from : v.currentTime;
+      const to = Math.max(0, base - sec);
+      OM.from = Math.min(OM.from, to);
+      OM.endAt = omCap(Math.max(OM.endAt, OM.T + 1.5));
+      art.subtitle.show = false;
+      omSwitch('in', OM.plan.audio, to, true);
+      omTag();
+      if (!again || back || own) { omCues(); omRefresh(); } else omMore();
+      secNote(-sec, to);
+    }
+    // возврат не позже конца фильма: иначе у последних секунд он не наступает никогда
+    const omCap = (t) => (S.video.duration > 0 ? Math.min(t, S.video.duration - 0.3) : t);
+
+    // пока фильм стоит из-за переключения, видео <video> на паузе, и «пауза/пуск» от человека (пробел, щелчок, кнопка, код
+    // страницы) нельзя отличить по video.paused: принимаем их как намерение, а пускаем сами, когда всё готово
+    function omHold() {
+      if (OM.hold) return;
+      const v = S.video, h = {};
+      const hadPause = Object.prototype.hasOwnProperty.call(v, 'pause'), hadPlay = Object.prototype.hasOwnProperty.call(v, 'play');
+      const pause = v.pause, play = v.play;
+      h.pause = function () { if (OM.hold === h && !AW.eat) OM.play = false; return pause.apply(this, arguments); };
+      h.play = function () {
+        if (OM.hold !== h) return play.apply(this, arguments);
+        OM.play = AW.eat ? true : !OM.play;   // щелчок или пробел, которым вернулись в окно, это «смотрю», а не пауза
+        const on = OM.play;
+        setTimeout(() => { if (OM.hold === h && S.art) S.art.notice.show = on ? 'Пущу, как только переключится' : 'Пауза'; }, 0);
+        return W.Promise.resolve();
+      };
+      h.off = () => {
+        if (v.pause === h.pause) { if (hadPause) v.pause = pause; else delete v.pause; }
+        if (v.play === h.play) { if (hadPlay) v.play = play; else delete v.play; }
+      };
+      v.pause = h.pause; v.play = h.play;
+      OM.hold = h;
+    }
+    function omUnhold() { const h = OM.hold; OM.hold = null; if (h) h.off(); }
+
+    // пауза -> отмотка -> дорожка -> буфер -> пуск. to = null: не мотать. byUser: дорожку сразу после нас поставит сам человек
+    function omSwitch(phase, audio, to, play, byUser) {
+      const v = S.video, seq = ++OM.seq;
+      clearInterval(OM.t); OM.t = 0;
+      OM.phase = phase;
+      omVoice();
+      const change = byUser || (audio != null && audio !== S.currentAudio);
+      // всё уже на месте (только перемотка): не останавливаем
+      const stop = change || to != null || !!OM.hold;
+      if (stop && !v.paused) { try { v.pause(); } catch (e) { /* ignore *∕ } }
+      OM.play = play;
+      if (to != null) { OM.seekTo = to; v.currentTime = to; }
+      if (stop) omHold();
+      // OM.switched держится между нажатиями: повторное нажатие не должно пустить звук, пока первая смена дорожки не закончилась
+      if (change) {
+        const eng = S.engine, hls = eng && eng.name === 'hls' && eng.raw(), E = libs.hls && libs.hls.Events;
+        OM.changedAt = performance.now();
+        // ту же дорожку, что уже выбрана, движок заново не переключает: ждём прежнее событие
+        if (audio !== S.currentAudio) {
+          const n = ++OM.audioSeq;
+          // вернулись к дорожке, не дождавшись прошлой смены: события может не быть, хватит буфера
+          OM.switched = !(hls && E) || audio === OM.heard;
+          if (hls && E) hls.once(E.AUDIO_TRACK_SWITCHED, () => { if (n === OM.audioSeq) { OM.switched = true; OM.heard = audio; } });
+        }
+        if (!byUser) {
+          OM.own = true;
+          try { setAudio(audio, true); } finally { OM.own = false; }
+        }
+      }
+      const t0 = performance.now();
+      const check = () => {
+        if (seq !== OM.seq) return;
+        const waited = performance.now() - t0;
+        if (!v.paused && stop && S.started) { finish(false); return; }   // фильм пошёл мимо нас (системная кнопка)
+        const t = v.currentTime, end = v.duration || 1e9, need = Math.min(OM_AHEAD, Math.max(0, end - t - 0.3));
+        let ahead = 0;
+        for (let i = 0; i < v.buffered.length; i++) if (t >= v.buffered.start(i) - 0.3 && t <= v.buffered.end(i)) ahead = v.buffered.end(i) - t;
+        // в самом конце буфера впереди не будет
+        const full = end - t < 0.6 || (!v.seeking && v.readyState >= 3 && ahead >= need);
+        // события смены дорожки может не быть (дорожка уже в буфере): через 6 с хватает и буфера
+        const ready = (OM.switched || waited > 6000) && performance.now() - OM.changedAt > 250 && full;
+        if (ready) { finish(true); return; }
+        if (waited <= OM_WAIT) return;
+        // срок вышел, а оригинала в буфере нет: пустить значит сыграть секунду без звука и встать. Возвращаем как было.
+        // На обратном пути (дубляж тоже не грузится) пускаем: дальше плеер ждёт сеть как обычно
+        if (phase === 'in' && !full && S.currentAudio !== OM.snap.audio) { omBack(); S.art.notice.show = 'Оригинал не загрузился'; return; }
+        finish(true);
+      };
+      function finish(mine) {
+        clearInterval(OM.t); OM.t = 0;
+        omUnhold();
+        OM.switchMs = Math.round(performance.now() - t0);
+        log('оригинал: переключение', phase, OM.switchMs + ' мс');
+        S.host.classList.remove('up-om-wait');
+        if (mine && OM.play && v.paused && !v.ended) {
+          // пока ждали, человек ушёл в другое окно: не пускаем, пустит возврат
+          if (AW.ac && AW.away) AW.ours = true;
+          else if (MS.want !== 'pause') { const p = v.play(); if (p && p.catch) p.catch((e) => log('оригинал: пуск не дали', e && e.name)); }
+        }
+        if (phase === 'back') omClear(); else { OM.phase = 'play'; omDraw(); }
+      }
+      if (!stop) { finish(false); return; }
+      S.host.classList.add('up-om-wait');
+      OM.t = setInterval(check, OM_TICK);
+    }
+
+    // вернуть как было. Место не трогаем
+    function omBack() {
+      if (!OM.on || OM.phase === 'back') return;
+      const v = S.video, snap = OM.snap;
+      const play = OM.phase === 'in' ? OM.play : !v.paused;
+      omHide();
+      if (OM.media) OM.media.audioId = snap.audioId;
+      if (!OM.userSubs) S.art.subtitle.show = snap.sub;
+      omSwitch('back', snap.audio, null, play);
+    }
+
+    function omHideSubs() {
+      if (OM.box) OM.box.remove();
+      OM.box = null; OM.rows = [null, null]; OM.cues = [null, null]; OM.shown = ['', '']; OM.load++;
+    }
+    function omHide() {
+      omHideSubs();
+      if (OM.tag) OM.tag.remove();
+      OM.tag = null;
+    }
+    function omClear() {
+      OM.seq++;
+      clearInterval(OM.t); clearInterval(OM.poll); OM.t = OM.poll = 0;
+      if (OM.ac) { OM.ac.abort(); OM.ac = null; }
+      omUnhold();
+      omHide();
+      OM.on = false; OM.phase = ''; OM.media = null; OM.plan = null; OM.snap = null; OM.seekTo = -1; OM.userSubs = false;
+      omVoice();
+      if (S.host) S.host.classList.remove('up-om-wait');
+      omRefresh();
+    }
+    // keep = 'subs' | 'audio': человек выбирает сам (его выбор остаётся, остальное возвращается). Без keep: снять немедленно и без
+    // переключений, дальше всё равно грузится другое видео или плеер уходит
+    function omDrop(keep, id) {
+      if (!OM.on || OM.own) return;
+      const snap = OM.snap;
+      if (keep === 'subs') {
+        OM.userSubs = true;
+        if (OM.phase === 'back') return;
+        OM.T = 0;                          // дальше человек смотрит по-своему: место сохраняем там, где он есть
+        if (OM.stay) omHideSubs();         // «остаться в оригинале»: озвучка остаётся, меняются только субтитры
+        else omBack();                     // озвучку возвращаем по-настоящему, а не только подписью в меню
+        return;
+      }
+      if (keep === 'audio' && OM.hold) {   // выбрал дорожку, пока переключались: дожидаемся её и пускаем
+        const play = OM.play;
+        OM.T = 0;
+        omHide();
+        if (OM.media) OM.media.audioId = id;
+        if (!OM.userSubs) S.art.subtitle.show = snap.sub;
+        snap.audio = id; snap.audioId = id;
+        omSwitch('back', id, null, play, true);
+        return;
+      }
+      if (OM.media) OM.media.audioId = snap.audioId;
+      if (OM.media === S.media && keep !== 'audio') S.currentAudio = snap.audio;
+      if (S.art && !OM.userSubs) S.art.subtitle.show = snap.sub;
+      omClear();
+    }
+    // место для сохранения: в режиме фильм отмотан назад, а досмотрено было дальше
+    const omPos = (t) => (OM.on && OM.media === S.media && t < OM.T ? OM.T : t);
+
+    function omBind() {
+      const ac = OM.ac = new W.AbortController(), v = S.video;
+      v.addEventListener('seeking', () => {
+        const t = v.currentTime;
+        if (!OM.on || Math.abs(t - OM.seekTo) < 0.5) return;
+        if (t >= OM.from - OM_BACK && t <= OM.endAt + 3) return;
+        OM.T = 0;          // ушли в другое место: прежнее «досмотрел досюда» больше ни при чём
+        if (!OM.stay && OM.phase !== 'back') omBack();
+      }, { signal: ac.signal });
+      OM.poll = setInterval(() => {
+        if (!OM.on || OM.phase !== 'play') return;
+        omDraw();
+        omMore();
+        if (!OM.stay && store.get('origBack', true) !== false && !v.seeking && (v.ended || v.currentTime >= OM.endAt)) omBack();
+      }, OM_TICK);
+    }
+
+    // ----- метка режима -----
+    function omTag() {
+      if (OM.tag) OM.tag.remove();
+      // «остаться»: метка появляется только вместе с панелью плеера
+      const box = OM.tag = el('div', { class: 'up-om-tag' + (OM.stay ? ' up-om-stay' : '') });
+      const p = OM.plan;
+      const head = el('div', { class: 'up-om-head' });
+      head.textContent = p.audio != null ? 'Оригинал' + (p.lang ? ' · ' + omName(p.lang) : '') : 'Только отмотка и субтитры';
+      box.appendChild(head);
+      if (p.note) { const n = el('div', { class: 'up-om-note' }); n.textContent = p.note; box.appendChild(n); }
+      const row = el('div', { class: 'up-om-row' });
+      const add = (text, f) => { const b = el('button', { type: 'button' }); b.textContent = text; b.addEventListener('click', (e) => { e.stopPropagation(); f(b); }); row.appendChild(b); };
+      add('Ещё ' + OM.sec + ' секунд', () => omPress(OM.sec));
+      if (!OM.stay) add('Остаться в оригинале', (b) => { OM.stay = true; OM.T = 0; box.classList.add('up-om-stay'); b.remove(); });
+      add('Вернуть сейчас', () => omBack());
+      box.appendChild(row);
+      for (const ev of ['click', 'dblclick', 'mousedown']) box.addEventListener(ev, (e) => e.stopPropagation());
+      S.art.template.$player.appendChild(box);
+    }
+
+    // ----- два ряда субтитров -----
+    // разбор по строкам: без выражений, которые на кривом файле работают квадратичное время
+    function omParse(text) {
+      const out = [], seen = new Set();
+      const sec = (s) => s.split(':').reduce((a, x) => a * 60 + parseFloat(x.replace(',', '.')), 0);
+      const lines = String(text).slice(0, 4000000).split(/\r\n?|\n/);
+      for (let i = 0; i < lines.length; i++) {
+        const l = lines[i];
+        if (l.length > 200 || l.indexOf('-->') < 0) continue;
+        const m = /((?:\d{1,3}:)?\d{1,3}:\d{1,2}[.,]\d{1,3})\s*-->\s*((?:\d{1,3}:)?\d{1,3}:\d{1,2}[.,]\d{1,3})/.exec(l);
+        let body = '';
+        while (i + 1 < lines.length && lines[i + 1].indexOf('-->') < 0 && lines[i + 1].trim()) {
+          i++;
+          if (body.length < 1000) body += (body ? '\n' : '') + lines[i].slice(0, 1000);
+        }
+        body = body.trim();
+        if (!m || !body) continue;
+        const key = m[1] + m[2] + body;
+        if (seen.has(key)) continue;          // куски HLS повторяют реплику на стыке
+        seen.add(key);
+        out.push({ a: sec(m[1]), b: sec(m[2]), text: body });
+      }
+      return out.sort((x, y) => x.a - y.a);
+    }
+    async function omFetch(u) {
+      const r = await W.fetch(u, /^blob:/.test(u) ? undefined : { credentials: 'same-origin' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const buf = await r.arrayBuffer();
+      if (buf.byteLength > 5000000) throw new Error('файл субтитров слишком большой');
+      let text;
+      try { text = new W.TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { text = new W.TextDecoder('windows-1251').decode(buf); }
+      return omParse(text);
+    }
+    function omFailed(r, i, e) {
+      warn('оригинал: субтитры не загрузились', e && e.message);
+      if (!r.failed && OM.on && OM.rows[i] === r) S.art.notice.show = (i ? 'Русские субтитры' : 'Субтитры оригинала') + ' не загрузились';
+      r.failed = true;
+    }
+    function omMerge(r, i, list) {
+      for (const c of list) {
+        const key = c.a + ' ' + c.b + ' ' + c.text;
+        if (!r.keys.has(key)) { r.keys.add(key); r.cues.push(c); }
+      }
+      r.cues.sort((x, y) => x.a - y.a);
+      OM.cues[i] = r.cues;
+      // реплика, шедшая в момент нажатия: договорить её в оригинале (не дольше 6 с)
+      const cur = r.cues.find((x) => x.a <= OM.T && x.b > OM.T);
+      if (cur) OM.endAt = omCap(Math.max(OM.endAt, Math.min(cur.b + 0.4, OM.T + 6)));
+    }
+    function omCues() {
+      const load = ++OM.load;
+      OM.cues = [null, null]; OM.shown = ['', ''];
+      OM.rows = [OM.plan.top, OM.plan.ru].map((s) => (s ? { s, segs: null, got: new Set(), keys: new Set(), cues: [], busy: false, failed: false } : null));
+      OM.rows.forEach(async (r, i) => {
+        if (!r) return;
+        try {
+          if (r.s.segments) {
+            const l = await r.s.segments();
+            if (load !== OM.load) return;
+            if (l.segs) { r.segs = l.segs; omMore(); return; }
+            omMerge(r, i, omParse(l.text));
+          } else {
+            const u = r.s.resolve ? await r.s.resolve() : absUrl(r.s.url);
+            try {
+              const c = await omFetch(u);
+              if (load === OM.load) omMerge(r, i, c);
+            } finally { if (r.s.resolve && /^blob:/.test(u)) URL.revokeObjectURL(u); }
+          }
+        } catch (e) { if (load === OM.load) omFailed(r, i, e); }
+      });
+    }
+    // субтитры HLS идут кусками: берём только те, что вокруг нужного места, по пять, ближайшие первыми; дальше по мере просмотра
+    function omMore() {
+      const load = OM.load;
+      OM.rows.forEach(async (r, i) => {
+        if (!r || !r.segs || r.busy) return;
+        const now = S.video.currentTime, lo = now - 15, hi = Math.max(now + 60, Math.min(OM.endAt, now + 90) + 10);
+        const need = r.segs.filter((g) => !r.got.has(g) && g.b > lo && g.a < hi).sort((x, y) => Math.abs(x.a - now) - Math.abs(y.a - now)).slice(0, 5);
+        if (!need.length) return;
+        r.busy = true;
+        await Promise.all(need.map(async (g) => {
+          r.got.add(g);
+          try { const c = await omFetch(g.u); if (load === OM.load) omMerge(r, i, c); } catch (e) { if (load === OM.load) omFailed(r, i, e); }
+        }));
+        r.busy = false;
+        if (load === OM.load) omMore();
+      });
+    }
+    // текст реплики без HTML: переносы строк и курсив, всё остальное выбрасывается
+    const OM_ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', lrm: '', rlm: '' };
+    function omText(into, text) {
+      let italic = false;
+      for (const part of text.replace(/\{\\[^{}]*\}/g, '').split(/(<[^<>]*>)/)) {
+        if (!part) continue;
+        if (part[0] === '<' && part.endsWith('>')) { if (/^<\s*i(\s|>|\.)/i.test(part)) italic = true; else if (/^<\s*\/\s*i\s*>/i.test(part)) italic = false; continue; }
+        const plain = part.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, c) => {
+          if (c[0] !== '#') return OM_ENT[c.toLowerCase()] !== undefined ? OM_ENT[c.toLowerCase()] : m;
+          const n = c[1] === 'x' || c[1] === 'X' ? parseInt(c.slice(2), 16) : +c.slice(1);
+          return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
+        });
+        plain.split('\n').forEach((line, i) => {
+          if (i) into.appendChild(el('br'));
+          if (!line) return;
+          if (italic) { const x = el('i'); x.textContent = line; into.appendChild(x); } else into.appendChild(D.createTextNode(line));
+        });
+      }
+    }
+    function omDraw() {
+      if (!OM.on || OM.phase === 'back' || OM.userSubs) return;
+      if (!OM.box) {
+        OM.box = el('div', { class: 'up-om-subs' });
+        OM.box.append(el('div', { class: 'up-om-orig' }), el('div', { class: 'up-om-ru' }));
+        OM.shown = ['', ''];
+        S.art.template.$player.appendChild(OM.box);
+      }
+      const t = S.video.currentTime;
+      OM.cues.forEach((list, i) => {
+        const text = list ? list.filter((c) => c.a <= t && c.b > t).map((c) => c.text).join('\n') : '';
+        if (text === OM.shown[i]) return;
+        OM.shown[i] = text;
+        const row = OM.box.children[i];
+        row.textContent = '';
+        if (text) { const span = el('span'); omText(span, text); row.appendChild(span); }
+      });
+    }
+
     // ---------- серии ----------
     async function goNext(dir, auto) {
       const media = S.media;
       if (!media) return false;
       if (!S.adapter.next || !(dir ? media.hasPrev : media.hasNext)) { if (!auto) S.art.notice.show = dir ? 'Это первая серия' : 'Это последняя серия'; return false; }
+      omBack();   // «Как было в оригинале»: адаптер берёт текущую озвучку для следующей серии, это должна быть озвучка человека
       let r = null;
       try { r = await S.adapter.next(media, dir, auto); } catch (e) { warn('next', e); }
       if (S.media !== media) return false;   // пока ждали серию, сменили фильм или ушли со страницы
@@ -3788,7 +4481,7 @@ function injectCss() {
     function flushPosition(force, why) {
       const v = S.video;
       if (!S.media || !S.adapter.savePosition || !v || S.pending || !S.played) return;   // ни разу не запускали: ничего не пишем
-      const t = v.currentTime;
+      const t = omPos(v.currentTime);   // «Как было в оригинале» отматывает назад: место остаётся там, докуда досмотрели
       if (!(t > 1)) return;
       if (!force && Math.abs(t - S.lastSave) < 5) return;
       S.lastSave = t;
@@ -3804,7 +4497,7 @@ function injectCss() {
       v.addEventListener('pause', () => { S.wantPlay = false; });
       art.on('video:seeked', () => flushPosition(true, 'seeked'));
       art.on('video:playing', () => {
-        if (!S.started) { S.started = true; S.startedAt = performance.now(); if (S.engine) S.engine.boost(); }
+        if (!S.started) { S.started = true; S.startedAt = performance.now(); if (S.engine) S.engine.boost(); omRefresh(); }
       });
       art.on('video:play', () => { if (S.engine && !S.started) S.engine.boost(); if (!S.coverGuard) hideCover(); });
       art.on('video:playing', () => { if (!S.coverGuard) hideCover(); });
@@ -4112,14 +4805,17 @@ function injectCss() {
       if (!v || !(v.readyState > 0 || v.duration > 0)) return;
       const t = Math.min((v.duration || 1e9) - 0.5, Math.max(0, seekBase() + d));
       art.currentTime = t;   // паузу не трогаем: играло, играет дальше; на паузе остаётся на паузе
-      art.notice.show = (d > 0 ? '+' : '−') + Math.abs(d) + ' с  ·  ' + fmt(t);
+      secNote(d, t);
+    }
+    // нажатие на кнопку поверх кадра не должно дойти до плеера: ни пауза по клику, ни полный экран по двойному клику
+    function overVideo(n) {
+      for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick', 'contextmenu', 'touchstart']) n.addEventListener(ev, (e) => e.stopPropagation());
     }
     function buildSkip(art) {
       const wrap = el('div', { class: 'up-skip' });
       const mk = (d) => {
         const b = el('button', { class: 'up-skip-b', type: 'button', title: (d < 0 ? 'Назад на ' : 'Вперёд на ') + SKIP_SEC + ' с', 'aria-label': (d < 0 ? 'Назад на ' : 'Вперёд на ') + SKIP_SEC + ' секунд' }, d < 0 ? ICON.skipBack : ICON.skipFwd);
-        // событие не должно дойти до плеера: ни пауза по клику, ни полный экран по двойному клику
-        for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick', 'contextmenu', 'touchstart']) b.addEventListener(ev, (e) => e.stopPropagation());
+        overVideo(b);
         b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); skipBy(art, d * SKIP_SEC); b.blur(); });
         return b;
       };
@@ -4222,7 +4918,7 @@ function injectCss() {
         const v = S.video;
         const t = Math.min((v.duration || 1e9) - 0.5, Math.max(0, seekBase() + d));
         art.currentTime = t;
-        art.notice.show = (d > 0 ? '+' : '−') + Math.abs(d) + ' с  ·  ' + fmt(t);
+        secNote(d, t);
       };
       D.addEventListener('keydown', (e) => {
         if (e.altKey || e.metaKey || e.ctrlKey || e.isComposing || inField(e.target)) return;
@@ -4243,9 +4939,10 @@ function injectCss() {
         else if (c === 'KeyP') { stop(); goNext(1, 0); }
         else if (c === 'KeyA') { stop(); cycleAudio(); }
         else if (c === 'KeyC') { stop(); toggleSubtitle(); }
+        else if (c === 'KeyO' && store.get('origBtn', true) !== false) { stop(); if (!e.repeat) omPress(); }
         else if (k === 'Escape') { if (host.classList.contains('up-menu-open')) { stop(); closeMenus(); } }
         else if (k === 'Home') { stop(); if (S.cover && S.cover.resumeAt > 0 && S.host.classList.contains('up-cv-on')) startOver(); else { art.currentTime = 0; art.notice.show = 'В начало'; } }
-        else if (/^Digit[0-9]$/.test(c) && S.video.duration) { stop(); art.currentTime = S.video.duration * (+c.slice(5)) / 10; art.notice.show = c.slice(5) + '0%  ·  ' + fmt(art.currentTime); }
+        else if (/^Digit[0-9]$/.test(c) && S.video.duration) { stop(); art.currentTime = S.video.duration * (+c.slice(5)) / 10; seekNote(blind() ? 'Перемотано' : c.slice(5) + '0%', art.currentTime); }
       }, true);
       bindWheel(host, vol);
     }
@@ -4325,6 +5022,7 @@ function injectCss() {
       // сводятся к последней, и если она совпала с текущим состоянием, плеер не трогается. Одиночное нажатие применяется через 250 мс.
       const want = (name) => {
         msLog(name, { paused: v.paused, t: Math.round(v.currentTime) });
+        if (OM.hold) { OM.play = name === 'play'; awUser(); return; }   // «Как было в оригинале» переключается: фильм пустит она сама
         MS.want = name;
         awUser();   // нажал сам, пока был в другом окне: «пауза при уходе» больше не вмешивается
         if (MS.timer) return;
@@ -4374,6 +5072,39 @@ function injectCss() {
       if (MS.bound && MS.install) MS.install();
     }
 
+    // ---------- «Скрыть время» (GM-ключ hideTime) ----------
+    // Щелчок по времени убирает всё, по чему видно, какое место фильма идёт: полосу, время, «осталось», время в подсказках перемотки
+    // и на обложке. На их месте кнопка «Показать время». Выбор запоминается
+    const blind = () => store.get('hideTime', false) === true;
+    // подсказка перемотки: «−15 с · 1:02:03», а при скрытом времени только «−15 с»
+    const seekNote = (what, t) => { S.art.notice.show = blind() ? what : what + '  ·  ' + fmt(t); };
+    const secNote = (d, t) => seekNote((d > 0 ? '+' : '−') + Math.abs(d) + ' с', t);
+    function setHideTime(on) {
+      store.set('hideTime', !!on);
+      if (!S.art || S.destroyed) return;
+      S.host.classList.toggle('up-blind', !!on);
+      if (S.cover) coverResume(S.cover);
+      TL.sig = '';
+      tlTick();
+    }
+    function bindHideTime(art) {
+      art.controls.add({
+        name: 'showtime', position: 'left', index: 36, html: '',
+        mounted: ($el) => {
+          $el.classList.add('art-control-showtime');
+          $el.innerHTML = ICON.eye + '<span>Показать время</span>';
+          $el.title = 'Вернуть полосу, время и сколько осталось';
+          $el.addEventListener('click', (e) => { e.stopPropagation(); setHideTime(false); });
+        },
+      });
+      for (const n of [art.template.$player.querySelector('.art-control-time'), TL.el]) {
+        if (!n) continue;
+        n.classList.add('up-hidetime');
+        n.title = 'Нажмите, чтобы скрыть время и полосу: не будет видно, сколько прошло и сколько осталось';
+        n.addEventListener('click', (e) => { e.stopPropagation(); setHideTime(true); });
+      }
+      S.host.classList.toggle('up-blind', blind());
+    }
     // ---------- «осталось N мин · до HH:MM» рядом со временем ----------
     // Осталось = (длительность − позиция) / скорость; время окончания = сейчас + осталось (на паузе едет вперёд). Обновление раз в секунду
     // и на событиях плеера. Нет конечной длительности (live, NaN, Infinity): не показываем. Если плеер уже 600 px (или правые кнопки
@@ -4420,6 +5151,7 @@ function injectCss() {
         name: 'timeleft', position: 'left', index: 35, html: '',
         mounted: ($el) => { TL.el = $el; $el.classList.add('art-control-timeleft'); tlTick(); },
       });
+      bindHideTime(art);
       const v = S.video;
       for (const ev of ['loadedmetadata', 'durationchange']) v.addEventListener(ev, () => { TL.sig = ''; tlTick(); });
       for (const ev of ['seeked', 'ratechange', 'play', 'pause']) v.addEventListener(ev, tlTick);
@@ -4542,7 +5274,7 @@ function injectCss() {
     // САМОГО фильма: когда видео замедляется вслед за звуком, браузер пропусков не считает, а первое число падает.
     const FPS_N = 3, FPS_NARROW = 600;
     const FPS_LINE = 46, FPS_LINE_MID = 39, FPS_LINE_NARROW = 23, FPS_MID = 680;   // длиннее строка не влезает в блок: переносим целыми значениями
-    const FPS = { on: store.get('fps', true) !== false, el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
+    const FPS = { on: store.get('fps', true) !== false, pin: store.get('fpsPin', false) === true, el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
     function fpsSample(ms, shown, tot, drop, run) {
       if (FPS.skip) { FPS.skip = false; return; }      // секунда, в которую начали, перемотали или сменили скорость, неполная
       if (run > 0 && run < ms * (S.rate || 1) / 500) { FPS.frames += tot; FPS.secs += run; }
@@ -4557,6 +5289,7 @@ function injectCss() {
       if (!FPS.el || !FPS.on || S.destroyed) return false;
       const c = S.art.template.$player.classList;
       const h = S.host.classList;
+      if (FPS.pin) return !h.contains('up-cv-on');
       return (c.contains('art-control-show') || c.contains('art-hover') || h.contains('up-menu-open')) && !h.contains('up-cv-on') && !h.contains('up-idle');
     };
     // частота экрана: короткий замер при каждом появлении панели (окно могли перенести на другой экран)
@@ -4604,8 +5337,13 @@ function injectCss() {
       }
       return lines.join('\n');
     }
+    // 100 % = кадр готов ровно к своему сроку, больше: видеокарта не успевает. Старая «Картинка» доли не отдаёт, тогда только время
+    const gpuText = (pic) => {
+      const load = pic['gpu_доля'], ms = load > 0 ? pic['gpu_кадр'] : pic.gpu;
+      return (load > 0 ? Math.max(1, Math.round(load * 100)) + ' % · ' : '') + (ms < 9.95 ? ms.toFixed(1).replace('.', ',') : Math.round(ms)) + ' мс на кадр';
+    };
     function fpsRows() {
-      const out = { кадры: '', видео: '', сеть: '', звук: '' };
+      const out = { кадры: '', видео: '', GPU: '', нейро: '', сеть: '', звук: '' };
       let low = false;
       let pic = null, snd = null;
       try { const f = JR.probes.get('картинка'); pic = f && f(); } catch (x) { /* доп ошибся: без его данных *∕ }
@@ -4622,12 +5360,15 @@ function injectCss() {
         const count = more ? Math.round(canvas) + ' к/с · фильм ' + Math.round(film) : Math.round(now) + ' / ' + Math.round(film);
         out.кадры = fpsLines([[main(count), main('пропущено ' + FPS.lost)], [ext(FPS.hz ? 'экран ' + FPS.hz + ' Гц' : ''), ext(FPS.battery ? 'похоже на энергосбережение' : '')]]);
       }
+      // нейросеть «Картинки»: строку даёт сама «Картинка» и только пока сеть работает (старая «Картинка» поля не отдаёт)
+      out.GPU = pic && pic.gpu > 0 ? gpuText(pic) : '';
+      out.нейро = fpsLines([String((pic && pic['нейро']) || '').split(' · ').map(main)]);
       const st = S.engine && S.engine.autoState && S.engine.autoState();
       const q = (st && st.shown) || (S.engine && S.engine.currentQuality()) || S.video.videoHeight;
       const w = aqWidth(), v = S.video;
       out.видео = fpsLines([
         [main(q ? q + 'p' : ''), main(pic && pic['облегчено'] ? 'облегчено' : ''), ext(w && v.videoWidth ? '→ ' + Math.round(w) + '×' + Math.round(w * v.videoHeight / v.videoWidth) : '')],
-        [ext(st && codecName(st.codec)), ext(st && st.bitrate ? mbit(st.bitrate) + ' Мбит/с' : ''), ext(pic && pic.gpu > 0 ? 'ГП ' + pic.gpu.toFixed(1).replace('.', ',') + ' мс' : '')],
+        [ext(st && codecName(st.codec)), ext(st && st.bitrate ? mbit(st.bitrate) + ' Мбит/с' : '')],
       ]);
       if (st) {
         const need = st.need.find((n) => n.id === st.shown), k = need && need.keep > 0 && st.speedFrom !== 'default' ? st.speed / need.keep : 0;
@@ -4685,14 +5426,21 @@ function injectCss() {
     function bindFps(art) {
       FPS.el = el('div', { class: 'up-fps', 'aria-hidden': 'true' });
       FPS.rows = {};
-      for (const k of ['кадры', 'видео', 'сеть', 'звук']) {
-        const row = el('div', { class: 'up-fps-row up-fps-' + ({ кадры: 'f', видео: 'v', сеть: 'n', звук: 'a' })[k] }), text = el('span');
+      for (const k of ['кадры', 'видео', 'GPU', 'нейро', 'сеть', 'звук']) {
+        const row = el('div', { class: 'up-fps-row up-fps-' + ({ кадры: 'f', видео: 'v', GPU: 'g', нейро: 'r', сеть: 'n', звук: 'a' })[k] }), text = el('span');
         row.hidden = true;
         row.append(el('b', null, k), text);
         FPS.el.appendChild(row);
         FPS.rows[k] = { row, text };
       }
+      // щелчок закрепляет: цифры остаются, когда кнопки спрятались. До плеера щелчок не доходит (пауза, полный экран)
+      for (const n of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend']) FPS.el.addEventListener(n, (e) => e.stopPropagation());
+      FPS.el.addEventListener('click', () => {
+        setPin(!FPS.pin);
+        art.notice.show = FPS.pin ? 'Цифры закреплены' : 'Цифры прячутся вместе с кнопками';
+      });
       art.template.$player.appendChild(FPS.el);
+      setPin(FPS.pin, true);
       FPS.el.style.display = FPS.on ? '' : 'none';
       // control приходит на каждое движение мыши: сразу рисуем только при появлении, дальше раз в секунду по таймеру
       const wake = (on) => { if (on !== false && FPS.on) { if (!UI.timer) { if (fpsVisible()) fpsScreen(); fpsPaint(true); } uiWake(); } };
@@ -4700,6 +5448,7 @@ function injectCss() {
       art.on('control', wake);
       art.on('hover', wake);
       for (const ev of ['seeking', 'ratechange', 'play']) S.video.addEventListener(ev, fpsGap);
+      S.video.addEventListener('playing', () => { if (FPS.pin) wake(true); });      // закреплённые появляются и без мыши: старт, новая серия
       S.video.addEventListener('pause', () => wake(true));
       S.video.addEventListener('emptied', () => {
         fpsGap(); FPS.lost = FPS.frames = FPS.secs = FPS.w = 0; S.host.classList.remove('up-fps-on');
@@ -4711,6 +5460,12 @@ function injectCss() {
         if (max !== FPS.max) { FPS.narrow = n; FPS.max = max; FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w'); }
         S.host.classList.toggle('up-narrow', n);
       }).observe(S.host); } catch (x) { /* без наблюдателя показываем всё *∕ }
+    }
+    function setPin(on, quiet) {
+      FPS.pin = !!on;
+      S.host.classList.toggle('up-fps-pin', FPS.pin);
+      FPS.el.title = FPS.pin ? 'Щёлкните, чтобы цифры снова прятались' : 'Щёлкните, чтобы цифры не пропадали';
+      if (!quiet) store.set('fpsPin', FPS.pin);
     }
     function setFps(on) {
       FPS.on = !!on;
@@ -4777,6 +5532,7 @@ function injectCss() {
     }
 
     function stop() {
+      omDrop();
       S.destroyed = true;
       try { netSave(); } catch (e) { /* уборка не зависит от записи памяти *∕ }
       uiStop();
@@ -4811,6 +5567,7 @@ function injectCss() {
       const art = S.art, v = S.video;
       if (art && v && !S.parked) {
         flushPosition(true, 'hide');        // место уходит сразу (sendBeacon); до первого play ничего не шлётся
+        omDrop();
         try { if (art.fullscreen) art.fullscreen = false; } catch (e) { /* ignore *∕ }
         try { if (D.fullscreenElement && (D.fullscreenElement.contains(S.host) || S.host.contains(D.fullscreenElement))) D.exitFullscreen(); } catch (e) { /* ignore *∕ }
         try { if (D.pictureInPictureElement === v) D.exitPictureInPicture(); } catch (e) { /* ignore *∕ }
@@ -4874,7 +5631,7 @@ function injectCss() {
       api.emit('ready', api);
     }
 
-    return { start, stop, msGuard, api, lib: libs, setAccent: lookSet('accent'), setAccentOwn: lookSet('accentOwn'), setBar: lookSet('bar'), setWheel: lookSet('wheel'), state: S, nativeHere, setQuality, setAudio, goNext, headRefresh: () => renderHead(S.media), log, warn, el, setPauseHide, setTimeLeft, setFps, setAwayPause, setCover, setCoverTheme, setCoverPat, saveJournal, park, remount };
+    return { start, stop, msGuard, api, lib: libs, setAccent: lookSet('accent'), setAccentOwn: lookSet('accentOwn'), setBar: lookSet('bar'), setWheel: lookSet('wheel'), state: S, nativeHere, setQuality, setAudio, goNext, headRefresh: () => renderHead(S.media), log, warn, el, setPauseHide, setHideTime, setOrigLook, setTimeLeft, setFps, setAwayPause, setOrigBtn, setCover, setCoverTheme, setCoverPat, saveJournal, park, remount };
   })();
 
   // =====================================================================================================
@@ -5448,10 +6205,15 @@ function injectCss() {
       lastSent[e.media_id] = t;
       post(G.markEp, form([['media_id', e.media_id], ['time', t]])).catch(() => {});
     }
+    // досмотрен весь фильм (все части) или весь сериал: кнопка «Просмотрено» на странице обновляется без перезагрузки
+    function tellWatched() {
+      const all = list.every((x) => Number(x.completed) === 1) && G.seasons.every((s) => String(s.season) === String(seasonNo) || !!s.allWatched);
+      if (all && G.itemId != null) D.dispatchEvent(new W.CustomEvent('kp-player-watched', { detail: String(G.itemId) }));
+    }
     function sendCompleted(e, c) {
       if (!e.media_id || completedSent[e.media_id] === c) return;
       completedSent[e.media_id] = c;
-      post(G.updEp, form([['media_id', e.media_id], ['c', c]])).then((r) => { if (!r.ok) delete completedSent[e.media_id]; }).catch(() => { delete completedSent[e.media_id]; });
+      post(G.updEp, form([['media_id', e.media_id], ['c', c]])).then((r) => { if (!r.ok) delete completedSent[e.media_id]; else if (c === 1) tellWatched(); }).catch(() => { delete completedSent[e.media_id]; });
     }
 
     async function fetchSeason(n, fresh) {
@@ -5779,7 +6541,7 @@ function injectCss() {
       if (o && /^(p-)?(vx|vxf|kf|ka)$/.test(o.name)) throw new Error('Старый скрипт картинки, кадра или звука не нужен рядом с новым Плеером: выключите его в Violentmonkey');
       return add0.apply(this, arguments);
     };
-    const look = { accent: 'setAccent', accentOwn: 'setAccentOwn', bar: 'setBar', wheel: 'setWheel' }, live = { cover: 'setCover', coverTheme: 'setCoverTheme', coverPat: 'setCoverPat', timeLeft: 'setTimeLeft', fps: 'setFps', pausehide: 'setPauseHide', awayPause: 'setAwayPause' };
+    const look = { accent: 'setAccent', accentOwn: 'setAccentOwn', bar: 'setBar', wheel: 'setWheel' }, live = { cover: 'setCover', coverTheme: 'setCoverTheme', coverPat: 'setCoverPat', timeLeft: 'setTimeLeft', hideTime: 'setHideTime', fps: 'setFps', pausehide: 'setPauseHide', awayPause: 'setAwayPause', origBtn: 'setOrigBtn', origSec: 'setOrigBtn', origTop: 'setOrigLook', origRu: 'setOrigLook', origSubs: 'setOrigLook', origVoiceOn: 'setOrigLook', origVoice: 'setOrigLook' };
     for (const k in look) R.on(k, (v) => core[look[k]](v));
     for (const k in live) R.on(k, (v) => { if (core.state.art && !core.state.destroyed) core[live[k]](v); });
     R.on('cmd:journal', () => core.saveJournal());

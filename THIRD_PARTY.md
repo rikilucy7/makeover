@@ -7,7 +7,8 @@
 | RAVU-Lite r2: увеличение и готовые веса, перенесены с GLSL на WGSL | [bjin/mpv-prescalers](https://github.com/bjin/mpv-prescalers) | **LGPL-3.0-or-later** ([LGPL](licenses/LGPL-3.0.txt), [GPL](licenses/GPL-3.0.txt)) | `addons/picture/shaders/ravu.js` | `player-picture.user.js` |
 | Adaptive Sharpen, порт на WGSL, Copyright (c) 2015-2018 bacondither | [bacondither/Adaptive-sharpen](https://gist.github.com/bacondither) | BSD 2-Clause, текст в файле | `addons/picture/shaders/adaptive-sharpen.js`, `shaders/picture/fs-aedge.wgsl` | `player-picture.user.js` |
 | RCAS из FidelityFX Super Resolution 1.0, переписан на WGSL и изменён, Copyright (c) 2021 AMD | [GPUOpen-Effects/FidelityFX-FSR](https://github.com/GPUOpen-Effects/FidelityFX-FSR) | MIT, текст в файле | `addons/picture/shaders/picture.js` | `player-picture.user.js` |
-| Anime4K Restore CNN v4.0.1: сети и веса, Copyright (c) 2019-2021 bloc97 | [bloc97/Anime4K](https://github.com/bloc97/Anime4K) | MIT, текст в файле | `addons/picture/zones/` | `player-picture.user.js` |
+| Anime4K v4.0.1 (Restore, Restore Soft, Upscale x2, Clamp Highlights): сети и веса, перенесены с GLSL на WGSL, Copyright (c) 2019-2021 bloc97 | [bloc97/Anime4K](https://github.com/bloc97/Anime4K) | MIT, текст в файле | `addons/picture/zones/`, `addons/picture/anime/` | `player-picture.user.js` |
+| LiveActionSR-2x: веса сетей balanced и quality, Copyright (c) 2026 PianoNic. Обучены на Tears of Steel ((CC) Blender Foundation, CC BY 3.0), роликах Netflix Open Content (Chimera, El Fuente, Meridian, Nocturne, Sparks; CC BY 4.0), TU München, SVT и UVG-VCM (CC BY 4.0) | [PianoNic/LiveActionSR-2x](https://huggingface.co/PianoNic/LiveActionSR-2x) | MIT, текст в файле | `addons/picture/sr/weights.js` | `player-picture.user.js` |
 | RIFE 4.25: архитектура сети, перенесённая на WebGPU (веса не входят) | [hzwer/Practical-RIFE](https://github.com/hzwer/Practical-RIFE) | MIT ([текст](licenses/MIT-Practical-RIFE.txt)) | `addons/picture/smooth/rife-*.js` | `player-picture.user.js` |
 | Матрицы цветового пространства OKLab, Björn Ottosson | [bottosson.github.io](https://bottosson.github.io/posts/oklab/) | общественное достояние или MIT | `addons/picture/shaders/` | `player-picture.user.js` |
 | Значки Bootstrap Icons (`search`, `hand-thumbs-up-fill`) | [twbs/icons](https://github.com/twbs/icons) | MIT ([текст](licenses/MIT-bootstrap-icons.txt)) | `sites/krasview/` | `krasview-redesign.user.js` |
@@ -27,8 +28,26 @@
 
 | Что | Лицензия | Как попадает на компьютер |
 |---|---|---|
-| [Depth Anything V2 Small](https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf) | Apache-2.0 (только Small; у крупных версий лицензия другая) | «Удар» скачивает веса с Hugging Face; расчёт на WebGPU написан заново |
-| RIFE 4.25 | MIT | файл весов выбирает и загружает сам пользователь |
+| [Depth Anything V2 Small](https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf) | Apache-2.0 (только Small; у крупных версий лицензия другая) | «Удар» и «Глубина» в «Плеер: картинка» скачивают веса с Hugging Face; расчёт на WebGPU написан заново |
+
+## Модели, которые распространяются здесь
+
+| Что | Откуда | Лицензия | Файл | Как попадает на компьютер |
+|---|---|---|---|---|
+| RIFE 4.25, веса, переведённые в f16 для WebGPU. Copyright (c) 2021 hzwer | [hzwer/Practical-RIFE](https://github.com/hzwer/Practical-RIFE) (README: веса под той же лицензией, что проект) | MIT ([текст](licenses/MIT-Practical-RIFE.txt)) | `models/rife425_wgsl_f16.bin` | «Плеер: картинка» скачивает по кнопке, проверяя размер и SHA-256 |
+
+## Данные о фильмах (`data/`)
+
+Это не код: лицензия MIT на них не распространяется, у каждого файла своя. Данные отобраны, переведены и переупакованы. Авторы источников эти файлы не проверяли и не одобряли.
+
+| Файлы | Источники | Лицензия файлов |
+|---|---|---|
+| `films.json`, `details.json` | [Wikidata](https://www.wikidata.org) | CC0 1.0 |
+| `plus.json` | Wikidata, Wikipedia (английская и русская), [OMDb.org](https://www.omdb.org) (CC BY 2.0 DE) | CC BY-SA 4.0 ([подробно](data/LICENSE-plus.txt)) |
+| `map.bin`, `map-labels.json` | то же, что у `plus.json` | CC BY-SA 4.0 ([подробно](data/LICENSE-map.txt)) |
+| `feel.json` | [Tag Genome 2021, GroupLens](https://grouplens.org/datasets/movielens/tag-genome-2021/) | **CC BY-NC 3.0, только некоммерческое использование** ([подробно](data/LICENSE-feel.txt)) |
+
+Оценки IMDb здесь не лежат: скрипт по кнопке берёт их у самого IMDb. Information courtesy of IMDb (https://www.imdb.com). Used with permission.
 
 ## Что это значит для лицензии всего проекта
 

@@ -7,7 +7,7 @@ import rikilib as L
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src' / 'addons' / 'udar'
-VERSION = '1.4.9'
+VERSION = '1.4.10'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('udar.user.js')
 args = sys.argv[1:]
 opt = lambda n, d=None: args[args.index(n) + 1] if n in args else d

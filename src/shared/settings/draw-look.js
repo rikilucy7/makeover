@@ -17,13 +17,17 @@
       root.style.setProperty('--ac', 'rgb(' + c.join() + ')');
       root.style.setProperty('--kn', ratio(c, [255, 255, 255]) >= 2.9 ? '#fff' : '#121212');
       root.style.setProperty('--on', ratio(c, [18, 18, 18]) >= ratio(c, [255, 255, 255]) ? '#121212' : '#fff');
-      for (const b of themes.children) b.setAttribute('aria-pressed', String(b.dataset.theme === v));
+      for (const b of themes.children) b.setAttribute('aria-pressed', String(b.dataset.v === v));
+    }
+    // переключатель из кнопок: выбранная помечена aria-pressed, id кнопки = uid + значение
+    function seg(box, label, options, uid, cur, pick) {
+      box.classList.add('seg'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', label);
+      for (const [v, name] of options) { const b = btn('', name, () => pick(v, b.id)); b.id = uid + v; b.dataset.v = v; b.setAttribute('aria-pressed', String(v === cur)); box.append(b); }
+      return box;
     }
     function themeButtons() {
-      for (const [v, name] of UI_ITEM.options) {
-        const b = btn('', '', () => { set('shared/ui.theme', UI_ITEM, v); keep(b.id); });
-        b.id = 'riki-th-' + v; b.dataset.theme = v; b.title = 'Тема: ' + name.toLowerCase(); b.setAttribute('aria-label', b.title); b.append(glyph(ICONS[v])); themes.append(b);
-      }
+      seg(themes, 'Тема', UI_ITEM.options, 'riki-th-', null, (v, id) => { set('shared/ui.theme', UI_ITEM, v); keep(id); });
+      for (const b of themes.children) { b.title = 'Тема: ' + b.textContent.toLowerCase(); b.setAttribute('aria-label', b.title); b.replaceChildren(glyph(ICONS[b.dataset.v])); }
     }
     mq.addEventListener('change', theme);
 

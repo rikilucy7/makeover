@@ -92,9 +92,63 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-control-up-text:hover{opacity:1}
 .up-root .art-control-timeleft{padding:0 6px 0 2px;min-width:0;cursor:default;font-variant-numeric:tabular-nums;white-space:nowrap}
 .up-root .art-control{position:relative}
+/* «Скрыть время»: щелчок по времени убирает полосу и все цифры, остаётся кнопка «Показать время» */
+.up-root .art-control.up-hidetime{cursor:pointer}
+.up-root .art-control.up-hidetime:hover{opacity:1;text-decoration:underline dotted;text-underline-offset:.3em}
+.up-root .art-control-showtime{display:none!important;gap:.45em;padding:0 8px;cursor:pointer;opacity:.75;white-space:nowrap}
+.up-root .art-control-showtime:hover{opacity:1}
+.up-root.up-blind .art-control-showtime{display:flex!important}
+.up-root.up-blind .up-hidetime,.up-root.up-blind .art-progress{display:none!important}
+.up-root.up-narrow .art-control-showtime span{display:none}
 .up-root .up-btn{display:flex;align-items:center;justify-content:center;height:100%;padding:0 4px;cursor:pointer;opacity:.9}
 .up-root .up-btn:hover{opacity:1}
 .up-root .up-btn.up-off{opacity:.4;cursor:default}
+/* «Как было в оригинале»: сверху язык оригинала (крупный белый), под ним русский (меньше, жёлтый). Ряды в одной колонке и не
+   пересекаются; над панелью колонка поднимается. Размер от ширины плеера (cqw): читается и на 4K */
+.up-root .up-om-subs{position:absolute;left:0;right:0;bottom:4.5%;z-index:55;container-type:inline-size;display:flex;flex-direction:column;align-items:center;gap:.35em;pointer-events:none;text-align:center}
+.up-root .art-video-player.art-control-show .up-om-subs,.up-root .art-video-player.art-hover .up-om-subs{bottom:max(4.5%,calc(var(--art-control-height) + var(--art-progress-height) + 14px))}
+.up-root .up-om-orig,.up-root .up-om-ru{max-width:86%;line-height:1.28;text-wrap:balance}
+.up-root .up-om-orig{font-size:calc(clamp(15px,2.7cqw,112px)*var(--up-om-k,1));font-weight:600;color:#fff}
+.up-root .up-om-ru{font-size:calc(clamp(13px,2.15cqw,90px)*var(--up-om-k,1));font-weight:500;color:#ffd977}
+.up-root .up-om-subs span{padding:.04em .4em;border-radius:.22em;background:rgba(0,0,0,.66);-webkit-box-decoration-break:clone;box-decoration-break:clone;text-shadow:0 1px 2px #000}
+/* ниже строк «видео, сеть, звук» в правом верхнем углу */
+.up-root .up-om-tag{position:absolute;right:12px;top:max(7.4em,17%);z-index:62;max-width:calc(100% - 24px);display:flex;flex-direction:column;align-items:flex-end;gap:.45em;padding:.6em .7em;border-radius:.7em;
+  background:rgba(14,15,19,.78);font-size:clamp(12px,1.05vw,34px);line-height:1.25;opacity:.6;transition:opacity .2s;cursor:default}
+.up-root .art-video-player.art-control-show .up-om-tag,.up-root .art-video-player.art-hover .up-om-tag,.up-root .up-om-tag:hover{opacity:1}
+/* меню кружка «ор»: субтитры и речь; образец стоит вверху кадра, чтобы меню его не закрывало */
+.up-root .up-om-set{display:grid;grid-template-columns:1fr auto;gap:.35em 1em;padding:8px 10px;white-space:nowrap}
+.up-root .up-om-set input{grid-column:1/-1;width:100%;height:1.6em;margin:0;accent-color:var(--up-accent);cursor:pointer}
+.up-root .up-om-set input[type=checkbox]{grid-column:auto;width:1.35em;height:1.35em;align-self:center}
+.up-root.up-om-notop .up-om-orig,.up-root.up-om-noru .up-om-ru{display:none}
+.up-root .up-om-set small{grid-column:1/-1;white-space:normal;opacity:.75}
+.up-root .up-om-set.up-off b,.up-root .up-om-set.up-off input{opacity:.35}
+.up-root .art-control-up-orig .up-menu{min-width:19em}
+.up-root .art-control-up-orig .up-menu button{width:calc(100% - 20px);margin:6px 10px 8px;min-height:2.6em;font:inherit;font-weight:600;color:var(--up-on-accent,#000);background:var(--up-accent);border:0;border-radius:.6em;cursor:pointer}
+.up-root .art-video-player.art-video-player .up-om-sample{top:4%;bottom:auto}
+/* «Остаться в оригинале»: фильм смотрят дальше, метка видна только вместе с панелью */
+.up-root .art-video-player .up-om-tag.up-om-stay{opacity:0;pointer-events:none}
+.up-root .art-video-player.art-control-show .up-om-tag.up-om-stay{opacity:1;pointer-events:auto}
+/* «Как в оригинале» на кадре: справа посередине, вместе с остальными кнопками; без движения мыши прячется и на паузе */
+.up-root .up-orig{position:absolute;right:calc(26px * var(--up-ui,1));top:50%;transform:translateY(-50%);z-index:42;display:flex;flex-direction:column;gap:calc(8px * var(--up-ui,1));
+  font-size:calc(15px * var(--up-ui,1));opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}
+.up-root .up-orig[hidden],.up-root.up-cv-on .up-orig,.up-root.up-narrow .up-orig,.up-root.up-menu-open .up-orig{display:none}
+.up-root .art-video-player.art-control-show .up-orig,.up-root .art-video-player.art-hover .up-orig{opacity:.8;visibility:visible;transition:opacity .2s ease,visibility 0s}
+.up-root .art-video-player .up-orig:hover{opacity:1}
+.up-root.up-idle .art-video-player .up-orig{opacity:0;visibility:hidden}
+.up-root .up-orig-row{display:flex;gap:inherit}
+.up-root .up-orig-b{flex:1;min-height:calc(46px * var(--up-ui,1));padding:0 .8em;font:inherit;font-weight:600;line-height:1.2;color:#fff;white-space:nowrap;cursor:pointer;
+  border:1px solid rgba(255,255,255,.16);border-radius:.9em;background:rgba(20,21,26,.62);backdrop-filter:blur(6px);transition:background .15s ease,color .15s ease}
+.up-root .up-orig-main{display:flex;align-items:center;gap:.7em;min-height:calc(66px * var(--up-ui,1));text-align:left}
+.up-root .up-orig-main svg{flex:none;width:2.2em;height:2.2em}
+.up-root .up-orig-main b{display:block;font-size:1.25em}
+.up-root .up-orig-b:hover,.up-root .up-orig-b:focus-visible{background:var(--up-accent);color:var(--up-on-accent,#000)}
+.up-root .up-om-head{font-weight:700}
+.up-root .up-om-note{opacity:.8;font-size:.92em;text-align:right}
+.up-root .up-om-row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4em}
+.up-root .up-om-row button{font:inherit;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:.5em;padding:.45em .75em;cursor:pointer}
+.up-root .up-om-row button:hover{background:var(--up-accent);color:var(--up-on-accent,#000)}
+/* пока переключается дорожка: видно, что плеер не завис */
+.up-root.up-om-wait .up-om-head::after{content:" · переключаю…";font-weight:400;opacity:.8}
 .up-root .up-menu{position:absolute;right:-6px;bottom:calc(100% + 8px);display:none;min-width:11em;max-width:26em;max-height:min(60vh,26em);overflow:auto;
   padding:6px;border-radius:12px;background:rgba(20,21,26,.96);box-shadow:0 8px 28px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.07);
   backdrop-filter:blur(10px);z-index:60;text-align:left;cursor:default}
@@ -125,7 +179,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 /* название только вместе с панелью (класса art-playing у Artplayer 5.4 нет: прежнее :not(.art-playing) делало название вечным) */
 .up-root .art-video-player.art-control-show .up-title,.up-root .art-video-player.art-hover .up-title{opacity:1}
 /* панель в углу: видна вместе с нижней; contain: правка раз в секунду не пересчитывает вёрстку плеера. Выше субтитров, ниже нижней панели и меню */
-.up-root .up-fps{position:absolute;top:0;right:0;z-index:59;max-width:58%;padding:14px 16px;font-size:.82em;line-height:1.45;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;color:#ececf1;
+.up-root .up-fps{position:absolute;top:0;right:0;z-index:59;max-width:58%;padding:14px 16px;font-size:.82em;line-height:1.45;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none;color:#ececf1;
   contain:layout style;opacity:0;visibility:hidden;transition:opacity .25s;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85)}
 .up-root .up-fps-row{display:flex;align-items:baseline}
 .up-root .up-fps-row[hidden]{display:none}
@@ -134,6 +188,8 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-video-player.art-control-show .up-fps,.up-root .art-video-player.art-hover .up-fps,.up-root.up-menu-open .up-fps{opacity:.9;visibility:visible}
 .up-root .up-fps.up-low .up-fps-f{color:#ffc53d}
 .up-root.up-idle .art-video-player .up-fps{visibility:hidden}
+/* закреплены щелчком: видны и без кнопок, и на паузе */
+.up-root.up-fps-pin .art-video-player .up-fps{opacity:.9;visibility:visible}
 .up-root.up-cv-on .up-fps,.up-root.up-menu-open.up-narrow .up-fps{display:none}
 .up-root.up-fps-on:not(.up-idle) .up-title{padding-right:60%}
 .up-root.up-narrow .up-fps{font-size:.72em;padding:8px 10px;max-width:56%}

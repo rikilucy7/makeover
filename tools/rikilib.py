@@ -24,6 +24,18 @@ if bool(LOCAL) != bool(os.environ.get('RIKI_DIST')):
     sys.exit('RIKI_PUBLISH и RIKI_DIST задаются только вместе: локальная сборка не должна попасть в dist/.')
 DIST = pathlib.Path(os.environ['RIKI_DIST']) if LOCAL else ROOT / 'dist'   # готовые файлы, руками не правятся
 CATALOG = 'catalog.json'
+# база фильмов (tools/filmdb/): папка data/ того же репозитория, скачивает читалка src/shared/filmdb.js
+DATA = LOCAL + 'data/' if LOCAL else 'https://raw.githubusercontent.com/%s/main/data/' % REPO
+
+
+def filmdb():
+    """Код читалки базы фильмов с подставленным адресом."""
+    return read('shared/filmdb.js').replace("'__FILMDB__'", json.dumps(DATA))
+
+
+def filmdb_plus():
+    """Дополнение к базе (plus.json) и слой оценок IMDb; лежат в той же папке data/, что и база."""
+    return (read('shared/filmdb-plus.js').replace("'__FILMDB__'", json.dumps(DATA)) + '\n' + read('shared/imdb-layer.js'))
 
 
 def update_url(fname):
@@ -298,7 +310,7 @@ def uniplayer():
 # Библиотеки плеера: @require выполнился бы на каждой подходящей странице (Artplayer сразу вставляет свой CSS), в том числе на чужом
 # сайте с адресом /item/view/*. Поэтому это @resource: текст исполняется, только когда плеер действительно нужен.
 # родные ключи GM, которые читает и пишет Uniplayer и «кадр»
-PLAYER_KEYS = ['enabled', 'net:*', 'kp-enabled', 'accent', 'accentOwn', 'bar', 'wheel', 'cover', 'coverPat', 'coverTheme', 'hoverPrewarm:*', 'lazy', 'mediaKeys', 'muted', 'pausehide', 'awayPause', 'q', 'rate', 'timeLeft', 'fps', 'vol', 'settings']
+PLAYER_KEYS = ['enabled', 'net:*', 'kp-enabled', 'accent', 'accentOwn', 'bar', 'wheel', 'cover', 'coverPat', 'coverTheme', 'hoverPrewarm:*', 'lazy', 'mediaKeys', 'muted', 'pausehide', 'fpsPin', 'awayPause', 'origBtn', 'origSec', 'origBack', 'origTop', 'origRu', 'origSubs', 'origVoiceOn', 'origVoice', 'q', 'rate', 'timeLeft', 'hideTime', 'fps', 'vol', 'settings']
 LIBS_JS = '\n' + read('player/build/libs.js')
 
 

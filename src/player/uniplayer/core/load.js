@@ -141,6 +141,7 @@
 
     async function loadMedia(media, opts = {}) {
       const token = ++S.loadToken;
+      omDrop();   // серия, повтор, свежая ссылка: «Как было в оригинале» снимается, у нового потока настройки человека
       S.pending = null;
       retryLater(null);
       if (!S.media || S.media.id !== media.id) { refreshReset(); S.noWarm = false; }
@@ -294,7 +295,7 @@
 
     // место фильма и намерение смотреть. Пока новый поток не пошёл, <video> показывает 0 и паузу: берём то, с чем его запускали
     const here = () => { const t = S.video.currentTime; return S.started || t > 1 ? t : S.startAt || 0; };
-    const wantsPlay = () => (S.started ? !S.video.paused : S.wantPlay);
+    const wantsPlay = () => (OM.hold ? OM.play : S.started ? !S.video.paused : S.wantPlay);   // OM.hold: на паузе стоим мы сами
     // есть ли запасной источник. Тот же адрес через другой движок не поможет, если отказывает сам сервер
     const hasSpare = (http) => { const n = pickSources(S.media)[S.sourceIdx + 1]; return !!n && !(GONE({ code: http }) && api.source && n.url === api.source.url); };
     const NO_VIDEO = (code) => 'Сервер не отдаёт видео (' + code + ')';

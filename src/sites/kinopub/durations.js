@@ -48,7 +48,8 @@
     const isSerial = (list || []).some(e => e.season > 0) || (seasons || []).some(s => s.season > 0);
 
     // ---- сериал: средняя серия × число серий ----
-    if (isSerial && durs.length) {
+    if (isSerial) {
+      if (!durs.length) return null;
       const avg = Math.round(durs.reduce((a, b) => a + b, 0) / durs.length);
       const n = seasons ? seasons.reduce((a, s) => a + (+s.count || 0), 0) : durs.length;
       return { t: 'serial', avg, n, kp, imdb };
@@ -73,11 +74,7 @@
   // ======================================================================
   const pad = (n) => String(n).padStart(2, '0');
 
-  // 6300 → «1:45», 2700 → «0:45»
-  function hm(sec) {
-    const m = Math.round(sec / 60);
-    return `${Math.floor(m / 60)}ч:${pad(m % 60)}м`;
-  }
+  /*@include ../../shared/clock.js*/
 
   function hLong(sec) {
     const m = Math.round(sec / 60), h = Math.floor(m / 60);
@@ -92,8 +89,8 @@
 
   function label(info) {
     if (info.t === 'movie') {
-      const end = endAt(info.d);
-      return { short: hm(info.d), long: `${hm(info.d)} · до ${end.text}`, late: end.late };
+      const end = endAt(info.d), short = rikiClock(info.d / 60);
+      return { short, long: `${short} · до ${end.text}`, late: end.late };
     }
     const avgMin = Math.round(info.avg / 60);
     const short = `${info.n} × ${avgMin}м`;
@@ -183,6 +180,9 @@
     .kp-item-row.tr-row .kp-item-row-meta,
     .kp-item-row.tr-row .kp-item-row-genres { font-size: .8125rem; }
     .kp-item-row.tr-row .kp-item-row-plot { font-size: .78rem; line-height: 1.4; -webkit-line-clamp: 6; }
+
+    /* --- год перед оригинальным названием (years.js) --- */
+    .kp-poster-sub[data-kpr-year]::before { content: attr(data-kpr-year); color: var(--kp-text); font-weight: 600; }
 
     /* --- страница фильма --- */
     .rikilucy7-end { opacity: .8; }
@@ -307,27 +307,33 @@
     });
   }
 
-  async function load(a, id) {
-    if (inflight.has(id)) return;
+  // quiet — за годом (years.js), без курсора: постер не трогаем, пока нет ответа. Возвращает, пришла ли страница фильма
+  async function load(a, id, quiet = false) {
+    if (inflight.has(id)) return true;
     inflight.add(id);
-    showLoader(a);
+    const drop = () => { if (!quiet) removeFlag(a); };
+    if (!quiet) showLoader(a);
 
     try {
       let text = await fromSoftnav(id);
-      if (!text && !a.matches(':hover')) { removeFlag(a); return; }   // увели курсор, запрос отменён: сами не качаем
+      if (!text && !quiet && !a.matches(':hover')) { drop(); return true; }   // увели курсор, запрос отменён: сами не качаем
       if (!text) {
         const res = await fetch(new URL(hrefOf(a), location.href), { credentials: 'include' });
         text = res.ok ? await res.text() : '';
       }
       const info = text ? parse(text) : null;
       if (info) { setInfo(id, info); renderAll(id, info); }
-      else removeFlag(a);
+      else drop();
+      return years.learn(id, text);
     } catch {
-      removeFlag(a);
+      drop();
+      return false;
     } finally {
       inflight.delete(id);
     }
   }
+
+  /*@include years.js*/
 
   // строка списка: постер крупнее (и картинка чётче), оценки — поверх постера
   function restyleRow(row) {
@@ -360,6 +366,7 @@
     a.querySelectorAll('.rikilucy7-dur, .rikilucy7-row, .rikilucy7-flag').forEach(el => el.remove()); // хвосты старых версий
 
     const id = idOf(a);
+    years.card(a, id);
     if (!id) return;
 
     const cached = getInfo(id);
@@ -403,7 +410,8 @@
   function filmPage() {
     const page = location.pathname.match(/*@addr kp.viewStartIdRe*/);
     if (page) {
-      const info = parse(document.documentElement.outerHTML);
+      const html = document.documentElement.outerHTML, info = parse(html);
+      years.learn(page[1], html);
       if (info) {
         setInfo(page[1], info);
 

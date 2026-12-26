@@ -21,12 +21,13 @@
   const CARD_SEL = '.kp-item-row, a.kp-poster';
   const MAIN_SEL = 'main#content, .kp-main';
 
-  // год и оригинальное название из Кинопоиска (kinopoisk-watch-buttons кладёт их в хеш: #kpy=2012&kpo=El+cuerpo)
-  let hint = { year: 0, orig: '' };
+  // год и оригинальное название из Кинопоиска (kinopoisk-watch-buttons кладёт их в хеш: #kpy=2012&kpo=El+cuerpo);
+  // kpx=1 добавляет блок «Ещё похожие» (similar.js): прыгать только при точном названии
+  let hint = { year: 0, orig: '', exact: false };
   const readHint = () => {
     const h = new URLSearchParams(location.hash.replace(/^#/, ''));
     const y = (h.get('kpy') || '').trim();
-    return { year: /^\d{4}$/.test(y) ? +y : 0, orig: (h.get('kpo') || '').trim() };
+    return { year: /^\d{4}$/.test(y) ? +y : 0, name: (h.get('kpn') || '').trim(), orig: (h.get('kpo') || '').trim(), exact: h.get('kpx') === '1' };
   };
 
   // уникальные фильмы в основной части страницы: id → { href, el (карточка) }
@@ -73,9 +74,11 @@
     if (!el) return null;
     const rootText = (n) => n.textContent.replace(/\s+/g, ' ').trim();
     const SKIP = '.kp-item-row-plot, .kp-item-row-title, [class*="plot"], [class*="title"], [class*="rating"], [class*="genre"]';
+    // подзаголовок последним: там оригинальное название, а фильм может называться годом («1917», «2012»)
     const sel = [
+      '.kp-item-row-meta',
       '[itemprop="datePublished"], time, [class*="year" i]',
-      '.kp-item-row-sub, .kp-item-row-meta',
+      '.kp-item-row-sub',
     ];
     for (const q of sel) {
       for (const n of el.querySelectorAll(q)) {
@@ -102,7 +105,7 @@
   function cardNames(el) {
     if (!el) return [];
     const out = new Set();
-    el.querySelectorAll('.kp-item-row-title, .kp-item-row-sub, [class*="title"]').forEach(n => {
+    el.querySelectorAll('.kp-item-row-title, .kp-item-row-name, .kp-item-row-sub, [class*="title"]').forEach(n => {
       const t = n.textContent.replace(/\s+/g, ' ').trim();
       if (!t) return;
       out.add(norm(t));
@@ -112,9 +115,25 @@
     return [...out];
   }
 
-  // решение по результатам: href для прыжка или null
+  // решение по результатам: href для прыжка или null. Скрытые карточки (catalog.js) считаются наравне с видимыми: иначе из двух
+  // результатов после скрытия остался бы «единственный», и открылся бы не тот фильм. В сам похороненный фильм не прыгаем.
   function pick(found) {
-    if (found.size === 1) return [...found.values()][0].href;
+    const f = best(found);
+    return f && !(f.el && f.el.closest('[data-riki-hide="grave"]')) ? f.href : null;
+  }
+  // Фильм выбран из базы, а не набран человеком: прыгаем по общему правилу (shared/kp-find.js): точный год и русское или
+  // оригинальное название. Сериалы и 3D-копии не считаются. Сомнение = выдача
+  const rawNames = (el) => (el ? [...el.querySelectorAll('.kp-item-row-name, .kp-item-row-sub, [class*="title"]')].map(n => n.textContent.replace(/\s+/g, ' ').trim()) : []);
+  function exact(found) {
+    const kind = (f) => (f.el && f.el.querySelector('.kp-type')?.textContent) || '';
+    const rows = [...found.values()].filter(f => !/сериал|шоу|3d/i.test(kind(f))).map(f => ({ f, names: rawNames(f.el), year: cardYear(f.el) }));
+    // в ссылке без kpn (сохранённой раньше) названием служит сам запрос
+    const r = kpFind.pick(rows, { ru: hint.name || new URLSearchParams(location.search).get('query') || '', orig:hint.orig || hint.name, year: hint.year });
+    return r.state === 'yes' ? r.row.f : null;
+  }
+  function best(found) {
+    if (hint.exact) return exact(found);
+    if (found.size === 1) return [...found.values()][0];
     if (found.size < 2 || !hint.year) return null;
 
     // год у всех карточек должен быть определён: иначе неизвестная может оказаться нужной
@@ -126,7 +145,7 @@
       const o = norm(hint.orig);
       if (o) hit = hit.filter(r => cardNames(r.f.el).includes(o));
     }
-    return hit.length === 1 ? hit[0].f.href : null;
+    return hit.length === 1 ? hit[0].f : null;
   }
 
   let done = false;

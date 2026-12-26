@@ -65,14 +65,16 @@
       }
       AQ.wide = wide ? AQ.wide + ms : 0;
       const why = aqWhy(top);
-      if (!why) aqTopSet(2160, 'скорость и экран', false); else if (why === 'check' && AQ.can === null) aqDecode(top);
+      if (!why) aqTopSet(2160, 'скорость и экран', aqFast(top)); else if (why === 'check' && AQ.can === null) aqDecode(top);
     }
+    // линия с двойным запасом: 4K открываем рано и сразу заменяем накачанное вперёд 1080p, а не доигрываем его до минуты
+    function aqFast(top) { const s = S.engine.stats(); return !!s && s.bandwidth >= 2 * top.maxBitrate; }
     // '' = можно открывать 4K, иначе код причины: решение и подпись в меню из одной функции
     function aqWhy(top) {
       const now = performance.now(), s = S.engine.stats();
       if (now < AQ.until || AQ.busy.size || (AQ.freeAt && now - AQ.freeAt < 60000)) return 'gpu';
       if (aqWidth() < AQ_WIDTH) return 'window';
-      if (AQ.wide < 3000 || AQ.played < 20000) return 'early';
+      if (AQ.wide < 3000 || AQ.played < (aqFast(top) ? 5000 : 20000)) return 'early';
       if (!s || !(s.bandwidth >= 1.1 * top.maxBitrate)) return 'speed4k';
       if (AQ.can === null || AQ.can === 'wait') return 'check';
       return AQ.can === true ? '' : 'decode';

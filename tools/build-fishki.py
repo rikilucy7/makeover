@@ -6,7 +6,7 @@ import re
 import rikilib as L
 from rikilib import read, body, rep
 
-VERSION = '1.3.4'
+VERSION = '1.3.5'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('fishki.user.js')   # адреса публикации: L.PUBLISH
 
 copy = body(read('fishki/copy-on-select.js'))

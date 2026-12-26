@@ -34,12 +34,13 @@
     const midPres = biquad(ctx, 'peaking', 2000, 0.7, 0);
     const sideWide = biquad(ctx, 'highshelf', 300, 0.7, 0);
     const sideGain = gainNode(ctx, 1);
-    midBus.connect(midHp); midHp.connect(midPres);
+    const midOut = gainNode(ctx, 1);
+    midBus.connect(midHp); midHp.connect(midPres); midPres.connect(midOut);
     sideBus.connect(sideWide); sideWide.connect(sideGain);
     const msMerge = ctx.createChannelMerger(2);
     const sideInv = gainNode(ctx, -1);
-    midPres.connect(msMerge, 0, 0); sideGain.connect(msMerge, 0, 0);       // L = M + S
-    midPres.connect(msMerge, 0, 1); sideGain.connect(sideInv); sideInv.connect(msMerge, 0, 1); // R = M − S
+    midOut.connect(msMerge, 0, 0); sideGain.connect(msMerge, 0, 0);       // L = M + S
+    midOut.connect(msMerge, 0, 1); sideGain.connect(sideInv); sideInv.connect(msMerge, 0, 1); // R = M − S
     const afterMs = stereoGain(ctx);
     msMerge.connect(afterMs);
 
@@ -113,6 +114,7 @@
       // речь
       ramp(midHp.frequency, e.speech.on ? e.speech.hp : 0, ctx);
       ramp(midPres.gain, e.speech.on ? e.speech.pres : 0, ctx);
+      ramp(midOut.gain, Math.pow(10, (e.speech.on ? e.speech.gain : 0) / 20), ctx);
       ramp(sideGain.gain, Math.pow(10, (e.speech.on ? e.speech.side : 0) / 20), ctx);
       ramp(sideWide.gain, e.wide.on ? e.wide.db : 0, ctx);
       // кроссфид

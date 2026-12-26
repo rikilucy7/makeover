@@ -2,8 +2,10 @@
   // ---- план кадра: что включено и что уже облегчено -----------------------------------------------------------------------------------------
   const nnWanted = () => S.nnFire || S.nnText || S.nnFace;
   function znPlan(s) {
+    // «Аниме» идёт по всему кадру: зоны и их сети в это время не считаются
+    if (anWanted(s)) return { use: false, zones: false, mush: false, modes: [], dbg: 0, needZone: false, fire: false, nets: false, anime: true };
     const eased = s.eased;
-    const nets = !eased.includes('nn');
+    const nets = !eased.includes('nn') && !s.srOn;     // сеть чёткости уже прошла по кадру: вторую поверх не считаем
     const ul = S.nnUL && !eased.includes('nnUL');
     const frac = S.nnBig ? 0.30 : 0.15, fracT = S.nnBig ? 0.20 : 0.10, fracF = S.nnBig ? 0.16 : 0.08;   // огонь / текст / лица: доля кадра в тайлах (текст и лица реже, VL и UL дороже)
     const modes = [];

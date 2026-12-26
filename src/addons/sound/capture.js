@@ -25,6 +25,7 @@
   } catch (e) { /* без моста */ }
   // Источник <video> забирается навсегда, вернуть его браузер не даёт: берём, только когда с ним есть что делать
   function needed(video) {
+    if (voiceAsk > 0) return true;
     if (!S.master) return false;
     if (sndAsked || frcLagMs() > 0) return true;
     const p = S[activeProfile()];
@@ -132,7 +133,7 @@
       }
     }
 
-    wetWanted() { return S.master && !this.hold && !!this.chain && !this.chainErr; }
+    wetWanted() { return (S.master || voiceAsk > 0) && !this.hold && !!this.chain && !this.chainErr; }
     // Обработка выключена: через ~0,4 с, когда её громкость уже 0, цепочка отсоединяется с обеих сторон и не считается. Включили: сначала
     // соединяем (её громкость ещё 0) и даём фильтрам FILL_MS наполниться звуком, потом обычный переход. Прямой путь не разрывается никогда.
     park(w) {

@@ -5,7 +5,7 @@
 import rikilib as L
 from rikilib import read, body
 
-VERSION = '1.3.5'
+VERSION = '1.3.6'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('hdrezka.user.js')   # адреса публикации: L.PUBLISH
 
 MODS = [('visible', body(read('sites/hdrezka/always-visible.js')))]

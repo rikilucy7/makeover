@@ -117,10 +117,15 @@
       }
       return r;
     }
+    // простая строка: слева название и пояснение (первый ребёнок, в него можно дописать), справа управление
+    function basicRow(label, hint, ctl) {
+      const r = el('div', 'row'), l = el('div', 'l'), c = el('div', 'c');
+      l.append(label); if (hint) l.append(el('div', 'hint', hint)); if (ctl) c.append(ctl); r.append(l, c); return r;
+    }
     // список с выключателями: своя строка на каждый пункт, в значении лежат выключенные
     function checks(prefix, it, redraw) {
       const id = prefix + '/' + it.key, uid = uidOf(id), off = !!blockedAt(id), out = D.createDocumentFragment(), hid = new Set(get(id, it));
-      const line = (label, hint, ctl) => { const r = el('div', off ? 'row dis' : 'row'), l = el('div', 'l'), c = el('div', 'c'); r.dataset.id = id; l.append(label); if (hint) l.append(el('div', 'hint', hint)); if (ctl) c.append(ctl); r.append(l, c); out.append(r); };
+      const line = (label, hint, ctl) => { const r = basicRow(label, hint, ctl); if (off) r.classList.add('dis'); r.dataset.id = id; out.append(r); };
       if (!it.options.length) { line(el('div', 'hint', (off && it.emptyOff) || it.empty || 'Пока пусто'), '', null); return out; }
       const all = btn('b', 'Показать все', () => { set(id, it, []); redraw(uid + '-0'); });
       all.id = uid; all.disabled = off || !hid.size;
