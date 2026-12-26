@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kinopub: редизайн
 // @namespace    rikilucy7.kinopub.redesign
-// @version      1.21.0
+// @version      1.22.0
 // @description  Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, скрытие просмотренного и неинтересного, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1230,7 +1230,7 @@ main>.wide{max-width:1360px}
 
 // ---------------------------------------------------------------------- настройки этого скрипта
 let KPSEC, KPSHARED;
-const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.21.0" }, {
+const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.22.0" }, {
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: { set: 'shared/kinopub.hosts', why: 'Укажите адрес Kinopub' },
     shared: KPSHARED = [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1543,8 +1543,12 @@ MODULES.sheets = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
     lit = null;
   }
 
-  // пункты листа: в меню слева (после первого пункта сайта и прежних наших) и под аватаркой, над «Выходом»; on === false убирает
-  function menus(hash, name, icon, on = true) {
+  // пункты листа: в меню слева и под аватаркой, над «Выходом»; on: false убирает, beta: плашка «Бета» у названия.
+  // Слева: после первого пункта сайта, а служебный (last) внизу за чертой, над «Держать открытым»
+  GM_addStyle('.kp-nav .kpr-nav-line{flex:none;margin:auto 0 var(--kp-space-2);border:0;border-top:1px solid var(--kp-line);opacity:1}'
+    + '.kp-nav:has(.kpr-nav-line:not([data-kpr-off])) .ks-pin-wrap{margin-top:var(--kp-space-2)}'
+    + '.kp-nav .kp-nav-link .kpr-nav-beta{flex:none;margin-left:-6px}.kpr-nav-beta{padding:3px 5px;border-radius:99px;background:color-mix(in srgb,var(--kp-accent) 16%,transparent);color:var(--kp-accent);font-size:.625rem;font-weight:700;line-height:1}');
+  function menus(hash, name, icon, { on = true, last = false, beta = false } = {}) {
     const had = (box, tag) => box.querySelector(tag + '[data-kpr-sheet="' + hash + '"]');
     if (!on) { for (const x of D.querySelectorAll('[data-kpr-sheet="' + hash + '"]')) x.remove(); return; }
     const make = (tag, cls) => { const n = D.createElement(tag); n.className = cls; return n; };
@@ -1552,14 +1556,16 @@ MODULES.sheets = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
       const a = make('a', cls), text = make('span', '');
       a.href = hash; text.textContent = name;
       a.append(make('i', 'bi ' + icon + extra), text);
+      if (beta) { const mark = make('span', 'badge kpr-nav-beta'); mark.textContent = 'Бета'; a.append(mark); }
       R.sheets.link(a, hash);
       return a;
     };
     const nav = D.querySelector('.kp-sidebar .kp-nav');
     if (nav && !had(nav, 'a')) {
-      const a = entry('kp-nav-link', ''), at = [...nav.querySelectorAll('a[data-kpr-sheet]')].pop() || nav.querySelector('a.kp-nav-link');
+      const a = entry('kp-nav-link', ''), first = nav.querySelector('a.kp-nav-link');
       a.dataset.kprSheet = hash;
-      if (at) at.after(a); else nav.append(a);
+      if (last) { const line = make('hr', 'kpr-nav-line'); line.dataset.kprSheet = hash; nav.insertBefore(line, nav.querySelector('.ks-pin-wrap')); line.after(a); }
+      else if (first) first.after(a); else nav.append(a);
     }
     const av = D.querySelector('.kp-avatar'), menu = av && av.parentElement.querySelector('.dropdown-menu');
     if (!menu || had(menu, 'li')) return;
@@ -5972,19 +5978,37 @@ html:has(.kpr-mm), html:has(.kpr-map) { overscroll-behavior-x: none; }
 .kpr-mm--narrow .kpr-vw-on > .kpr-mm-side { margin: 8px 0 0; }
 .kpr-mm--narrow .kpr-vw-tabs { order: 3; }
 #kpr-news { color: var(--kp-text); }
-#kpr-news .kp-page { max-width: 52rem; }
+#kpr-news .kp-page { max-width: 64rem; }
 #kpr-news h1:focus { outline: none; }
 .kpr-news-by { margin: 4px 0 0; }
-.kpr-news-by a, .kpr-news-foot a { color: var(--kp-text-2); }
-.kpr-news-script { margin-top: 24px; }
-.kpr-news-script .ver { border-bottom: 1px solid var(--kp-line); }
-.kpr-news-script summary { padding: 12px 0; font-weight: 600; cursor: pointer; }
-.kpr-news-script summary small { margin-left: 10px; color: var(--kp-text-2); font-weight: 400; }
-.kpr-news-script .notes { padding-bottom: 12px; line-height: 1.5; }
-.kpr-news-script .notes h4 { margin: 8px 0 4px; color: var(--kp-text-2); font-size: .875rem; font-weight: 600; }
-.kpr-news-script .notes ul { margin: 0; padding-left: 20px; }
-.kpr-news-script .notes li + li { margin-top: 4px; }
-.kpr-news-wait, .kpr-news-foot { margin: 24px 0; color: var(--kp-text-2); }`;
+.kpr-news-by a { color: var(--kp-text-2); }
+.kpr-news-day { margin-top: 28px; }
+.kpr-news-day > summary { display: flex; align-items: baseline; gap: 14px; cursor: pointer; list-style: none; }
+.kpr-news-day > summary::-webkit-details-marker { display: none; }
+.kpr-news-day h2 { flex: 0 0 auto; margin: 0; font-size: 1.375rem; font-weight: 700; }
+.kpr-news-day h2::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 12px 3px 2px; border: solid var(--kp-text-2); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.kpr-news-day[open] h2::before { margin-bottom: 5px; transform: rotate(45deg); }
+.kpr-news-day > summary:hover h2 { color: var(--kp-accent); }
+.kpr-news-about { overflow: hidden; color: var(--kp-text-2); text-overflow: ellipsis; white-space: nowrap; }
+.kpr-news-day[open] .kpr-news-about { display: none; }
+.kpr-news-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.kpr-news-card { display: flex; gap: 16px; padding: 20px; border: 1px solid var(--kp-line); border-radius: var(--kp-radius); background: var(--kp-surface); }
+.kpr-news-card > i { display: grid; flex: 0 0 48px; place-items: center; height: 48px; border-radius: 12px; background: color-mix(in srgb, var(--kp-accent) 14%, transparent); color: var(--kp-accent); font-size: 1.375rem; }
+.kpr-news-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.kpr-news-in { color: var(--kp-text-2); font-size: .75rem; font-weight: 600; }
+.kpr-news-card h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 6px; font-size: 1.125rem; font-weight: 700; line-height: 1.3; }
+.kpr-news-card p { margin: 0; line-height: 1.45; }
+.kpr-news-card .kpr-news-how { margin-top: 8px; color: var(--kp-text-2); font-size: .875rem; }
+.kpr-news-card .btn { margin-top: 12px; }
+.kpr-news-more { margin-top: 14px; color: var(--kp-text-2); }
+.kpr-news-more summary { width: fit-content; cursor: pointer; }
+.kpr-news-more ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.6; }
+.kpr-news-miss { margin: 32px 0 0; color: var(--kp-text-2); }
+.kpr-news-miss a { color: var(--kp-accent); }
+@media (max-width: 767.98px) {
+  .kpr-news-cards { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .kpr-news-card { gap: 12px; padding: 16px; }
+}`;
 const el = (tag, cls, txt) => { const n = D.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
 const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, '');
 // длительность в минутах, как на постерах: 158 → «2ч:38м»
@@ -11990,7 +12014,7 @@ function rikiMyLayout(nodes, o) {
   });
 
   // ---------- входы: меню слева и под аватаркой ----------
-  const menus = () => R.sheets.menus(BASE_HASH, NAME, 'bi-collection', on);
+  const menus = () => R.sheets.menus(BASE_HASH, NAME, 'bi-collection', { on, beta: true });
   function start() { menus(); if (open) R.sheets.light(BASE_HASH); }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', start, { once: true }); else start();
   D.addEventListener('kp-softnav:load', start);
@@ -12997,118 +13021,68 @@ function rikiViewsMake() {
   return { mount, unmount, update, keys };
 }
 
-const rikiLog = (function () {
-  'use strict';
-  const PARTS = [['new', 'Добавлено'], ['fix', 'Исправлено'], ['better', 'Улучшено']];
-  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-  const str = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, n) : '');
-  const VER = /^\d{1,6}(\.\d{1,6}){0,4}$/;
-  // история из каталога: данные недоверенные, берём только текст и с пределами
-  function read(a) {
-    const out = [];
-    for (const x of Array.isArray(a) ? a.slice(0, 40) : []) {
-      if (!isObj(x) || !VER.test(str(x.v, 40))) continue;
-      const e = { v: str(x.v, 40), d: /^\d{4}-\d\d-\d\d$/.test(x.d) ? x.d : '' };
-      for (const [k] of PARTS) e[k] = (Array.isArray(x[k]) ? x[k].slice(0, 30) : []).map((t) => str(t, 400)).filter(Boolean);
-      out.push(e);
-    }
-    return out;
-  }
-  const day = (d) => (d ? new Date(d + 'T12:00').toLocaleDateString('ru', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
-  // что изменилось в одной версии; только текстом
-  function notes(el, e) {
-    const box = el('div', 'notes');
-    for (const [k, label] of PARTS) {
-      if (!e[k].length) continue;
-      const ul = el('ul'); for (const t of e[k]) ul.append(el('li', '', t)); box.append(el('h4', '', label), ul);
-    }
-    return box;
-  }
-  // версии сверху вниз: первая раскрыта, прежние свёрнуты; installed: версия, что стоит здесь
-  function list(api, id, log, installed, newer) {
-    const box = api.el('div');
-    log.forEach((e, i) => {
-      const d = api.el('details', 'ver'), s = api.el('summary', '', 'Версия ' + e.v), note = [day(e.d), installed && newer(e.v, installed) ? 'ещё не установлена' : ''].filter(Boolean).join(' · ');
-      if (note) s.append(api.el('small', '', note));
-      api.folding(d, 'log/' + id + '/' + e.v, !i); d.append(s, notes(api.el, e)); box.append(d);
-    });
-    return box;
-  }
-  return { PARTS, isObj, str, VER, read, day, notes, list };
-})();
-
 (function () {
   'use strict';
 
-  const HASH = '#riki-news', NAME = 'Что нового';
-  const URL_ = "https://raw.githubusercontent.com/rikilucy7/makeover/main/dist/catalog.json", HISTORY = 'https://github.com/rikilucy7/makeover/blob/main/CHANGELOG.md';
-  const SHOW = [['kinopub-redesign', 'Kinopub'], ['player', 'Плеер'], ['player-picture', 'Картинка в плеере'], ['player-sound', 'Звук в плеере']];
+  const HASH = '#riki-news', NAME = 'Что нового', DAYS = [{"d": "2026-12-26", "cards": [{"in": "Плеер", "icon": "arrow-counterclockwise", "t": "Как было в оригинале", "d": "Отматывает на 10–60 секунд и включает оригинальную озвучку с субтитрами. Потом сам возвращает всё как было.", "how": "Крупные кнопки справа на кадре или клавиша O"}, {"in": "Плеер", "icon": "eye-slash", "t": "Скрыть время", "d": "Убирает полосу и оставшееся время, чтобы не знать, скоро ли конец.", "how": "Щёлкните по времени внизу плеера"}, {"in": "Картинка", "icon": "brush", "t": "Аниме чётче", "d": "Нейросеть чистит линии и убирает мыло в аниме и мультфильмах.", "how": "Кнопка «Аниме» внизу плеера, режим A или B"}, {"in": "Картинка", "icon": "sliders", "t": "Картинка сама под сцену", "d": "«Авто» смотрит на кадр и подбирает свет, цвет и чёткость. Характер на выбор: «Чисто», «Кино» или «Дерзко».", "how": "Кнопка ✦ в плеере → «Авто»"}, {"in": "Картинка", "icon": "film", "t": "24 киношных стиля", "d": "От «Плёнки» до «Нуара». Наведите на стиль, и он сразу виден на вашем фильме.", "how": "В настройках: «Дополнительные возможности» → «Экстра», потом кнопка ✦ в плеере", "panel": "player-picture"}, {"in": "Kinopub", "icon": "check-lg", "t": "Просмотрено в один щелчок", "d": "Отметьте фильм прямо на постере, а кнопка в каталоге уберёт всё, что вы уже видели.", "how": "Галочка на постере и «Скрыть просмотренное» вверху каталога"}, {"in": "Kinopub", "icon": "trash", "t": "Неинтересно", "d": "Фильм больше не попадается в списках. Передумали: верните его из «Кладбища».", "how": "Кнопка «⋯» на постере", "open": "#riki-graveyard", "btn": "Кладбище"}, {"in": "Kinopub", "icon": "collection", "t": "База фильмов", "beta": true, "d": "Почти 39 тысяч фильмов по темам и настроению, карта кино и карта того, что вы посмотрели.", "how": "Меню слева", "open": "#riki-base"}], "small": ["Год выхода виден прямо под постером", "«Посмотреть позже» на постере: фильм ложится в вашу папку закладок", "Под фильмом больше похожих", "Качество «Авто» быстрее доходит до 4K"]}, {"d": "2026-12-25", "cards": [{"in": "Kinopub", "icon": "palette", "t": "Свой цвет сайта", "d": "Зелёный, оранжевый, синий, красный или любой другой. Плеер красится вместе с сайтом.", "how": "Меню под аватаркой → «Настройки оформления»", "open": "#riki-settings"}, {"in": "Плеер", "icon": "pause-btn", "t": "Пауза, когда вы отвлеклись", "d": "Ушли в другое окно, фильм встал. Вернулись, и он пошёл дальше.", "how": "Включается в настройках Плеера", "panel": "player"}], "small": []}, {"d": "2026-12-24", "cards": [{"in": "Kinopub", "icon": "lightning", "t": "Фильмы открываются сразу", "d": "Без перезагрузки страницы: щёлкнули по постеру, и плеер уже готов."}, {"in": "Плеер", "icon": "badge-hd", "t": "Качество само до 4K", "d": "«Авто» включает лучшее качество, которое тянут интернет и компьютер."}], "small": ["Короче меню слева: редкие разделы убраны под аватарку", "Пять новых рисунков обложки плеера"]}];
+  const LATEST = DAYS[0].d + '/' + DAYS[0].cards.length;
+  let host = null;
 
-  const credit = (cls) => {
-    const [text, url] = ["сделано RikiLucy7", "https://t.me/RikiLucy7"], p = el('p', cls), a = el('a', '', text);
-    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-    p.append(a);
-    return p;
-  };
+  const outside = (cls, text, url) => { const a = el('a', cls, text); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
+  const credit = (cls) => { const p = el('p', cls); p.append(outside('', "сделано RikiLucy7", "https://t.me/RikiLucy7")); return p; };
+  const day = (d) => new Date(d + 'T12:00').toLocaleDateString('ru', { day: 'numeric', month: 'long' });
 
-  let host = null, body = null, ready = null;   // ready: обещание списка; после ошибки сбрасывается
-
-  const load = () => ready || (ready = new Promise((ok, fail) => {
-    rikiXhr({
-      method: 'GET', url: URL_, timeout: 15000, anonymous: true, headers: { 'Cache-Control': 'no-cache' },
-      onload: (r) => {
-        try {
-          if (r.status !== 200) throw new Error('ответ ' + r.status);
-          const all = JSON.parse(r.responseText).scripts;
-          ok(SHOW.map(([id, name]) => ({ id, name, log: rikiLog.read((all.find((s) => s && s.id === id) || {}).changes) })).filter((s) => s.log.length));
-        } catch (e) { fail(e); }
-      },
-      onerror: () => fail(new Error('нет связи')), ontimeout: () => fail(new Error('нет связи')),
-    });
-  }).catch((e) => { ready = null; throw e; }));
-
-  // раскрыты две последние версии: в самой свежей часто одна мелочь
-  const api = { el, folding() {} }, OPEN = 2;
-  function section(s) {
-    const box = el('section', 'kpr-news-script'), log = rikiLog.list(api, s.id, s.log);
-    for (const d of [...log.children].slice(0, OPEN)) d.open = true;
-    box.append(el('h2', 'kp-section-title', s.name), log);
+  function card(c) {
+    const box = el('article', 'kpr-news-card'), text = el('div', 'kpr-news-text'), h = el('h3', '', c.t);
+    if (c.beta) h.append(el('span', 'kpr-base-beta', 'Бета'));
+    text.append(el('span', 'kpr-news-in', c.in), h, el('p', '', c.d));
+    if (c.how) text.append(el('p', 'kpr-news-how', c.how));
+    if (c.open) { const a = el('a', 'btn btn-secondary btn-sm', c.btn || 'Открыть'); a.href = c.open; R.sheets.link(a, c.open); text.append(a); }
+    if (c.panel) text.append(outside('btn btn-secondary btn-sm', 'Настройки', R.url + '#' + c.panel));
+    box.append(el('i', 'bi bi-' + c.icon), text);
     return box;
   }
-  async function draw() {
-    style();
-    R.sheets.light(HASH);
-    if (GM_getValue('news', '') !== R.version) { GM_setValue('news', R.version); dot(); }
-    if (body.childElementCount && ready) return;
-    body.replaceChildren(el('p', 'kpr-news-wait', 'Загружаю список…'));
-    try {
-      const list = await load();
-      body.replaceChildren(...list.map(section));
-    } catch (e) {
-      const again = el('button', 'btn btn-primary', 'Повторить');
-      again.type = 'button'; again.addEventListener('click', draw);
-      body.replaceChildren(el('p', 'kpr-news-wait', 'Список не загрузился: ' + e.message + '. Скрипты работают как обычно.'), again);
+  // свежий день раскрыт, у прежних видно дату и о чём речь
+  function section(x, i) {
+    const box = el('details', 'kpr-news-day'), sum = el('summary'), grid = el('div', 'kpr-news-cards');
+    box.open = !i;
+    sum.append(el('h2', '', day(x.d)), el('span', 'kpr-news-about', x.cards.map((c) => c.t).join(' · ')));
+    grid.append(...x.cards.map(card));
+    box.append(sum, grid);
+    if (x.small.length) {
+      const more = el('details', 'kpr-news-more'), ul = el('ul');
+      ul.append(...x.small.map((t) => el('li', '', t)));
+      more.append(el('summary', '', 'И ещё по мелочи'), ul);
+      box.append(more);
     }
+    return box;
   }
 
   function node() {
+    style();
     host = el('div', 'kp-main'); host.id = 'kpr-news';
-    const page = el('div', 'kp-page'), h1 = el('h1', '', NAME), foot = el('p', 'kpr-news-foot'), all = el('a', '', 'Все версии всех скриптов');
+    const page = el('div', 'kp-page'), h1 = el('h1', '', NAME);
     h1.tabIndex = -1;
-    all.href = HISTORY; all.target = '_blank'; all.rel = 'noopener noreferrer';
-    body = el('div'); foot.append(all);
-    page.append(h1, credit('kpr-news-by'), body, foot);
+    // карточки говорят и о Плеере с допами, а стоять они могут не все
+    const miss = el('p', 'kpr-news-miss', 'Чего-то нет? Установите или обновите скрипты в ');
+    miss.append(outside('', 'Панели', R.url), '.');
+    page.append(h1, credit('kpr-news-by'), ...DAYS.map(section), miss);
     host.append(page);
     return host;
   }
 
-  const dot = () => D.documentElement.classList.toggle('kpr-news-new', GM_getValue('news', '') !== R.version);
+  const dot = () => D.documentElement.classList.toggle('kpr-news-new', GM_getValue('news', '') !== LATEST);
+  function draw() {
+    R.sheets.light(HASH);
+    if (GM_getValue('news', '') !== LATEST) { GM_setValue('news', LATEST); dot(); }
+  }
   function mount() {
-    R.sheets.menus(HASH, NAME, 'bi-megaphone');
+    R.sheets.menus(HASH, NAME, 'bi-megaphone', { last: true });
     if (!D.querySelector('.kpr-credit')) D.body.append(credit('kpr-credit'));
   }
 
   R.sheets.add({ hash: HASH, title: NAME, node, draw, closed: () => R.sheets.light(''), heading: () => host.querySelector('h1') });
+  // нужно на каждой странице, а не только на листе (остальное в news.css)
   GM_addStyle('.kpr-credit{margin:0;padding:8px 16px 24px;text-align:center;font-size:12px}.kpr-credit a{color:var(--kp-text-3);text-decoration:none}.kpr-credit a:hover{color:var(--kp-text-2);text-decoration:underline}'
     + '@media (max-width:991.98px){.kpr-credit{padding-bottom:calc(var(--kp-tabbar-h,56px) + env(safe-area-inset-bottom) + 16px)}}'
     + 'html.kpr-news-new [data-kpr-sheet="#riki-news"] span::after{content:"";display:inline-block;width:.5em;height:.5em;margin-left:.5em;border-radius:50%;background:var(--kp-accent);vertical-align:middle}');

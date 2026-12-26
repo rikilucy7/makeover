@@ -652,7 +652,7 @@
   });
 
   // ---------- входы: меню слева и под аватаркой ----------
-  const menus = () => R.sheets.menus(BASE_HASH, NAME, 'bi-collection', on);
+  const menus = () => R.sheets.menus(BASE_HASH, NAME, 'bi-collection', { on, beta: true });
   function start() { menus(); if (open) R.sheets.light(BASE_HASH); }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', start, { once: true }); else start();
   D.addEventListener('kp-softnav:load', start);

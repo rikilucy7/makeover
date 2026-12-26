@@ -61,8 +61,12 @@
     lit = null;
   }
 
-  // пункты листа: в меню слева (после первого пункта сайта и прежних наших) и под аватаркой, над «Выходом»; on === false убирает
-  function menus(hash, name, icon, on = true) {
+  // пункты листа: в меню слева и под аватаркой, над «Выходом»; on: false убирает, beta: плашка «Бета» у названия.
+  // Слева: после первого пункта сайта, а служебный (last) внизу за чертой, над «Держать открытым»
+  GM_addStyle('.kp-nav .kpr-nav-line{flex:none;margin:auto 0 var(--kp-space-2);border:0;border-top:1px solid var(--kp-line);opacity:1}'
+    + '.kp-nav:has(.kpr-nav-line:not([data-kpr-off])) .ks-pin-wrap{margin-top:var(--kp-space-2)}'
+    + '.kp-nav .kp-nav-link .kpr-nav-beta{flex:none;margin-left:-6px}.kpr-nav-beta{padding:3px 5px;border-radius:99px;background:color-mix(in srgb,var(--kp-accent) 16%,transparent);color:var(--kp-accent);font-size:.625rem;font-weight:700;line-height:1}');
+  function menus(hash, name, icon, { on = true, last = false, beta = false } = {}) {
     const had = (box, tag) => box.querySelector(tag + '[data-kpr-sheet="' + hash + '"]');
     if (!on) { for (const x of D.querySelectorAll('[data-kpr-sheet="' + hash + '"]')) x.remove(); return; }
     const make = (tag, cls) => { const n = D.createElement(tag); n.className = cls; return n; };
@@ -70,14 +74,16 @@
       const a = make('a', cls), text = make('span', '');
       a.href = hash; text.textContent = name;
       a.append(make('i', 'bi ' + icon + extra), text);
+      if (beta) { const mark = make('span', 'badge kpr-nav-beta'); mark.textContent = 'Бета'; a.append(mark); }
       R.sheets.link(a, hash);
       return a;
     };
     const nav = D.querySelector('.kp-sidebar .kp-nav');
     if (nav && !had(nav, 'a')) {
-      const a = entry('kp-nav-link', ''), at = [...nav.querySelectorAll('a[data-kpr-sheet]')].pop() || nav.querySelector('a.kp-nav-link');
+      const a = entry('kp-nav-link', ''), first = nav.querySelector('a.kp-nav-link');
       a.dataset.kprSheet = hash;
-      if (at) at.after(a); else nav.append(a);
+      if (last) { const line = make('hr', 'kpr-nav-line'); line.dataset.kprSheet = hash; nav.insertBefore(line, nav.querySelector('.ks-pin-wrap')); line.after(a); }
+      else if (first) first.after(a); else nav.append(a);
     }
     const av = D.querySelector('.kp-avatar'), menu = av && av.parentElement.querySelector('.dropdown-menu');
     if (!menu || had(menu, 'li')) return;

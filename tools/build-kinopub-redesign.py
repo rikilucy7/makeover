@@ -9,11 +9,12 @@
   - остальные работают через GM_* в мире расширения: страница не может ни подменить проверку адреса, ни получить функции GM (см. L.pack).
 Хранилище GM у сборки одно, поэтому у модулей свои префиксы ключей (th., sb., dur., menu.).
 Адреса зеркала внутри нет: скрипт стоит на всех сайтах (@match *://*/*) и на чужом (или пока адрес не задан в настройках) выходит первой же проверкой."""
+import json
 from urllib.parse import urlsplit
 import rikilib as L
 from rikilib import read, body, rep, js
 
-VERSION = '1.21.0'
+VERSION = '1.22.0'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))
@@ -40,8 +41,12 @@ for nm, src in (('softnav', softnav), ('jump', jump)):
     assert 'GM_' not in src and 'unsafeWindow' not in src, nm + ' зависит от GM: в мир страницы его так не вынести'
 for nm, src in (('sidebar', sidebar), ('light', light), ('colors', colors), ('durations', durations), ('sliders', sliders), ('menu', menu), ('accent', accent), ('catalog', catalog), ('settings', settings), ('sheets', sheets)):
     assert 'unsafeWindow' not in src and 'GM_xmlhttpRequest' not in src, nm
-# «Что нового»: список изменений из каталога рядом со скриптами
-similar += '\n' + read('panel/changes.js') + '\n' + rep(rep(read('sites/kinopub/news.js'), "'__CATALOG__'", js(L.PUBLISH + L.CATALOG)), "'__CREDIT__', '__CREDIT_URL__'", js(L.CREDIT) + ', ' + js(L.CREDIT_URL))
+# «Что нового»: карточки из news.json и подпись автора
+news = json.loads(read('sites/kinopub/news.json'))
+news_js = read('sites/kinopub/news.js')
+for mark, value in (('__NEWS__', news), ('__CREDIT_URL__', L.CREDIT_URL), ('__CREDIT__', L.CREDIT)):
+    news_js = rep(news_js, "'%s'" % mark, js(value))
+similar += '\n' + news_js
 assert 'unsafeWindow' not in similar
 assert 'document.body' in sliders   # бегункам нужен body: запускаем после DOMContentLoaded
 

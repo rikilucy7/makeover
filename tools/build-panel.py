@@ -6,7 +6,7 @@ import json
 import os
 import rikilib as L
 
-VERSION = '1.6.18'
+VERSION = '1.6.19'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('panel.user.js')   # адреса публикации: L.PUBLISH
 
 # Основной каталог в настройки не пишется: сменится адрес, и панель сразу откроет новый. Прежние адреса по умолчанию из сохранённых списков убираем.
