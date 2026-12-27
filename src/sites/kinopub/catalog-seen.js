@@ -145,7 +145,7 @@
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), SEEN_WAIT);
     let r;
     try {
-      r = await fetch(new URL(path, location.origin), {
+      r = await csrfFetch(fetch, new URL(path, location.origin), {
         method: 'POST', credentials: 'same-origin', body, keepalive: true, signal: ctl.signal,
         headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': token.content },
       });

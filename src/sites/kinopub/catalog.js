@@ -41,6 +41,8 @@
 
   /*@include dust.js*/
 
+  /*@include csrf.js*/
+
   /*@include catalog-seen.js*/
 
   /*@include catalog-film.js*/

@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import rikilib as L
 from rikilib import read, body, rep, js
 
-VERSION = '1.24.0'
+VERSION = '1.24.1'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))
@@ -23,6 +23,7 @@ icons = read('sites/kinopub/icons.js')
 menu = read('sites/kinopub/menu.js')
 film = read('sites/kinopub/softnav-film.js')   # разбор страницы фильма: в одном куске с softnav
 softnav = film + '\n' + softnav
+csrf = read('sites/kinopub/csrf-page.js')
 polish = read('sites/kinopub/polish.js')
 design = read('sites/kinopub/design.js')   # шкала размеров, теней и движения для всех остальных
 pager = read('sites/kinopub/pager.js')
@@ -40,7 +41,7 @@ similar = '\n'.join([L.limit_xhr([DATA_HOST, IMDB_HOST]), L.filmdb(), L.filmdb_p
 # другие виды «Моей карты»: внутри только объявления функций, поэтому порядок с остальными не важен
 similar += '\n' + '\n'.join(read('sites/kinopub/%s.js' % n) for n in ('mymap-views-calc', 'mymap-views'))
 # --- проверки допущений сборки ---
-for nm, src in (('softnav', softnav), ('jump', jump)):
+for nm, src in (('csrf', csrf), ('softnav', softnav), ('jump', jump)):
     assert 'GM_' not in src and 'unsafeWindow' not in src, nm + ' зависит от GM: в мир страницы его так не вынести'
 for nm, src in (('sidebar', sidebar), ('light', light), ('colors', colors), ('durations', durations), ('sliders', sliders), ('menu', menu), ('icons', icons), ('accent', accent), ('catalog', catalog), ('settings', settings), ('sheets', sheets)):
     assert 'unsafeWindow' not in src and 'GM_xmlhttpRequest' not in src, nm
@@ -201,13 +202,13 @@ if (R.val('sliders')) { const go = () => run('sliders', 'rs.'); if (document.rea
 
 // скрытый откат мягкого перехода на фильм: значение softFilm = false во вкладке «Значения» скрипта в Violentmonkey
 if (GM_getValue('softFilm') === false) document.documentElement.setAttribute('data-kpr-nofilm', '1');
-// --- мир страницы: softnav и прыжок из поиска; один inline-<script>, у каждого модуля свой try/catch ---
+// --- мир страницы: свежий ключ форм, softnav и прыжок из поиска; один inline-<script>, у каждого модуля свой try/catch ---
 (function () {
   const pageModules = [
+    ['Свежий ключ форм', true, %s],
     ['Списки без перезагрузки', R.val('softnav'), %s],
     ['Прыжок из поиска', R.val('jump'), %s],
   ].filter((m) => m[1]);
-  if (!pageModules.length) return;
   const code = '(function(){var L="[Kinopub: редизайн]";\\n' + pageModules.map((m) =>
     'try{' + m[2] + '\\n}catch(e){console.error(L,"модуль «' + m[0] + '» упал:",e);}').join('\\n') +
     '\\ndocument.documentElement.setAttribute("data-kpr-page","1");})();';
@@ -218,10 +219,10 @@ if (GM_getValue('softFilm') === false) document.documentElement.setAttribute('da
     sc.remove();
   } catch (e) { console.error(LOG, 'не вставился скрипт в мир страницы:', e); }
   if (!document.documentElement.hasAttribute('data-kpr-page')) {
-    console.warn(LOG, 'код для мира страницы не выполнился (политика CSP?): списки без перезагрузки и прыжок из поиска не работают');
+    console.warn(LOG, 'код для мира страницы не выполнился (политика CSP?): списки без перезагрузки, прыжок из поиска и свежий ключ форм не работают');
   }
 })();
-""" % (js(softnav), js(jump))
+""" % (js(csrf), js(softnav), js(jump))
 beta = []
 if L.BETA:
     beta = [('beta', read('sites/kinopub/beta-mark.js'))]
