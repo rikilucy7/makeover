@@ -7,7 +7,7 @@
     const FPS_N = 3, FPS_NARROW = 600;
     const FPS_LINE = 46, FPS_LINE_NARROW = 23;   // длиннее строку не делаем: переносим целыми значениями
     // буквы от ширины плеера, чтобы читалось с дивана; сколько их влезает в свою половину кадра (см. .up-fps: поля 32, подпись 4.2em, буква 0.605em)
-    const fpsFont = (w) => Math.min(60, Math.max(13, w * 0.014));
+    const fpsFont = (w) => Math.min(44, Math.max(12, w * 0.0105));
     const fpsFit = (w, f) => Math.min(FPS_LINE, Math.floor((w * 0.49 - 32 - 4.2 * f) / (0.605 * f)));
     const FPS = { on: store.get('fps', true) !== false, pin: store.get('fpsPin', false) === true, el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
     function fpsSample(ms, shown, tot, drop, run) {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.17.0
+// @version      3.17.1
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «осталось до HH:MM», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1302,7 +1302,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.17.0" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.17.1" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1375,8 +1375,8 @@ const R = rikiInit(Object.assign({ name: "Плеер", version: "3.17.0" }, {
       ] },
       { id: 'buttons', title: 'Кнопки в плеере', fold: true, hint: 'Спрятанная кнопка исчезает только с панели: функция и её клавиши работают. Кнопки дополнений прячутся в их настройках.', items: [
         { key: 'btn.play', type: 'bool', def: false, live: true, label: "Пауза" },
-        { key: 'btn.prev', type: 'bool', def: true, live: true, label: "Предыдущая серия" },
-        { key: 'btn.next', type: 'bool', def: true, live: true, label: "Следующая серия" },
+        { key: 'btn.prev', type: 'bool', def: false, live: true, label: "Предыдущая серия (значок внизу)" },
+        { key: 'btn.next', type: 'bool', def: false, live: true, label: "Следующая серия (значок внизу)" },
         { key: 'btn.skip', type: 'bool', def: true, live: true, label: "Назад и вперёд на 15 секунд" },
         { key: 'btn.episodes', type: 'bool', def: true, live: true, label: "Соседние серии у названия" },
         { key: 'btn.list', type: 'bool', def: true, live: true, label: "Список серий" },
@@ -1901,8 +1901,17 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-wz-sm .up-wz-b svg{width:calc(40px * var(--up-ui,1));height:calc(28px * var(--up-ui,1))}
 .up-root .up-wz-sm.up-wz-act .up-wz-b svg,.up-root .up-wz-sm.up-wz-act .up-wz-b .up-wz-l{display:none}
 .up-root .art-controls .art-control{font-size:1em}
+/* ползунок громкости: крупный, а прозрачные поля вокруг (::before) держат его открытым, если курсор ушёл вбок *∕
+.up-root .art-control-volume{--art-volume-height:clamp(170px,min(13vw,45vh),380px);--art-volume-handle-size:28px}
+.up-root .art-control-volume .art-volume-panel{left:50%;right:auto;width:60px;margin-left:-30px;padding:0;font-size:17px;font-weight:600}
+.up-root .art-control-volume .art-volume-panel::before{content:"";position:absolute;inset:-24px -40px 0}
+.up-root .art-control-volume .art-volume-panel .art-volume-inner{position:relative;box-sizing:border-box;gap:20px;padding:12px 0 24px}
+.up-root .art-control-volume .art-volume-panel .art-volume-inner .art-volume-slider .art-volume-handle{width:12px;border-radius:6px}
+.up-root .art-control-volume:active .art-volume-panel{opacity:1;transform:none;pointer-events:auto}
 .up-root .art-control-up-text{padding:0 8px;min-width:48px;justify-content:center;font-weight:600;font-variant-numeric:tabular-nums;opacity:.9;cursor:pointer}
 .up-root .art-control-up-text:hover{opacity:1}
+.up-root .up-q{position:relative}
+.up-root .up-q-auto::before{content:"авто";position:absolute;left:0;right:0;bottom:calc(100% - .15em);text-align:center;font-size:.72em;line-height:1;opacity:.75}
 .up-root .art-control-timeleft{padding:0 6px 0 2px;min-width:0;cursor:default;font-variant-numeric:tabular-nums;white-space:nowrap}
 .up-root .art-control{position:relative}
 /* «Скрыть время»: щелчок по времени убирает полосу и все цифры, остаётся кнопка «Показать время» *∕
@@ -1944,7 +1953,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 /* «Как в оригинале» на кадре: справа посередине, вместе с остальными кнопками; без движения мыши прячется и на паузе. Подложка общая с кнопками 15 с, ниже *∕
 .up-root .up-orig{position:absolute;left:0;right:0;top:50%;height:0;z-index:42;display:flex;align-items:center;justify-content:flex-end;container-type:inline-size;pointer-events:none}
 .up-root .up-orig[hidden],.up-root.up-cv-on .up-orig,.up-root.up-narrow .up-orig,.up-root.up-menu-open .up-orig{display:none}
-.up-root .up-orig-in{position:relative;margin-right:.4em;padding:1.3em 1.5em;font-size:clamp(15px,1.75cqi,64px);color:#fff;text-shadow:0 0 2px rgba(0,0,0,.8),0 1px 5px rgba(0,0,0,.7);visibility:hidden;transition:visibility 0s linear .25s}
+.up-root .up-orig-in{position:relative;margin-right:.4em;padding:1.3em 1.5em;font-size:clamp(13px,1.3cqi,48px);color:#fff;text-shadow:0 0 2px rgba(0,0,0,.8),0 1px 5px rgba(0,0,0,.7);visibility:hidden;transition:visibility 0s linear .25s}
 .up-root .up-orig-in::before{--up-fade:transparent,#000 22%,#000 78%,transparent;-webkit-mask:linear-gradient(90deg,var(--up-fade)),linear-gradient(var(--up-fade));-webkit-mask-composite:source-in;mask:linear-gradient(90deg,var(--up-fade)) intersect,linear-gradient(var(--up-fade))}
 .up-root .up-orig-in::before,.up-root .up-orig-b{opacity:0;transition:opacity .25s ease,transform .15s ease}
 .up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-in{visibility:visible;pointer-events:auto;transition:visibility 0s}
@@ -2087,12 +2096,14 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root.up-cv-on .up-skip{display:none}
 /* подложка (::before): сам кадр, размытый и притемнённый, к краям сходит на нет (маска). Прозрачность у подложки и значка своя, а не общая:
    внутри полупрозрачной обёртки размытие не видит кадр и включалось бы рывком в конце *∕
-.up-root .up-skip-b{position:relative;pointer-events:auto;flex:none;display:flex;align-items:center;justify-content:center;width:clamp(72px,11cqi,360px);aspect-ratio:1;padding:0;border:0;background:none;color:#fff;cursor:pointer;
+.up-root .up-skip-b{position:relative;pointer-events:auto;flex:none;display:flex;align-items:center;justify-content:center;width:clamp(64px,8cqi,260px);aspect-ratio:1;padding:0;border:0;background:none;color:#fff;cursor:pointer;
   touch-action:none;visibility:hidden;transition:visibility 0s linear .25s}
 .up-root :is(.up-skip-b,.up-orig-in)::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.14);backdrop-filter:blur(14px) brightness(.86)}
 .up-root .up-skip-b::before{-webkit-mask:radial-gradient(closest-side,#000 58%,transparent);mask:radial-gradient(closest-side,#000 58%,transparent)}
 .up-root .up-skip-b svg{position:relative;display:block;width:50%;height:50%;overflow:visible;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
 .up-root .up-skip-b svg path{fill:none}
+/* свой слой заранее: после проявления Chrome сводил значок с размытой подложкой, и он через раз пропадал *∕
+.up-root :is(.up-skip-b svg,.up-orig-b){will-change:opacity}
 .up-root .up-skip-b::before,.up-root .up-skip-b svg{opacity:0;transition:opacity .25s ease,background .15s ease,transform .15s ease}
 .up-root .art-video-player:is(.art-control-show,.art-hover,.up-pull) .up-skip-b{visibility:visible;transition:visibility 0s}
 .up-root .art-video-player:is(.art-control-show,.art-hover,.up-pull) .up-skip-b:is(*,:hover)::before,.up-root .art-video-player:is(.art-control-show,.art-hover,.up-pull) .up-skip-b svg{opacity:1}
@@ -2106,7 +2117,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-skip-b:hover svg{transform:scale(1.08)}
 .up-root .up-skip-b:active svg{transform:scale(.92)}
 /* тянут кнопку: над кнопками крупно, сколько перемотается и куда попадём; вторая кнопка и центральная уходят *∕
-.up-root .up-pull-n{position:absolute;left:0;right:0;bottom:clamp(56px,7cqi,230px);text-align:center;color:#fff;line-height:1.1;text-shadow:0 0 3px rgba(0,0,0,.9),0 2px 10px rgba(0,0,0,.8),0 0 24px rgba(0,0,0,.5);opacity:0;transition:opacity .15s ease}
+.up-root .up-pull-n{position:absolute;left:0;right:0;bottom:clamp(50px,5.5cqi,180px);text-align:center;color:#fff;line-height:1.1;text-shadow:0 0 3px rgba(0,0,0,.9),0 2px 10px rgba(0,0,0,.8),0 0 24px rgba(0,0,0,.5);opacity:0;transition:opacity .15s ease}
 .up-root .up-pull-n b{display:block;font-size:clamp(40px,8cqi,260px);font-weight:700;font-variant-numeric:tabular-nums}
 .up-root .up-pull-n span{font-size:clamp(17px,2.4cqi,80px);opacity:.8;font-variant-numeric:tabular-nums}
 .up-root .up-pull .up-pull-n{opacity:1}
@@ -2128,8 +2139,8 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-ep-b:disabled{opacity:.35;cursor:default}
 .up-root .art-video-player:is(.art-control-show,.art-hover) .up-ep,.up-root.up-cv-on .up-ep{opacity:1}
 .up-root .art-video-player:is(.art-control-show,.art-hover) .up-ep>*,.up-root.up-cv-on .up-ep>*{pointer-events:auto}
-.up-root.up-idle:not(.up-cv-on) .up-ep,.up-root .art-video-player:has(.art-progress:hover) .up-ep{opacity:0}
-.up-root.up-idle:not(.up-cv-on) .up-ep>*,.up-root .art-video-player:has(.art-progress:hover) .up-ep>*{pointer-events:none}
+.up-root.up-idle:not(.up-cv-on) .up-ep,.up-root .art-video-player:has(:is(.art-progress:hover,.art-control-volume:is(:hover,:active))) .up-ep{opacity:0}
+.up-root.up-idle:not(.up-cv-on) .up-ep>*,.up-root .art-video-player:has(:is(.art-progress:hover,.art-control-volume:is(:hover,:active))) .up-ep>*{pointer-events:none}
 .up-root.up-cv-on .up-ep{color:var(--cv-title);text-shadow:var(--cv-ts)}
 .up-root.up-narrow .up-ep-b{display:none}
 /* стартовая обложка (до первого воспроизведения и пока грузится новая серия): тёмный фон или размытый постер, кнопка, название.
@@ -3960,7 +3971,8 @@ function injectCss() {
       if (b && b.parentElement) b.parentElement.style.display = cur || many ? '' : 'none';
       if (!q || !S.engine) return;
       const auto = many && S.engine.mode() === 'auto';
-      q.textContent = !cur ? (auto ? 'Авто' : '—') : auto && !S.host.classList.contains('up-narrow') ? autoLabel(cur, S.engine.autoState && S.engine.autoState()) : cur + 'p';
+      q.textContent = cur ? cur + 'p' : auto ? 'Авто' : '—';
+      q.classList.toggle('up-q-auto', auto && !!cur);   // мелкое «авто» над цифрой, подробности в меню
     }
 
     // Shaka во время буферизации сам ставит playbackRate=0, поэтому «желаемую» скорость держим в S.rate
@@ -5665,7 +5677,7 @@ function injectCss() {
     const FPS_N = 3, FPS_NARROW = 600;
     const FPS_LINE = 46, FPS_LINE_NARROW = 23;   // длиннее строку не делаем: переносим целыми значениями
     // буквы от ширины плеера, чтобы читалось с дивана; сколько их влезает в свою половину кадра (см. .up-fps: поля 32, подпись 4.2em, буква 0.605em)
-    const fpsFont = (w) => Math.min(60, Math.max(13, w * 0.014));
+    const fpsFont = (w) => Math.min(44, Math.max(12, w * 0.0105));
     const fpsFit = (w, f) => Math.min(FPS_LINE, Math.floor((w * 0.49 - 32 - 4.2 * f) / (0.605 * f)));
     const FPS = { on: store.get('fps', true) !== false, pin: store.get('fpsPin', false) === true, el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
     function fpsSample(ms, shown, tot, drop, run) {

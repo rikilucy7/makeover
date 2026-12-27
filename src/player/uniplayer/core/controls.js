@@ -86,7 +86,8 @@
       if (b && b.parentElement) b.parentElement.style.display = cur || many ? '' : 'none';
       if (!q || !S.engine) return;
       const auto = many && S.engine.mode() === 'auto';
-      q.textContent = !cur ? (auto ? 'Авто' : '—') : auto && !S.host.classList.contains('up-narrow') ? autoLabel(cur, S.engine.autoState && S.engine.autoState()) : cur + 'p';
+      q.textContent = cur ? cur + 'p' : auto ? 'Авто' : '—';
+      q.classList.toggle('up-q-auto', auto && !!cur);   // мелкое «авто» над цифрой, подробности в меню
     }
 
     // Shaka во время буферизации сам ставит playbackRate=0, поэтому «желаемую» скорость держим в S.rate
