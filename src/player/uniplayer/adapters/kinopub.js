@@ -67,6 +67,8 @@
     };
     const firstUnwatched = (arr) => { for (let i = 0; i < arr.length; i++) if (arr[i] && Number(arr[i].completed != null ? arr[i].completed : 0) !== 1) return i; return 0; };
     // ----- настройки как у родного плеера -----
+    // e.id одинаковый у всех серий сериала (озвучку и субтитры сайт помнит на весь сериал), серию отличает только media_id
+    const same = (media) => (e) => String(e.media_id) === media.id;
     const itemKey = (base, e) => base + (e && e.id ? '_' + e.id : '');
     const autoplayNext = () => { const v = LS.get('vp_autoplay_next'); return v == null || (v !== '0' && v !== 'false'); };
     const resumeOf = (e) => {
@@ -104,9 +106,9 @@
     }
     // у фильма PLAYER_SEASONS = [{ season: 0, count: 1 }]: строки серии нет
     const isSerial = () => list.length > 1 || seasonNums().some((n) => +n > 0);
+    const ownTitle = (e) => (e.episode_title && e.episode_title !== e.title ? e.episode_title : '');
     function episodeOf(e) {
-      const t = e.title || '', et = e.episode_title || '';
-      const own = et && et !== t ? et : '';
+      const own = ownTitle(e);
       if (!isSerial() || e.episode == null) return '';
       return (+e.season > 0 ? 'Сезон ' + e.season + ' · ' : '') + 'Серия ' + e.episode + (own ? ' — ' + own : '');
     }
@@ -156,12 +158,13 @@
       const head = readHead();
       if (head) head.episode = episodeOf(e);
       return {
-        head, id: String(e.id), title: t && et ? t + ' — ' + et : (t || et || 'Без названия'),
+        head, id: String(e.media_id), title: t && et ? t + ' — ' + et : (t || et || 'Без названия'),
         coverTitle: t || et || '', coverSub: isSerial() && (e.season != null || e.episode != null) ? 'Сезон ' + (e.season != null ? e.season : 1) + ' · Серия ' + (e.episode != null ? e.episode : 1) + (t && et ? ' — ' + et : '') : (t && et ? et : ''),
         poster: e.poster || e.thumb || '', duration: +e.duration || 0,
         sources: [{ type: 'hls', url: e.manifest }, { type: 'hls', engine: 'shaka', url: e.manifest, fallback: true }],
         audios: null, audioPref: LS.get(itemKey('vp_audio', e)) || null, subtitles: [], subtitlesFromEngine: true,
         hasNext: i < list.length - 1 || seas, hasPrev: i > 0 || (G.seasons.length > 0 && adjSeason(-1) != null),
+        hasList: isSerial(),
         get forward() { return autoplayNext(); },
         startAt: resumeOf(e), index: i, raw: e,
       };
@@ -201,6 +204,15 @@
       const j = await r.json();
       if (G !== g || !(j && j.success && Array.isArray(j.episodes))) return null;
       return (seasonCache[n] = { episodes: j.episodes, firstUnwatchedIndex: j.firstUnwatchedIndex || 0 });
+    }
+
+    // серия другого (или этого же) сезона: pick(записи) -> её место в списке
+    async function enterSeason(sn, pick) {
+      const g = G, d = String(sn) === String(seasonNo) ? { episodes: list } : await fetchSeason(sn);
+      const i = G === g && d ? pick(d.episodes) : -1;
+      if (!d || !d.episodes[i]) return null;
+      list = d.episodes; seasonNo = sn;
+      return { media: toMedia(list[i], i) };
     }
 
     function updateUrl(e) {
@@ -337,16 +349,29 @@
       // следующая / предыдущая серия; за границей сезона загружается соседний (как у родного: вперёд с 1-й серии, назад с последней)
       async next(media, dir) {
         flushLeaving(media);
-        const i = list.findIndex((e) => String(e.id) === media.id);
+        const i = list.findIndex(same(media));
         const j = i + (dir ? -1 : 1);
         if (i >= 0 && list[j]) return { media: toMedia(list[j], j) };
         const sn = G.seasons.length ? adjSeason(dir ? -1 : 1) : null;
         if (sn == null) return null;
-        const g = G, d = await fetchSeason(sn);
-        if (G !== g || !d || !d.episodes.length) return null;
-        list = d.episodes; seasonNo = sn;
-        const k = dir ? list.length - 1 : 0;
-        return { media: toMedia(list[k], k) };
+        return enterSeason(sn, (a) => (dir ? a.length - 1 : 0));
+      },
+      async episodes(media, season) {
+        const g = G, sn = season == null ? seasonNo : season;
+        const a = String(sn) === String(seasonNo) ? list : ((await fetchSeason(sn)) || {}).episodes;
+        if (G !== g || !a) return null;
+        return {
+          seasons: seasonNums(), season: sn,
+          items: a.map((e, i) => ({
+            id: String(e.media_id), cur: String(e.media_id) === media.id,
+            label: (e.episode != null ? e.episode : i + 1) + '. ' + (ownTitle(e) || 'Серия ' + (e.episode != null ? e.episode : i + 1)),
+            seen: Number(e.completed) === 1, at: resumeOf(e),
+          })),
+        };
+      },
+      async openEpisode(media, season, id) {
+        flushLeaving(media);
+        return enterSeason(season, (a) => a.findIndex((e) => String(e.media_id) === id));
       },
       // ссылка протухла: свежая страница, из неё PLAYER_PLAYLIST; записи других сезонов берём у /item/playlist
       async refresh(media) {
@@ -355,11 +380,11 @@
         try {
           const html = await (await W.fetch(W.location.href, { credentials: 'same-origin', cache: 'no-store' })).text();
           const m = /PLAYER_PLAYLIST\s*=\s*(\[[\s\S]*?\]);\s*window\.PLAYER_START_INDEX/.exec(html);
-          if (m) e = JSON.parse(m[1]).find((x) => String(x.id) === media.id) || null;
+          if (m) e = JSON.parse(m[1]).find(same(media)) || null;
         } catch (err) { /* ignore */ }
-        if (!e && seasonNo != null) { const d = await fetchSeason(seasonNo, true); e = d && d.episodes.find((x) => String(x.id) === media.id); }
+        if (!e && seasonNo != null) { const d = await fetchSeason(seasonNo, true); e = d && d.episodes.find(same(media)); }
         if (!e || G !== g) return null;
-        const i = list.findIndex((x) => String(x.id) === media.id);
+        const i = list.findIndex(same(media));
         if (i >= 0) { e.marktime = list[i].marktime; e.completed = list[i].completed; list[i] = e; }
         const fresh = toMedia(e, i >= 0 ? i : 0);
         fresh.audioPref = media.audioPref || fresh.audioPref;

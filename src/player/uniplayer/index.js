@@ -50,6 +50,8 @@
  *   getPosition(media)        : { startAt, autoplay } откуда начинать
  *   savePosition(media, t, d) : сохранить позицию (t секунд, d длительность)
  *   next(media, dir, auto)    : Promise<{media}|{redirect}|null>, dir 0 вперёд / 1 назад
+ *   episodes(media, season)   : необязательно, Promise<{ seasons: [номера], season, items: [{ id, label, cur, seen, at }] }|null>, season null: текущий; seen: просмотрена, at: секунда, где остановились
+ *   openEpisode(media, season, id) : Promise<{media}|null>, серия из этого списка (кнопка видна при media.hasList)
  *   saveAudio(media, audio)   : запомнить выбор озвучки так же, как родной плеер
  *   saveSubtitle(media, sub)  : то же для субтитров (sub = null, если выключены)
  *   onFullscreen(media, on)   : хук на полный экран (необязательно)

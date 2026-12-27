@@ -20,9 +20,11 @@
       const size = ow ? ow * k : (PH.zone ? PH.zone.size : 76 * k);
       const cx = pr.left + pr.width / 2, cy = pr.top + pr.height / 2, h = size / 2 + PH_PAD;
       const z = { l: cx - h, r: cx + h, t: cy - h, b: cy + h, size };
-      if (S.skipEl && S.skipEl.firstChild) {   // кнопки −15 / +15 живут в той же зоне (прямоугольники скрытых кнопок в вёрстке остаются)
-        const a = S.skipEl.firstChild.getBoundingClientRect(), c = S.skipEl.lastChild.getBoundingClientRect();
-        if (a.width && c.width) { z.l = Math.min(z.l, a.left - PH_PAD); z.r = Math.max(z.r, c.right + PH_PAD); z.t = Math.min(z.t, a.top - PH_PAD, c.top - PH_PAD); z.b = Math.max(z.b, a.bottom + PH_PAD, c.bottom + PH_PAD); }
+      // крупные кнопки по бокам живут в той же зоне (прямоугольники скрытых кнопок в вёрстке остаются)
+      for (const n of S.skipEl ? S.skipEl.querySelectorAll('.up-skip-b:not(.up-off)') : []) {
+        const r = n.getBoundingClientRect();
+        if (!r.width) continue;
+        z.l = Math.min(z.l, r.left - PH_PAD); z.r = Math.max(z.r, r.right + PH_PAD); z.t = Math.min(z.t, r.top - PH_PAD); z.b = Math.max(z.b, r.bottom + PH_PAD);
       }
       return (PH.zone = z);
     }

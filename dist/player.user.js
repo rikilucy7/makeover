@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.15.0
+// @version      3.16.0
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «осталось до HH:MM», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1302,7 +1302,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.15.0" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.16.0" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1378,6 +1378,8 @@ const R = rikiInit(Object.assign({ name: "Плеер", version: "3.15.0" }, {
         { key: 'btn.prev', type: 'bool', def: true, live: true, label: "Предыдущая серия" },
         { key: 'btn.next', type: 'bool', def: true, live: true, label: "Следующая серия" },
         { key: 'btn.skip', type: 'bool', def: true, live: true, label: "Назад и вперёд на 15 секунд" },
+        { key: 'btn.episodes', type: 'bool', def: true, live: true, label: "Крупные кнопки серий на кадре" },
+        { key: 'btn.list', type: 'bool', def: true, live: true, label: "Список серий" },
         { key: 'btn.volume', type: 'bool', def: true, live: true, label: "Громкость" },
         { key: 'btn.time', type: 'bool', def: true, live: true, label: "Время" },
         { key: 'btn.speed', type: 'bool', def: true, live: true, label: "Скорость" },
@@ -1513,7 +1515,7 @@ const lib = (() => {
     return got[name];
   };
 })();
-R.buttons = [["play", ".art-control-playAndPause"], ["prev", ".art-control-prev"], ["next", ".art-control-next"], ["skip", ".up-skip"], ["volume", ".art-control-volume"], ["time", ".art-control-time"], ["speed", ".art-control-speed"], ["audio", ".art-control-audio"], ["subs", ".art-control-subs"], ["quality", ".art-control-quality"], ["pip", ".art-control-pip"], ["airplay", ".art-control-airplay"], ["fullscreen", ".art-control-fullscreen"], ["kf", ".art-control-a-kf"]];
+R.buttons = [["play", ".art-control-playAndPause"], ["prev", ".art-control-prev"], ["next", ".art-control-next"], ["skip", ".up-skip-s"], ["episodes", ".up-skip-ep"], ["list", ".art-control-up-episodes"], ["volume", ".art-control-volume"], ["time", ".art-control-time"], ["speed", ".art-control-speed"], ["audio", ".art-control-audio"], ["subs", ".art-control-subs"], ["quality", ".art-control-quality"], ["pip", ".art-control-pip"], ["airplay", ".art-control-airplay"], ["fullscreen", ".art-control-fullscreen"], ["kf", ".art-control-a-kf"]];
 // ======================================================================================================================
 // ДОП К ПЛЕЕРУ: общий код (вставляют сборщики: tools/rikilib.py, addon_bundle). Работает в мире страницы, функций GM здесь нет.
 //
@@ -1655,6 +1657,8 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
  *   getPosition(media)        : { startAt, autoplay } откуда начинать
  *   savePosition(media, t, d) : сохранить позицию (t секунд, d длительность)
  *   next(media, dir, auto)    : Promise<{media}|{redirect}|null>, dir 0 вперёд / 1 назад
+ *   episodes(media, season)   : необязательно, Promise<{ seasons: [номера], season, items: [{ id, label, cur, seen, at }] }|null>, season null: текущий; seen: просмотрена, at: секунда, где остановились
+ *   openEpisode(media, season, id) : Promise<{media}|null>, серия из этого списка (кнопка видна при media.hasList)
  *   saveAudio(media, audio)   : запомнить выбор озвучки так же, как родной плеер
  *   saveSubtitle(media, sub)  : то же для субтитров (sub = null, если выключены)
  *   onFullscreen(media, on)   : хук на полный экран (необязательно)
@@ -1956,6 +1960,12 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-menu.up-open{display:block}
 .up-root .up-menu .up-h{padding:6px 10px 4px;font-size:.8em;letter-spacing:.06em;text-transform:uppercase;opacity:.5}
 .up-root .up-menu .up-it{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;cursor:pointer;white-space:nowrap;color:#ececf1;font-size:1em}
+.up-root .art-control-up-episodes .up-menu{width:max-content}
+.up-root .art-control-up-episodes .up-it{white-space:normal}
+.up-root .up-seasons{position:sticky;top:-6px;z-index:1;display:flex;flex-wrap:wrap;gap:6px;margin:-6px -6px 0;padding:12px 14px 8px;background:#16171c}
+.up-root .up-seasons button{font:inherit;font-size:.9em;padding:4px 10px;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#ececf1;cursor:pointer}
+.up-root .up-seasons button:hover{background:rgba(255,255,255,.2)}
+.up-root .up-seasons .up-on{background:var(--up-accent);color:var(--up-on-accent)}
 .up-root .up-menu .up-it:hover{background:rgba(255,255,255,.1)}
 .up-root .up-menu .up-it.up-cur{color:#fff;font-weight:600}
 .up-root .up-menu .up-it.up-cur::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--art-theme);flex:none}
@@ -2061,10 +2071,10 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-mask .art-state .art-icon{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
 .up-root .art-mask .art-state svg,.up-root .up-cv-play svg{display:block;width:42%;height:42%;fill:currentColor}
 .up-root .art-video-player.up-pause-hide .art-mask .art-state{opacity:0!important;pointer-events:none!important}
-/* кнопки −15 / +15 с по бокам от центральной: видны вместе с интерфейсом Artplayer (мышь двигалась / пауза), на паузе прячутся вместе с центральной
+/* кнопки −15 / +15 с и серии по бокам от центральной: видны вместе с интерфейсом Artplayer (мышь двигалась / пауза), на паузе прячутся вместе с центральной
    (.up-pause-hide), до первого play (обложка) их нет. Пустое место пропускает клики к видео (пауза, двойной клик = полный экран) *∕
-.up-root .up-skip{position:absolute;left:0;right:0;top:50%;height:0;z-index:40;display:flex;justify-content:center;align-items:center;
-  gap:calc(var(--art-state-size,76px) + 44px * var(--up-ui,1));pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}
+.up-root .up-skip{container-type:inline-size;position:absolute;left:0;right:0;top:50%;height:0;z-index:40;display:flex;justify-content:center;align-items:center;
+  gap:calc(20px * var(--up-ui,1));pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}
 .up-root .art-video-player.art-control-show .up-skip,.up-root .art-video-player.art-hover .up-skip{opacity:1;visibility:visible;transition:opacity .2s ease,visibility 0s}
 .up-root .art-video-player.up-pause-hide .up-skip{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .35s ease,visibility 0s linear .35s}
 .up-root.up-cv-on .up-skip{display:none}
@@ -2077,6 +2087,10 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-skip-b:hover{background:rgba(20,21,26,.72);border-color:rgba(255,255,255,.32)}
 .up-root .up-skip-b:active{transform:scale(.93)}
 .up-root .up-skip-b svg{display:block;width:62%;height:62%}
+.up-root .up-skip-gap{flex:none;width:calc(var(--art-state-size,76px) + 4px * var(--up-ui,1))}
+/* соседней серии нет: место остаётся, чтобы ряд стоял по центру *∕
+.up-root .up-skip-ep.up-off{visibility:hidden}
+@container (max-width:460px){.up-root .up-skip-ep{display:none}}
 /* стартовая обложка (до первого воспроизведения и пока грузится новая серия): тёмный фон или размытый постер, кнопка, название.
    Родной постер Artplayer (.art-poster) не показываем никогда. Обложка пропускает клики к видео (кроме кнопки). *∕
 .up-root .art-poster{display:none!important}
@@ -3231,10 +3245,12 @@ function injectCss() {
       msMeta(media);
       renderHead(media);
       renderMarks(media);
+      S.menus.episodes.parentElement.style.display = media.hasList ? '' : 'none';
       for (const k of ['next', 'prev']) {
-        const b = S.menus[k];
-        if (b) b.classList.toggle('up-off', !(k === 'next' ? media.hasNext : media.hasPrev));
-        if (b && b.parentElement) b.parentElement.style.display = (k === 'next' ? media.hasNext : media.hasPrev) ? '' : 'none';
+        const b = S.menus[k], has = k === 'next' ? media.hasNext : media.hasPrev;
+        S.bigEp[k].classList.toggle('up-off', !has);
+        if (b) b.classList.toggle('up-off', !has);
+        if (b && b.parentElement) b.parentElement.style.display = has ? '' : 'none';
       }
     }
     function renderMarks(media) {
@@ -3335,7 +3351,7 @@ function injectCss() {
     }
     function makeMenu(art, o) {
       // o: name, position, index, html (кнопка), tooltip, cls, header, items() -> [{id,label,cur,tag,extra,mark,note}], pick(id)
-      // body(menu): вместо пунктов своё содержимое. note: строки под пунктом; tag: пометка сразу после названия; extra и mark: текст справа. Открытое меню качества обновляется на месте (клик не теряется)
+      // body(menu): вместо пунктов своё содержимое. top(menu): строка над пунктами. onOpen(): меню сейчас откроют. scroll: длинный список, его листают, а не сжимают. note: строки под пунктом; tag: пометка сразу после названия; extra и mark: текст справа. Открытое меню качества обновляется на месте (клик не теряется)
       art.controls.add({
         name: o.name, position: o.position || 'right', index: o.index, html: '',
         mounted: ($el) => {
@@ -3361,6 +3377,7 @@ function injectCss() {
             menu.classList.remove('up-tight', 'up-tiny');
             if (o.header) menu.appendChild(el('div', { class: 'up-h' }, o.header));
             if (o.body) { o.body(menu); return 1; }
+            if (o.top) o.top(menu);
             const items = o.items();
             parts = items.map((it) => {
               const row = el('div', { class: 'up-it' + (it.cur ? ' up-cur' : '') });
@@ -3384,7 +3401,9 @@ function injectCss() {
             menu.style.right = '';
             const room = btn.getBoundingClientRect().top - S.host.getBoundingClientRect().top - 14;
             menu.style.maxHeight = Math.max(60, room) + 'px';
-            for (const cls of ['up-tight', 'up-tiny']) if (menu.scrollHeight > menu.clientHeight + 1) menu.classList.add(cls);
+            const cur = o.scroll && menu.querySelector('.up-cur');
+            if (cur) menu.scrollTop = cur.offsetTop - (menu.clientHeight - cur.offsetHeight) / 2;
+            for (const cls of o.scroll ? [] : ['up-tight', 'up-tiny']) if (menu.scrollHeight > menu.clientHeight + 1) menu.classList.add(cls);
             // кнопка стоит близко к левому краю: широкое меню уехало бы за плеер, сдвигаем вправо
             const box = menu.getBoundingClientRect(), over = S.host.getBoundingClientRect().left + 4 - box.left;
             if (over > 0 && menu.offsetWidth) menu.style.right = (-6 - over * menu.offsetWidth / box.width) + 'px';
@@ -3393,6 +3412,7 @@ function injectCss() {
             ev.stopPropagation();
             const was = menu.classList.contains('up-open');
             closeMenus();
+            if (!was && o.onOpen) o.onOpen();
             if (!was && render()) { menu.classList.add('up-open'); S.host.classList.add('up-menu-open'); fit(); if (o.live) uiWake(); }
           });
           menu.addEventListener('click', (ev) => ev.stopPropagation());
@@ -3789,6 +3809,7 @@ function injectCss() {
       addSimple('prev', 8, ICON.prev, 'Предыдущая серия (P)', () => goNext(1, 0));
       addSimple('next', 12, ICON.next, 'Следующая серия (N)', () => goNext(0, 0));
       // меню справа
+      buildEpisodes(art);
       makeMenu(art, {
         name: 'speed', index: 5, html: '<span class="up-sp">1×</span>', tooltip: 'Скорость (< >)', cls: 'art-control-up-text', header: 'Скорость',
         items: () => RATES.map((r) => ({ id: r, label: r === 1 ? 'Обычная' : r + '×', cur: S.rate === r })),
@@ -4522,19 +4543,56 @@ function injectCss() {
     }
 
     // ---------- серии ----------
-    async function goNext(dir, auto) {
+    // ask(media): какую серию включить, ответ как у adapter.next; miss: что сказать, если её нет ('' — промолчать)
+    async function switchEpisode(ask, miss) {
       const media = S.media;
-      if (!media) return false;
-      if (!S.adapter.next || !(dir ? media.hasPrev : media.hasNext)) { if (!auto) S.art.notice.show = dir ? 'Это первая серия' : 'Это последняя серия'; return false; }
       omBack();   // «Как было в оригинале»: адаптер берёт текущую озвучку для следующей серии, это должна быть озвучка человека
       let r = null;
-      try { r = await S.adapter.next(media, dir, auto); } catch (e) { warn('next', e); }
+      try { r = await ask(media); } catch (e) { warn('серия', e); }
       if (S.media !== media) return false;   // пока ждали серию, сменили фильм или ушли со страницы
-      if (!r) { if (!auto) S.art.notice.show = dir ? 'Предыдущей серии нет' : 'Следующей серии нет'; return false; }
+      if (!r) { if (miss) S.art.notice.show = miss; return false; }
       flushPosition(true, 'switch');
       if (r.redirect && !S.art.fullscreen) { S.adapter.navigate ? S.adapter.navigate(r.redirect) : W.location.assign(r.redirect); return true; }
       if (r.media) { await loadMedia(r.media, { startAt: r.media.startAt || 0, autoplay: true }); return true; }
       return false;
+    }
+    async function goNext(dir, auto) {
+      const media = S.media;
+      if (!media) return false;
+      if (!S.adapter.next || !(dir ? media.hasPrev : media.hasNext)) { if (!auto) S.art.notice.show = dir ? 'Это первая серия' : 'Это последняя серия'; return false; }
+      return switchEpisode((m) => S.adapter.next(m, dir, auto), auto ? '' : dir ? 'Предыдущей серии нет' : 'Следующей серии нет');
+    }
+
+    // список серий: кнопка «Серии», есть только там, где адаптер умеет episodes() и openEpisode()
+    const EP = { data: null, season: null, note: '', ask: 0 };
+    async function epLoad(season) {
+      const media = S.media, ask = ++EP.ask;
+      EP.season = season; EP.note = 'Загружаю…';
+      let d = null;
+      try { d = await S.adapter.episodes(media, season); } catch (e) { warn('список серий', e); }
+      if (ask !== EP.ask || S.media !== media) return;   // уже выбрали другой сезон или сериал
+      EP.note = d ? '' : 'Список не загрузился';
+      if (d) { EP.data = d; EP.season = d.season; }
+      S.menus.episodesRefresh();
+    }
+    function buildEpisodes(art) {
+      makeMenu(art, {
+        name: 'episodes', index: 4, html: '<span>Серии</span>', tooltip: 'Все серии', cls: 'art-control-up-text', scroll: true,
+        onOpen: () => { EP.data = null; epLoad(null); },
+        top: (menu) => {
+          const seasons = EP.data ? EP.data.seasons : [];
+          if (seasons.length < 2) return;
+          const row = el('div', { class: 'up-seasons' });
+          for (const n of seasons) {
+            const b = el('button', { type: 'button', class: String(n) === String(EP.season) ? 'up-on' : '' }, 'Сезон ' + (+n));
+            b.addEventListener('click', () => { epLoad(n); S.menus.episodesRefresh(); });
+            row.append(b);
+          }
+          menu.append(row);
+        },
+        items: () => (EP.note ? [{ id: null, label: EP.note }] : EP.data.items.map((e) => ({ ...e, extra: e.seen ? '✓' : e.at > 0 ? 'с ' + fmt(e.at) : '' }))),
+        pick: (id) => { if (id !== null) switchEpisode((m) => S.adapter.openEpisode(m, EP.season, id), 'Серия не открылась'); },
+      });
     }
 
     // ---------- позиция ----------
@@ -4752,9 +4810,11 @@ function injectCss() {
       const size = ow ? ow * k : (PH.zone ? PH.zone.size : 76 * k);
       const cx = pr.left + pr.width / 2, cy = pr.top + pr.height / 2, h = size / 2 + PH_PAD;
       const z = { l: cx - h, r: cx + h, t: cy - h, b: cy + h, size };
-      if (S.skipEl && S.skipEl.firstChild) {   // кнопки −15 / +15 живут в той же зоне (прямоугольники скрытых кнопок в вёрстке остаются)
-        const a = S.skipEl.firstChild.getBoundingClientRect(), c = S.skipEl.lastChild.getBoundingClientRect();
-        if (a.width && c.width) { z.l = Math.min(z.l, a.left - PH_PAD); z.r = Math.max(z.r, c.right + PH_PAD); z.t = Math.min(z.t, a.top - PH_PAD, c.top - PH_PAD); z.b = Math.max(z.b, a.bottom + PH_PAD, c.bottom + PH_PAD); }
+      // крупные кнопки по бокам живут в той же зоне (прямоугольники скрытых кнопок в вёрстке остаются)
+      for (const n of S.skipEl ? S.skipEl.querySelectorAll('.up-skip-b:not(.up-off)') : []) {
+        const r = n.getBoundingClientRect();
+        if (!r.width) continue;
+        z.l = Math.min(z.l, r.left - PH_PAD); z.r = Math.max(z.r, r.right + PH_PAD); z.t = Math.min(z.t, r.top - PH_PAD); z.b = Math.max(z.b, r.bottom + PH_PAD);
       }
       return (PH.zone = z);
     }
@@ -4983,7 +5043,7 @@ function injectCss() {
       if (on && !S.destroyed) awBind(); else awUnbind();
     }
 
-    // ---------- кнопки −15 / +15 с ----------
+    // ---------- кнопки −15 / +15 с и серии ----------
     const SKIP_SEC = 15;
     function skipBy(art, d) {
       const v = S.video;
@@ -4996,17 +5056,24 @@ function injectCss() {
     function overVideo(n) {
       for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick', 'contextmenu', 'touchstart']) n.addEventListener(ev, (e) => e.stopPropagation());
     }
+    // крупные кнопки по бокам от центральной: предыдущая серия, −15, +15, следующая серия. Место под центральную держит .up-skip-gap
     function buildSkip(art) {
       const wrap = el('div', { class: 'up-skip' });
-      const mk = (d) => {
-        const b = el('button', { class: 'up-skip-b', type: 'button', title: (d < 0 ? 'Назад на ' : 'Вперёд на ') + SKIP_SEC + ' с', 'aria-label': (d < 0 ? 'Назад на ' : 'Вперёд на ') + SKIP_SEC + ' секунд' }, d < 0 ? ICON.skipBack : ICON.skipFwd);
+      const mk = (cls, title, icon, click) => {
+        const b = el('button', { class: 'up-skip-b ' + cls, type: 'button', title, 'aria-label': title }, icon);
         overVideo(b);
-        b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); skipBy(art, d * SKIP_SEC); b.blur(); });
+        b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); click(); b.blur(); });
+        wrap.appendChild(b);
         return b;
       };
-      wrap.append(mk(-1), mk(1));
+      const prev = mk('up-skip-ep up-off', 'Предыдущая серия (P)', ICON.prev, () => goNext(1, 0));
+      mk('up-skip-s', 'Назад на ' + SKIP_SEC + ' секунд', ICON.skipBack, () => skipBy(art, -SKIP_SEC));
+      wrap.appendChild(el('span', { class: 'up-skip-gap' }));
+      mk('up-skip-s', 'Вперёд на ' + SKIP_SEC + ' секунд', ICON.skipFwd, () => skipBy(art, SKIP_SEC));
+      const next = mk('up-skip-ep up-off', 'Следующая серия (N)', ICON.next, () => goNext(0, 0));
       art.template.$player.appendChild(wrap);
       S.skipEl = wrap;
+      S.bigEp = { prev, next };
     }
 
     // ---------- колесо ----------
@@ -6295,6 +6362,8 @@ function injectCss() {
     };
     const firstUnwatched = (arr) => { for (let i = 0; i < arr.length; i++) if (arr[i] && Number(arr[i].completed != null ? arr[i].completed : 0) !== 1) return i; return 0; };
     // ----- настройки как у родного плеера -----
+    // e.id одинаковый у всех серий сериала (озвучку и субтитры сайт помнит на весь сериал), серию отличает только media_id
+    const same = (media) => (e) => String(e.media_id) === media.id;
     const itemKey = (base, e) => base + (e && e.id ? '_' + e.id : '');
     const autoplayNext = () => { const own = R.val('autonext'); if (own !== 'site') return own === 'on'; const v = LS.get('vp_autoplay_next'); return v == null || (v !== '0' && v !== 'false'); };
     const resumeOf = (e) => {
@@ -6332,9 +6401,9 @@ function injectCss() {
     }
     // у фильма PLAYER_SEASONS = [{ season: 0, count: 1 }]: строки серии нет
     const isSerial = () => list.length > 1 || seasonNums().some((n) => +n > 0);
+    const ownTitle = (e) => (e.episode_title && e.episode_title !== e.title ? e.episode_title : '');
     function episodeOf(e) {
-      const t = e.title || '', et = e.episode_title || '';
-      const own = et && et !== t ? et : '';
+      const own = ownTitle(e);
       if (!isSerial() || e.episode == null) return '';
       return (+e.season > 0 ? 'Сезон ' + e.season + ' · ' : '') + 'Серия ' + e.episode + (own ? ' — ' + own : '');
     }
@@ -6384,12 +6453,13 @@ function injectCss() {
       const head = readHead();
       if (head) head.episode = episodeOf(e);
       return {
-        head, id: String(e.id), title: t && et ? t + ' — ' + et : (t || et || 'Без названия'),
+        head, id: String(e.media_id), title: t && et ? t + ' — ' + et : (t || et || 'Без названия'),
         coverTitle: t || et || '', coverSub: isSerial() && (e.season != null || e.episode != null) ? 'Сезон ' + (e.season != null ? e.season : 1) + ' · Серия ' + (e.episode != null ? e.episode : 1) + (t && et ? ' — ' + et : '') : (t && et ? et : ''),
         poster: e.poster || e.thumb || '', duration: +e.duration || 0,
         sources: [{ type: 'hls', url: e.manifest }, { type: 'hls', engine: 'shaka', url: e.manifest, fallback: true }],
         audios: null, audioPref: LS.get(itemKey('vp_audio', e)) || null, subtitles: [], subtitlesFromEngine: true,
         hasNext: i < list.length - 1 || seas, hasPrev: i > 0 || (G.seasons.length > 0 && adjSeason(-1) != null),
+        hasList: isSerial(),
         get forward() { return autoplayNext(); },
         startAt: resumeOf(e), index: i, raw: e,
       };
@@ -6429,6 +6499,15 @@ function injectCss() {
       const j = await r.json();
       if (G !== g || !(j && j.success && Array.isArray(j.episodes))) return null;
       return (seasonCache[n] = { episodes: j.episodes, firstUnwatchedIndex: j.firstUnwatchedIndex || 0 });
+    }
+
+    // серия другого (или этого же) сезона: pick(записи) -> её место в списке
+    async function enterSeason(sn, pick) {
+      const g = G, d = String(sn) === String(seasonNo) ? { episodes: list } : await fetchSeason(sn);
+      const i = G === g && d ? pick(d.episodes) : -1;
+      if (!d || !d.episodes[i]) return null;
+      list = d.episodes; seasonNo = sn;
+      return { media: toMedia(list[i], i) };
     }
 
     function updateUrl(e) {
@@ -6565,16 +6644,29 @@ function injectCss() {
       // следующая / предыдущая серия; за границей сезона загружается соседний (как у родного: вперёд с 1-й серии, назад с последней)
       async next(media, dir) {
         flushLeaving(media);
-        const i = list.findIndex((e) => String(e.id) === media.id);
+        const i = list.findIndex(same(media));
         const j = i + (dir ? -1 : 1);
         if (i >= 0 && list[j]) return { media: toMedia(list[j], j) };
         const sn = G.seasons.length ? adjSeason(dir ? -1 : 1) : null;
         if (sn == null) return null;
-        const g = G, d = await fetchSeason(sn);
-        if (G !== g || !d || !d.episodes.length) return null;
-        list = d.episodes; seasonNo = sn;
-        const k = dir ? list.length - 1 : 0;
-        return { media: toMedia(list[k], k) };
+        return enterSeason(sn, (a) => (dir ? a.length - 1 : 0));
+      },
+      async episodes(media, season) {
+        const g = G, sn = season == null ? seasonNo : season;
+        const a = String(sn) === String(seasonNo) ? list : ((await fetchSeason(sn)) || {}).episodes;
+        if (G !== g || !a) return null;
+        return {
+          seasons: seasonNums(), season: sn,
+          items: a.map((e, i) => ({
+            id: String(e.media_id), cur: String(e.media_id) === media.id,
+            label: (e.episode != null ? e.episode : i + 1) + '. ' + (ownTitle(e) || 'Серия ' + (e.episode != null ? e.episode : i + 1)),
+            seen: Number(e.completed) === 1, at: resumeOf(e),
+          })),
+        };
+      },
+      async openEpisode(media, season, id) {
+        flushLeaving(media);
+        return enterSeason(season, (a) => a.findIndex((e) => String(e.media_id) === id));
       },
       // ссылка протухла: свежая страница, из неё PLAYER_PLAYLIST; записи других сезонов берём у /item/playlist
       async refresh(media) {
@@ -6583,11 +6675,11 @@ function injectCss() {
         try {
           const html = await (await W.fetch(W.location.href, { credentials: 'same-origin', cache: 'no-store' })).text();
           const m = /PLAYER_PLAYLIST\s*=\s*(\[[\s\S]*?\]);\s*window\.PLAYER_START_INDEX/.exec(html);
-          if (m) e = JSON.parse(m[1]).find((x) => String(x.id) === media.id) || null;
+          if (m) e = JSON.parse(m[1]).find(same(media)) || null;
         } catch (err) { /* ignore *∕ }
-        if (!e && seasonNo != null) { const d = await fetchSeason(seasonNo, true); e = d && d.episodes.find((x) => String(x.id) === media.id); }
+        if (!e && seasonNo != null) { const d = await fetchSeason(seasonNo, true); e = d && d.episodes.find(same(media)); }
         if (!e || G !== g) return null;
-        const i = list.findIndex((x) => String(x.id) === media.id);
+        const i = list.findIndex(same(media));
         if (i >= 0) { e.marktime = list[i].marktime; e.completed = list[i].completed; list[i] = e; }
         const fresh = toMedia(e, i >= 0 ? i : 0);
         fresh.audioPref = media.audioPref || fresh.audioPref;

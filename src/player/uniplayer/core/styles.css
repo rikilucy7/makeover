@@ -155,6 +155,12 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-menu.up-open{display:block}
 .up-root .up-menu .up-h{padding:6px 10px 4px;font-size:.8em;letter-spacing:.06em;text-transform:uppercase;opacity:.5}
 .up-root .up-menu .up-it{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;cursor:pointer;white-space:nowrap;color:#ececf1;font-size:1em}
+.up-root .art-control-up-episodes .up-menu{width:max-content}
+.up-root .art-control-up-episodes .up-it{white-space:normal}
+.up-root .up-seasons{position:sticky;top:-6px;z-index:1;display:flex;flex-wrap:wrap;gap:6px;margin:-6px -6px 0;padding:12px 14px 8px;background:#16171c}
+.up-root .up-seasons button{font:inherit;font-size:.9em;padding:4px 10px;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#ececf1;cursor:pointer}
+.up-root .up-seasons button:hover{background:rgba(255,255,255,.2)}
+.up-root .up-seasons .up-on{background:var(--up-accent);color:var(--up-on-accent)}
 .up-root .up-menu .up-it:hover{background:rgba(255,255,255,.1)}
 .up-root .up-menu .up-it.up-cur{color:#fff;font-weight:600}
 .up-root .up-menu .up-it.up-cur::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--art-theme);flex:none}
@@ -260,10 +266,10 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-mask .art-state .art-icon{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
 .up-root .art-mask .art-state svg,.up-root .up-cv-play svg{display:block;width:42%;height:42%;fill:currentColor}
 .up-root .art-video-player.up-pause-hide .art-mask .art-state{opacity:0!important;pointer-events:none!important}
-/* кнопки −15 / +15 с по бокам от центральной: видны вместе с интерфейсом Artplayer (мышь двигалась / пауза), на паузе прячутся вместе с центральной
+/* кнопки −15 / +15 с и серии по бокам от центральной: видны вместе с интерфейсом Artplayer (мышь двигалась / пауза), на паузе прячутся вместе с центральной
    (.up-pause-hide), до первого play (обложка) их нет. Пустое место пропускает клики к видео (пауза, двойной клик = полный экран) */
-.up-root .up-skip{position:absolute;left:0;right:0;top:50%;height:0;z-index:40;display:flex;justify-content:center;align-items:center;
-  gap:calc(var(--art-state-size,76px) + 44px * var(--up-ui,1));pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}
+.up-root .up-skip{container-type:inline-size;position:absolute;left:0;right:0;top:50%;height:0;z-index:40;display:flex;justify-content:center;align-items:center;
+  gap:calc(20px * var(--up-ui,1));pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}
 .up-root .art-video-player.art-control-show .up-skip,.up-root .art-video-player.art-hover .up-skip{opacity:1;visibility:visible;transition:opacity .2s ease,visibility 0s}
 .up-root .art-video-player.up-pause-hide .up-skip{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .35s ease,visibility 0s linear .35s}
 .up-root.up-cv-on .up-skip{display:none}
@@ -276,6 +282,10 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-skip-b:hover{background:rgba(20,21,26,.72);border-color:rgba(255,255,255,.32)}
 .up-root .up-skip-b:active{transform:scale(.93)}
 .up-root .up-skip-b svg{display:block;width:62%;height:62%}
+.up-root .up-skip-gap{flex:none;width:calc(var(--art-state-size,76px) + 4px * var(--up-ui,1))}
+/* соседней серии нет: место остаётся, чтобы ряд стоял по центру */
+.up-root .up-skip-ep.up-off{visibility:hidden}
+@container (max-width:460px){.up-root .up-skip-ep{display:none}}
 /* стартовая обложка (до первого воспроизведения и пока грузится новая серия): тёмный фон или размытый постер, кнопка, название.
    Родной постер Artplayer (.art-poster) не показываем никогда. Обложка пропускает клики к видео (кроме кнопки). */
 .up-root .art-poster{display:none!important}

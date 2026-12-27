@@ -15,6 +15,7 @@
       addSimple('prev', 8, ICON.prev, 'Предыдущая серия (P)', () => goNext(1, 0));
       addSimple('next', 12, ICON.next, 'Следующая серия (N)', () => goNext(0, 0));
       // меню справа
+      buildEpisodes(art);
       makeMenu(art, {
         name: 'speed', index: 5, html: '<span class="up-sp">1×</span>', tooltip: 'Скорость (< >)', cls: 'art-control-up-text', header: 'Скорость',
         items: () => RATES.map((r) => ({ id: r, label: r === 1 ? 'Обычная' : r + '×', cur: S.rate === r })),

@@ -281,7 +281,8 @@ BOSS = '\n' + read('player/build/take-page.js')
 HIDDEN_BUTTONS = {'play'}   # спрятаны, пока человек сам не включит
 BUTTONS = [
     ('play', '.art-control-playAndPause', 'Пауза'), ('prev', '.art-control-prev', 'Предыдущая серия'), ('next', '.art-control-next', 'Следующая серия'),
-    ('skip', '.up-skip', 'Назад и вперёд на 15 секунд'), ('volume', '.art-control-volume', 'Громкость'),
+    ('skip', '.up-skip-s', 'Назад и вперёд на 15 секунд'), ('episodes', '.up-skip-ep', 'Крупные кнопки серий на кадре'),
+    ('list', '.art-control-up-episodes', 'Список серий'), ('volume', '.art-control-volume', 'Громкость'),
     ('time', '.art-control-time', 'Время'), ('speed', '.art-control-speed', 'Скорость'), ('audio', '.art-control-audio', 'Озвучка'),
     ('subs', '.art-control-subs', 'Субтитры'), ('quality', '.art-control-quality', 'Качество'),
     ('pip', '.art-control-pip', 'Картинка в картинке'), ('airplay', '.art-control-airplay', 'AirPlay'),
