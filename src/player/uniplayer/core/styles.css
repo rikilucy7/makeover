@@ -106,7 +106,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-control-up-text{padding:0 8px;min-width:48px;justify-content:center;font-weight:600;font-variant-numeric:tabular-nums;opacity:.9;cursor:pointer}
 .up-root .art-control-up-text:hover{opacity:1}
 .up-root .up-q{position:relative}
-.up-root .up-q-auto::before{content:"авто";position:absolute;left:0;right:0;bottom:calc(100% - .15em);text-align:center;font-size:.72em;line-height:1;opacity:.75}
+.up-root .up-q-auto::before{content:"авто";position:absolute;left:0;right:0;bottom:calc(100% - .15em);text-align:center;font-size:.72em;line-height:1;color:var(--up-accent)}
 .up-root .art-control-timeleft{padding:0 6px 0 2px;min-width:0;cursor:default;font-variant-numeric:tabular-nums;white-space:nowrap}
 .up-root .art-control{position:relative}
 /* «Скрыть время»: щелчок по времени убирает полосу и все цифры, остаётся кнопка «Показать время» */

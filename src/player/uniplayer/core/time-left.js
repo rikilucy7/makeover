@@ -61,7 +61,8 @@
       const set = (t) => { if (c.textContent !== t) c.textContent = t; c.style.display = ''; };
       const fits = () => {
         const r = c.getBoundingClientRect();
-        const first = S.art.template.$controlsRight && S.art.template.$controlsRight.querySelector('.art-control');
+        // спрятанные кнопки (серии у фильма) имеют координату 0: берём первую видимую
+        const first = S.art.template.$controlsRight && [...S.art.template.$controlsRight.querySelectorAll('.art-control')].find((n) => n.offsetWidth);
         const lim = first ? first.getBoundingClientRect().left : Infinity;
         return !(lim - 8 < r.right);
       };

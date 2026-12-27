@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.17.1
+// @version      3.17.2
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «осталось до HH:MM», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1302,7 +1302,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.17.1" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.17.2" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1911,7 +1911,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-control-up-text{padding:0 8px;min-width:48px;justify-content:center;font-weight:600;font-variant-numeric:tabular-nums;opacity:.9;cursor:pointer}
 .up-root .art-control-up-text:hover{opacity:1}
 .up-root .up-q{position:relative}
-.up-root .up-q-auto::before{content:"авто";position:absolute;left:0;right:0;bottom:calc(100% - .15em);text-align:center;font-size:.72em;line-height:1;opacity:.75}
+.up-root .up-q-auto::before{content:"авто";position:absolute;left:0;right:0;bottom:calc(100% - .15em);text-align:center;font-size:.72em;line-height:1;color:var(--up-accent)}
 .up-root .art-control-timeleft{padding:0 6px 0 2px;min-width:0;cursor:default;font-variant-numeric:tabular-nums;white-space:nowrap}
 .up-root .art-control{position:relative}
 /* «Скрыть время»: щелчок по времени убирает полосу и все цифры, остаётся кнопка «Показать время» *∕
@@ -5536,7 +5536,8 @@ function injectCss() {
       const set = (t) => { if (c.textContent !== t) c.textContent = t; c.style.display = ''; };
       const fits = () => {
         const r = c.getBoundingClientRect();
-        const first = S.art.template.$controlsRight && S.art.template.$controlsRight.querySelector('.art-control');
+        // спрятанные кнопки (серии у фильма) имеют координату 0: берём первую видимую
+        const first = S.art.template.$controlsRight && [...S.art.template.$controlsRight.querySelectorAll('.art-control')].find((n) => n.offsetWidth);
         const lim = first ? first.getBoundingClientRect().left : Infinity;
         return !(lim - 8 < r.right);
       };
