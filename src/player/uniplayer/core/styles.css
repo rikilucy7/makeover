@@ -28,12 +28,20 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-controls{text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 4px rgba(0,0,0,.8)}
 .up-root .up-menu{text-shadow:none}
 .up-root .art-control-progress-inner{box-shadow:0 0 0 1px rgba(0,0,0,.4),0 1px 5px rgba(0,0,0,.55)}
-/* полоса перемотки: одна толщина у просмотренного, загруженного и остального; растёт внутри постоянной зоны нажатия 16px, соседи не сдвигаются */
-.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner{height:calc(var(--up-bar,7px) * var(--up-ui,1));border-radius:99px;transition:height .15s ease}
-.up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner{height:calc(var(--up-bar-h,10px) * var(--up-ui,1))}
+/* полоса перемотки: одна толщина у просмотренного, загруженного и остального. Под курсором толстеет вверх (и с шириной плеера), соседи не сдвигаются */
+.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner{height:calc(var(--up-bar,7px) * var(--up-ui,1));border-radius:99px;transition:height .15s ease,margin .15s ease}
+.up-root .art-bottom .art-progress:hover{z-index:11;--up-bar-now:max(var(--up-bar-h,18)*1px*var(--up-ui,1),var(--up-bar-h,18)*.0887cqi);--art-indicator-size:calc(var(--up-bar-now)*1.4)}
+.up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner{height:var(--up-bar-now);margin-bottom:max(0px,var(--up-bar-now) - var(--art-progress-height))}
+/* зона, где полоса ловит курсор. Попал: она становится намного выше самой полосы, и ровно вести не нужно; ушёл из неё: снова обычная */
+.up-root .art-bottom .art-progress::before{content:"";position:absolute;left:0;right:0;top:-4px;bottom:0}
+.up-root .art-bottom .art-progress:hover::before{top:calc(-1*clamp(40px,5cqi,200px));bottom:calc(-12px*var(--up-ui,1))}
 .up-root .art-control-progress-inner .art-progress-loaded,.up-root .art-control-progress-inner .art-progress-played,.up-root .art-control-progress-inner .art-progress-hover{border-radius:99px}
 .up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(0);box-shadow:0 1px 5px rgba(0,0,0,.6)}
 .up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(1)}
+/* время под курсором: размер от ширины плеера, чтобы читалось с дивана */
+.up-root .art-bottom .art-progress{container-type:inline-size}
+.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-tip{top:auto;bottom:calc(100% + 12px * var(--up-ui,1));padding:.22em .45em;border-radius:.3em;
+  font-size:clamp(26px,3cqw,120px);font-weight:700;font-variant-numeric:tabular-nums;color:#fff;background:rgba(14,15,19,.86);pointer-events:none}
 .up-root.up-cv-on.up-cv-light .art-video-player{--art-progress-color:rgba(38,38,42,.16);--art-loaded-color:rgba(38,38,42,.24)}
 /* включённая кнопка улучшалки: полоска цвета плеера под значком; сам значок остаётся белым */
 .up-root .up-btn.is-on::after,.up-root .up-btn.on::after{content:"";position:absolute;left:22%;right:22%;bottom:calc(2px * var(--up-ui,1));height:calc(3px * var(--up-ui,1));border-radius:2px;background:var(--up-accent);pointer-events:none}
@@ -128,20 +136,23 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 /* «Остаться в оригинале»: фильм смотрят дальше, метка видна только вместе с панелью */
 .up-root .art-video-player .up-om-tag.up-om-stay{opacity:0;pointer-events:none}
 .up-root .art-video-player.art-control-show .up-om-tag.up-om-stay{opacity:1;pointer-events:auto}
-/* «Как в оригинале» на кадре: справа посередине, вместе с остальными кнопками; без движения мыши прячется и на паузе */
-.up-root .up-orig{position:absolute;right:calc(26px * var(--up-ui,1));top:50%;transform:translateY(-50%);z-index:42;display:flex;flex-direction:column;gap:calc(8px * var(--up-ui,1));
-  font-size:calc(15px * var(--up-ui,1));opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}
+/* «Как в оригинале» на кадре: справа посередине, вместе с остальными кнопками; без движения мыши прячется и на паузе. Подложка общая с кнопками 15 с, ниже */
+.up-root .up-orig{position:absolute;left:0;right:0;top:50%;height:0;z-index:42;display:flex;align-items:center;justify-content:flex-end;container-type:inline-size;pointer-events:none}
 .up-root .up-orig[hidden],.up-root.up-cv-on .up-orig,.up-root.up-narrow .up-orig,.up-root.up-menu-open .up-orig{display:none}
-.up-root .art-video-player.art-control-show .up-orig,.up-root .art-video-player.art-hover .up-orig{opacity:.8;visibility:visible;transition:opacity .2s ease,visibility 0s}
-.up-root .art-video-player .up-orig:hover{opacity:1}
-.up-root.up-idle .art-video-player .up-orig{opacity:0;visibility:hidden}
-.up-root .up-orig-row{display:flex;gap:inherit}
-.up-root .up-orig-b{flex:1;min-height:calc(46px * var(--up-ui,1));padding:0 .8em;font:inherit;font-weight:600;line-height:1.2;color:#fff;white-space:nowrap;cursor:pointer;
-  border:1px solid rgba(255,255,255,.16);border-radius:.9em;background:rgba(20,21,26,.62);backdrop-filter:blur(6px);transition:background .15s ease,color .15s ease}
-.up-root .up-orig-main{display:flex;align-items:center;gap:.7em;min-height:calc(66px * var(--up-ui,1));text-align:left}
-.up-root .up-orig-main svg{flex:none;width:2.2em;height:2.2em}
-.up-root .up-orig-main b{display:block;font-size:1.25em}
-.up-root .up-orig-b:hover,.up-root .up-orig-b:focus-visible{background:var(--up-accent);color:var(--up-on-accent,#000)}
+.up-root .up-orig-in{position:relative;margin-right:.4em;padding:1.3em 1.5em;font-size:clamp(15px,1.75cqi,64px);color:#fff;text-shadow:0 0 2px rgba(0,0,0,.8),0 1px 5px rgba(0,0,0,.7);visibility:hidden;transition:visibility 0s linear .25s}
+.up-root .up-orig-in::before{--up-fade:transparent,#000 22%,#000 78%,transparent;-webkit-mask:linear-gradient(90deg,var(--up-fade)),linear-gradient(var(--up-fade));-webkit-mask-composite:source-in;mask:linear-gradient(90deg,var(--up-fade)) intersect,linear-gradient(var(--up-fade))}
+.up-root .up-orig-in::before,.up-root .up-orig-b{opacity:0;transition:opacity .25s ease,transform .15s ease}
+.up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-in{visibility:visible;pointer-events:auto;transition:visibility 0s}
+.up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-in::before,.up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-main{opacity:1}
+.up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-row .up-orig-b{opacity:.75}
+.up-root.up-idle .art-video-player .up-orig-in{visibility:hidden;pointer-events:none;transition:visibility 0s linear .25s}
+.up-root.up-idle .art-video-player .up-orig-in::before,.up-root.up-idle .art-video-player .up-orig-in .up-orig-b{opacity:0}
+.up-root .up-orig-row{display:flex;justify-content:space-between;position:relative}
+.up-root .up-orig-b{position:relative;margin:0;padding:.5em 0;border:0;background:none;color:inherit;font:inherit;font-weight:600;line-height:1.15;text-shadow:inherit;white-space:nowrap;cursor:pointer}
+.up-root .up-orig-main{display:flex;align-items:center;gap:.6em;text-align:left;transform-origin:0 50%}
+.up-root .up-orig-main svg{flex:none;width:2.9em;height:2.9em;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+.up-root .up-orig-main b{display:block;font-size:1.7em;font-weight:700}
+.up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-in .up-orig-b:is(:hover,:focus-visible){opacity:1;transform:scale(1.08)}
 .up-root .up-om-head{font-weight:700}
 .up-root .up-om-note{opacity:.8;font-size:.92em;text-align:right}
 .up-root .up-om-row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4em}
@@ -185,7 +196,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 /* название только вместе с панелью (класса art-playing у Artplayer 5.4 нет: прежнее :not(.art-playing) делало название вечным) */
 .up-root .art-video-player.art-control-show .up-title,.up-root .art-video-player.art-hover .up-title{opacity:1}
 /* панель в углу: видна вместе с нижней; contain: правка раз в секунду не пересчитывает вёрстку плеера. Выше субтитров, ниже нижней панели и меню */
-.up-root .up-fps{position:absolute;top:0;right:0;z-index:59;max-width:49%;padding:14px 16px;font-size:.82em;line-height:1.45;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none;color:#ececf1;
+.up-root .up-fps{position:absolute;top:0;right:0;z-index:59;max-width:49%;padding:14px 16px;line-height:1.45;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none;color:#ececf1;
   contain:layout style;opacity:0;visibility:hidden;transition:opacity .25s;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85)}
 .up-root .up-fps-row{display:flex;align-items:baseline}
 .up-root .up-fps-row[hidden]{display:none}
@@ -217,7 +228,6 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-head-line{line-height:1.2}
 .up-root .up-head-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:min(3.2em,var(--hk)*1.1);font-weight:700}
 .up-root .up-head-orig{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:min(2.1em,var(--hk)*.8);opacity:.65}
-.up-root .up-head-ep{display:block;padding-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:min(1.9em,var(--hk)*.73);opacity:.85}
 .up-root .up-head-tags{display:flex;flex-wrap:wrap;gap:calc(4px * var(--up-ui,1));padding-top:calc(6px * var(--up-ui,1))}
 /* плашки как на постерах Kinopub: тёмные, 20px, 10px/700, скругление 6; важное (4K, AC3) цветом плеера, возраст жёлтым */
 .up-root .up-tag{display:inline-flex;align-items:center;height:calc(20px * var(--up-ui,1));padding:0 calc(5px * var(--up-ui,1));border-radius:calc(6px * var(--up-ui,1));
@@ -266,26 +276,57 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-mask .art-state .art-icon{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
 .up-root .art-mask .art-state svg,.up-root .up-cv-play svg{display:block;width:42%;height:42%;fill:currentColor}
 .up-root .art-video-player.up-pause-hide .art-mask .art-state{opacity:0!important;pointer-events:none!important}
-/* кнопки −15 / +15 с и серии по бокам от центральной: видны вместе с интерфейсом Artplayer (мышь двигалась / пауза), на паузе прячутся вместе с центральной
+/* кнопки −15 / +15 с по бокам от центральной: видны вместе с интерфейсом Artplayer (мышь двигалась / пауза), на паузе прячутся вместе с центральной
    (.up-pause-hide), до первого play (обложка) их нет. Пустое место пропускает клики к видео (пауза, двойной клик = полный экран) */
-.up-root .up-skip{container-type:inline-size;position:absolute;left:0;right:0;top:50%;height:0;z-index:40;display:flex;justify-content:center;align-items:center;
-  gap:calc(20px * var(--up-ui,1));pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}
-.up-root .art-video-player.art-control-show .up-skip,.up-root .art-video-player.art-hover .up-skip{opacity:1;visibility:visible;transition:opacity .2s ease,visibility 0s}
-.up-root .art-video-player.up-pause-hide .up-skip{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .35s ease,visibility 0s linear .35s}
+.up-root .up-skip{position:absolute;left:0;right:0;top:50%;height:0;z-index:40;display:flex;justify-content:center;align-items:center;container-type:inline-size;pointer-events:none}
 .up-root.up-cv-on .up-skip{display:none}
-/* фильм пошёл: все три исчезают вместе и сразу (см. pause-buttons.js) */
-.up-root .art-video-player.up-play .art-mask .art-state,.up-root .art-video-player.up-run .up-skip{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .12s ease,visibility 0s linear .12s}
-.up-root .art-video-player.up-run .up-skip-b{pointer-events:none}
-.up-root .up-skip-b{pointer-events:auto;flex:none;display:flex;align-items:center;justify-content:center;width:calc(52px * var(--up-ui,1));height:calc(52px * var(--up-ui,1));padding:0;
-  border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(20,21,26,.58);color:#fff;cursor:pointer;
-  backdrop-filter:blur(6px);box-shadow:0 2px 14px rgba(0,0,0,.35);transition:background .15s ease,transform .15s ease,border-color .15s ease}
-.up-root .up-skip-b:hover{background:rgba(20,21,26,.72);border-color:rgba(255,255,255,.32)}
-.up-root .up-skip-b:active{transform:scale(.93)}
-.up-root .up-skip-b svg{display:block;width:62%;height:62%}
-.up-root .up-skip-gap{flex:none;width:calc(var(--art-state-size,76px) + 4px * var(--up-ui,1))}
-/* соседней серии нет: место остаётся, чтобы ряд стоял по центру */
-.up-root .up-skip-ep.up-off{visibility:hidden}
-@container (max-width:460px){.up-root .up-skip-ep{display:none}}
+/* подложка (::before): сам кадр, размытый и притемнённый, к краям сходит на нет (маска). Прозрачность у подложки и значка своя, а не общая:
+   внутри полупрозрачной обёртки размытие не видит кадр и включалось бы рывком в конце */
+.up-root .up-skip-b{position:relative;pointer-events:auto;flex:none;display:flex;align-items:center;justify-content:center;width:clamp(72px,11cqi,360px);aspect-ratio:1;padding:0;border:0;background:none;color:#fff;cursor:pointer;
+  touch-action:none;visibility:hidden;transition:visibility 0s linear .25s}
+.up-root :is(.up-skip-b,.up-orig-in)::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.14);backdrop-filter:blur(14px) brightness(.86)}
+.up-root .up-skip-b::before{-webkit-mask:radial-gradient(closest-side,#000 58%,transparent);mask:radial-gradient(closest-side,#000 58%,transparent)}
+.up-root .up-skip-b svg{position:relative;display:block;width:50%;height:50%;overflow:visible;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+.up-root .up-skip-b svg path{fill:none}
+.up-root .up-skip-b::before,.up-root .up-skip-b svg{opacity:0;transition:opacity .25s ease,background .15s ease,transform .15s ease}
+.up-root .art-video-player:is(.art-control-show,.art-hover,.up-pull) .up-skip-b{visibility:visible;transition:visibility 0s}
+.up-root .art-video-player:is(.art-control-show,.art-hover,.up-pull) .up-skip-b:is(*,:hover)::before,.up-root .art-video-player:is(.art-control-show,.art-hover,.up-pull) .up-skip-b svg{opacity:1}
+/* фильм пошёл: все три исчезают вместе и сразу (см. pause-buttons.js); на паузе прячутся с центральной. Пока тянут, остаются */
+.up-root .art-video-player.up-play .art-mask .art-state{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .12s ease,visibility 0s linear .12s}
+.up-root .art-video-player:is(.up-pause-hide,.up-run):not(.up-pull) .up-skip-b{visibility:hidden!important;pointer-events:none!important;transition:visibility 0s linear .25s}
+.up-root .art-video-player:is(.up-pause-hide,.up-run):not(.up-pull) .up-skip-b::before,.up-root .art-video-player:is(.up-pause-hide,.up-run):not(.up-pull) .up-skip-b svg{opacity:0!important}
+.up-root .art-video-player.up-run:not(.up-pull) .up-skip-b{transition-delay:.12s}
+.up-root .art-video-player.up-run:not(.up-pull) .up-skip-b::before,.up-root .art-video-player.up-run:not(.up-pull) .up-skip-b svg{transition-duration:.12s}
+.up-root .up-skip-b:hover::before{background:rgba(0,0,0,.3)}
+.up-root .up-skip-b:hover svg{transform:scale(1.08)}
+.up-root .up-skip-b:active svg{transform:scale(.92)}
+/* тянут кнопку: над кнопками крупно, сколько перемотается и куда попадём; вторая кнопка и центральная уходят */
+.up-root .up-pull-n{position:absolute;left:0;right:0;bottom:clamp(56px,7cqi,230px);text-align:center;color:#fff;line-height:1.1;text-shadow:0 0 3px rgba(0,0,0,.9),0 2px 10px rgba(0,0,0,.8),0 0 24px rgba(0,0,0,.5);opacity:0;transition:opacity .15s ease}
+.up-root .up-pull-n b{display:block;font-size:clamp(40px,8cqi,260px);font-weight:700;font-variant-numeric:tabular-nums}
+.up-root .up-pull-n span{font-size:clamp(17px,2.4cqi,80px);opacity:.8;font-variant-numeric:tabular-nums}
+.up-root .up-pull .up-pull-n{opacity:1}
+.up-root .art-video-player.up-pull .up-skip-b{cursor:ew-resize}
+.up-root .art-video-player.up-pull .up-skip-b:not(.up-pull-on)::before,.up-root .art-video-player.up-pull .up-skip-b:not(.up-pull-on) svg,.up-root .art-video-player.up-pull .art-mask .art-state{opacity:0!important}
+.up-root .up-skip-gap{flex:none;width:calc(var(--art-state-size,76px) + 12px * var(--up-ui,1))}
+/* блок серии слева над полосой: три строки, текущая крупно, соседние мельче и бледнее. Размер от ширины плеера, чтобы читалось с дивана.
+   Виден по тем же правилам, что название вверху; пока курсор на полосе, уступает место времени */
+.up-root .up-ep{position:absolute;left:0;bottom:calc(var(--art-control-height) + var(--art-progress-height) + 6px * var(--up-ui,1));z-index:59;box-sizing:border-box;width:50%;container-type:inline-size;padding:0 18px;
+  pointer-events:none;opacity:0;transition:opacity .25s;line-height:1.3;color:#fff;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5)}
+.up-root .up-ep.up-off{display:none}
+.up-root .up-ep>*{display:block;width:fit-content;max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up-root .up-ep-now{font-size:clamp(20px,5cqi,100px);font-weight:700;cursor:text;user-select:text;-webkit-user-select:text;transition:opacity .2s ease}
+/* соседняя серия под курсором загорается и подрастает, текущая в это время бледнеет: видно, куда переходишь */
+.up-root .up-ep-b{margin:0;padding:.4em 0;border:0;background:none;color:inherit;font:inherit;font-size:clamp(15px,3.6cqi,72px);font-weight:500;text-align:left;text-shadow:inherit;cursor:pointer;
+  opacity:.6;transform-origin:0 50%;transition:opacity .2s ease,transform .2s ease}
+.up-root .up-ep-b:enabled:is(:hover,:focus-visible){opacity:1;transform:scale(1.12)}
+.up-root .up-ep:has(.up-ep-b:enabled:hover) .up-ep-now{opacity:.6}
+.up-root .up-ep-b:disabled{opacity:.35;cursor:default}
+.up-root .art-video-player:is(.art-control-show,.art-hover) .up-ep,.up-root.up-cv-on .up-ep{opacity:1}
+.up-root .art-video-player:is(.art-control-show,.art-hover) .up-ep>*,.up-root.up-cv-on .up-ep>*{pointer-events:auto}
+.up-root.up-idle:not(.up-cv-on) .up-ep,.up-root .art-video-player:has(.art-progress:hover) .up-ep{opacity:0}
+.up-root.up-idle:not(.up-cv-on) .up-ep>*,.up-root .art-video-player:has(.art-progress:hover) .up-ep>*{pointer-events:none}
+.up-root.up-cv-on .up-ep{color:var(--cv-title);text-shadow:var(--cv-ts)}
+.up-root.up-narrow .up-ep-b{display:none}
 /* стартовая обложка (до первого воспроизведения и пока грузится новая серия): тёмный фон или размытый постер, кнопка, название.
    Родной постер Artplayer (.art-poster) не показываем никогда. Обложка пропускает клики к видео (кроме кнопки). */
 .up-root .art-poster{display:none!important}

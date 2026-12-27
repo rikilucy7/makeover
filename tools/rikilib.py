@@ -278,10 +278,10 @@ GLUE = '\n' + read('player/build/settings-and-buttons.js')
 BOSS = '\n' + read('player/build/take-page.js')
 
 # кнопки плеера: [ключ, селектор внутри .up-root, подпись]
-HIDDEN_BUTTONS = {'play'}   # спрятаны, пока человек сам не включит
+HIDDEN_BUTTONS = {'play', 'pip'}   # спрятаны, пока человек сам не включит
 BUTTONS = [
     ('play', '.art-control-playAndPause', 'Пауза'), ('prev', '.art-control-prev', 'Предыдущая серия'), ('next', '.art-control-next', 'Следующая серия'),
-    ('skip', '.up-skip-s', 'Назад и вперёд на 15 секунд'), ('episodes', '.up-skip-ep', 'Крупные кнопки серий на кадре'),
+    ('skip', '.up-skip-b', 'Назад и вперёд на 15 секунд'), ('episodes', '.up-ep-b', 'Соседние серии у названия'),
     ('list', '.art-control-up-episodes', 'Список серий'), ('volume', '.art-control-volume', 'Громкость'),
     ('time', '.art-control-time', 'Время'), ('speed', '.art-control-speed', 'Скорость'), ('audio', '.art-control-audio', 'Озвучка'),
     ('subs', '.art-control-subs', 'Субтитры'), ('quality', '.art-control-quality', 'Качество'),

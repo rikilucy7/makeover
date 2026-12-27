@@ -10,7 +10,6 @@
       S.menus.episodes.parentElement.style.display = media.hasList ? '' : 'none';
       for (const k of ['next', 'prev']) {
         const b = S.menus[k], has = k === 'next' ? media.hasNext : media.hasPrev;
-        S.bigEp[k].classList.toggle('up-off', !has);
         if (b) b.classList.toggle('up-off', !has);
         if (b && b.parentElement) b.parentElement.style.display = has ? '' : 'none';
       }

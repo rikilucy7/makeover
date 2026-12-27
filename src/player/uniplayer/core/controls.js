@@ -6,6 +6,7 @@
       $p.appendChild(S.titleEl);
       buildCover(art);
       buildSkip(art);
+      buildEpisodeBar(art);
       buildOriginal(art);
       // кнопки серий слева
       const addSimple = (name, index, html, tooltip, click) => art.controls.add({

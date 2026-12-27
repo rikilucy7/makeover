@@ -64,7 +64,7 @@
  * МОДЕЛЬ «МЕДИА» (то, что отдаёт адаптер)
  *   id, title, poster, duration
  *   coverTitle, coverSub: необязательно, текст на стартовой обложке (по умолчанию title и пусто)
- *   head: необязательно, шапка фильма в левом верхнем углу плеера { title, original, episode, tags: [{ text, href?, kind?: 'accent'|'age' }] };
+ *   head: необязательно, шапка фильма в левом верхнем углу плеера { title, original, episode? (строка текущей серии), prevEpisode?, nextEpisode? (соседние), tags: [{ text, href?, kind?: 'accent'|'age' }] };
  *         есть head.title: название на обложке не дублируется. href только http(s) своего сайта. Поменялась без смены фильма: core.headRefresh()
  *   sources:   [{ type: 'dash'|'hls'|'mp4', url, mime? , fallback? }]  первый основной, остальные запасные
  *   audios:    [{ id, label, url? }]  если null, берутся из потока; url: отдельный адрес под озвучку (mp4)
@@ -142,6 +142,8 @@
     /*@include core/original.js*/
 
     /*@include core/episodes.js*/
+
+    /*@include core/episode-bar.js*/
 
     /*@include core/position.js*/
 

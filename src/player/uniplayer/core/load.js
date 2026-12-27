@@ -54,6 +54,8 @@
         layers: [],
       });
       S.art = art;
+      // Artplayer включает полный экран только с первыми данными видео, а у нас до play потока нет: говорим ему сразу
+      art.emit('video:loadedmetadata');
       S.video = art.template.$video;
       api.art = art; api.video = S.video; api.root = art.template.$player; api.host = host;
       art.template.$player.classList.add('up-skin');

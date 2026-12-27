@@ -5,7 +5,10 @@
     // «Показано / должно»: кадры за секунду настоящего времени против частоты фильма × выбранную скорость. Частоту берём из кадров на секунду
     // САМОГО фильма: когда видео замедляется вслед за звуком, браузер пропусков не считает, а первое число падает.
     const FPS_N = 3, FPS_NARROW = 600;
-    const FPS_LINE = 46, FPS_LINE_MID = 39, FPS_LINE_NARROW = 23, FPS_MID = 680;   // длиннее строка не влезает в блок: переносим целыми значениями
+    const FPS_LINE = 46, FPS_LINE_NARROW = 23;   // длиннее строку не делаем: переносим целыми значениями
+    // буквы от ширины плеера, чтобы читалось с дивана; сколько их влезает в свою половину кадра (см. .up-fps: поля 32, подпись 4.2em, буква 0.605em)
+    const fpsFont = (w) => Math.min(60, Math.max(13, w * 0.014));
+    const fpsFit = (w, f) => Math.min(FPS_LINE, Math.floor((w * 0.49 - 32 - 4.2 * f) / (0.605 * f)));
     const FPS = { on: store.get('fps', true) !== false, pin: store.get('fpsPin', false) === true, el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
     function fpsSample(ms, shown, tot, drop, run) {
       if (FPS.skip) { FPS.skip = false; return; }      // секунда, в которую начали, перемотали или сменили скорость, неполная
@@ -188,10 +191,13 @@
       });
       // узкий плеер: только главное. Ширину отдаёт сам наблюдатель, вёрстку не читаем
       try { new W.ResizeObserver((l) => {
-        const width = l[0].contentRect.width, n = width < FPS_NARROW, max = n ? FPS_LINE_NARROW : width < FPS_MID ? FPS_LINE_MID : FPS_LINE;
+        const width = l[0].contentRect.width;
+        if (!width) return;
+        const n = width < FPS_NARROW, f = fpsFont(width), max = n ? FPS_LINE_NARROW : fpsFit(width, f);
+        FPS.el.style.fontSize = n ? '' : f + 'px';
         if (max !== FPS.max) { FPS.narrow = n; FPS.max = max; FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w'); }
         S.host.classList.toggle('up-narrow', n);
-      }).observe(S.host); } catch (x) { /* без наблюдателя показываем всё */ }
+      }).observe(art.template.$player); } catch (x) { /* без наблюдателя показываем всё */ }
     }
     function setPin(on, quiet) {
       FPS.pin = !!on;

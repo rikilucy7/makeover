@@ -201,9 +201,10 @@
         b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); closeMenus(); omPress(sec); });
         return b;
       };
-      const row = el('div', { class: 'up-orig-row' });
+      const body = el('div', { class: 'up-orig-in' }), row = el('div', { class: 'up-orig-row' });
       row.append(...OM_SECS.filter((n) => n !== main).slice(0, 3).map((n) => mk(n, 'up-orig-b', n < 60 ? `−${n} с` : `−${n / 60} мин`)));
-      box.replaceChildren(mk(main, 'up-orig-b up-orig-main', `${ICON.orig}<span>Как в оригинале<b>−${main} с</b></span>`), row);
+      body.append(mk(main, 'up-orig-b up-orig-main', `${ICON.orig}<span>Как в оригинале<b>−${main} с</b></span>`), row);
+      box.replaceChildren(body);
     }
     function buildOriginal(art) {
       const box = S.origEl = el('div', { class: 'up-orig' });

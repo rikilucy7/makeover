@@ -21,7 +21,7 @@
       const cx = pr.left + pr.width / 2, cy = pr.top + pr.height / 2, h = size / 2 + PH_PAD;
       const z = { l: cx - h, r: cx + h, t: cy - h, b: cy + h, size };
       // крупные кнопки по бокам живут в той же зоне (прямоугольники скрытых кнопок в вёрстке остаются)
-      for (const n of S.skipEl ? S.skipEl.querySelectorAll('.up-skip-b:not(.up-off)') : []) {
+      for (const n of S.skipEl ? S.skipEl.querySelectorAll('.up-skip-b') : []) {
         const r = n.getBoundingClientRect();
         if (!r.width) continue;
         z.l = Math.min(z.l, r.left - PH_PAD); z.r = Math.max(z.r, r.right + PH_PAD); z.t = Math.min(z.t, r.top - PH_PAD); z.b = Math.max(z.b, r.bottom + PH_PAD);

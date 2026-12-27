@@ -1,4 +1,4 @@
-//! блок в левом верхнем углу: название, оригинал, серия и плашки из media.head
+//! блок в левом верхнем углу: название, оригинал и плашки из media.head
     // ---------- шапка на плеере ----------
     // Данные даёт адаптер (media.head), ядро только рисует (textContent). Виден вместе с кнопками управления и всегда на обложке;
     // текст можно выделять, ссылки кликабельны, пока блок виден; пустое место вокруг мышь пропускает. Покой мыши на паузе: общий с панелью цифр признак
@@ -29,7 +29,6 @@
           line.appendChild(text('up-head-title', h.title));
           if (h.original) line.appendChild(text('up-head-orig', h.original));
           box.appendChild(line);
-          if (h.episode) box.appendChild(text('up-head-ep', h.episode));
           if (h.tags && h.tags.length) {
             const tags = el('div', { class: 'up-head-tags' });
             for (const t of h.tags) {
@@ -43,6 +42,7 @@
           }
         }
       }
+      renderEpisode(on ? media : null);
       S.host.classList.toggle('up-head-on', on);
       if (!keepPage && S.adapter && S.adapter.pageHead) S.adapter.pageHead(on);
     }
@@ -54,5 +54,5 @@
       // высота блока разная (название в одну или две строки): сообщения плеера встают под ним
       try { new W.ResizeObserver(() => S.host.style.setProperty('--up-head-h', box.offsetHeight + 'px')).observe(box); } catch (e) { /* запасная высота в стилях */ }
       // клик по тексту и ссылке не должен доходить до плеера (пауза, полный экран); переход делает браузер сам
-      for (const n of ['click', 'dblclick', 'contextmenu', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend']) box.addEventListener(n, (e) => e.stopPropagation());
+      overVideo(box);
     }

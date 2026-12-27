@@ -1,33 +1,54 @@
-//! крупные кнопки на кадре: −15 / +15 с и серии
-    // ---------- кнопки −15 / +15 с и серии ----------
+//! кнопки −15 / +15 с на кадре
+    // ---------- кнопки −15 / +15 с ----------
     const SKIP_SEC = 15;
+    // зажать кнопку и тянуть от центра: шаги растут; обратно за начало: отмена. PULL_PX: сколько тянуть на один шаг
+    const PULL_STEPS = [SKIP_SEC, 20, 30, 45, 60, 90, 120, 180, 300, 600], PULL_PX = 32;
+    const pullText = (sec) => (sec < 60 ? sec + ' с' : String(sec / 60).replace('.', ',') + ' мин');
+    const skipTarget = (d) => Math.min((S.video.duration || 1e9) - 0.5, Math.max(0, seekBase() + d));
     function skipBy(art, d) {
-      const v = S.video;
-      if (!v || !(v.readyState > 0 || v.duration > 0)) return;
-      const t = Math.min((v.duration || 1e9) - 0.5, Math.max(0, seekBase() + d));
+      const t = skipTarget(d);
       art.currentTime = t;   // паузу не трогаем: играло, играет дальше; на паузе остаётся на паузе
       secNote(d, t);
     }
-    // нажатие на кнопку поверх кадра не должно дойти до плеера: ни пауза по клику, ни полный экран по двойному клику
+    // нажатие на кнопку или текст поверх кадра не должно дойти до плеера: ни пауза по клику, ни полный экран по двойному клику
     function overVideo(n) {
-      for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick', 'contextmenu', 'touchstart']) n.addEventListener(ev, (e) => e.stopPropagation());
+      for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'touchstart', 'touchend']) n.addEventListener(ev, (e) => e.stopPropagation());
     }
-    // крупные кнопки по бокам от центральной: предыдущая серия, −15, +15, следующая серия. Место под центральную держит .up-skip-gap
+    // −15 и +15 по бокам от центральной кнопки. Место под неё держит .up-skip-gap
     function buildSkip(art) {
-      const wrap = el('div', { class: 'up-skip' });
-      const mk = (cls, title, icon, click) => {
-        const b = el('button', { class: 'up-skip-b ' + cls, type: 'button', title, 'aria-label': title }, icon);
-        overVideo(b);
-        b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); click(); b.blur(); });
-        wrap.appendChild(b);
+      const wrap = el('div', { class: 'up-skip' }), player = art.template.$player;
+      const big = el('div', { class: 'up-pull-n' }), num = el('b'), to = el('span');
+      big.append(num, to);
+      const mk = (word, side, icon, dir) => {
+        const title = word + ' на ' + SKIP_SEC + ' секунд. Зажмите и тяните ' + side + ', чтобы больше';
+        const b = el('button', { class: 'up-skip-b', type: 'button', title, 'aria-label': title }, icon);
+        let x0 = null, sec = 0, pulled = false;   // sec: сколько выбрано (0 = отмена); pulled: был жест, щелчок после него не считается
+        const show = () => {
+          num.textContent = sec ? (dir > 0 ? '+' : '−') + pullText(sec) : 'Отмена';
+          to.textContent = sec ? fmt(skipTarget(dir * sec)) : '';
+        };
+        const stop = () => { x0 = null; player.classList.remove('up-pull'); b.classList.remove('up-pull-on'); };
+        b.addEventListener('pointerdown', (e) => {
+          if (e.button) return;
+          x0 = e.clientX; sec = SKIP_SEC; pulled = false;
+          b.setPointerCapture(e.pointerId);
+        });
+        b.addEventListener('pointermove', (e) => {
+          if (x0 == null) return;
+          const k = (e.clientX - x0) * dir / PULL_PX;
+          if (!pulled && Math.abs(k) < 0.5) return;   // дрожание руки при обычном щелчке
+          pulled = true;
+          sec = k < -0.5 ? 0 : PULL_STEPS[Math.min(PULL_STEPS.length - 1, Math.max(0, Math.floor(k)))];
+          player.classList.add('up-pull'); b.classList.add('up-pull-on');
+          show();
+        });
+        b.addEventListener('pointerup', () => { if (x0 != null && pulled && sec) skipBy(art, dir * sec); stop(); });
+        b.addEventListener('lostpointercapture', stop);
+        b.addEventListener('click', () => { if (!pulled) skipBy(art, dir * SKIP_SEC); pulled = false; b.blur(); });
         return b;
       };
-      const prev = mk('up-skip-ep up-off', 'Предыдущая серия (P)', ICON.prev, () => goNext(1, 0));
-      mk('up-skip-s', 'Назад на ' + SKIP_SEC + ' секунд', ICON.skipBack, () => skipBy(art, -SKIP_SEC));
-      wrap.appendChild(el('span', { class: 'up-skip-gap' }));
-      mk('up-skip-s', 'Вперёд на ' + SKIP_SEC + ' секунд', ICON.skipFwd, () => skipBy(art, SKIP_SEC));
-      const next = mk('up-skip-ep up-off', 'Следующая серия (N)', ICON.next, () => goNext(0, 0));
-      art.template.$player.appendChild(wrap);
+      wrap.append(mk('Назад', 'влево', ICON.skipBack, -1), el('span', { class: 'up-skip-gap' }), mk('Вперёд', 'вправо', ICON.skipFwd, 1), big);
+      overVideo(wrap);
+      player.appendChild(wrap);
       S.skipEl = wrap;
-      S.bigEp = { prev, next };
     }

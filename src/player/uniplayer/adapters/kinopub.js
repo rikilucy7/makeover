@@ -107,10 +107,12 @@
     // у фильма PLAYER_SEASONS = [{ season: 0, count: 1 }]: строки серии нет
     const isSerial = () => list.length > 1 || seasonNums().some((n) => +n > 0);
     const ownTitle = (e) => (e.episode_title && e.episode_title !== e.title ? e.episode_title : '');
-    function episodeOf(e) {
-      const own = ownTitle(e);
-      if (!isSerial() || e.episode == null) return '';
-      return (+e.season > 0 ? 'Сезон ' + e.season + ' · ' : '') + 'Серия ' + e.episode + (own ? ' — ' + own : '');
+    const epLabel = (e, i) => { const n = e.episode != null ? e.episode : i + 1, own = ownTitle(e); return own ? n + '. ' + own : 'Серия ' + n; };
+    // соседняя серия, на краю сезона соседний сезон, на краю сериала null
+    function nearLabel(i, d) {
+      if (list[i + d]) return epLabel(list[i + d], i + d);
+      const sn = adjSeason(d);
+      return sn != null ? 'Сезон ' + sn : null;
     }
     const HEAD_CSS = '.kp-page-head.up-head-off,.kp-page-head.up-head-rest :is(' + HEAD_OWN + '){position:absolute!important;width:1px!important;height:1px!important;'
       + 'min-height:0!important;margin:-1px!important;padding:0!important;border:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}'
@@ -154,16 +156,19 @@
 
     function toMedia(e, i) {
       const t = e.title || '', et = e.episode_title || '';
-      const seas = G.seasons.length ? adjSeason(1) != null : false;
+      const prevEpisode = nearLabel(i, -1), nextEpisode = nearLabel(i, 1);
       const head = readHead();
-      if (head) head.episode = episodeOf(e);
+      if (head && isSerial()) {
+        Object.assign(head, { episode: epLabel(e, i), prevEpisode, nextEpisode });
+        if (+e.season > 0) head.tags.unshift({ text: 'Сезон ' + e.season });
+      }
       return {
         head, id: String(e.media_id), title: t && et ? t + ' — ' + et : (t || et || 'Без названия'),
         coverTitle: t || et || '', coverSub: isSerial() && (e.season != null || e.episode != null) ? 'Сезон ' + (e.season != null ? e.season : 1) + ' · Серия ' + (e.episode != null ? e.episode : 1) + (t && et ? ' — ' + et : '') : (t && et ? et : ''),
         poster: e.poster || e.thumb || '', duration: +e.duration || 0,
         sources: [{ type: 'hls', url: e.manifest }, { type: 'hls', engine: 'shaka', url: e.manifest, fallback: true }],
         audios: null, audioPref: LS.get(itemKey('vp_audio', e)) || null, subtitles: [], subtitlesFromEngine: true,
-        hasNext: i < list.length - 1 || seas, hasPrev: i > 0 || (G.seasons.length > 0 && adjSeason(-1) != null),
+        hasNext: nextEpisode != null, hasPrev: prevEpisode != null,
         hasList: isSerial(),
         get forward() { return autoplayNext(); },
         startAt: resumeOf(e), index: i, raw: e,
@@ -364,7 +369,7 @@
           seasons: seasonNums(), season: sn,
           items: a.map((e, i) => ({
             id: String(e.media_id), cur: String(e.media_id) === media.id,
-            label: (e.episode != null ? e.episode : i + 1) + '. ' + (ownTitle(e) || 'Серия ' + (e.episode != null ? e.episode : i + 1)),
+            label: epLabel(e, i),
             seen: Number(e.completed) === 1, at: resumeOf(e),
           })),
         };

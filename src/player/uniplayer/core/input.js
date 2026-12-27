@@ -11,12 +11,6 @@
         v.muted = nv === 0; v.volume = nv;
         if (!quiet) art.notice.show = 'Громкость: ' + Math.round(nv * 100) + '%';
       };
-      const seekBy = (d) => {
-        const v = S.video;
-        const t = Math.min((v.duration || 1e9) - 0.5, Math.max(0, seekBase() + d));
-        art.currentTime = t;
-        secNote(d, t);
-      };
       D.addEventListener('keydown', (e) => {
         if (e.altKey || e.metaKey || e.ctrlKey || e.isComposing || inField(e.target)) return;
         if (!S.armed || !S.video || !S.media) return;
@@ -24,8 +18,8 @@
         const stop = () => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
         S.gesture = performance.now();
         if (c === 'Space' || c === 'KeyK') { stop(); art.toggle(); }
-        else if (k === 'ArrowLeft') { stop(); seekBy(e.shiftKey ? -30 : -5); }
-        else if (k === 'ArrowRight') { stop(); seekBy(e.shiftKey ? 30 : 5); }
+        else if (k === 'ArrowLeft') { stop(); skipBy(art, e.shiftKey ? -30 : -5); }
+        else if (k === 'ArrowRight') { stop(); skipBy(art, e.shiftKey ? 30 : 5); }
         else if (k === 'ArrowUp') { stop(); vol(0.05); }
         else if (k === 'ArrowDown') { stop(); vol(-0.05); }
         else if (c === 'KeyF') { stop(); art.fullscreen = !art.fullscreen; }

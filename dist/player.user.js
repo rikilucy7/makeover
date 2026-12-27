@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.16.1
+// @version      3.17.0
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «осталось до HH:MM», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1302,7 +1302,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.16.1" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.17.0" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1337,7 +1337,7 @@ const R = rikiInit(Object.assign({ name: "Плеер", version: "3.16.1" }, {
         { key: 'pausehide', gm: 'pausehide', type: 'bool', def: true, live: true, label: 'Прятать большой значок на паузе' },
         { key: 'timeLeft', gm: 'timeLeft', type: 'bool', def: true, live: true, label: 'Сколько осталось и во сколько закончится' },
         { key: 'hideTime', gm: 'hideTime', type: 'bool', def: false, live: true, label: 'Скрыть время и полосу', find: 'время, полоса, осталось, прошло, длительность', hint: 'Не видно, сколько прошло и сколько осталось. То же самое в плеере: щёлкните по времени, вернуть — «Показать время».' },
-        { key: 'fps', gm: 'fps', type: 'bool', def: true, live: true, label: 'Сведения о видео в углу', hint: 'Кадры, качество, сеть и звук. Видны вместе с кнопками; щёлкните по ним, и они останутся. Жёлтая строка: кадры теряются.' },
+        { key: 'fps', gm: 'fps', type: 'bool', def: true, live: true, label: 'Сведения о видео в углу', find: 'скрыть, убрать, цифры, инфо, правый верхний угол, fps, гпу, сеть', hint: 'Кадры, качество, сеть и звук. Видны вместе с кнопками; щёлкните по ним, и они останутся. Жёлтая строка: кадры теряются. Выключено: в углу ничего нет.' },
       ] },
       { id: 'frame', title: 'Полосы и подсветка', items: [
         { key: 'frame', type: 'bool', def: true, live: true, label: 'Работать с полосами и подсветкой', hint: 'Выключено: кнопка и обработка исчезают целиком.' },
@@ -1378,7 +1378,7 @@ const R = rikiInit(Object.assign({ name: "Плеер", version: "3.16.1" }, {
         { key: 'btn.prev', type: 'bool', def: true, live: true, label: "Предыдущая серия" },
         { key: 'btn.next', type: 'bool', def: true, live: true, label: "Следующая серия" },
         { key: 'btn.skip', type: 'bool', def: true, live: true, label: "Назад и вперёд на 15 секунд" },
-        { key: 'btn.episodes', type: 'bool', def: true, live: true, label: "Крупные кнопки серий на кадре" },
+        { key: 'btn.episodes', type: 'bool', def: true, live: true, label: "Соседние серии у названия" },
         { key: 'btn.list', type: 'bool', def: true, live: true, label: "Список серий" },
         { key: 'btn.volume', type: 'bool', def: true, live: true, label: "Громкость" },
         { key: 'btn.time', type: 'bool', def: true, live: true, label: "Время" },
@@ -1386,7 +1386,7 @@ const R = rikiInit(Object.assign({ name: "Плеер", version: "3.16.1" }, {
         { key: 'btn.audio', type: 'bool', def: true, live: true, label: "Озвучка" },
         { key: 'btn.subs', type: 'bool', def: true, live: true, label: "Субтитры" },
         { key: 'btn.quality', type: 'bool', def: true, live: true, label: "Качество" },
-        { key: 'btn.pip', type: 'bool', def: true, live: true, label: "Картинка в картинке" },
+        { key: 'btn.pip', type: 'bool', def: false, live: true, label: "Картинка в картинке" },
         { key: 'btn.airplay', type: 'bool', def: true, live: true, label: "AirPlay" },
         { key: 'btn.fullscreen', type: 'bool', def: true, live: true, label: "Во весь экран" },
         { key: 'btn.kf', type: 'bool', def: true, live: true, needs: 'frame', label: "Кадр: полосы и подсветка" }
@@ -1515,7 +1515,7 @@ const lib = (() => {
     return got[name];
   };
 })();
-R.buttons = [["play", ".art-control-playAndPause"], ["prev", ".art-control-prev"], ["next", ".art-control-next"], ["skip", ".up-skip-s"], ["episodes", ".up-skip-ep"], ["list", ".art-control-up-episodes"], ["volume", ".art-control-volume"], ["time", ".art-control-time"], ["speed", ".art-control-speed"], ["audio", ".art-control-audio"], ["subs", ".art-control-subs"], ["quality", ".art-control-quality"], ["pip", ".art-control-pip"], ["airplay", ".art-control-airplay"], ["fullscreen", ".art-control-fullscreen"], ["kf", ".art-control-a-kf"]];
+R.buttons = [["play", ".art-control-playAndPause"], ["prev", ".art-control-prev"], ["next", ".art-control-next"], ["skip", ".up-skip-b"], ["episodes", ".up-ep-b"], ["list", ".art-control-up-episodes"], ["volume", ".art-control-volume"], ["time", ".art-control-time"], ["speed", ".art-control-speed"], ["audio", ".art-control-audio"], ["subs", ".art-control-subs"], ["quality", ".art-control-quality"], ["pip", ".art-control-pip"], ["airplay", ".art-control-airplay"], ["fullscreen", ".art-control-fullscreen"], ["kf", ".art-control-a-kf"]];
 // ======================================================================================================================
 // ДОП К ПЛЕЕРУ: общий код (вставляют сборщики: tools/rikilib.py, addon_bundle). Работает в мире страницы, функций GM здесь нет.
 //
@@ -1671,7 +1671,7 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
  * МОДЕЛЬ «МЕДИА» (то, что отдаёт адаптер)
  *   id, title, poster, duration
  *   coverTitle, coverSub: необязательно, текст на стартовой обложке (по умолчанию title и пусто)
- *   head: необязательно, шапка фильма в левом верхнем углу плеера { title, original, episode, tags: [{ text, href?, kind?: 'accent'|'age' }] };
+ *   head: необязательно, шапка фильма в левом верхнем углу плеера { title, original, episode? (строка текущей серии), prevEpisode?, nextEpisode? (соседние), tags: [{ text, href?, kind?: 'accent'|'age' }] };
  *         есть head.title: название на обложке не дублируется. href только http(s) своего сайта. Поменялась без смены фильма: core.headRefresh()
  *   sources:   [{ type: 'dash'|'hls'|'mp4', url, mime? , fallback? }]  первый основной, остальные запасные
  *   audios:    [{ id, label, url? }]  если null, берутся из потока; url: отдельный адрес под озвучку (mp4)
@@ -1774,8 +1774,8 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
       play: '<svg viewBox="0.083 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
       audio: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" fill="currentColor" fill-rule="evenodd"><path d="M5 3.5h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-8.2L5.5 21.2a.6.6 0 0 1-1-.46V17.5A2.5 2.5 0 0 1 2.5 15V6A2.5 2.5 0 0 1 5 3.5zM6.5 8v1.6h11V8zm0 3.4V13h7v-1.6z"/></svg>',
       // Значки перемотки, серий и субтитров — по Material Icons (Google, Apache-2.0)
-      skipBack: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="15.6" text-anchor="middle" font-size="8" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">15</text></svg>',
-      skipFwd: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="15.6" text-anchor="middle" font-size="8" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">15</text></svg>',
+      skipBack: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 4a8.8 8.8 0 1 1-8.3 8.8M14.6 1 11.3 4l3.3 3"/><text x="12" y="15.7" text-anchor="middle" fill="currentColor" stroke="none" font-size="8.4" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">15</text></svg>',
+      skipFwd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4a8.8 8.8 0 1 0 8.3 8.8M9.4 1l3.3 3-3.3 3"/><text x="12" y="15.7" text-anchor="middle" fill="currentColor" stroke="none" font-size="8.4" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">15</text></svg>',
       cc: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" fill="currentColor"><path d="M19 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM11 11H9.5v-.5h-2v3h2V13H11v1a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1z"/></svg>',
       next: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6h2v12h-2z"/></svg>',
       prev: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>',
@@ -1783,7 +1783,7 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
 
     // ---------- цвет плеера и толщина полосы ----------
     const ACCENTS = { orange: '#ff7a1a', blue: '#7ab0ff', green: '#2fc277', red: '#ef4136', white: '#ffffff' };
-    const BARS = { thin: [4, 7], normal: [7, 10], thick: [10, 14] };
+    const BARS = { thin: [4, 12], normal: [7, 18], thick: [10, 26] };   // толщина в покое и под курсором
     const accentHex = () => { const a = store.get('accent', 'orange'), own = String(store.get('accentOwn', '')); return a === 'own' && /^#[0-9a-f]{6}$/i.test(own) ? own : ACCENTS[a] || ACCENTS.orange; };
     // чёрный или белый текст: что контрастнее на этом цвете (WCAG)
     function onAccent(hex) {
@@ -1796,7 +1796,7 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
       const hex = accentHex(), bar = BARS[store.get('bar', 'normal')] || BARS.normal, st = S.host.style;
       // «Kinopub: редизайн» перекрывает цвет переменными на <html> (пока включено «Перекрывать цвет плеера»), без них свой
       st.setProperty('--up-accent', 'var(--kpr-player-accent,' + hex + ')'); st.setProperty('--up-on-accent', 'var(--kpr-player-on-accent,' + onAccent(hex) + ')');
-      st.setProperty('--up-bar', bar[0] + 'px'); st.setProperty('--up-bar-h', bar[1] + 'px');
+      st.setProperty('--up-bar', bar[0] + 'px'); st.setProperty('--up-bar-h', bar[1]);
       const wz = store.get('wheel', 'quarter');
       S.host.setAttribute('data-wz', ['quarter', 'half', 'full', 'off'].includes(wz) ? wz : 'quarter');
     }
@@ -1833,12 +1833,20 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-controls{text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 4px rgba(0,0,0,.8)}
 .up-root .up-menu{text-shadow:none}
 .up-root .art-control-progress-inner{box-shadow:0 0 0 1px rgba(0,0,0,.4),0 1px 5px rgba(0,0,0,.55)}
-/* полоса перемотки: одна толщина у просмотренного, загруженного и остального; растёт внутри постоянной зоны нажатия 16px, соседи не сдвигаются *∕
-.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner{height:calc(var(--up-bar,7px) * var(--up-ui,1));border-radius:99px;transition:height .15s ease}
-.up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner{height:calc(var(--up-bar-h,10px) * var(--up-ui,1))}
+/* полоса перемотки: одна толщина у просмотренного, загруженного и остального. Под курсором толстеет вверх (и с шириной плеера), соседи не сдвигаются *∕
+.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner{height:calc(var(--up-bar,7px) * var(--up-ui,1));border-radius:99px;transition:height .15s ease,margin .15s ease}
+.up-root .art-bottom .art-progress:hover{z-index:11;--up-bar-now:max(var(--up-bar-h,18)*1px*var(--up-ui,1),var(--up-bar-h,18)*.0887cqi);--art-indicator-size:calc(var(--up-bar-now)*1.4)}
+.up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner{height:var(--up-bar-now);margin-bottom:max(0px,var(--up-bar-now) - var(--art-progress-height))}
+/* зона, где полоса ловит курсор. Попал: она становится намного выше самой полосы, и ровно вести не нужно; ушёл из неё: снова обычная *∕
+.up-root .art-bottom .art-progress::before{content:"";position:absolute;left:0;right:0;top:-4px;bottom:0}
+.up-root .art-bottom .art-progress:hover::before{top:calc(-1*clamp(40px,5cqi,200px));bottom:calc(-12px*var(--up-ui,1))}
 .up-root .art-control-progress-inner .art-progress-loaded,.up-root .art-control-progress-inner .art-progress-played,.up-root .art-control-progress-inner .art-progress-hover{border-radius:99px}
 .up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(0);box-shadow:0 1px 5px rgba(0,0,0,.6)}
 .up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(1)}
+/* время под курсором: размер от ширины плеера, чтобы читалось с дивана *∕
+.up-root .art-bottom .art-progress{container-type:inline-size}
+.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-tip{top:auto;bottom:calc(100% + 12px * var(--up-ui,1));padding:.22em .45em;border-radius:.3em;
+  font-size:clamp(26px,3cqw,120px);font-weight:700;font-variant-numeric:tabular-nums;color:#fff;background:rgba(14,15,19,.86);pointer-events:none}
 .up-root.up-cv-on.up-cv-light .art-video-player{--art-progress-color:rgba(38,38,42,.16);--art-loaded-color:rgba(38,38,42,.24)}
 /* включённая кнопка улучшалки: полоска цвета плеера под значком; сам значок остаётся белым *∕
 .up-root .up-btn.is-on::after,.up-root .up-btn.on::after{content:"";position:absolute;left:22%;right:22%;bottom:calc(2px * var(--up-ui,1));height:calc(3px * var(--up-ui,1));border-radius:2px;background:var(--up-accent);pointer-events:none}
@@ -1933,20 +1941,23 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 /* «Остаться в оригинале»: фильм смотрят дальше, метка видна только вместе с панелью *∕
 .up-root .art-video-player .up-om-tag.up-om-stay{opacity:0;pointer-events:none}
 .up-root .art-video-player.art-control-show .up-om-tag.up-om-stay{opacity:1;pointer-events:auto}
-/* «Как в оригинале» на кадре: справа посередине, вместе с остальными кнопками; без движения мыши прячется и на паузе *∕
-.up-root .up-orig{position:absolute;right:calc(26px * var(--up-ui,1));top:50%;transform:translateY(-50%);z-index:42;display:flex;flex-direction:column;gap:calc(8px * var(--up-ui,1));
-  font-size:calc(15px * var(--up-ui,1));opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}
+/* «Как в оригинале» на кадре: справа посередине, вместе с остальными кнопками; без движения мыши прячется и на паузе. Подложка общая с кнопками 15 с, ниже *∕
+.up-root .up-orig{position:absolute;left:0;right:0;top:50%;height:0;z-index:42;display:flex;align-items:center;justify-content:flex-end;container-type:inline-size;pointer-events:none}
 .up-root .up-orig[hidden],.up-root.up-cv-on .up-orig,.up-root.up-narrow .up-orig,.up-root.up-menu-open .up-orig{display:none}
-.up-root .art-video-player.art-control-show .up-orig,.up-root .art-video-player.art-hover .up-orig{opacity:.8;visibility:visible;transition:opacity .2s ease,visibility 0s}
-.up-root .art-video-player .up-orig:hover{opacity:1}
-.up-root.up-idle .art-video-player .up-orig{opacity:0;visibility:hidden}
-.up-root .up-orig-row{display:flex;gap:inherit}
-.up-root .up-orig-b{flex:1;min-height:calc(46px * var(--up-ui,1));padding:0 .8em;font:inherit;font-weight:600;line-height:1.2;color:#fff;white-space:nowrap;cursor:pointer;
-  border:1px solid rgba(255,255,255,.16);border-radius:.9em;background:rgba(20,21,26,.62);backdrop-filter:blur(6px);transition:background .15s ease,color .15s ease}
-.up-root .up-orig-main{display:flex;align-items:center;gap:.7em;min-height:calc(66px * var(--up-ui,1));text-align:left}
-.up-root .up-orig-main svg{flex:none;width:2.2em;height:2.2em}
-.up-root .up-orig-main b{display:block;font-size:1.25em}
-.up-root .up-orig-b:hover,.up-root .up-orig-b:focus-visible{background:var(--up-accent);color:var(--up-on-accent,#000)}
+.up-root .up-orig-in{position:relative;margin-right:.4em;padding:1.3em 1.5em;font-size:clamp(15px,1.75cqi,64px);color:#fff;text-shadow:0 0 2px rgba(0,0,0,.8),0 1px 5px rgba(0,0,0,.7);visibility:hidden;transition:visibility 0s linear .25s}
+.up-root .up-orig-in::before{--up-fade:transparent,#000 22%,#000 78%,transparent;-webkit-mask:linear-gradient(90deg,var(--up-fade)),linear-gradient(var(--up-fade));-webkit-mask-composite:source-in;mask:linear-gradient(90deg,var(--up-fade)) intersect,linear-gradient(var(--up-fade))}
+.up-root .up-orig-in::before,.up-root .up-orig-b{opacity:0;transition:opacity .25s ease,transform .15s ease}
+.up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-in{visibility:visible;pointer-events:auto;transition:visibility 0s}
+.up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-in::before,.up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-main{opacity:1}
+.up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-row .up-orig-b{opacity:.75}
+.up-root.up-idle .art-video-player .up-orig-in{visibility:hidden;pointer-events:none;transition:visibility 0s linear .25s}
+.up-root.up-idle .art-video-player .up-orig-in::before,.up-root.up-idle .art-video-player .up-orig-in .up-orig-b{opacity:0}
+.up-root .up-orig-row{display:flex;justify-content:space-between;position:relative}
+.up-root .up-orig-b{position:relative;margin:0;padding:.5em 0;border:0;background:none;color:inherit;font:inherit;font-weight:600;line-height:1.15;text-shadow:inherit;white-space:nowrap;cursor:pointer}
+.up-root .up-orig-main{display:flex;align-items:center;gap:.6em;text-align:left;transform-origin:0 50%}
+.up-root .up-orig-main svg{flex:none;width:2.9em;height:2.9em;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+.up-root .up-orig-main b{display:block;font-size:1.7em;font-weight:700}
+.up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-in .up-orig-b:is(:hover,:focus-visible){opacity:1;transform:scale(1.08)}
 .up-root .up-om-head{font-weight:700}
 .up-root .up-om-note{opacity:.8;font-size:.92em;text-align:right}
 .up-root .up-om-row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4em}
@@ -1990,7 +2001,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 /* название только вместе с панелью (класса art-playing у Artplayer 5.4 нет: прежнее :not(.art-playing) делало название вечным) *∕
 .up-root .art-video-player.art-control-show .up-title,.up-root .art-video-player.art-hover .up-title{opacity:1}
 /* панель в углу: видна вместе с нижней; contain: правка раз в секунду не пересчитывает вёрстку плеера. Выше субтитров, ниже нижней панели и меню *∕
-.up-root .up-fps{position:absolute;top:0;right:0;z-index:59;max-width:49%;padding:14px 16px;font-size:.82em;line-height:1.45;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none;color:#ececf1;
+.up-root .up-fps{position:absolute;top:0;right:0;z-index:59;max-width:49%;padding:14px 16px;line-height:1.45;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none;color:#ececf1;
   contain:layout style;opacity:0;visibility:hidden;transition:opacity .25s;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85)}
 .up-root .up-fps-row{display:flex;align-items:baseline}
 .up-root .up-fps-row[hidden]{display:none}
@@ -2022,7 +2033,6 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-head-line{line-height:1.2}
 .up-root .up-head-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:min(3.2em,var(--hk)*1.1);font-weight:700}
 .up-root .up-head-orig{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:min(2.1em,var(--hk)*.8);opacity:.65}
-.up-root .up-head-ep{display:block;padding-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:min(1.9em,var(--hk)*.73);opacity:.85}
 .up-root .up-head-tags{display:flex;flex-wrap:wrap;gap:calc(4px * var(--up-ui,1));padding-top:calc(6px * var(--up-ui,1))}
 /* плашки как на постерах Kinopub: тёмные, 20px, 10px/700, скругление 6; важное (4K, AC3) цветом плеера, возраст жёлтым *∕
 .up-root .up-tag{display:inline-flex;align-items:center;height:calc(20px * var(--up-ui,1));padding:0 calc(5px * var(--up-ui,1));border-radius:calc(6px * var(--up-ui,1));
@@ -2071,26 +2081,57 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-mask .art-state .art-icon{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
 .up-root .art-mask .art-state svg,.up-root .up-cv-play svg{display:block;width:42%;height:42%;fill:currentColor}
 .up-root .art-video-player.up-pause-hide .art-mask .art-state{opacity:0!important;pointer-events:none!important}
-/* кнопки −15 / +15 с и серии по бокам от центральной: видны вместе с интерфейсом Artplayer (мышь двигалась / пауза), на паузе прячутся вместе с центральной
+/* кнопки −15 / +15 с по бокам от центральной: видны вместе с интерфейсом Artplayer (мышь двигалась / пауза), на паузе прячутся вместе с центральной
    (.up-pause-hide), до первого play (обложка) их нет. Пустое место пропускает клики к видео (пауза, двойной клик = полный экран) *∕
-.up-root .up-skip{container-type:inline-size;position:absolute;left:0;right:0;top:50%;height:0;z-index:40;display:flex;justify-content:center;align-items:center;
-  gap:calc(20px * var(--up-ui,1));pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}
-.up-root .art-video-player.art-control-show .up-skip,.up-root .art-video-player.art-hover .up-skip{opacity:1;visibility:visible;transition:opacity .2s ease,visibility 0s}
-.up-root .art-video-player.up-pause-hide .up-skip{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .35s ease,visibility 0s linear .35s}
+.up-root .up-skip{position:absolute;left:0;right:0;top:50%;height:0;z-index:40;display:flex;justify-content:center;align-items:center;container-type:inline-size;pointer-events:none}
 .up-root.up-cv-on .up-skip{display:none}
-/* фильм пошёл: все три исчезают вместе и сразу (см. pause-buttons.js) *∕
-.up-root .art-video-player.up-play .art-mask .art-state,.up-root .art-video-player.up-run .up-skip{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .12s ease,visibility 0s linear .12s}
-.up-root .art-video-player.up-run .up-skip-b{pointer-events:none}
-.up-root .up-skip-b{pointer-events:auto;flex:none;display:flex;align-items:center;justify-content:center;width:calc(52px * var(--up-ui,1));height:calc(52px * var(--up-ui,1));padding:0;
-  border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(20,21,26,.58);color:#fff;cursor:pointer;
-  backdrop-filter:blur(6px);box-shadow:0 2px 14px rgba(0,0,0,.35);transition:background .15s ease,transform .15s ease,border-color .15s ease}
-.up-root .up-skip-b:hover{background:rgba(20,21,26,.72);border-color:rgba(255,255,255,.32)}
-.up-root .up-skip-b:active{transform:scale(.93)}
-.up-root .up-skip-b svg{display:block;width:62%;height:62%}
-.up-root .up-skip-gap{flex:none;width:calc(var(--art-state-size,76px) + 4px * var(--up-ui,1))}
-/* соседней серии нет: место остаётся, чтобы ряд стоял по центру *∕
-.up-root .up-skip-ep.up-off{visibility:hidden}
-@container (max-width:460px){.up-root .up-skip-ep{display:none}}
+/* подложка (::before): сам кадр, размытый и притемнённый, к краям сходит на нет (маска). Прозрачность у подложки и значка своя, а не общая:
+   внутри полупрозрачной обёртки размытие не видит кадр и включалось бы рывком в конце *∕
+.up-root .up-skip-b{position:relative;pointer-events:auto;flex:none;display:flex;align-items:center;justify-content:center;width:clamp(72px,11cqi,360px);aspect-ratio:1;padding:0;border:0;background:none;color:#fff;cursor:pointer;
+  touch-action:none;visibility:hidden;transition:visibility 0s linear .25s}
+.up-root :is(.up-skip-b,.up-orig-in)::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.14);backdrop-filter:blur(14px) brightness(.86)}
+.up-root .up-skip-b::before{-webkit-mask:radial-gradient(closest-side,#000 58%,transparent);mask:radial-gradient(closest-side,#000 58%,transparent)}
+.up-root .up-skip-b svg{position:relative;display:block;width:50%;height:50%;overflow:visible;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+.up-root .up-skip-b svg path{fill:none}
+.up-root .up-skip-b::before,.up-root .up-skip-b svg{opacity:0;transition:opacity .25s ease,background .15s ease,transform .15s ease}
+.up-root .art-video-player:is(.art-control-show,.art-hover,.up-pull) .up-skip-b{visibility:visible;transition:visibility 0s}
+.up-root .art-video-player:is(.art-control-show,.art-hover,.up-pull) .up-skip-b:is(*,:hover)::before,.up-root .art-video-player:is(.art-control-show,.art-hover,.up-pull) .up-skip-b svg{opacity:1}
+/* фильм пошёл: все три исчезают вместе и сразу (см. pause-buttons.js); на паузе прячутся с центральной. Пока тянут, остаются *∕
+.up-root .art-video-player.up-play .art-mask .art-state{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .12s ease,visibility 0s linear .12s}
+.up-root .art-video-player:is(.up-pause-hide,.up-run):not(.up-pull) .up-skip-b{visibility:hidden!important;pointer-events:none!important;transition:visibility 0s linear .25s}
+.up-root .art-video-player:is(.up-pause-hide,.up-run):not(.up-pull) .up-skip-b::before,.up-root .art-video-player:is(.up-pause-hide,.up-run):not(.up-pull) .up-skip-b svg{opacity:0!important}
+.up-root .art-video-player.up-run:not(.up-pull) .up-skip-b{transition-delay:.12s}
+.up-root .art-video-player.up-run:not(.up-pull) .up-skip-b::before,.up-root .art-video-player.up-run:not(.up-pull) .up-skip-b svg{transition-duration:.12s}
+.up-root .up-skip-b:hover::before{background:rgba(0,0,0,.3)}
+.up-root .up-skip-b:hover svg{transform:scale(1.08)}
+.up-root .up-skip-b:active svg{transform:scale(.92)}
+/* тянут кнопку: над кнопками крупно, сколько перемотается и куда попадём; вторая кнопка и центральная уходят *∕
+.up-root .up-pull-n{position:absolute;left:0;right:0;bottom:clamp(56px,7cqi,230px);text-align:center;color:#fff;line-height:1.1;text-shadow:0 0 3px rgba(0,0,0,.9),0 2px 10px rgba(0,0,0,.8),0 0 24px rgba(0,0,0,.5);opacity:0;transition:opacity .15s ease}
+.up-root .up-pull-n b{display:block;font-size:clamp(40px,8cqi,260px);font-weight:700;font-variant-numeric:tabular-nums}
+.up-root .up-pull-n span{font-size:clamp(17px,2.4cqi,80px);opacity:.8;font-variant-numeric:tabular-nums}
+.up-root .up-pull .up-pull-n{opacity:1}
+.up-root .art-video-player.up-pull .up-skip-b{cursor:ew-resize}
+.up-root .art-video-player.up-pull .up-skip-b:not(.up-pull-on)::before,.up-root .art-video-player.up-pull .up-skip-b:not(.up-pull-on) svg,.up-root .art-video-player.up-pull .art-mask .art-state{opacity:0!important}
+.up-root .up-skip-gap{flex:none;width:calc(var(--art-state-size,76px) + 12px * var(--up-ui,1))}
+/* блок серии слева над полосой: три строки, текущая крупно, соседние мельче и бледнее. Размер от ширины плеера, чтобы читалось с дивана.
+   Виден по тем же правилам, что название вверху; пока курсор на полосе, уступает место времени *∕
+.up-root .up-ep{position:absolute;left:0;bottom:calc(var(--art-control-height) + var(--art-progress-height) + 6px * var(--up-ui,1));z-index:59;box-sizing:border-box;width:50%;container-type:inline-size;padding:0 18px;
+  pointer-events:none;opacity:0;transition:opacity .25s;line-height:1.3;color:#fff;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5)}
+.up-root .up-ep.up-off{display:none}
+.up-root .up-ep>*{display:block;width:fit-content;max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up-root .up-ep-now{font-size:clamp(20px,5cqi,100px);font-weight:700;cursor:text;user-select:text;-webkit-user-select:text;transition:opacity .2s ease}
+/* соседняя серия под курсором загорается и подрастает, текущая в это время бледнеет: видно, куда переходишь *∕
+.up-root .up-ep-b{margin:0;padding:.4em 0;border:0;background:none;color:inherit;font:inherit;font-size:clamp(15px,3.6cqi,72px);font-weight:500;text-align:left;text-shadow:inherit;cursor:pointer;
+  opacity:.6;transform-origin:0 50%;transition:opacity .2s ease,transform .2s ease}
+.up-root .up-ep-b:enabled:is(:hover,:focus-visible){opacity:1;transform:scale(1.12)}
+.up-root .up-ep:has(.up-ep-b:enabled:hover) .up-ep-now{opacity:.6}
+.up-root .up-ep-b:disabled{opacity:.35;cursor:default}
+.up-root .art-video-player:is(.art-control-show,.art-hover) .up-ep,.up-root.up-cv-on .up-ep{opacity:1}
+.up-root .art-video-player:is(.art-control-show,.art-hover) .up-ep>*,.up-root.up-cv-on .up-ep>*{pointer-events:auto}
+.up-root.up-idle:not(.up-cv-on) .up-ep,.up-root .art-video-player:has(.art-progress:hover) .up-ep{opacity:0}
+.up-root.up-idle:not(.up-cv-on) .up-ep>*,.up-root .art-video-player:has(.art-progress:hover) .up-ep>*{pointer-events:none}
+.up-root.up-cv-on .up-ep{color:var(--cv-title);text-shadow:var(--cv-ts)}
+.up-root.up-narrow .up-ep-b{display:none}
 /* стартовая обложка (до первого воспроизведения и пока грузится новая серия): тёмный фон или размытый постер, кнопка, название.
    Родной постер Artplayer (.art-poster) не показываем никогда. Обложка пропускает клики к видео (кроме кнопки). *∕
 .up-root .art-poster{display:none!important}
@@ -2846,6 +2887,8 @@ function injectCss() {
         layers: [],
       });
       S.art = art;
+      // Artplayer включает полный экран только с первыми данными видео, а у нас до play потока нет: говорим ему сразу
+      art.emit('video:loadedmetadata');
       S.video = art.template.$video;
       api.art = art; api.video = S.video; api.root = art.template.$player; api.host = host;
       art.template.$player.classList.add('up-skin');
@@ -3286,7 +3329,6 @@ function injectCss() {
       S.menus.episodes.parentElement.style.display = media.hasList ? '' : 'none';
       for (const k of ['next', 'prev']) {
         const b = S.menus[k], has = k === 'next' ? media.hasNext : media.hasPrev;
-        S.bigEp[k].classList.toggle('up-off', !has);
         if (b) b.classList.toggle('up-off', !has);
         if (b && b.parentElement) b.parentElement.style.display = has ? '' : 'none';
       }
@@ -3838,6 +3880,7 @@ function injectCss() {
       $p.appendChild(S.titleEl);
       buildCover(art);
       buildSkip(art);
+      buildEpisodeBar(art);
       buildOriginal(art);
       // кнопки серий слева
       const addSimple = (name, index, html, tooltip, click) => art.controls.add({
@@ -4217,9 +4260,10 @@ function injectCss() {
         b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); closeMenus(); omPress(sec); });
         return b;
       };
-      const row = el('div', { class: 'up-orig-row' });
+      const body = el('div', { class: 'up-orig-in' }), row = el('div', { class: 'up-orig-row' });
       row.append(...OM_SECS.filter((n) => n !== main).slice(0, 3).map((n) => mk(n, 'up-orig-b', n < 60 ? `−${n} с` : `−${n / 60} мин`)));
-      box.replaceChildren(mk(main, 'up-orig-b up-orig-main', `${ICON.orig}<span>Как в оригинале<b>−${main} с</b></span>`), row);
+      body.append(mk(main, 'up-orig-b up-orig-main', `${ICON.orig}<span>Как в оригинале<b>−${main} с</b></span>`), row);
+      box.replaceChildren(body);
     }
     function buildOriginal(art) {
       const box = S.origEl = el('div', { class: 'up-orig' });
@@ -4633,6 +4677,30 @@ function injectCss() {
       });
     }
 
+    // ---------- блок серии ----------
+    // Каждая серия в одну строку: длина названия не двигает соседей, и по следующей можно щёлкать подряд.
+    function buildEpisodeBar(art) {
+      const mk = (title, dir) => {
+        const b = el('button', { class: 'up-ep-b', type: 'button', title });
+        b.addEventListener('click', () => { goNext(dir, 0); b.blur(); });
+        return b;
+      };
+      const box = el('div', { class: 'up-ep' });
+      const e = S.ep = { box, prev: mk('Предыдущая серия (P)', 1), now: el('b', { class: 'up-ep-now' }), next: mk('Следующая серия (N)', 0) };
+      box.append(e.prev, e.now, e.next);
+      overVideo(box);
+      art.template.$player.appendChild(box);
+    }
+    function renderEpisode(media) {
+      const h = (media && media.head) || {}, e = S.ep;
+      e.box.classList.toggle('up-off', !h.episode);
+      if (!h.episode) return;
+      e.now.textContent = e.now.title = h.episode;
+      const near = (b, has, name, none) => { b.disabled = !has; b.textContent = has ? name : none; };
+      near(e.prev, media.hasPrev, h.prevEpisode || 'Предыдущая серия', 'Это самое начало');
+      near(e.next, media.hasNext, h.nextEpisode || 'Следующая серия', 'Дальше серий нет');
+    }
+
     // ---------- позиция ----------
     // от какой секунды считать «±N секунд»: пока идёт прогрев, у <video> ещё ноль
     const seekBase = () => (S.cold && !S.video.readyState ? (S.coldSeek != null ? S.coldSeek : S.startAt || 0) : S.video.currentTime);
@@ -4849,7 +4917,7 @@ function injectCss() {
       const cx = pr.left + pr.width / 2, cy = pr.top + pr.height / 2, h = size / 2 + PH_PAD;
       const z = { l: cx - h, r: cx + h, t: cy - h, b: cy + h, size };
       // крупные кнопки по бокам живут в той же зоне (прямоугольники скрытых кнопок в вёрстке остаются)
-      for (const n of S.skipEl ? S.skipEl.querySelectorAll('.up-skip-b:not(.up-off)') : []) {
+      for (const n of S.skipEl ? S.skipEl.querySelectorAll('.up-skip-b') : []) {
         const r = n.getBoundingClientRect();
         if (!r.width) continue;
         z.l = Math.min(z.l, r.left - PH_PAD); z.r = Math.max(z.r, r.right + PH_PAD); z.t = Math.min(z.t, r.top - PH_PAD); z.b = Math.max(z.b, r.bottom + PH_PAD);
@@ -5081,37 +5149,58 @@ function injectCss() {
       if (on && !S.destroyed) awBind(); else awUnbind();
     }
 
-    // ---------- кнопки −15 / +15 с и серии ----------
+    // ---------- кнопки −15 / +15 с ----------
     const SKIP_SEC = 15;
+    // зажать кнопку и тянуть от центра: шаги растут; обратно за начало: отмена. PULL_PX: сколько тянуть на один шаг
+    const PULL_STEPS = [SKIP_SEC, 20, 30, 45, 60, 90, 120, 180, 300, 600], PULL_PX = 32;
+    const pullText = (sec) => (sec < 60 ? sec + ' с' : String(sec / 60).replace('.', ',') + ' мин');
+    const skipTarget = (d) => Math.min((S.video.duration || 1e9) - 0.5, Math.max(0, seekBase() + d));
     function skipBy(art, d) {
-      const v = S.video;
-      if (!v || !(v.readyState > 0 || v.duration > 0)) return;
-      const t = Math.min((v.duration || 1e9) - 0.5, Math.max(0, seekBase() + d));
+      const t = skipTarget(d);
       art.currentTime = t;   // паузу не трогаем: играло, играет дальше; на паузе остаётся на паузе
       secNote(d, t);
     }
-    // нажатие на кнопку поверх кадра не должно дойти до плеера: ни пауза по клику, ни полный экран по двойному клику
+    // нажатие на кнопку или текст поверх кадра не должно дойти до плеера: ни пауза по клику, ни полный экран по двойному клику
     function overVideo(n) {
-      for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick', 'contextmenu', 'touchstart']) n.addEventListener(ev, (e) => e.stopPropagation());
+      for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'touchstart', 'touchend']) n.addEventListener(ev, (e) => e.stopPropagation());
     }
-    // крупные кнопки по бокам от центральной: предыдущая серия, −15, +15, следующая серия. Место под центральную держит .up-skip-gap
+    // −15 и +15 по бокам от центральной кнопки. Место под неё держит .up-skip-gap
     function buildSkip(art) {
-      const wrap = el('div', { class: 'up-skip' });
-      const mk = (cls, title, icon, click) => {
-        const b = el('button', { class: 'up-skip-b ' + cls, type: 'button', title, 'aria-label': title }, icon);
-        overVideo(b);
-        b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); click(); b.blur(); });
-        wrap.appendChild(b);
+      const wrap = el('div', { class: 'up-skip' }), player = art.template.$player;
+      const big = el('div', { class: 'up-pull-n' }), num = el('b'), to = el('span');
+      big.append(num, to);
+      const mk = (word, side, icon, dir) => {
+        const title = word + ' на ' + SKIP_SEC + ' секунд. Зажмите и тяните ' + side + ', чтобы больше';
+        const b = el('button', { class: 'up-skip-b', type: 'button', title, 'aria-label': title }, icon);
+        let x0 = null, sec = 0, pulled = false;   // sec: сколько выбрано (0 = отмена); pulled: был жест, щелчок после него не считается
+        const show = () => {
+          num.textContent = sec ? (dir > 0 ? '+' : '−') + pullText(sec) : 'Отмена';
+          to.textContent = sec ? fmt(skipTarget(dir * sec)) : '';
+        };
+        const stop = () => { x0 = null; player.classList.remove('up-pull'); b.classList.remove('up-pull-on'); };
+        b.addEventListener('pointerdown', (e) => {
+          if (e.button) return;
+          x0 = e.clientX; sec = SKIP_SEC; pulled = false;
+          b.setPointerCapture(e.pointerId);
+        });
+        b.addEventListener('pointermove', (e) => {
+          if (x0 == null) return;
+          const k = (e.clientX - x0) * dir / PULL_PX;
+          if (!pulled && Math.abs(k) < 0.5) return;   // дрожание руки при обычном щелчке
+          pulled = true;
+          sec = k < -0.5 ? 0 : PULL_STEPS[Math.min(PULL_STEPS.length - 1, Math.max(0, Math.floor(k)))];
+          player.classList.add('up-pull'); b.classList.add('up-pull-on');
+          show();
+        });
+        b.addEventListener('pointerup', () => { if (x0 != null && pulled && sec) skipBy(art, dir * sec); stop(); });
+        b.addEventListener('lostpointercapture', stop);
+        b.addEventListener('click', () => { if (!pulled) skipBy(art, dir * SKIP_SEC); pulled = false; b.blur(); });
         return b;
       };
-      const prev = mk('up-skip-ep up-off', 'Предыдущая серия (P)', ICON.prev, () => goNext(1, 0));
-      mk('up-skip-s', 'Назад на ' + SKIP_SEC + ' секунд', ICON.skipBack, () => skipBy(art, -SKIP_SEC));
-      wrap.appendChild(el('span', { class: 'up-skip-gap' }));
-      mk('up-skip-s', 'Вперёд на ' + SKIP_SEC + ' секунд', ICON.skipFwd, () => skipBy(art, SKIP_SEC));
-      const next = mk('up-skip-ep up-off', 'Следующая серия (N)', ICON.next, () => goNext(0, 0));
-      art.template.$player.appendChild(wrap);
+      wrap.append(mk('Назад', 'влево', ICON.skipBack, -1), el('span', { class: 'up-skip-gap' }), mk('Вперёд', 'вправо', ICON.skipFwd, 1), big);
+      overVideo(wrap);
+      player.appendChild(wrap);
       S.skipEl = wrap;
-      S.bigEp = { prev, next };
     }
 
     // ---------- колесо ----------
@@ -5219,12 +5308,6 @@ function injectCss() {
         v.muted = nv === 0; v.volume = nv;
         if (!quiet) art.notice.show = 'Громкость: ' + Math.round(nv * 100) + '%';
       };
-      const seekBy = (d) => {
-        const v = S.video;
-        const t = Math.min((v.duration || 1e9) - 0.5, Math.max(0, seekBase() + d));
-        art.currentTime = t;
-        secNote(d, t);
-      };
       D.addEventListener('keydown', (e) => {
         if (e.altKey || e.metaKey || e.ctrlKey || e.isComposing || inField(e.target)) return;
         if (!S.armed || !S.video || !S.media) return;
@@ -5232,8 +5315,8 @@ function injectCss() {
         const stop = () => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
         S.gesture = performance.now();
         if (c === 'Space' || c === 'KeyK') { stop(); art.toggle(); }
-        else if (k === 'ArrowLeft') { stop(); seekBy(e.shiftKey ? -30 : -5); }
-        else if (k === 'ArrowRight') { stop(); seekBy(e.shiftKey ? 30 : 5); }
+        else if (k === 'ArrowLeft') { stop(); skipBy(art, e.shiftKey ? -30 : -5); }
+        else if (k === 'ArrowRight') { stop(); skipBy(art, e.shiftKey ? 30 : 5); }
         else if (k === 'ArrowUp') { stop(); vol(0.05); }
         else if (k === 'ArrowDown') { stop(); vol(-0.05); }
         else if (c === 'KeyF') { stop(); art.fullscreen = !art.fullscreen; }
@@ -5580,7 +5663,10 @@ function injectCss() {
     // «Показано / должно»: кадры за секунду настоящего времени против частоты фильма × выбранную скорость. Частоту берём из кадров на секунду
     // САМОГО фильма: когда видео замедляется вслед за звуком, браузер пропусков не считает, а первое число падает.
     const FPS_N = 3, FPS_NARROW = 600;
-    const FPS_LINE = 46, FPS_LINE_MID = 39, FPS_LINE_NARROW = 23, FPS_MID = 680;   // длиннее строка не влезает в блок: переносим целыми значениями
+    const FPS_LINE = 46, FPS_LINE_NARROW = 23;   // длиннее строку не делаем: переносим целыми значениями
+    // буквы от ширины плеера, чтобы читалось с дивана; сколько их влезает в свою половину кадра (см. .up-fps: поля 32, подпись 4.2em, буква 0.605em)
+    const fpsFont = (w) => Math.min(60, Math.max(13, w * 0.014));
+    const fpsFit = (w, f) => Math.min(FPS_LINE, Math.floor((w * 0.49 - 32 - 4.2 * f) / (0.605 * f)));
     const FPS = { on: store.get('fps', true) !== false, pin: store.get('fpsPin', false) === true, el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
     function fpsSample(ms, shown, tot, drop, run) {
       if (FPS.skip) { FPS.skip = false; return; }      // секунда, в которую начали, перемотали или сменили скорость, неполная
@@ -5763,10 +5849,13 @@ function injectCss() {
       });
       // узкий плеер: только главное. Ширину отдаёт сам наблюдатель, вёрстку не читаем
       try { new W.ResizeObserver((l) => {
-        const width = l[0].contentRect.width, n = width < FPS_NARROW, max = n ? FPS_LINE_NARROW : width < FPS_MID ? FPS_LINE_MID : FPS_LINE;
+        const width = l[0].contentRect.width;
+        if (!width) return;
+        const n = width < FPS_NARROW, f = fpsFont(width), max = n ? FPS_LINE_NARROW : fpsFit(width, f);
+        FPS.el.style.fontSize = n ? '' : f + 'px';
         if (max !== FPS.max) { FPS.narrow = n; FPS.max = max; FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w'); }
         S.host.classList.toggle('up-narrow', n);
-      }).observe(S.host); } catch (x) { /* без наблюдателя показываем всё *∕ }
+      }).observe(art.template.$player); } catch (x) { /* без наблюдателя показываем всё *∕ }
     }
     function setPin(on, quiet) {
       FPS.pin = !!on;
@@ -5812,7 +5901,6 @@ function injectCss() {
           line.appendChild(text('up-head-title', h.title));
           if (h.original) line.appendChild(text('up-head-orig', h.original));
           box.appendChild(line);
-          if (h.episode) box.appendChild(text('up-head-ep', h.episode));
           if (h.tags && h.tags.length) {
             const tags = el('div', { class: 'up-head-tags' });
             for (const t of h.tags) {
@@ -5826,6 +5914,7 @@ function injectCss() {
           }
         }
       }
+      renderEpisode(on ? media : null);
       S.host.classList.toggle('up-head-on', on);
       if (!keepPage && S.adapter && S.adapter.pageHead) S.adapter.pageHead(on);
     }
@@ -5837,7 +5926,7 @@ function injectCss() {
       // высота блока разная (название в одну или две строки): сообщения плеера встают под ним
       try { new W.ResizeObserver(() => S.host.style.setProperty('--up-head-h', box.offsetHeight + 'px')).observe(box); } catch (e) { /* запасная высота в стилях *∕ }
       // клик по тексту и ссылке не должен доходить до плеера (пауза, полный экран); переход делает браузер сам
-      for (const n of ['click', 'dblclick', 'contextmenu', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend']) box.addEventListener(n, (e) => e.stopPropagation());
+      overVideo(box);
     }
 
     function stop() {
@@ -6440,10 +6529,12 @@ function injectCss() {
     // у фильма PLAYER_SEASONS = [{ season: 0, count: 1 }]: строки серии нет
     const isSerial = () => list.length > 1 || seasonNums().some((n) => +n > 0);
     const ownTitle = (e) => (e.episode_title && e.episode_title !== e.title ? e.episode_title : '');
-    function episodeOf(e) {
-      const own = ownTitle(e);
-      if (!isSerial() || e.episode == null) return '';
-      return (+e.season > 0 ? 'Сезон ' + e.season + ' · ' : '') + 'Серия ' + e.episode + (own ? ' — ' + own : '');
+    const epLabel = (e, i) => { const n = e.episode != null ? e.episode : i + 1, own = ownTitle(e); return own ? n + '. ' + own : 'Серия ' + n; };
+    // соседняя серия, на краю сезона соседний сезон, на краю сериала null
+    function nearLabel(i, d) {
+      if (list[i + d]) return epLabel(list[i + d], i + d);
+      const sn = adjSeason(d);
+      return sn != null ? 'Сезон ' + sn : null;
     }
     const HEAD_CSS = '.kp-page-head.up-head-off,.kp-page-head.up-head-rest :is(' + HEAD_OWN + '){position:absolute!important;width:1px!important;height:1px!important;'
       + 'min-height:0!important;margin:-1px!important;padding:0!important;border:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}'
@@ -6487,16 +6578,19 @@ function injectCss() {
 
     function toMedia(e, i) {
       const t = e.title || '', et = e.episode_title || '';
-      const seas = G.seasons.length ? adjSeason(1) != null : false;
+      const prevEpisode = nearLabel(i, -1), nextEpisode = nearLabel(i, 1);
       const head = readHead();
-      if (head) head.episode = episodeOf(e);
+      if (head && isSerial()) {
+        Object.assign(head, { episode: epLabel(e, i), prevEpisode, nextEpisode });
+        if (+e.season > 0) head.tags.unshift({ text: 'Сезон ' + e.season });
+      }
       return {
         head, id: String(e.media_id), title: t && et ? t + ' — ' + et : (t || et || 'Без названия'),
         coverTitle: t || et || '', coverSub: isSerial() && (e.season != null || e.episode != null) ? 'Сезон ' + (e.season != null ? e.season : 1) + ' · Серия ' + (e.episode != null ? e.episode : 1) + (t && et ? ' — ' + et : '') : (t && et ? et : ''),
         poster: e.poster || e.thumb || '', duration: +e.duration || 0,
         sources: [{ type: 'hls', url: e.manifest }, { type: 'hls', engine: 'shaka', url: e.manifest, fallback: true }],
         audios: null, audioPref: LS.get(itemKey('vp_audio', e)) || null, subtitles: [], subtitlesFromEngine: true,
-        hasNext: i < list.length - 1 || seas, hasPrev: i > 0 || (G.seasons.length > 0 && adjSeason(-1) != null),
+        hasNext: nextEpisode != null, hasPrev: prevEpisode != null,
         hasList: isSerial(),
         get forward() { return autoplayNext(); },
         startAt: resumeOf(e), index: i, raw: e,
@@ -6697,7 +6791,7 @@ function injectCss() {
           seasons: seasonNums(), season: sn,
           items: a.map((e, i) => ({
             id: String(e.media_id), cur: String(e.media_id) === media.id,
-            label: (e.episode != null ? e.episode : i + 1) + '. ' + (ownTitle(e) || 'Серия ' + (e.episode != null ? e.episode : i + 1)),
+            label: epLabel(e, i),
             seen: Number(e.completed) === 1, at: resumeOf(e),
           })),
         };
