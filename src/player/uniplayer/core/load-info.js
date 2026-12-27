@@ -19,7 +19,7 @@
       const p = S.engine && S.engine.progress ? S.engine.progress() : null, speed = liSpeed(now, p ? p.got : 0);
       const quiet = now - Math.max(LI.moved, LI.since), say = (what, more, part) => ({ what, more: more || '', part: part == null ? null : part });
       if (W.navigator.onLine === false) return say('Нет интернета, жду');
-      if (p && p.broken) return say('Сервер не отвечает, пробую снова');
+      if (S.retryT || (p && p.broken)) { const r = retryText(); return say(r.what, r.more); }
       if (!p) { const st = S.engine && S.engine.autoState && S.engine.autoState(); return say('Загружаю фильм', st && st.speed > 0 ? 'скорость ' + comma(st.speed / 8e6, 1) + ' МБ/с' : ''); }
       if (!p.listed) return say('Узнаю, какое есть качество');
       if (p.size && p.loaded >= p.size && p.done) return say('Скачано, готовлю кадр', megas(p.size) + ' МБ', 1);
@@ -31,7 +31,7 @@
     }
     function liPaint() {
       const now = performance.now(), sec = Math.floor((now - LI.since) / 1000), st = liState(now), [what, time, bar, more] = LI.el.children;
-      LI.el.classList.toggle('up-li-on', now - LI.since >= LI_WAIT && !S.retry);   // retry: не загрузилось совсем, об этом уже есть сообщение
+      LI.el.classList.toggle('up-li-on', now - LI.since >= LI_WAIT && (!S.retry || !!S.retryT));   // retry без таймера: не загрузилось совсем, об этом уже есть сообщение
       what.textContent = st.what; time.textContent = sec ? sec + ' с' : ''; more.textContent = st.more;
       bar.classList.toggle('up-li-run', st.part == null);
       bar.firstChild.style.transform = st.part == null ? '' : 'scaleX(' + Math.min(1, st.part) + ')';

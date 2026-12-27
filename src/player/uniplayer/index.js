@@ -110,6 +110,8 @@
     /*@include core/look.js*/
 
     /*@include core/styles.js*/
+    /*@include core/retry.js*/
+
     /*@include core/engine-shaka.js*/
 
 

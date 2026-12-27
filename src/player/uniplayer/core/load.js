@@ -140,12 +140,14 @@
 
     function pickSources(media) { return media.sources.filter((s) => { const d = ENGINES[engineKey(s)]; return d && d.ok(); }); }
 
+    const RUSH = 1000;   // мс: другая серия раньше этого срока считается перелистыванием
     async function loadMedia(media, opts = {}) {
       const token = ++S.loadToken;
       omDrop();   // серия, повтор, свежая ссылка: «Как было в оригинале» снимается, у нового потока настройки человека
       S.pending = null;
       retryLater(null);
-      if (!S.media || S.media.id !== media.id) { refreshReset(); S.noWarm = false; }
+      const other = !S.media || S.media.id !== media.id, rush = other && performance.now() - S.loadAt < RUSH;
+      if (other) { refreshReset(); S.noWarm = false; S.loadAt = performance.now(); RT.n = 0; }
       S.cold = !!opts.prewarm;   // загружено заранее, ещё не запускали (снимает событие play)
       S.media = media; api.media = media;
       S.started = false;
@@ -169,6 +171,8 @@
         return;
       }
       if (S.dying) { const d = S.dying; S.dying = null; await d; if (token !== S.loadToken) return; }
+      // серии листают одну за другой: грузим только ту, на которой остановились
+      if (rush) { await dropEngine(); await new Promise((f) => setTimeout(f, RUSH / 2)); if (token !== S.loadToken) return; }
       const eng = await ensureEngine(engineKey(src));
       if (token !== S.loadToken) return;
       const audio = media.audios && media.audios.length ? media.audios.find((a) => a.id === media.audioId) || media.audios[0] : null;
@@ -230,12 +234,15 @@
       });
       S.warm = w;
     }
+    async function dropEngine() {
+      const e = S.engine; S.engine = null; S.engineType = null;
+      if (e) { try { await e.destroy(); } catch (err) { warn('движок:', err); } }
+    }
     // убрать загруженное заранее и вернуться в «ещё не грузили»
     async function coldReset(media, opts, startAt) {
       const token = ++S.loadToken;
       S.noWarm = true; S.cold = false;
-      const e = S.engine; S.engine = null; S.engineType = null;
-      if (e) { try { await e.destroy(); } catch (err) { warn('прогрев:', err); } }
+      await dropEngine();
       if (token !== S.loadToken) return;
       showMessage(null);
       S.pending = { media, opts: { ...opts, prewarm: false, now: false }, startAt };
@@ -277,11 +284,17 @@
         S.art.notice.show = 'Пробую запасной источник';
         return loadMedia(S.media, { ...opts, sourceIdx: S.sourceIdx + 1 });
       }
+      // не ответил или отказал сервер, а не сломан сам поток: пробуем ещё, с паузами
+      const code = +((/\b([45]\d\d)\b/.exec((e && e.message) || '') || [])[1] || (e && e.data && e.data[1])) || 0;
+      if (!hm && (/networkError/.test((e && e.message) || '') || (e && e.code >= 1001 && e.code <= 1003)) && !retryOver()) {
+        retryLater((byUser) => loadMedia(S.media, { ...opts, sourceIdx: 0, startAt: here(), autoplay: byUser || wantsPlay() }), retryPause(code));
+        return;
+      }
       S.coverGuard = false; hideCover();
       giveUp(hm ? NO_VIDEO(hm[1]) : 'Не удалось загрузить видео. Попробую снова, когда вернётся сеть');
     }
 
-    // после отказа всех источников: ещё раз, когда вернулась сеть или пользователь нажал play. null снимает ожидание
+    // после отказа всех источников: ещё раз через wait мс, когда вернулась сеть или пользователь нажал play. null снимает ожидание
     function retryLater(f, wait) {
       clearTimeout(S.retryT); S.retryT = 0;
       clearTimeout(S.seekT); S.seekT = 0;
@@ -291,7 +304,7 @@
       if (!f) return;
       const fire = () => { if (S.retry && !S.destroyed) S.retry(false).catch((e) => warn('повтор', e)); };
       S.onOnline = fire; W.addEventListener('online', fire);
-      if (wait) S.retryT = setTimeout(fire, wait);
+      if (wait) { S.retryT = setTimeout(fire, wait); if (S.video.readyState < 3) S.art.loading.show = true; }
     }
 
     // место фильма и намерение смотреть. Пока новый поток не пошёл, <video> показывает 0 и паузу: берём то, с чем его запускали
@@ -303,7 +316,7 @@
 
     // сами больше не пробуем: сообщение и «Повторить» с того же места
     function giveUp(text) {
-      retryLater((byUser) => { refreshReset(); return loadMedia(S.media, { startAt: here(), autoplay: byUser || wantsPlay() }); });
+      retryLater((byUser) => { refreshReset(); retryReset(); return loadMedia(S.media, { startAt: here(), autoplay: byUser || wantsPlay() }); });
       showMessage(text, true, true);
       // перемотали за плохое место: пробуем оттуда. Ждём, пока перемотки кончатся, и не чаще раза в 10 с: за повтором идут запросы страницы
       S.onSeek = () => {
@@ -319,7 +332,7 @@
 
     // Ссылка протухла (401/403/404/410): адаптер может запросить свежую (Kinopub: токен живёт ~сутки). Свежая ссылка сама по себе ещё не успех:
     // попытки начинаются заново, только если после неё пришёл кусок видео и сбой уже в другом месте фильма
-    const REFRESH_WAIT = [0, 5000, 20000], REFRESH_SPAN = 600000, REFRESH_MAX = 6;   // паузы перед попытками; всего не больше 6 за 10 минут
+    const REFRESH_TRIES = 5, REFRESH_SPAN = 600000, REFRESH_MAX = 8;   // первая сразу, дальше с паузами; всего не больше 8 за 10 минут
     function refreshReset() { S.refreshTries = 0; S.refreshLog = []; S.gotChunk = false; }
     function onChunk() { S.gotChunk = true; AQ.chunks++; }
     function tryRefresh(http, at) {
@@ -327,8 +340,8 @@
       const now = performance.now(), place = at >= 0 ? at : here();
       if (S.gotChunk && Math.abs(place - S.refreshAt) > 3) S.refreshTries = 0;
       S.refreshLog = S.refreshLog.filter((t) => now - t < REFRESH_SPAN);
-      if (S.refreshTries >= REFRESH_WAIT.length || S.refreshLog.length >= REFRESH_MAX) return false;
-      const wait = REFRESH_WAIT[S.refreshTries++], token = S.loadToken, mine = () => !S.destroyed && token === S.loadToken;
+      if (S.refreshTries >= REFRESH_TRIES || S.refreshLog.length >= REFRESH_MAX) return false;
+      const wait = S.refreshTries++ ? retryPause(http) : 0, token = S.loadToken, mine = () => !S.destroyed && token === S.loadToken;
       S.refreshLog.push(now); S.refreshAt = place; S.gotChunk = false;
       const go = (byUser) => {
         if (!mine()) return undefined;
@@ -337,7 +350,6 @@
         return Promise.resolve(S.adapter.refresh(S.media)).then((m) => { if (!mine()) return undefined; return m ? loadMedia(m, { startAt: here(), autoplay: byUser || wantsPlay() }) : fail(); }).catch(fail);
       };
       if (!wait) { go(false); return true; }
-      S.art.notice.show = 'Сервер не отдаёт видео, попробую ещё раз через ' + wait / 1000 + ' с';
       retryLater(go, wait);
       return true;
     }

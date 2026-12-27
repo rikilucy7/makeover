@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.16.0
+// @version      3.16.1
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «осталось до HH:MM», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1302,7 +1302,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.16.0" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.16.1" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1753,7 +1753,7 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
       cover: null, coverMode: store.get('cover', 'dark') === 'blur' ? 'blur' : 'dark', coverGuard: false,
       adapter: null, art: null, video: null, media: null, engine: null, engineType: null, loadToken: 0,
       host: null, armed: true, parked: false, gen: 0, dying: null, started: false, lastSave: 0, fsPending: null, destroyed: false,
-      pending: null, warm: null, played: false, sourceIdx: 0, refreshTries: 0, refreshAt: 0, refreshLog: [], gotChunk: false, startAt: 0, wantPlay: false, seekT: 0, seekAt: -1e9, onSeek: null, rate: 1, quality: store.get('q', 'auto'), subId: null, menus: {}, startedAt: 0, headEl: null, headKey: '',
+      pending: null, warm: null, played: false, sourceIdx: 0, refreshTries: 0, loadAt: -1e9, refreshAt: 0, refreshLog: [], gotChunk: false, startAt: 0, wantPlay: false, seekT: 0, seekAt: -1e9, onSeek: null, rate: 1, quality: store.get('q', 'auto'), subId: null, menus: {}, startedAt: 0, headEl: null, headKey: '',
     };
 
     const el = (tag, attrs, html) => {
@@ -2178,6 +2178,30 @@ function injectCss() {
       st.textContent = CSS + '\n[data-up-box]{height:auto!important}';
       (D.head || D.documentElement).appendChild(st);
     }
+    // Первые три попытки идут почти сразу, дальше паузы растут: у серверов бывает лимит на число запросов, и частые повторы его только продлевают.
+    // n: сколько попыток сорвалось подряд, step: какая пауза следующая, at: когда следующая, http: что ответил сервер (0: не ответил). Видео и звук стучатся вместе, в один момент.
+    const RT = { n: 0, step: 0, at: 0, http: 0 };
+    const RT_PAUSES = [1, 2, 3, 10, 20, 30], RT_QUICK = 3, RT_MAX = 12, RT_NET = 8, RT_FORGET = 60000;   // с; после стольких попыток старт сдаётся; с, потолок без ответа (нет сети); мс
+    // сколько мс ждать. Ответ 4xx (429 «слишком часто», 403) — отказ намеренный: быстрых попыток нет
+    function retryPause(http) {
+      const now = performance.now(), h = http || 0;
+      if (RT.at > now) return RT.at - now;
+      if (now - RT.at > RT_FORGET) RT.n = RT.step = 0;
+      if (h >= 400 && h < 500) RT.step = Math.max(RT.step, RT_QUICK);
+      const sec = RT_PAUSES[Math.min(RT.step++, RT_PAUSES.length - 1)];
+      RT.n++;
+      const ms = (h ? sec : Math.min(sec, RT_NET)) * 1000 * (1 + Math.random() * 0.2);   // разброс: чтобы много плееров не стучались разом
+      RT.at = now + ms; RT.http = h;
+      return ms;
+    }
+    const retryOver = () => RT.n >= RT_MAX;
+    function retryReset() { RT.n = RT.step = RT.at = 0; }
+    // строка для подписи под кружком
+    function retryText() {
+      const left = Math.ceil((RT.at - performance.now()) / 1000), why = RT.http === 429 ? 'Слишком много запросов' : RT.http ? 'Сервер отказал' : 'Сервер не отвечает';
+      return { what: left > 0 ? why + ', повтор через ' + left + ' с' : 'Пробую снова', more: 'попытка ' + (RT.n + 1) + (RT.http ? ' · ответ сервера ' + RT.http : '') };
+    }
+
 
     // =====================================================================================
     // ДВИЖКИ. Интерфейс: load(video, src, o) / audios() / qualities() / setAudio(id) / setQuality(q) /
@@ -2379,6 +2403,7 @@ function injectCss() {
         }
         if (GONE(d.response)) delete a.retryConfig;                                                                       // сразу фатальная: ядро возьмёт свежую ссылку
         else if (!d.response && !/Timeout$/i.test(d.details)) a.retryConfig = Object.assign({}, a.retryConfig, { maxNumRetry: 6 });   // битый кусок, а не сеть
+        else { const ms = retryPause(code); a.retryConfig = Object.assign({}, a.retryConfig, { backoff: 'linear', retryDelayMs: ms, maxRetryDelayMs: ms }); }   // паузу считаем сами
         return a;
       };
       return class extends Base {
@@ -2395,7 +2420,7 @@ function injectCss() {
       let video = null;
       let mode = 'auto';      // 'best' | 'auto' | число (nominal)
       let curAudio = null;    // NAME выбранной озвучки
-      let netRetry = 0, mediaRetry = 0, mediaAt = 0, netTimer = 0, broken = '';   // broken: чья загрузка сорвалась ('main', 'audio', '?')
+      let mediaRetry = 0, mediaAt = 0, netTimer = 0, broken = '';   // broken: чья загрузка сорвалась ('main', 'audio', '?')
       let now = {}, got = 0;            // now: { main, audio }: { f: кусок, done: скачан }
       let ahead = null;
       let detour = -1, bad = null;      // временный уровень и кусок, ради которого он взят
@@ -2474,7 +2499,7 @@ function injectCss() {
             mode = o.quality || 'auto';
             curAudio = o.audio || null;
             held = !!o.hold; waiting = [];
-            netRetry = 0; mediaRetry = 0; broken = ''; detour = -1; bad = null; ahead = null; now = {}; got = 0; autoTop = MAX_NOMINAL; aqReset(); clearTimeout(netTimer); netTimer = 0;
+            mediaRetry = 0; broken = ''; detour = -1; bad = null; ahead = null; now = {}; got = 0; autoTop = MAX_NOMINAL; aqReset(); clearTimeout(netTimer); netTimer = 0;
             W.addEventListener('online', online);
             const cfg = {
               autoStartLoad: false, startPosition: o.startTime > 0 ? o.startTime : -1,
@@ -2482,7 +2507,7 @@ function injectCss() {
               maxBufferLength: o.prewarm ? 1 : 12, maxBufferSize: o.prewarm ? 0 : 60 * 1000 * 1000, maxMaxBufferLength: mode === 'auto' ? 60 : 120, backBufferLength: 60, maxBufferHole: 0.5,
               enableWorker: true, capLevelToPlayerSize: false, startFragPrefetch: true, lowLatencyMode: false,
               enableWebVTT: true, enableIMSC1: false, enableCEA708Captions: false, renderTextTracksNatively: false, subtitleDisplay: false,
-              manifestLoadPolicy: { default: { maxTimeToFirstByteMs: 15000, maxLoadTimeMs: 30000, timeoutRetry: { maxNumRetry: 2, retryDelayMs: 500, maxRetryDelayMs: 4000 }, errorRetry: { maxNumRetry: 1, retryDelayMs: 500, maxRetryDelayMs: 2000 } } },
+              manifestLoadPolicy: { default: { maxTimeToFirstByteMs: 15000, maxLoadTimeMs: 30000, timeoutRetry: null, errorRetry: null } },   // повторяет ядро, с паузами
               fragLoadPolicy: LOAD(10000, 120000), playlistLoadPolicy: LOAD(10000, 20000),
               // по умолчанию штраф уровню за плохой кусок вечный: после одного 404 «авто» остался бы на 720p до конца фильма
               errorPenaltyExpireMs: 30000,
@@ -2546,7 +2571,7 @@ function injectCss() {
               if (!d.fatal) return;
               if (!done) { done = true; reject(new Error('hls: ' + d.type + '/' + d.details + (d.response ? ' ' + d.response.code : ''))); return; }
               jrPut({ что: 'фатальная ошибка потока', код: (d.response && d.response.code) || 0, вид: jrText(d.details) });
-              if (d.type === Hls.ErrorTypes.NETWORK_ERROR && !GONE(d.response) && netRetry++ < 8) { clearTimeout(netTimer); netTimer = setTimeout(again, Math.min(8000, 500 * Math.pow(2, netRetry))); return; }
+              if (d.type === Hls.ErrorTypes.NETWORK_ERROR && !GONE(d.response) && !retryOver()) { clearTimeout(netTimer); netTimer = setTimeout(again, retryPause(d.response && d.response.code)); return; }
               if (performance.now() - mediaAt > STEADY) mediaRetry = 0;
               mediaAt = performance.now();
               if (d.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRetry++ < 2) { try { mediaRetry === 2 ? (h.swapAudioCodec(), h.recoverMediaError()) : h.recoverMediaError(); } catch (e) { /* ignore *∕ } return; }
@@ -2559,13 +2584,14 @@ function injectCss() {
             h.on(E.FRAG_BUFFERED, (ev, d) => {
               const f = d.frag;
               if (f.type === 'main') {
-                netRetry = 0; onChunk();
+                onChunk();
                 // с какой секунды в буфере начинается нынешнее качество
                 const l = h.levels[f.level], n = l && f.sn !== 'initSegment' ? nominalOf(l.width || 0, l.height || 0) : 0;
                 if (n && (!ahead || ahead.n !== n || f.start < ahead.start)) ahead = { n, start: f.start };
               }
               if (detour >= 0 && f.type === bad.type && (f.end > bad.start + 0.5 || f.end < bad.start - 20)) { detour = -1; pin(); }
               if (broken && (broken === '?' || broken === f.type)) { broken = ''; pin(); jrPut({ что: 'сеть вернулась', качество: eng.currentQuality() }); }
+              if (!broken) retryReset();
             });
             h.attachMedia(video);
             h.loadSource(src.url);
@@ -2906,12 +2932,14 @@ function injectCss() {
 
     function pickSources(media) { return media.sources.filter((s) => { const d = ENGINES[engineKey(s)]; return d && d.ok(); }); }
 
+    const RUSH = 1000;   // мс: другая серия раньше этого срока считается перелистыванием
     async function loadMedia(media, opts = {}) {
       const token = ++S.loadToken;
       omDrop();   // серия, повтор, свежая ссылка: «Как было в оригинале» снимается, у нового потока настройки человека
       S.pending = null;
       retryLater(null);
-      if (!S.media || S.media.id !== media.id) { refreshReset(); S.noWarm = false; }
+      const other = !S.media || S.media.id !== media.id, rush = other && performance.now() - S.loadAt < RUSH;
+      if (other) { refreshReset(); S.noWarm = false; S.loadAt = performance.now(); RT.n = 0; }
       S.cold = !!opts.prewarm;   // загружено заранее, ещё не запускали (снимает событие play)
       S.media = media; api.media = media;
       S.started = false;
@@ -2935,6 +2963,8 @@ function injectCss() {
         return;
       }
       if (S.dying) { const d = S.dying; S.dying = null; await d; if (token !== S.loadToken) return; }
+      // серии листают одну за другой: грузим только ту, на которой остановились
+      if (rush) { await dropEngine(); await new Promise((f) => setTimeout(f, RUSH / 2)); if (token !== S.loadToken) return; }
       const eng = await ensureEngine(engineKey(src));
       if (token !== S.loadToken) return;
       const audio = media.audios && media.audios.length ? media.audios.find((a) => a.id === media.audioId) || media.audios[0] : null;
@@ -2996,12 +3026,15 @@ function injectCss() {
       });
       S.warm = w;
     }
+    async function dropEngine() {
+      const e = S.engine; S.engine = null; S.engineType = null;
+      if (e) { try { await e.destroy(); } catch (err) { warn('движок:', err); } }
+    }
     // убрать загруженное заранее и вернуться в «ещё не грузили»
     async function coldReset(media, opts, startAt) {
       const token = ++S.loadToken;
       S.noWarm = true; S.cold = false;
-      const e = S.engine; S.engine = null; S.engineType = null;
-      if (e) { try { await e.destroy(); } catch (err) { warn('прогрев:', err); } }
+      await dropEngine();
       if (token !== S.loadToken) return;
       showMessage(null);
       S.pending = { media, opts: { ...opts, prewarm: false, now: false }, startAt };
@@ -3043,11 +3076,17 @@ function injectCss() {
         S.art.notice.show = 'Пробую запасной источник';
         return loadMedia(S.media, { ...opts, sourceIdx: S.sourceIdx + 1 });
       }
+      // не ответил или отказал сервер, а не сломан сам поток: пробуем ещё, с паузами
+      const code = +((/\b([45]\d\d)\b/.exec((e && e.message) || '') || [])[1] || (e && e.data && e.data[1])) || 0;
+      if (!hm && (/networkError/.test((e && e.message) || '') || (e && e.code >= 1001 && e.code <= 1003)) && !retryOver()) {
+        retryLater((byUser) => loadMedia(S.media, { ...opts, sourceIdx: 0, startAt: here(), autoplay: byUser || wantsPlay() }), retryPause(code));
+        return;
+      }
       S.coverGuard = false; hideCover();
       giveUp(hm ? NO_VIDEO(hm[1]) : 'Не удалось загрузить видео. Попробую снова, когда вернётся сеть');
     }
 
-    // после отказа всех источников: ещё раз, когда вернулась сеть или пользователь нажал play. null снимает ожидание
+    // после отказа всех источников: ещё раз через wait мс, когда вернулась сеть или пользователь нажал play. null снимает ожидание
     function retryLater(f, wait) {
       clearTimeout(S.retryT); S.retryT = 0;
       clearTimeout(S.seekT); S.seekT = 0;
@@ -3057,7 +3096,7 @@ function injectCss() {
       if (!f) return;
       const fire = () => { if (S.retry && !S.destroyed) S.retry(false).catch((e) => warn('повтор', e)); };
       S.onOnline = fire; W.addEventListener('online', fire);
-      if (wait) S.retryT = setTimeout(fire, wait);
+      if (wait) { S.retryT = setTimeout(fire, wait); if (S.video.readyState < 3) S.art.loading.show = true; }
     }
 
     // место фильма и намерение смотреть. Пока новый поток не пошёл, <video> показывает 0 и паузу: берём то, с чем его запускали
@@ -3069,7 +3108,7 @@ function injectCss() {
 
     // сами больше не пробуем: сообщение и «Повторить» с того же места
     function giveUp(text) {
-      retryLater((byUser) => { refreshReset(); return loadMedia(S.media, { startAt: here(), autoplay: byUser || wantsPlay() }); });
+      retryLater((byUser) => { refreshReset(); retryReset(); return loadMedia(S.media, { startAt: here(), autoplay: byUser || wantsPlay() }); });
       showMessage(text, true, true);
       // перемотали за плохое место: пробуем оттуда. Ждём, пока перемотки кончатся, и не чаще раза в 10 с: за повтором идут запросы страницы
       S.onSeek = () => {
@@ -3085,7 +3124,7 @@ function injectCss() {
 
     // Ссылка протухла (401/403/404/410): адаптер может запросить свежую (Kinopub: токен живёт ~сутки). Свежая ссылка сама по себе ещё не успех:
     // попытки начинаются заново, только если после неё пришёл кусок видео и сбой уже в другом месте фильма
-    const REFRESH_WAIT = [0, 5000, 20000], REFRESH_SPAN = 600000, REFRESH_MAX = 6;   // паузы перед попытками; всего не больше 6 за 10 минут
+    const REFRESH_TRIES = 5, REFRESH_SPAN = 600000, REFRESH_MAX = 8;   // первая сразу, дальше с паузами; всего не больше 8 за 10 минут
     function refreshReset() { S.refreshTries = 0; S.refreshLog = []; S.gotChunk = false; }
     function onChunk() { S.gotChunk = true; AQ.chunks++; }
     function tryRefresh(http, at) {
@@ -3093,8 +3132,8 @@ function injectCss() {
       const now = performance.now(), place = at >= 0 ? at : here();
       if (S.gotChunk && Math.abs(place - S.refreshAt) > 3) S.refreshTries = 0;
       S.refreshLog = S.refreshLog.filter((t) => now - t < REFRESH_SPAN);
-      if (S.refreshTries >= REFRESH_WAIT.length || S.refreshLog.length >= REFRESH_MAX) return false;
-      const wait = REFRESH_WAIT[S.refreshTries++], token = S.loadToken, mine = () => !S.destroyed && token === S.loadToken;
+      if (S.refreshTries >= REFRESH_TRIES || S.refreshLog.length >= REFRESH_MAX) return false;
+      const wait = S.refreshTries++ ? retryPause(http) : 0, token = S.loadToken, mine = () => !S.destroyed && token === S.loadToken;
       S.refreshLog.push(now); S.refreshAt = place; S.gotChunk = false;
       const go = (byUser) => {
         if (!mine()) return undefined;
@@ -3103,7 +3142,6 @@ function injectCss() {
         return Promise.resolve(S.adapter.refresh(S.media)).then((m) => { if (!mine()) return undefined; return m ? loadMedia(m, { startAt: here(), autoplay: byUser || wantsPlay() }) : fail(); }).catch(fail);
       };
       if (!wait) { go(false); return true; }
-      S.art.notice.show = 'Сервер не отдаёт видео, попробую ещё раз через ' + wait / 1000 + ' с';
       retryLater(go, wait);
       return true;
     }
@@ -4699,7 +4737,7 @@ function injectCss() {
       const p = S.engine && S.engine.progress ? S.engine.progress() : null, speed = liSpeed(now, p ? p.got : 0);
       const quiet = now - Math.max(LI.moved, LI.since), say = (what, more, part) => ({ what, more: more || '', part: part == null ? null : part });
       if (W.navigator.onLine === false) return say('Нет интернета, жду');
-      if (p && p.broken) return say('Сервер не отвечает, пробую снова');
+      if (S.retryT || (p && p.broken)) { const r = retryText(); return say(r.what, r.more); }
       if (!p) { const st = S.engine && S.engine.autoState && S.engine.autoState(); return say('Загружаю фильм', st && st.speed > 0 ? 'скорость ' + comma(st.speed / 8e6, 1) + ' МБ/с' : ''); }
       if (!p.listed) return say('Узнаю, какое есть качество');
       if (p.size && p.loaded >= p.size && p.done) return say('Скачано, готовлю кадр', megas(p.size) + ' МБ', 1);
@@ -4711,7 +4749,7 @@ function injectCss() {
     }
     function liPaint() {
       const now = performance.now(), sec = Math.floor((now - LI.since) / 1000), st = liState(now), [what, time, bar, more] = LI.el.children;
-      LI.el.classList.toggle('up-li-on', now - LI.since >= LI_WAIT && !S.retry);   // retry: не загрузилось совсем, об этом уже есть сообщение
+      LI.el.classList.toggle('up-li-on', now - LI.since >= LI_WAIT && (!S.retry || !!S.retryT));   // retry без таймера: не загрузилось совсем, об этом уже есть сообщение
       what.textContent = st.what; time.textContent = sec ? sec + ' с' : ''; more.textContent = st.more;
       bar.classList.toggle('up-li-run', st.part == null);
       bar.firstChild.style.transform = st.part == null ? '' : 'scaleX(' + Math.min(1, st.part) + ')';

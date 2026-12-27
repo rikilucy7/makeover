@@ -20,6 +20,7 @@
         }
         if (GONE(d.response)) delete a.retryConfig;                                                                       // сразу фатальная: ядро возьмёт свежую ссылку
         else if (!d.response && !/Timeout$/i.test(d.details)) a.retryConfig = Object.assign({}, a.retryConfig, { maxNumRetry: 6 });   // битый кусок, а не сеть
+        else { const ms = retryPause(code); a.retryConfig = Object.assign({}, a.retryConfig, { backoff: 'linear', retryDelayMs: ms, maxRetryDelayMs: ms }); }   // паузу считаем сами
         return a;
       };
       return class extends Base {
@@ -36,7 +37,7 @@
       let video = null;
       let mode = 'auto';      // 'best' | 'auto' | число (nominal)
       let curAudio = null;    // NAME выбранной озвучки
-      let netRetry = 0, mediaRetry = 0, mediaAt = 0, netTimer = 0, broken = '';   // broken: чья загрузка сорвалась ('main', 'audio', '?')
+      let mediaRetry = 0, mediaAt = 0, netTimer = 0, broken = '';   // broken: чья загрузка сорвалась ('main', 'audio', '?')
       let now = {}, got = 0;            // now: { main, audio }: { f: кусок, done: скачан }
       let ahead = null;
       let detour = -1, bad = null;      // временный уровень и кусок, ради которого он взят
@@ -115,7 +116,7 @@
             mode = o.quality || 'auto';
             curAudio = o.audio || null;
             held = !!o.hold; waiting = [];
-            netRetry = 0; mediaRetry = 0; broken = ''; detour = -1; bad = null; ahead = null; now = {}; got = 0; autoTop = MAX_NOMINAL; aqReset(); clearTimeout(netTimer); netTimer = 0;
+            mediaRetry = 0; broken = ''; detour = -1; bad = null; ahead = null; now = {}; got = 0; autoTop = MAX_NOMINAL; aqReset(); clearTimeout(netTimer); netTimer = 0;
             W.addEventListener('online', online);
             const cfg = {
               autoStartLoad: false, startPosition: o.startTime > 0 ? o.startTime : -1,
@@ -123,7 +124,7 @@
               maxBufferLength: o.prewarm ? 1 : 12, maxBufferSize: o.prewarm ? 0 : 60 * 1000 * 1000, maxMaxBufferLength: mode === 'auto' ? 60 : 120, backBufferLength: 60, maxBufferHole: 0.5,
               enableWorker: true, capLevelToPlayerSize: false, startFragPrefetch: true, lowLatencyMode: false,
               enableWebVTT: true, enableIMSC1: false, enableCEA708Captions: false, renderTextTracksNatively: false, subtitleDisplay: false,
-              manifestLoadPolicy: { default: { maxTimeToFirstByteMs: 15000, maxLoadTimeMs: 30000, timeoutRetry: { maxNumRetry: 2, retryDelayMs: 500, maxRetryDelayMs: 4000 }, errorRetry: { maxNumRetry: 1, retryDelayMs: 500, maxRetryDelayMs: 2000 } } },
+              manifestLoadPolicy: { default: { maxTimeToFirstByteMs: 15000, maxLoadTimeMs: 30000, timeoutRetry: null, errorRetry: null } },   // повторяет ядро, с паузами
               fragLoadPolicy: LOAD(10000, 120000), playlistLoadPolicy: LOAD(10000, 20000),
               // по умолчанию штраф уровню за плохой кусок вечный: после одного 404 «авто» остался бы на 720p до конца фильма
               errorPenaltyExpireMs: 30000,
@@ -187,7 +188,7 @@
               if (!d.fatal) return;
               if (!done) { done = true; reject(new Error('hls: ' + d.type + '/' + d.details + (d.response ? ' ' + d.response.code : ''))); return; }
               jrPut({ что: 'фатальная ошибка потока', код: (d.response && d.response.code) || 0, вид: jrText(d.details) });
-              if (d.type === Hls.ErrorTypes.NETWORK_ERROR && !GONE(d.response) && netRetry++ < 8) { clearTimeout(netTimer); netTimer = setTimeout(again, Math.min(8000, 500 * Math.pow(2, netRetry))); return; }
+              if (d.type === Hls.ErrorTypes.NETWORK_ERROR && !GONE(d.response) && !retryOver()) { clearTimeout(netTimer); netTimer = setTimeout(again, retryPause(d.response && d.response.code)); return; }
               if (performance.now() - mediaAt > STEADY) mediaRetry = 0;
               mediaAt = performance.now();
               if (d.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRetry++ < 2) { try { mediaRetry === 2 ? (h.swapAudioCodec(), h.recoverMediaError()) : h.recoverMediaError(); } catch (e) { /* ignore */ } return; }
@@ -200,13 +201,14 @@
             h.on(E.FRAG_BUFFERED, (ev, d) => {
               const f = d.frag;
               if (f.type === 'main') {
-                netRetry = 0; onChunk();
+                onChunk();
                 // с какой секунды в буфере начинается нынешнее качество
                 const l = h.levels[f.level], n = l && f.sn !== 'initSegment' ? nominalOf(l.width || 0, l.height || 0) : 0;
                 if (n && (!ahead || ahead.n !== n || f.start < ahead.start)) ahead = { n, start: f.start };
               }
               if (detour >= 0 && f.type === bad.type && (f.end > bad.start + 0.5 || f.end < bad.start - 20)) { detour = -1; pin(); }
               if (broken && (broken === '?' || broken === f.type)) { broken = ''; pin(); jrPut({ что: 'сеть вернулась', качество: eng.currentQuality() }); }
+              if (!broken) retryReset();
             });
             h.attachMedia(video);
             h.loadSource(src.url);
