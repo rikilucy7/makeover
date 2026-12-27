@@ -24,7 +24,7 @@
     if (!S.hdr || !S.hdrMask || !cur.dbgUv || !cur.dbgVals) { if (dbgEl) dbgEl.style.display = 'none'; return; }
     if (!dbgEl) {
       dbgEl = document.createElement('pre');
-      dbgEl.style.cssText = 'position:fixed;z-index:2147483000;pointer-events:none;margin:0;padding:6px 8px;border-radius:6px;background:rgba(0,0,0,.78);color:#e8e8e8;font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;width:max-content;max-width:min(640px,90vw)';
+      dbgEl.style.cssText = 'position:fixed;z-index:2147483000;pointer-events:none;margin:0;padding:6px 8px;border-radius:var(--rk-r-xs);background:rgba(0,0,0,.78);color:#e8e8e8;font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;width:max-content;max-width:min(640px,90vw)';
       document.body.appendChild(dbgEl);
     }
     const lines = dbgLines(cur, cur.dbgVals);

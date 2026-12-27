@@ -79,6 +79,7 @@ if (fr.rfOn) {
     icon: svg('<rect x="2" y="7" width="5" height="10" rx="1"/><rect x="9.5" y="7" width="5" height="10" rx="1" stroke-dasharray="2 2"/><rect x="17" y="7" width="5" height="10" rx="1"/>'),
     reset: ['frcFps', 'frcDbg', 'frcClean', 'frcVec', 'frcChaos', 'frcHalf', 'frcAdj', 'rfDs', 'tlPred', 'tlPct', 'tlMode', 'tlF32'],
     lit: () => S.on && S.frc > 0 && !frcErr(),
+    toggle: toggleSmooth,
     err: () => !!frcErr(),
     build: () => `<div class="vx-head"${tip('frc')}><span>Плавность</span><label class="vx-switch"><input type="checkbox" data-frcon><i></i></label></div>
       <div class="vx-body">

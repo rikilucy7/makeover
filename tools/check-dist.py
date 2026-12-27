@@ -9,7 +9,7 @@ import rikilib as L
 # чего в готовых файлах быть не должно: родные адреса Kinopub, пути этой машины, почта, рабочие заметки
 FORBIDDEN = [
     *([L.MIRROR.replace('.', r'\W{1,2}')] if L.MIRROR else []), *L.PRIVATE.get('forbidden', []), r'kino\W{1,2}pub', r'kino\W{1,2}watch', r'from\W{1,2}riki',
-    r'/Users/', r'/private/tmp',
+    r'/Users/', r'/private/tmp', r'/\*@include',   # последнее: вставка, которую сборщик не раскрыл
     r'[\w.+-]+@(gmail|googlemail|mail|yandex|ya|icloud|me|outlook|hotmail|proton|protonmail|bk|list|inbox)\.[a-z]{2,}',
 ]
 # чужой код в файле = его автор и лицензия в нём же

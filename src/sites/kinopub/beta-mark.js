@@ -4,7 +4,7 @@
   'use strict';
   const NAMES = { player: 'плеер', 'player-sound': 'звук', 'player-picture': 'картинка', udar: 'удар' };
   const num = (id) => document.documentElement.getAttribute('data-riki-beta-' + id);
-  GM_addStyle(`.kpr-beta-mark { flex: none; align-self: center; margin-right: var(--kp-space-1); padding: 5px 10px; border-radius: 99px; background: var(--kp-accent); color: var(--kp-on-accent); font-size: .8125rem; font-weight: 700; line-height: 1.2; white-space: nowrap; }`);
+  GM_addStyle(`.kpr-beta-mark { flex: none; align-self: center; margin-right: var(--kp-space-1); padding: 5px 10px; border-radius: var(--rk-r-full); background: var(--kpr-on-bg); color: var(--kpr-on-fg); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-medium); line-height: 1.2; white-space: nowrap; }`);
 
   function mount() {
     const bar = document.querySelector('.kp-topbar .ms-auto'), own = num(R.id);

@@ -14,22 +14,18 @@
       const root = document.querySelector('media-player');
       return root ? { up: null, root, video: root.querySelector('media-provider video') } : null;
     },
-    // кнопка в ряду управления: у Uniplayer через addButton (правый ряд Artplayer), у родного плеера перед «Настройки»;
-    // false = ряда ещё нет
-    addButton(h, btn, name, index) {
+    // кнопка: у Uniplayer строка в меню «Улучшения» (toggle = выключатель в строке), у родного плеера в ряду перед «Настройки»;
+    // false = ставить ещё некуда
+    addButton(h, btn, name, index, toggle) {
       if (h.up) {
-        try { if (h.up.art && h.up.art.controls[name]) h.up.art.controls.remove(name); } catch (e) { /* ignore */ }
         btn.classList.add('up-btn');
-        h.up.addButton({ name, index, html: btn });
-        return btn.isConnected;   // addButton отдаёт не элемент, а компонент Artplayer: проверяем по самой кнопке
+        h.up.addButton({ name, index, html: btn, toggle });
+        return btn.isConnected;
       }
       const row = h.root.querySelector('.player-controls-row');
       if (!row) return false;
       row.insertBefore(btn, row.querySelector('.btn-settings') || null);
       return true;
-    },
-    dropButton(h, name) {
-      try { if (h && h.up && h.up.art && h.up.art.controls[name]) h.up.art.controls.remove(name); } catch (e) { /* ignore */ }
     },
     // панель внутри Uniplayer: события не доходят до плеера (клик не ставит паузу), колесо не меняет громкость (.up-ext)
     isolate(pop) {
@@ -41,7 +37,7 @@
   function mountUi(h) {
     const player = h.root;
     if (ui && ui.player === player && ui.btn.isConnected && player.contains(ui.pop)) return;
-    if (ui) { ui.btn.remove(); ui.pop.remove(); HOST.dropButton(h, 'kf'); }
+    if (ui) { ui.btn.remove(); ui.pop.remove(); }
 
     const btn = document.createElement(h.up ? 'div' : 'button');
     if (!h.up) { btn.type = 'button'; btn.className = 'control-button kf-btn'; } else btn.className = 'kf-btn';

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.6.1
+// @version      1.6.2
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -525,6 +525,26 @@ function rikiInit(def) {
     const css = `
 :root{color-scheme:light;--bg:#fff;--side:#f5f5f7;--tx:#17171a;--tx2:#5d5e67;--ln:#e6e6ea;--field:#f3f3f6;--off:#8a8b95;--sel:#e7e7ec;--bad:#b3261e;--ac:#c75a00;--on:#fff}
 :root[data-th=dark]{color-scheme:dark;--bg:#121214;--side:#18181b;--tx:#ececf0;--tx2:#a2a3ad;--ln:#29292e;--field:#1f1f23;--off:#71727b;--sel:#2a2a30;--bad:#ff8a80}
+:root{--rk-u:1px;
+/* единицу --rk-u задаёт место до вставки: на сайте .0625rem (1px при обычном шрифте), в плеере calc(1px * var(--up-ui, 1)) *∕
+/* буквы: 12 нижняя граница *∕
+--rk-fs-xs: calc(12 * var(--rk-u)); --rk-fs-sm: calc(13 * var(--rk-u)); --rk-fs-md: calc(14 * var(--rk-u)); --rk-fs-lg: calc(16 * var(--rk-u));
+--rk-fs-xl: calc(18 * var(--rk-u)); --rk-fs-2xl: calc(22 * var(--rk-u)); --rk-fs-3xl: calc(30 * var(--rk-u));
+--rk-fw-normal: 400; --rk-fw-head: 500; --rk-fw-medium: 600; --rk-fw-bold: 700;
+/* отступы *∕
+--rk-s-2: calc(2 * var(--rk-u)); --rk-s-4: calc(4 * var(--rk-u)); --rk-s-6: calc(6 * var(--rk-u)); --rk-s-8: calc(8 * var(--rk-u));
+--rk-s-12: calc(12 * var(--rk-u)); --rk-s-16: calc(16 * var(--rk-u)); --rk-s-24: calc(24 * var(--rk-u)); --rk-s-32: calc(32 * var(--rk-u));
+/* скругления: те же, что у Kinopub (--kp-radius-*) *∕
+--rk-r-xs: calc(6 * var(--rk-u)); --rk-r-sm: calc(10 * var(--rk-u)); --rk-r-md: calc(16 * var(--rk-u)); --rk-r-lg: calc(22 * var(--rk-u)); --rk-r-full: 999px;
+/* высота кнопок и полей: мелкая, обычная, в шапке страницы *∕
+--rk-h-sm: calc(32 * var(--rk-u)); --rk-h-md: calc(40 * var(--rk-u)); --rk-h-lg: calc(46 * var(--rk-u));
+/* высота над страницей: карточка, всплывающее, окно *∕
+--rk-shadow-1: 0 1px 4px rgba(0, 0, 0, .2); --rk-shadow-2: 0 10px 28px rgba(0, 0, 0, .35); --rk-shadow-3: 0 16px 40px rgba(0, 0, 0, .5);
+/* движение: отклик на курсор и появление *∕
+--rk-t-fast: .15s; --rk-t-base: .25s; --rk-ease: cubic-bezier(.2, 0, 0, 1);
+/* поверх картинки, в обеих темах одинаково: подложка, она же под курсором, буквы, окно над фильмом *∕
+--rk-over: rgba(9, 8, 7, .8); --rk-over-hi: rgba(9, 8, 7, .95); --rk-on-over: #f3efe7; --rk-win: rgba(18, 17, 14, .95);
+}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;width:auto;background:var(--bg)}
 html{scrollbar-gutter:stable;scroll-padding-top:76px}
@@ -537,169 +557,169 @@ h1,h2,h3,h4,p{margin:0}
 .side{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--side);border-right:1px solid var(--ln);padding:20px 12px 0;scrollbar-width:thin;display:flex;flex-direction:column}
 .side>*{flex:none}
 .side>nav{flex:1 0 auto}
-.foot{position:sticky;bottom:0;display:grid;gap:8px;margin-top:12px;padding:10px 10px 14px;border-top:1px solid var(--ln);background:var(--side);font-size:12px;color:var(--tx2)}
-.seg{display:flex;gap:2px;width:max-content;padding:2px;border:1px solid var(--ln);border-radius:10px}
-.seg button{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:30px;padding:0 10px;border:0;border-radius:7px;background:none;font-size:13px;white-space:nowrap;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--sel);font-weight:600}
+.foot{position:sticky;bottom:0;display:grid;gap:var(--rk-s-8);margin-top:12px;padding:10px 10px 14px;border-top:1px solid var(--ln);background:var(--side);font-size:var(--rk-fs-xs);color:var(--tx2)}
+.seg{display:flex;gap:var(--rk-s-2);width:max-content;padding:2px;border:1px solid var(--ln);border-radius:var(--rk-r-sm)}
+.seg button{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:30px;padding:0 10px;border:0;border-radius:var(--rk-r-xs);background:none;font-size:var(--rk-fs-sm);white-space:nowrap;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sel);font-weight:var(--rk-fw-medium)}
 .themes button{width:40px;padding:0}
 .themes .ico{width:18px;height:18px}
 .themes [aria-pressed=true] .ico{color:var(--ac)}
 .by a{color:var(--tx2);text-underline-offset:3px}
 .by a:hover{color:var(--tx)}
-h1{font-size:17px;line-height:32px;font-weight:650;padding:0 10px;margin-bottom:12px}
-nav button{display:flex;align-items:center;gap:11px;width:100%;border:0;background:none;padding:7px 10px;min-height:36px;border-radius:8px;text-align:left;cursor:pointer}
+h1{font-size:var(--rk-fs-lg);line-height:32px;font-weight:var(--rk-fw-medium);padding:0 10px;margin-bottom:12px}
+nav button{display:flex;align-items:center;gap:var(--rk-s-12);width:100%;border:0;background:none;padding:7px 10px;min-height:36px;border-radius:var(--rk-r-xs);text-align:left;cursor:pointer}
 nav button:hover{background:color-mix(in srgb,var(--sel) 55%,transparent)}
-nav button[aria-current=true]{background:var(--sel);font-weight:600}
+nav button[aria-current=true]{background:var(--sel);font-weight:var(--rk-fw-medium)}
 nav button .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav button.dep{padding-left:28px}
 nav hr{border:0;border-top:1px solid var(--ln);margin:10px}
-.ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;color:var(--tx2);font-weight:600;font-size:13px}
+.ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;color:var(--tx2);font-weight:var(--rk-fw-medium);font-size:var(--rk-fs-sm)}
 .ico svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 [aria-current=true] .ico{color:var(--ac)}
-.state{flex:none;font-size:12px;font-weight:400;color:var(--tx2)}
+.state{flex:none;font-size:var(--rk-fs-xs);font-weight:var(--rk-fw-normal);color:var(--tx2)}
 .state.wait{width:18px;height:18px;border-radius:50%;text-align:center;font:700 12px/18px system-ui,sans-serif;background:var(--ac);color:var(--on)}
 nav button.isoff .nm,nav button.isoff .ico{color:var(--tx2)}
 nav button{position:relative}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.top{position:sticky;top:0;z-index:5;display:flex;gap:10px;padding:14px 40px;background:var(--bg);border-bottom:1px solid var(--ln)}
+.top{position:sticky;top:0;z-index:5;display:flex;gap:var(--rk-s-8);padding:14px 40px;background:var(--bg);border-bottom:1px solid var(--ln)}
 .fbox{position:relative;flex:1;max-width:560px}
-.find{width:100%;height:36px;padding:0 40px 0 12px;border:1px solid transparent;border-radius:8px;background:var(--field)}
+.find{width:100%;height:36px;padding:0 40px 0 12px;border:1px solid transparent;border-radius:var(--rk-r-xs);background:var(--field)}
 ::placeholder{color:var(--tx2);opacity:1}
-.fbox kbd{position:absolute;right:9px;top:8px;width:20px;height:20px;border:1px solid var(--ln);border-radius:5px;text-align:center;font:12px/18px system-ui,sans-serif;color:var(--tx2);pointer-events:none;background:var(--bg)}
+.fbox kbd{position:absolute;right:9px;top:8px;width:20px;height:20px;border:1px solid var(--ln);border-radius:var(--rk-r-xs);text-align:center;font:12px/18px system-ui,sans-serif;color:var(--tx2);pointer-events:none;background:var(--bg)}
 .find:focus+kbd,.find:not(:placeholder-shown)+kbd{display:none}
 .burger{display:none;padding:0 9px;align-items:center}
-.body{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:56px;padding:28px 40px 96px;align-items:start}
+.body{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:56px;padding:28px 40px 96px;align-items:start} /* design: две колонки страницы *∕
 .body.solo{grid-template-columns:minmax(0,1fr)}
-.head{display:flex;align-items:center;gap:14px;max-width:1360px;margin-bottom:24px}
-.head>.ico{width:28px;height:28px;color:var(--ac);font-size:20px}
+.head{display:flex;align-items:center;gap:var(--rk-s-12);max-width:1360px;margin-bottom:24px}
+.head>.ico{width:28px;height:28px;color:var(--ac);font-size:var(--rk-fs-xl)}
 .ht{flex:1;min-width:0}
-h2{font-size:24px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
-.sub{color:var(--tx2);font-size:14px;margin-top:2px}
+h2{font-size:var(--rk-fs-2xl);line-height:1.25;font-weight:var(--rk-fw-medium);letter-spacing:-.01em}
+.sub{color:var(--tx2);font-size:var(--rk-fs-md);margin-top:2px}
 .lead{margin:-12px 0 24px}
 .pw{display:flex;align-items:center;flex:none}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));column-gap:64px;max-width:1360px;align-items:start}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));column-gap:64px;max-width:1360px;align-items:start} /* design: две колонки страницы *∕
 main.one .head,.cols.one,main>section,main>details{max-width:820px}
 .cols>div:empty{display:none}
 section,details{margin:0 0 32px}
-.sh{display:flex;align-items:center;gap:10px;min-height:32px;border-bottom:1px solid var(--ln);padding-bottom:6px}
-h3{font-size:16px;line-height:1.35;font-weight:650;flex:1;min-width:0}
-.sh small{font-size:12px;color:var(--tx2)}
+.sh{display:flex;align-items:center;gap:var(--rk-s-8);min-height:32px;border-bottom:1px solid var(--ln);padding-bottom:6px}
+h3{font-size:var(--rk-fs-lg);line-height:1.35;font-weight:var(--rk-fw-medium);flex:1;min-width:0}
+.sh small{font-size:var(--rk-fs-xs);color:var(--tx2)}
 summary.sh{cursor:pointer;list-style:none}
 summary.sh::-webkit-details-marker{display:none}
-summary.sh h3::before{content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;border:solid var(--tx2);border-width:0 1.75px 1.75px 0;transform:rotate(-45deg);transition:transform .15s}
+summary.sh h3::before{content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;border:solid var(--tx2);border-width:0 1.75px 1.75px 0;transform:rotate(-45deg);transition:transform var(--rk-t-fast)}
 details[open]>summary h3::before{transform:rotate(45deg)}
 summary.sh:hover h3{color:var(--ac)}
 details:not([open]){margin-bottom:14px}
 .sh+.hint{margin:8px 0 2px}
 .hit>.sh{border-color:var(--ac)}
-h4{font-size:13px;font-weight:600;margin-bottom:8px}
-.hint{color:var(--tx2);font-size:13px;line-height:1.4}
-.row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:9px 0;min-height:50px;border-bottom:1px solid var(--ln)}
+h4{font-size:var(--rk-fs-sm);font-weight:var(--rk-fw-medium);margin-bottom:8px}
+.hint{color:var(--tx2);font-size:var(--rk-fs-sm);line-height:1.4}
+.row{display:flex;align-items:center;justify-content:space-between;gap:var(--rk-s-24);padding:9px 0;min-height:50px;border-bottom:1px solid var(--ln)}
 .row:last-child{border-bottom:0}
 .row.col{flex-wrap:wrap;gap:0}
 .row.col>.l{flex:1 1 60%}
 .row.in{padding-left:22px}
 .l{min-width:0;max-width:620px}
-.c{display:flex;align-items:center;gap:10px;flex:none}
+.c{display:flex;align-items:center;gap:var(--rk-s-8);flex:none}
 .lab{display:block}
 .ch .lab::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ac);margin:0 0 2px 8px}
 .dis .lab{color:var(--tx2)}
 .dis .sw,.dis .rng input,.dis .clr{opacity:.45}
 .dis select,.dis output{color:var(--tx2);opacity:1}
-.why{color:var(--tx2);font-size:13px;line-height:1.4;margin-top:1px}
+.why{color:var(--tx2);font-size:var(--rk-fs-sm);line-height:1.4;margin-top:1px}
 .hid .why{font-style:normal}
-.note{padding:10px 14px;margin:8px 0;border-radius:8px;background:var(--field);font-weight:600}
-.sw{appearance:none;flex:none;width:40px;height:24px;border-radius:12px;background:var(--off);position:relative;cursor:pointer;margin:0;transition:background .15s}
-.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.note{padding:10px 14px;margin:8px 0;border-radius:var(--rk-r-xs);background:var(--field);font-weight:var(--rk-fw-medium)}
+.sw{appearance:none;flex:none;width:40px;height:24px;border-radius:var(--rk-r-sm);background:var(--off);position:relative;cursor:pointer;margin:0;transition:background var(--rk-t-fast)}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform var(--rk-t-fast)}
 .sw:checked{background:var(--ac)}
 .sw:checked::after{transform:translateX(16px);background:var(--kn)}
 .sw:disabled{cursor:default}
-.rng{display:flex;align-items:center;gap:10px}
+.rng{display:flex;align-items:center;gap:var(--rk-s-8)}
 .rng input{appearance:none;width:160px;height:20px;margin:0;background:none;cursor:pointer}
-.rng input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--ac) var(--p),var(--sel) var(--p))}
+.rng input::-webkit-slider-runnable-track{height:4px;border-radius:var(--rk-r-full);background:linear-gradient(to right,var(--ac) var(--p),var(--sel) var(--p))}
 .rng input::-webkit-slider-thumb{appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:var(--ac)}
-.rng input::-moz-range-track{height:4px;border-radius:2px;background:var(--sel)}
-.rng input::-moz-range-progress{height:4px;border-radius:2px;background:var(--ac)}
+.rng input::-moz-range-track{height:4px;border-radius:var(--rk-r-full);background:var(--sel)}
+.rng input::-moz-range-progress{height:4px;border-radius:var(--rk-r-full);background:var(--ac)}
 .rng input::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--ac)}
-.rng output{min-width:44px;text-align:right;color:var(--tx2);font-size:14px;font-variant-numeric:tabular-nums}
-.clr{width:48px;height:32px;padding:2px;border:1px solid var(--ln);border-radius:8px;background:none}
-select,input[type=text],textarea{background:var(--field);border:1px solid var(--ln);border-radius:8px;padding:5px 10px;min-height:34px}
+.rng output{min-width:44px;text-align:right;color:var(--tx2);font-size:var(--rk-fs-md);font-variant-numeric:tabular-nums}
+.clr{width:48px;height:32px;padding:2px;border:1px solid var(--ln);border-radius:var(--rk-r-xs);background:none}
+select,input[type=text],textarea{background:var(--field);border:1px solid var(--ln);border-radius:var(--rk-r-xs);padding:5px 10px;min-height:34px}
 select{max-width:240px;cursor:pointer}
 input[type=text]{width:220px}
 textarea{width:100%;min-height:84px;resize:vertical;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;margin:4px 0 0}
-.b{border:1px solid var(--ln);background:var(--field);border-radius:8px;padding:5px 14px;min-height:34px;cursor:pointer;white-space:nowrap}
+.b{border:1px solid var(--ln);background:var(--field);border-radius:var(--rk-r-xs);padding:5px 14px;min-height:34px;cursor:pointer;white-space:nowrap}
 .b:hover{border-color:var(--off)}
 .b:disabled{opacity:.5;cursor:default;border-color:var(--ln)}
-.b.p{background:var(--ac);border-color:var(--ac);color:var(--on);font-weight:600}
+.b.p{background:var(--ac);border-color:var(--ac);color:var(--on);font-weight:var(--rk-fw-medium)}
 a.b{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
 a.b.p{color:var(--on)}
-.eye,.undo,.eye0{flex:none;width:30px;height:30px;padding:5px;border:0;border-radius:7px;background:none;cursor:pointer}
+.eye,.undo,.eye0{flex:none;width:30px;height:30px;padding:5px;border:0;border-radius:var(--rk-r-xs);background:none;cursor:pointer}
 .eye .ico,.undo .ico{color:inherit}
 .eye,.undo{color:var(--tx2)}
 .eye:hover,.undo:hover{background:var(--field);color:var(--tx)}
 .eye[aria-pressed=false]{color:var(--off)}
 .eye:disabled{opacity:.5;cursor:default;background:none}
 .eye0{cursor:default}
-.lnk{border:0;background:none;padding:0;color:var(--tx2);text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:13px}
+.lnk{border:0;background:none;padding:0;color:var(--tx2);text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:var(--rk-fs-sm)}
 .lnk:hover{color:var(--tx)}
-.crumb{flex:1;border:0;background:none;padding:0;text-align:left;font-weight:600;cursor:pointer}
+.crumb{flex:1;border:0;background:none;padding:0;text-align:left;font-weight:var(--rk-fw-medium);cursor:pointer}
 .crumb:hover{color:var(--ac)}
-.tools{position:sticky;top:92px;display:grid;gap:28px;max-height:calc(100vh - 110px);overflow-y:auto;scrollbar-width:thin;padding:2px}
-.toc{display:grid;gap:2px}
-.toc .lnk{text-decoration:none;font-size:14px;padding:4px 0}
-.cnt{font-size:14px}
+.tools{position:sticky;top:92px;display:grid;gap:var(--rk-s-24);max-height:calc(100vh - 110px);overflow-y:auto;scrollbar-width:thin;padding:2px}
+.toc{display:grid;gap:var(--rk-s-2)}
+.toc .lnk{text-decoration:none;font-size:var(--rk-fs-md);padding:4px 0}
+.cnt{font-size:var(--rk-fs-md)}
 .see .hint{margin-top:10px}
-.beta{font-weight:400;font-size:12px;color:var(--tx2);margin-left:6px}
-.all{display:flex;gap:8px;flex-wrap:wrap;flex:none}
-.add{display:flex;gap:8px;margin-top:10px;width:100%}
+.beta{font-weight:var(--rk-fw-normal);font-size:var(--rk-fs-xs);color:var(--tx2);margin-left:6px}
+.all{display:flex;gap:var(--rk-s-8);flex-wrap:wrap;flex:none}
+.add{display:flex;gap:var(--rk-s-8);margin-top:10px;width:100%}
 .row.col>.add+.hint{margin-top:12px;width:100%}
 .add.wr{flex-wrap:wrap}
 .add input{flex:1;min-width:0;width:auto}
 .lst{width:100%}
-.li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 0 4px 12px;margin-top:8px;border-radius:8px;background:var(--field);overflow-wrap:anywhere}
-.li button{border:0;background:none;cursor:pointer;color:var(--tx2);padding:4px 12px;font-size:13px}
+.li{display:flex;justify-content:space-between;align-items:center;gap:var(--rk-s-12);padding:4px 0 4px 12px;margin-top:8px;border-radius:var(--rk-r-xs);background:var(--field);overflow-wrap:anywhere}
+.li button{border:0;background:none;cursor:pointer;color:var(--tx2);padding:4px 12px;font-size:var(--rk-fs-sm)}
 .li button:hover{color:var(--tx)}
-.err{color:var(--bad);font-size:13px;margin-top:6px;width:100%}
+.err{color:var(--bad);font-size:var(--rk-fs-sm);margin-top:6px;width:100%}
 .err:empty{display:none}
-.scr{display:grid;grid-template-columns:20px minmax(0,1fr) 128px 112px 40px;align-items:center;gap:4px 16px;padding:8px 0;min-height:56px;border-bottom:1px solid var(--ln)}
+.scr{display:grid;grid-template-columns:20px minmax(0,1fr) 128px 112px 40px;align-items:center;gap:var(--rk-s-4) var(--rk-s-16);padding:8px 0;min-height:56px;border-bottom:1px solid var(--ln)}
 .scr:last-child{border-bottom:0}
 .scr.dep{padding-left:24px}
-.scr .nm{border:0;background:none;padding:0;font-weight:600;text-align:left;cursor:pointer}
+.scr .nm{border:0;background:none;padding:0;font-weight:var(--rk-fw-medium);text-align:left;cursor:pointer}
 .scr div.nm{cursor:default}
 .scr button.nm:hover{color:var(--ac)}
 .scr .d{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .scr[data-on="0"] .nm{color:var(--tx2)}
-.scr .st{font-size:13px;color:var(--tx2);font-variant-numeric:tabular-nums}
+.scr .st{font-size:var(--rk-fs-sm);color:var(--tx2);font-variant-numeric:tabular-nums}
 .scr .b{width:100%;padding:5px 8px}
 .pws{display:flex;justify-content:flex-end}
 main>.wide{max-width:1360px}
 .news{max-width:820px;padding:0 0 12px}
 .wide .row.col{max-width:820px}
-.t{position:fixed;left:50%;bottom:24px;z-index:20;transform:translate(-50%,16px);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;max-width:calc(100vw - 32px)}
+.t{position:fixed;left:50%;bottom:24px;z-index:20;transform:translate(-50%,16px);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:var(--rk-r-sm);opacity:0;pointer-events:none;transition:opacity var(--rk-t-fast),transform var(--rk-t-fast);max-width:calc(100vw - 32px)}
 .t.s{opacity:1;transform:translate(-50%,0)}
 :root[data-th=dark] .t{background:var(--sel);color:var(--tx);border:1px solid var(--ln)}
 .row.hit{background:var(--field)}
 .feat h4{margin:14px 0 2px}
 .feat.absent h3,.feat.absent .rows{color:var(--tx2)}
-.ft{display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--ln)}
+.ft{display:flex;align-items:baseline;gap:var(--rk-s-8);padding:6px 0;border-bottom:1px solid var(--ln)}
 .ft>:first-child{flex:1;min-width:0}
 .ftl{border:0;background:none;padding:0;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--off);text-underline-offset:3px}
 .ftl:hover{color:var(--ac)}
-.key,.defoff{flex:none;border:1px solid var(--ln);border-radius:5px;padding:0 6px;font:12px/18px system-ui,sans-serif;color:var(--tx2);white-space:nowrap}
+.key,.defoff{flex:none;border:1px solid var(--ln);border-radius:var(--rk-r-xs);padding:0 6px;font:12px/18px system-ui,sans-serif;color:var(--tx2);white-space:nowrap}
 .defoff{border-style:dashed}
 .ver{margin:0;border-bottom:1px solid var(--ln)}
-.ver>summary{cursor:pointer;padding:8px 0;font-weight:600}
-.ver>summary small{font-weight:400;color:var(--tx2);margin-left:10px}
+.ver>summary{cursor:pointer;padding:8px 0;font-weight:var(--rk-fw-medium)}
+.ver>summary small{font-weight:var(--rk-fw-normal);color:var(--tx2);margin-left:10px}
 .notes{padding:0 0 10px;max-width:760px}
 .notes h4{margin:8px 0 4px}
 .notes ul{margin:0;padding-left:20px}
 .newlog{padding:2px 0 6px 36px;border-bottom:1px solid var(--ln)}
 .newlog[hidden]{display:none}
-.scr .go{display:flex;flex-direction:column;align-items:center;gap:4px}
+.scr .go{display:flex;flex-direction:column;align-items:center;gap:var(--rk-s-4)}
 .veil{display:none}
-@media(max-width:1220px){.body{grid-template-columns:minmax(0,1fr);gap:0}.tools{position:static;max-height:none;gap:16px;margin-bottom:28px;max-width:820px}.tools:empty,.toc h4{display:none}.toc{display:flex;flex-wrap:wrap;gap:4px 18px}.see{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:center;padding:12px 0;border:solid var(--ln);border-width:1px 0}.see h4{margin:0}.see .add{margin:0;justify-content:flex-end;width:auto;grid-area:1/2/3/3}.see .hint{grid-column:1/-1;margin:4px 0 0}.rst{display:flex;gap:14px;align-items:baseline}.rst h4{margin:0}}
-@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.side{position:fixed;z-index:15;left:0;width:280px;visibility:hidden;transform:translateX(-100%);transition:transform .18s,visibility .18s}.menu .side{visibility:visible;transform:none}.menu .veil{display:block;position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.45)}.burger{display:inline-flex}.top{padding:12px 20px}.body{padding:20px 20px 80px}.scr{grid-template-columns:20px minmax(0,1fr) 112px 40px}.scr .st{grid-column:2;grid-row:2}.scr .txt{grid-row:1}.scr .go{grid-column:3;grid-row:1/3}.scr .pws{grid-column:4;grid-row:1/3}.scr .ico{grid-row:1/3}.scr .go>.cfg{display:none}.scr button.nm::after{content:" ›";color:var(--tx2)}}
-@media(max-width:560px){.toc{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.toc .lnk{white-space:nowrap}.row:not(.col){flex-wrap:wrap;gap:6px 12px}.row>.l{flex:1 1 200px}.row>.c{margin-left:auto}.head{flex-wrap:wrap}.ht{flex:1 1 200px}.see{grid-template-columns:1fr}.see .add{grid-area:auto;justify-content:flex-start}.scr{grid-template-columns:20px minmax(0,1fr) 40px;gap:4px 12px}.scr .go{grid-column:2;grid-row:3}.scr .pws{grid-column:3;grid-row:1}.scr .d{-webkit-line-clamp:4}.scr .b{width:auto;padding:5px 14px}}
+@media(max-width:1220px){.body{grid-template-columns:minmax(0,1fr);gap:0}.tools{position:static;max-height:none;gap:var(--rk-s-16);margin-bottom:28px;max-width:820px}.tools:empty,.toc h4{display:none}.toc{display:flex;flex-wrap:wrap;gap:var(--rk-s-4) var(--rk-s-16)}.see{display:grid;grid-template-columns:auto 1fr;gap:var(--rk-s-4) var(--rk-s-16);align-items:center;padding:12px 0;border:solid var(--ln);border-width:1px 0}.see h4{margin:0}.see .add{margin:0;justify-content:flex-end;width:auto;grid-area:1/2/3/3}.see .hint{grid-column:1/-1;margin:4px 0 0}.rst{display:flex;gap:var(--rk-s-12);align-items:baseline}.rst h4{margin:0}}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.side{position:fixed;z-index:15;left:0;width:280px;visibility:hidden;transform:translateX(-100%);transition:transform var(--rk-t-fast),visibility var(--rk-t-fast)}.menu .side{visibility:visible;transform:none}.menu .veil{display:block;position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.45)}.burger{display:inline-flex}.top{padding:12px 20px}.body{padding:20px 20px 80px}.scr{grid-template-columns:20px minmax(0,1fr) 112px 40px}.scr .st{grid-column:2;grid-row:2}.scr .txt{grid-row:1}.scr .go{grid-column:3;grid-row:1/3}.scr .pws{grid-column:4;grid-row:1/3}.scr .ico{grid-row:1/3}.scr .go>.cfg{display:none}.scr button.nm::after{content:" ›";color:var(--tx2)}}
+@media(max-width:560px){.toc{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.toc .lnk{white-space:nowrap}.row:not(.col){flex-wrap:wrap;gap:var(--rk-s-6) var(--rk-s-12)}.row>.l{flex:1 1 200px}.row>.c{margin-left:auto}.head{flex-wrap:wrap}.ht{flex:1 1 200px}.see{grid-template-columns:1fr}.see .add{grid-area:auto;justify-content:flex-start}.scr{grid-template-columns:20px minmax(0,1fr) 40px;gap:var(--rk-s-4) var(--rk-s-12)}.scr .go{grid-column:2;grid-row:3}.scr .pws{grid-column:3;grid-row:1}.scr .d{-webkit-line-clamp:4}.scr .b{width:auto;padding:5px 14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .more{margin:0 0 28px}`;
     for (const n of [...D.head.querySelectorAll('style,link,title')]) n.remove();
@@ -1299,7 +1319,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.6.1" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.6.2" }, {
     id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1322,14 +1342,14 @@ const R = rikiInit(Object.assign({ name: "Плеер: картинка", version
         { key: "split", gm: 'settings3', path: "split", type: 'bool', def: false, live: true, needs: 'on', label: "Шторка: слева оригинал", hint: "Слева картинка до обработки, справа после. Клавиши ⌥C.", see: true },
         { key: "autoEase", gm: 'settings3', path: "autoEase", type: 'bool', def: true, live: true, needs: 'on', label: "Облегчать, если компьютер не успевает", hint: "Если компьютер не успевает, временно убирает тяжёлые эффекты и потом возвращает. Настройки не меняются.", see: true },
       ] },
-      { id: 'panel', title: "Дополнительные возможности", hint: "Включённая возможность получает кнопку в плеере. Выключенная не работает и не нагружает компьютер, её настройки сохраняются.", items: [
-        { key: 'btn.vx', type: 'bool', def: true, live: true, needs: 'on', label: 'Картинка (✦)' },
+      { id: 'panel', title: "Дополнительные возможности", hint: "Включённая возможность получает строку в меню «Улучшения» плеера. Выключенная не работает и не нагружает компьютер, её настройки сохраняются.", items: [
+        { key: 'btn.vx', type: 'bool', def: true, live: true, needs: 'on', label: 'Картинка' },
         { key: "gFine", gm: 'settings3', path: "gFine", type: 'bool', def: false, live: true, needs: 'on', label: "Тонкая настройка", hint: "Мелкие настройки, разницу видно редко. Выключено: действуют заводские значения, ваши сохраняются.", see: false },
         { key: "gHdr", gm: 'settings3', path: "gHdr", type: 'bool', def: false, live: true, needs: 'on', label: "HDR", hint: "Блики и огонь ярче белого. Нужен экран с HDR. Выключено: HDR не работает, ⌥H молчит.", see: false },
         { key: "gHfx", gm: 'settings3', path: "gHfx", type: 'bool', def: false, live: true, needs: 'gHdr', label: "Эффекты HDR", hint: "Полосы, ореолы, лучи. Часть портит кадр. Работают только с HDR.", see: false },
         { key: "gSmooth", gm: 'settings3', path: "gSmooth", type: 'bool', def: false, live: true, needs: 'on', label: "Плавность", hint: "Достраивает кадры, движение плавнее. Сильно нагружает видеокарту. Выключено: ⌥M молчит.", see: false },
         { key: "gNets", gm: 'settings3', path: "gNets", type: 'bool', def: false, live: true, needs: 'on', label: "Нейросети и зоны", hint: "Почти не видно, нагрузка заметная. Для опытов.", see: false },
-        { key: "gAnime", gm: 'settings3', path: "gAnime", type: 'bool', def: true, live: true, needs: 'on', label: "Аниме", hint: "Кнопка «Аниме» в плеере: нейросети для рисованного. Пока режим выключен, ничего не считается.", see: false },
+        { key: "gAnime", gm: 'settings3', path: "gAnime", type: 'bool', def: true, live: true, needs: 'on', label: "Аниме", hint: "Кнопка «Аниме» в плеере: нейросети для рисованного. На обычных фильмах ничего не считается.", see: false },
         { key: "gExtra", gm: 'settings3', path: "gExtra", type: 'bool', def: false, live: true, needs: 'on', label: "Экстра", hint: "Киношные стили, «Глубина» и цвет кадра. «Авто» работает и без неё.", see: false },
       ] },
       { id: 'more', title: "Картинка: ещё", fold: true, more: true, when: { on: 'on' }, items: [
@@ -1402,8 +1422,9 @@ const R = rikiInit(Object.assign({ name: "Плеер: картинка", version
       ] },
       ] : []),
       { id: 'anime', title: "Аниме", fold: true, more: true, hint: "Нейросети Anime4K для рисованного кадра.", when: [{ on: 'on' }, { on: 'gAnime', why: 'Сначала включите «Аниме» в разделе «Дополнительные возможности»' }], items: [
-        { key: "amode", gm: 'settings3', path: "amode", type: 'choice', def: 0, live: true, needs: 'on', label: "Режим", hint: "Нейросеть для рисованного кадра. A: мыльное и старое, большинство 1080p. B: почти чистое, большинство 720p. Нагрузка заметная.", see: true, options: [[0, "Выкл"], [1, "A: мыльное и старое, большинство 1080p"], [2, "B: почти чистое, большинство 720p"]] },
-        { key: "asize", gm: 'settings3', path: "asize", type: 'choice', def: 0, live: true, needs: 'on', label: "Размер сети", hint: "Больше размер: чище линии, но сильнее нагрузка. Авто подбирает сам.", see: true, options: [[0, "Авто"], [1, "S"], [2, "M"], [3, "L"], [4, "VL"], [5, "UL"]] },
+        { key: "aWhen", gm: 'settings3', path: "aWhen", type: 'choice', def: 1, live: true, needs: 'on', label: "Включать", hint: "Нейросеть для рисованного кадра. «Само на аниме»: на Kinopub узнаёт аниме по жанру, на остальном ничего не делает. Нагрузка заметная.", see: true, options: [[0, "Выкл"], [1, "Само на аниме"], [2, "Всегда"]] },
+        { key: "amode", gm: 'settings3', path: "amode", type: 'choice', def: 1, live: true, needs: 'on', label: "Режим", hint: "A: мыльное и старое, большинство 1080p. B: почти чистое, большинство 720p.", see: true, options: [[1, "A: мыльное и старое, большинство 1080p"], [2, "B: почти чистое, большинство 720p"]] },
+        { key: "asize", gm: 'settings3', path: "asize", type: 'choice', def: 0, live: true, needs: 'on', label: "Размер сети", hint: "Больше размер: чище линии, но сильнее нагрузка. Часто хватает S. Авто берёт самый большой, который тянет видеокарта.", see: true, options: [[0, "Авто"], [1, "S"], [2, "M"], [3, "L"], [4, "VL"], [5, "UL"]] },
       ] },
       { id: 'extra', title: "Экстра", fold: true, more: true, hint: "Объём, цвет и стили поверх ваших настроек.", when: [{ on: 'on' }, { on: 'gExtra', why: 'Сначала включите «Экстра» в разделе «Дополнительные возможности»' }], items: [
         { key: "eOn", gm: 'settings3', path: "eOn", type: 'bool', def: true, live: true, needs: 'on', label: "Включена", hint: "Выключено: всё из «Экстры» убрано, настройки сохраняются.", see: false },
@@ -1597,7 +1618,9 @@ const R = rikiPage(BOOT);
 //   contract: { v, min }     версия интерфейса; Плеер понимает допы с номером от min до v. Меняется что-то несовместимо: v и min растут
 //   claimed, ready           страница занята плеером; плеер собран
 //   video, root, art, media  один <video> на страницу, смена серии меняет только источник
-//   addButton({ name, index, html })                  кнопка в правом ряду
+//   addButton({ name, index, html, toggle })          строка в меню «Улучшения»: html = готовый элемент допа (название из его
+//                            aria-label, подсказка из title, щелчок по строке жмёт его), toggle() = выключатель, положение
+//                            рисуется по классу is-on / on самого элемента. Убрать: html.remove()
 //   on(имя, f) / события window 'uniplayer:<имя>'     ready, source, fullscreen, audio, quality, subtitle, destroy
 //   journal                  журнал просадок: add(кто, что, {числа, короткие строки}), probe(кто, f); без адресов и названий
 //   CSS на root: --up-accent (цвет плеера), --up-on-accent (читаемый текст на нём), --up-ui (масштаб интерфейса)
@@ -1626,7 +1649,7 @@ function rikiSee(R) {
   function style() {
     if (styled) return; styled = true;
     const s = document.createElement('style');
-    s.textContent = '.rk-no{display:none!important}.rk-more{display:block;margin-top:10px;font-size:12px;line-height:1.4;color:#a3a4ae!important;text-decoration:none!important;cursor:pointer}.rk-more:hover,.rk-more:focus-visible{color:#fff!important;text-decoration:underline!important}';
+    s.textContent = '.rk-no{display:none!important}.rk-more{display:block;margin-top:10px;font-size:var(--rk-fs-xs);line-height:1.4;color:#a3a4ae!important;text-decoration:none!important;cursor:pointer}.rk-more:hover,.rk-more:focus-visible{color:#fff!important;text-decoration:underline!important}';
     (document.head || document.documentElement).appendChild(s);
   }
   function paint(w) {
@@ -1783,7 +1806,8 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     nnUL: false, nnBig: false,           // «Мощный» (Anime4K UL вместо Soft_M/M/VL), лимит 30% кадра вместо 15%
     zb: false, zbStr: 50,                // «Задний план»: пережатый фон (deblock + средние частоты), сила 0..100 %
     sr: 0, srPct1: 50, srPct2: 12,       // нейросеть чёткости ×2: 0 выкл, 1 маленькая, 2 большая; доля кадра у каждой своя, %
-    amode: 0, asize: 0,                  // «Аниме» (Anime4K по всему кадру): 0 выкл, 1 режим A, 2 режим B; размер 0 = Авто, 1..5 = S M L VL UL
+    aWhen: 1, amode: 1, asize: 0,        // «Аниме» (Anime4K по всему кадру): 0 выкл, 1 само на аниме, 2 всегда; режим 1 = A, 2 = B; размер 0 = Авто, 1..5 = S M L VL UL
+    aPick: [],                           // выключатель «Аниме» решает за один фильм или сериал: [[ключ, 0 | 1], …], новые в конце
     srMix: 100, srAuto: true, srSharp: 50,   // сила сети; «Авто» держит долю в бюджете времени; резкость рядом с сетью, % от обычной
     srTiles: false, srSplit: false,      // «Показать куски», шторка «до/после» только для сети
     srPct4: 1, srWhere: 0, srBlur: 2,   // без увеличения: доля кадра у 1440p/4K и размытых мест; 0 фокус, 1 размытые места (опыт); ужатие 2 или 4
@@ -1799,7 +1823,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     eSaved: null, eOpen: false,          // что было до готового набора («Вернуть моё»); раскрыты ли «Свои ручки»
     // выключатели кнопок в плеере (что в какой группе: groups.js); «Картинка» ✦ есть всегда
     gFine: false, gHdr: false, gHfx: false, gSmooth: false, gSmoothX: false, gNets: false, gAnime: true, gExtra: false,
-    gV: 1,                               // версия раскладки по группам (перенос настроек 1.3.x — один раз)
+    gV: 2,                               // версия сохранённого: 1 = раскладка по группам (перенос с 1.3.x), 2 = у «Аниме» отдельно «когда» и «режим»
     nums: false,                         // числа в панелях (время GPU, размеры, доли кадра)
   };
   const RADII = [3, 6, 12];            // σ guided filter в пикселях кадра 1/4 (×4 = в пикселях видео)
@@ -1839,7 +1863,6 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
   let hiddenNow = [];                              // что было включено и после обновления спрятано: об этом один раз говорим
   function migrate(o) {                            // o = { ...DEFAULTS, ...saved }
     if (saved.gV) return o;
-    o.gV = DEFAULTS.gV;
     if (!Object.keys(saved).length) return o;
     // без hdrV в хранилище только то, что записала страница настроек (скрипт всегда пишет всё сразу): набор неполный
     const full = saved.hdrV !== undefined;
@@ -1858,10 +1881,11 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
   // До 1.5.4 умолчания были другими. Кто уже пользовался «Картинкой» (она пишет настройки вместе с hdrV), нового не получает:
   // чего нет в его сохранённом, берётся по-прежнему
   const BEFORE = { detail: 30, sharp: 30, shadows: 30, grain: 10, vibrance: 25, ml: false, volume: 50, tone: false, bgamma: 0, bcontrast: 0, bsat: 0 };
-  const used = saved.hdrV !== undefined;
-  const RAW = migrate({ ...DEFAULTS, ...(used ? BEFORE : null), ...saved, hdrV: DEFAULTS.hdrV });   // сохранённое
+  const used = saved.hdrV !== undefined, old = saved.gV !== DEFAULTS.gV;
+  if (old) { if (saved.amode) saved.aWhen = 2; else delete saved.amode; }   // раньше amode 0 = выкл и было записано у всех
+  const RAW = migrate({ ...DEFAULTS, ...(used ? BEFORE : null), ...saved, hdrV: DEFAULTS.hdrV, gV: DEFAULTS.gV });   // сохранённое
   const S = {};                                    // действующее: заполняет apply() из groups.js
-  if (!saved.gV) GM_setValue('settings3', RAW);    // перенос записываем сразу: повторный запуск ничего не меняет
+  if (old) GM_setValue('settings3', RAW);    // перенос записываем сразу: повторный запуск ничего не меняет
   let saveTimer = null;
   let muteSave = false;
   const save = () => { if (muteSave) return; clearTimeout(saveTimer); saveTimer = setTimeout(() => GM_setValue('settings3', RAW), 300); };
@@ -1964,9 +1988,10 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     sr: 'Нейросеть увеличивает картинку вдвое и дорисовывает мелкие детали. Тяжёлая, разница небольшая.',
     srPct1: 'Какую часть кадра считает сеть: сначала то, что в фокусе. Больше = тяжелее.',
     srPct2: 'Какую часть кадра считает сеть: сначала то, что в фокусе. Больше = тяжелее.',
-    amode: 'Нейросеть для рисованного кадра. A: мыльное и старое, большинство 1080p. B: почти чистое, большинство 720p. Нагрузка заметная.',
-    asize: 'Больше размер: чище линии, но сильнее нагрузка. Авто подбирает сам.',
-    gAnime: 'Кнопка «Аниме» в плеере: нейросети для рисованного. Пока режим выключен, ничего не считается.',
+    amode: 'A: мыльное и старое, большинство 1080p. B: почти чистое, большинство 720p.',
+    aWhen: 'Нейросеть для рисованного кадра. «Само на аниме»: на Kinopub узнаёт аниме по жанру, на остальном ничего не делает. Нагрузка заметная.',
+    asize: 'Больше размер: чище линии, но сильнее нагрузка. Часто хватает S. Авто берёт самый большой, который тянет видеокарта.',
+    gAnime: 'Кнопка «Аниме» в плеере: нейросети для рисованного. На обычных фильмах ничего не считается.',
     srMix:'Насколько сильно применять то, что нашла сеть.',
     srSharp: 'Сколько от обычной резкости оставить там, где работает сеть.',
     srAuto: 'Убавляет долю кадра, если видеокарта не успевает, и потом возвращает.',
@@ -2002,7 +2027,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
       keys: ['zn', 'znStr', 'znDbg', 'nnFire', 'nnBlik', 'nnText', 'nnFace', 'nnUL', 'nnBig', 'zb', 'zbStr', 'sr', 'srPct1', 'srPct2', 'srMix', 'srAuto', 'srSharp', 'srTiles', 'srSplit'] },
     extra: { flag: 'gExtra', btn: 'a-vxx', index: 12.05,
       keys: ['eOn', 'eWin', 'ePlans', 'eEye', 'eHdr', 'eDense', 'eApart', 'eTone', 'eGrab', 'eGrabC', 'eStyle', 'eStyleK', 'eSaved'] },
-    anime: { flag: 'gAnime', btn: 'a-vxa', index: 12.6, keys: ['amode', 'asize'] },
+    anime: { flag: 'gAnime', btn: 'a-vxa', index: 12.6, keys: ['aWhen', 'amode', 'asize', 'aPick'] },
   };
   const groupOn = (id) => { const g = GROUPS[id]; return !!RAW[g.flag] && (!g.up || groupOn(g.up)); };
   // действует ли сама настройка: из спрятанной группы — нет, сколько её ни двигай
@@ -2017,6 +2042,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
       if (groupOn(id)) continue;
       for (const k of GROUPS[id].keys) S[k] = DEFAULTS[k];
     }
+    if (!groupOn('anime')) S.aWhen = 0;              // заводское «само на аниме» без кнопки не работает: выключить его было бы нечем
     if (!RAW.gSmoothX) {
       for (const k of SMOOTH_X) S[k] = DEFAULTS[k];
       S.frc = smoothPlain(S.frc); S.frcLast = smoothPlain(S.frcLast);
@@ -7231,6 +7257,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (!st) return;
     srStillDrop();
     release(st);
+    anSaid.clear();
     document.documentElement.classList.remove('vx-on');
     st = null;
   }
@@ -8753,125 +8780,138 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   // Стили
   // ======================================================================
   LIFE.addStyle(`
+    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop, .kf-toast, .ka-toast, .vx-toast, .udar-toast, .udar-note) {
+      --rk-u: 1px;   /* размер под интерфейс плеера окну даёт zoom ниже *∕
+/* единицу --rk-u задаёт место до вставки: на сайте .0625rem (1px при обычном шрифте), в плеере calc(1px * var(--up-ui, 1)) *∕
+/* буквы: 12 нижняя граница *∕
+--rk-fs-xs: calc(12 * var(--rk-u)); --rk-fs-sm: calc(13 * var(--rk-u)); --rk-fs-md: calc(14 * var(--rk-u)); --rk-fs-lg: calc(16 * var(--rk-u));
+--rk-fs-xl: calc(18 * var(--rk-u)); --rk-fs-2xl: calc(22 * var(--rk-u)); --rk-fs-3xl: calc(30 * var(--rk-u));
+--rk-fw-normal: 400; --rk-fw-head: 500; --rk-fw-medium: 600; --rk-fw-bold: 700;
+/* отступы *∕
+--rk-s-2: calc(2 * var(--rk-u)); --rk-s-4: calc(4 * var(--rk-u)); --rk-s-6: calc(6 * var(--rk-u)); --rk-s-8: calc(8 * var(--rk-u));
+--rk-s-12: calc(12 * var(--rk-u)); --rk-s-16: calc(16 * var(--rk-u)); --rk-s-24: calc(24 * var(--rk-u)); --rk-s-32: calc(32 * var(--rk-u));
+/* скругления: те же, что у Kinopub (--kp-radius-*) *∕
+--rk-r-xs: calc(6 * var(--rk-u)); --rk-r-sm: calc(10 * var(--rk-u)); --rk-r-md: calc(16 * var(--rk-u)); --rk-r-lg: calc(22 * var(--rk-u)); --rk-r-full: 999px;
+/* высота кнопок и полей: мелкая, обычная, в шапке страницы *∕
+--rk-h-sm: calc(32 * var(--rk-u)); --rk-h-md: calc(40 * var(--rk-u)); --rk-h-lg: calc(46 * var(--rk-u));
+/* высота над страницей: карточка, всплывающее, окно *∕
+--rk-shadow-1: 0 1px 4px rgba(0, 0, 0, .2); --rk-shadow-2: 0 10px 28px rgba(0, 0, 0, .35); --rk-shadow-3: 0 16px 40px rgba(0, 0, 0, .5);
+/* движение: отклик на курсор и появление *∕
+--rk-t-fast: .15s; --rk-t-base: .25s; --rk-ease: cubic-bezier(.2, 0, 0, 1);
+/* поверх картинки, в обеих темах одинаково: подложка, она же под курсором, буквы, окно над фильмом *∕
+--rk-over: rgba(9, 8, 7, .8); --rk-over-hi: rgba(9, 8, 7, .95); --rk-on-over: #f3efe7; --rk-win: rgba(18, 17, 14, .95);
+    }
+    #uniplayer :is(.kf-btn, .ka-btn, .vx-btn, .kf-pop, .ka-pop, .vx-pop) { --kp-accent: var(--art-theme, #7ab0ff); }
+    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop) {
+      position: absolute; right: 12px; bottom: calc(var(--player-bottom-height, 84px) + 8px); z-index: 60; box-sizing: border-box;
+      width: 300px; max-height: calc(100% - var(--player-bottom-height, 84px) - 24px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+      padding: var(--rk-s-12); border: 0; border-radius: var(--rk-r-md);
+      background: var(--rk-win); box-shadow: var(--rk-shadow-3); backdrop-filter: blur(12px);
+      color: #e6e2da; font: 13px/1.35 system-ui, -apple-system, sans-serif; text-align: left; text-shadow: none;
+      display: none; cursor: default; user-select: none;
+    }
+    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).open { display: block; }
+    #uniplayer :is(.kf-pop, .ka-pop, .vx-pop) {
+      z-index: 85; zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) *∕
+      bottom: 52px; max-width: calc(100% - 24px); max-height: min(calc(100% - 72px), 640px);   /* низ там же, где у меню плеера *∕
+    }
+    :is(.kf-head, .ka-head, .vx-head) { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); margin-bottom: 8px; font-size: var(--rk-fs-md); font-weight: var(--rk-fw-medium); }
+    :is(.kf-lab, .ka-lab, .vx-lab) { display: flex; justify-content: space-between; margin-bottom: 4px; color: #b8b2a6; }
+    :is(.kf-lab, .ka-lab, .vx-lab) b { color: #fff; font-weight: var(--rk-fw-medium); font-variant-numeric: tabular-nums; }
+    :is(.kf-pop, .ka-pop, .vx-pop) input[type=range] { width: 100%; margin: 0; accent-color: var(--kp-accent, #2ecc71); cursor: pointer; }
+    :is(.kf-off, .ka-body.ka-off, .vx-off) { opacity: .4; pointer-events: none; }
+
+    /* выбор одного из нескольких *∕
+    :is(.kf-seg, .ka-seg, .vx-seg) { display: flex; flex-wrap: wrap; gap: var(--rk-s-4); padding: 3px; border-radius: calc(var(--rk-r-xs) + 3px); background: rgba(255, 255, 255, .06); }
+    :is(.kf-seg, .ka-seg, .vx-seg) button { flex: 1; padding: 5px 0; border: 0; border-radius: var(--rk-r-xs); background: transparent; color: #cbc5b9; font: inherit; cursor: pointer; }
+    :is(.kf-seg, .ka-seg, .vx-seg) button:hover { background: rgba(255, 255, 255, .08); }
+    :is(.kf-seg, .ka-seg, .vx-seg) button.on { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
+
+    /* выключатель *∕
+    :is(.kf-switch, .ka-switch, .vx-switch) { position: relative; flex: none; width: 36px; height: 20px; cursor: pointer; }
+    :is(.kf-switch, .ka-switch, .vx-switch) input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+    :is(.kf-switch, .ka-switch, .vx-switch) i { position: absolute; inset: 0; border-radius: var(--rk-r-full); background: rgba(255, 255, 255, .18); transition: background var(--rk-t-fast); pointer-events: none; }
+    :is(.kf-switch, .ka-switch, .vx-switch) i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform var(--rk-t-fast); }
+    :is(.kf-switch, .ka-switch, .vx-switch) input:checked + i { background: var(--kp-accent, #2ecc71); }
+    :is(.kf-switch, .ka-switch, .vx-switch) input:checked + i::after { background: var(--up-on-accent, #fff); transform: translateX(16px); }
+
+    :is(.kf-note, .ka-note, .vx-note) { margin: 4px 0 6px; color: #a8a297; font-size: var(--rk-fs-xs); line-height: 1.4; }
+    :is(.kf-sep, .ka-sep, .vx-sep) { height: 1px; margin: 10px 0; background: rgba(255, 255, 255, .08); }
+    :is(.kf-pop, .ka-pop, .vx-pop) kbd { padding: 1px 4px; border-radius: 4px; background: rgba(255, 255, 255, .1); color: #dcd7cc; font: 12px ui-monospace, monospace; }   /* design: клавиша мельче плашки, 6 на ней уже круг *∕
+    :is(.kf-foot, .ka-foot, .vx-foot) { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .08); color: #a8a297; font-size: var(--rk-fs-xs); font-variant-numeric: tabular-nums; }
+    :is(.kf-foot, .vx-foot) { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--rk-s-8); }
+    :is(.ka-foot, .vx-foot) .err { color: #ff8a80; }
+    :is(.kf-reset, .ka-reset, .vx-reset) { flex: none; padding: 0; border: 0; background: none; color: #b8b2a6; font: inherit; cursor: pointer; }
+    :is(.kf-reset, .ka-reset, .vx-reset):hover { color: #fff; text-decoration: underline; }
+
+    /* короткое сообщение вверху кадра *∕
+    :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) {
+      position: absolute; top: 20px; left: 50%; z-index: 61; transform: translateX(-50%); padding: 7px 14px; border-radius: var(--rk-r-sm);
+      background: var(--rk-over); color: #fff; font: 600 14px/1.3 system-ui, -apple-system, sans-serif; pointer-events: none;
+    }
+    #uniplayer :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) { z-index: 90; }
+    #uniplayer .vx-btn svg { fill: none; }
+    .vx-pop .vx-head { margin-bottom: 6px; }
     html.vx-on media-player video, html.vx-on #uniplayer video { filter: none !important; }
     .vx-canvas { position: absolute; display: block; pointer-events: none; visibility: hidden; }
     /* в Uniplayer: холст над <video> (Artplayer, z-index 10), под субтитрами (20) и панелью управления (60) *∕
     #uniplayer .vx-canvas { z-index: 12; }
-    #uniplayer .vx-btn { --kp-accent: var(--art-theme, #7ab0ff); }
-    #uniplayer .vx-btn svg { width: calc(26px * var(--up-ui, 1)); height: calc(26px * var(--up-ui, 1)); }
-    #uniplayer .vx-pop {
-      --kp-accent: var(--art-theme, #7ab0ff); z-index: 85; text-shadow: none;
-      zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) *∕
-      bottom: calc(44px + 28px); max-height: min(calc(100% - 92px), 640px);
-    }
-    #uniplayer .vx-toast { z-index: 90; }
     .vx-toast.vx-corner { left: 20px; transform: none; max-width: 70%; }
 
     .vx-btn.is-err { color: #ff6b6b; }
 
-    .vx-pop {
-      position: absolute; right: 12px; bottom: calc(var(--player-bottom-height, 84px) + 8px); z-index: 60;
-      width: 300px; padding: 14px; border-radius: 14px;
-      max-height: min(72vh, 640px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
-      background: rgba(14, 14, 18, .94); color: #e8e8ec;
-      border: 1px solid rgba(255, 255, 255, .08);
-      box-shadow: 0 16px 40px rgba(0, 0, 0, .55);
-      backdrop-filter: blur(12px);
-      font: 13px/1.35 system-ui, -apple-system, sans-serif;
-      display: none; cursor: default; user-select: none;
-    }
-    .vx-pop.open { display: block; }
-    #uniplayer .vx-btn svg { fill: none; }
-    #uniplayer .vx-pop { width: min(300px, calc(100% - 24px)); box-sizing: border-box; padding: 12px; }
     .vx-pop [hidden] { display: none !important; }
-    .vx-s { display: grid; grid-template-columns: 104px 1fr 40px; align-items: center; gap: 6px; margin: 4px 0; min-height: 22px; color: #b9bac3; }
-    .vx-s b { color: #fff; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12px; }
+    .vx-s { display: grid; grid-template-columns: 104px 1fr 40px; align-items: center; gap: var(--rk-s-6); margin: 4px 0; min-height: 22px; color: #b9bac3; }
+    .vx-s b { color: #fff; font-weight: var(--rk-fw-medium); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: var(--rk-fs-xs); }
     .vx-s.vx-pick { grid-template-columns: 104px 1fr; }
-    .vx-pop select { width: 100%; min-width: 0; background: rgba(255, 255, 255, .08); color: #e8e8ec; border: 0; border-radius: 6px; padding: 4px 6px; font: inherit; }
+    .vx-pop select { width: 100%; min-width: 0; background: rgba(255, 255, 255, .08); color: #e8e8ec; border: 0; border-radius: var(--rk-r-xs); padding: 4px 6px; font: inherit; }
     .vx-pop select option, .vx-pop select optgroup { background: #1c1c22; }
     .vx-pop .vx-line { margin: 5px 0; }
     .vx-pop .vx-row { margin: 6px 0; }
-    .vx-pop .vx-head { margin-bottom: 6px; }
-    .vx-nav { display: flex; gap: 4px; margin-bottom: 8px; }
-    .vx-navb { display: flex; align-items: center; justify-content: center; flex: 1; height: 30px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .06); color: #e8e8ec; cursor: pointer; padding: 0; }
-    #uniplayer .vx-navb svg { width: 20px; height: 20px; fill: none; }
-    .vx-back { margin-bottom: 6px; }
-    .vx-presets { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 6px; }
-    .vx-presets button { flex: 1 1 auto; border: 0; border-radius: 8px; padding: 6px 8px; background: rgba(255, 255, 255, .08); color: #e8e8ec; font: inherit; cursor: pointer; }
+    .vx-presets { display: flex; flex-wrap: wrap; gap: var(--rk-s-4); margin: 8px 0 6px; }
+    .vx-presets button { flex: 1 1 auto; border: 0; border-radius: var(--rk-r-xs); padding: 6px 8px; background: rgba(255, 255, 255, .08); color: #e8e8ec; font: inherit; cursor: pointer; }
     .vx-presets button:hover { background: rgba(255, 255, 255, .14); }
     .vx-pop.vx-pop-extra { width: 520px; }
-    #uniplayer .vx-pop.vx-pop-extra { width: min(520px, calc(100% - 24px)); }
-    .vx-now { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 8px 0 2px; font-size: 20px; font-weight: 700; color: #fff; }
+    .vx-now { display: flex; justify-content: space-between; align-items: baseline; gap: var(--rk-s-8); margin: 8px 0 2px; font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-bold); color: #fff; }
     .vx-now b { font-variant-numeric: tabular-nums; }
-    .vx-reel { display: flex; align-items: flex-start; gap: 6px; }
-    .vx-arrow { flex: 0 0 46px; height: 76px; border: 0; border-radius: 8px; padding: 0 0 6px; background: rgba(255, 255, 255, .16); color: #fff; font: 700 38px/1 system-ui, sans-serif; cursor: pointer; user-select: none; touch-action: none; }
+    .vx-reel { display: flex; align-items: flex-start; gap: var(--rk-s-6); }
+    .vx-arrow { flex: 0 0 46px; height: 76px; border: 0; border-radius: var(--rk-r-xs); padding: 0 0 6px; background: rgba(255, 255, 255, .16); color: #fff; font: 700 38px/1 system-ui, sans-serif; cursor: pointer; user-select: none; touch-action: none; }
     .vx-arrow:hover { background: rgba(255, 255, 255, .28); }
-    .vx-groups { display: flex; gap: 2px; margin: 6px 0; }
-    .vx-groups button { flex: 1; border: 0; border-bottom: 2px solid transparent; padding: 4px 0; background: transparent; color: #a9aab3; font: inherit; font-size: 14px; cursor: pointer; }
+    .vx-groups { display: flex; gap: var(--rk-s-2); margin: 6px 0; }
+    .vx-groups button { flex: 1; border: 0; border-bottom: 2px solid transparent; padding: 4px 0; background: transparent; color: #a9aab3; font: inherit; font-size: var(--rk-fs-md); cursor: pointer; }
     .vx-groups button.on { color: #fff; border-bottom-color: var(--kp-accent, #2ecc71); }
-    .vx-strip { flex: 1; min-width: 0; position: relative; display: flex; align-items: flex-start; gap: 6px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; cursor: grab; }
+    .vx-strip { flex: 1; min-width: 0; position: relative; display: flex; align-items: flex-start; gap: var(--rk-s-6); overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; cursor: grab; }
     .vx-strip::-webkit-scrollbar { display: none; }
-    .vx-tile { flex: 0 0 144px; border: 0; padding: 0; background: transparent; color: #c9cad2; font: inherit; font-size: 14px; line-height: 1.2; text-align: center; cursor: pointer; }
-    .vx-tile i { display: block; box-sizing: border-box; height: 76px; border: 3px solid transparent; border-radius: 4px; background: #000; overflow: hidden; }
+    .vx-tile { flex: 0 0 144px; border: 0; padding: 0; background: transparent; color: #c9cad2; font: inherit; font-size: var(--rk-fs-md); line-height: 1.2; text-align: center; cursor: pointer; }
+    .vx-tile i { display: block; box-sizing: border-box; height: 76px; border: 3px solid transparent; border-radius: var(--rk-r-xs); background: #000; overflow: hidden; }
     .vx-tile canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
     .vx-tile span { display: block; margin-top: 4px; min-height: 34px; }
     .vx-tile.on { color: #fff; }
     .vx-tile.on i { border-color: var(--kp-accent, #2ecc71); }
-    .vx-before { display: block; width: 100%; margin: 6px 0; border: 0; border-radius: 8px; padding: 6px; background: rgba(255, 255, 255, .08); color: #e8e8ec; font: inherit; cursor: pointer; touch-action: none; user-select: none; }
+    .vx-before { display: block; width: 100%; margin: 6px 0; border: 0; border-radius: var(--rk-r-xs); padding: 6px; background: rgba(255, 255, 255, .08); color: #e8e8ec; font: inherit; cursor: pointer; touch-action: none; user-select: none; }
     .vx-before:hover { background: rgba(255, 255, 255, .14); }
     .vx-before.on { background: rgba(255, 255, 255, .28); }
-    .vx-btn2 { display: block; width: 100%; margin: 4px 0 8px; border: 0; border-radius: 8px; padding: 6px; background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); font: inherit; cursor: pointer; }
-    .vx-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+    .vx-btn2 { display: block; width: 100%; margin: 4px 0 8px; border: 0; border-radius: var(--rk-r-xs); padding: 6px; background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); font: inherit; cursor: pointer; }
     .vx-row { margin: 9px 0; }
-    .vx-off { opacity: .4; pointer-events: none; }
-    .vx-lab { display: flex; justify-content: space-between; margin-bottom: 4px; color: #b9bac3; }
-    .vx-lab b { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
-    .vx-pop input[type=range] { width: 100%; margin: 0; accent-color: var(--kp-accent, #2ecc71); cursor: pointer; }
-
-    .vx-seg { display: flex; flex-wrap: wrap; gap: 4px; background: rgba(255, 255, 255, .06); border-radius: 8px; padding: 3px; }
-    .vx-seg button { flex: 1; border: 0; border-radius: 6px; padding: 5px 0; background: transparent; color: #c9cad2; font: inherit; cursor: pointer; }
-    .vx-seg button:hover { background: rgba(255, 255, 255, .08); }
-    .vx-seg button.on { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
-
-    .vx-switch { position: relative; width: 36px; height: 20px; flex: none; cursor: pointer; }
-    .vx-switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-    .vx-switch i { position: absolute; inset: 0; border-radius: 10px; background: rgba(255, 255, 255, .18); transition: background .15s; pointer-events: none; }
-    .vx-switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
-    .vx-switch input:checked + i { background: var(--kp-accent, #2ecc71); }
-    .vx-switch input:checked + i::after { background: var(--up-on-accent, #fff); }
-    .vx-switch input:checked + i::after { transform: translateX(16px); }
 
     .vx-more { margin-top: 6px; }
-    .vx-more > summary { cursor: pointer; color: #b9bac3; padding: 4px 0; font-weight: 600; list-style-position: inside; }
+    .vx-more > summary { cursor: pointer; color: #b9bac3; padding: 4px 0; font-weight: var(--rk-fw-medium); list-style-position: inside; }
     .vx-more > summary:hover { color: #fff; }
     .vx-more[open] > summary { margin-bottom: 2px; }
-    .vx-note { margin: 4px 0 6px; color: #8f909a; font-size: 12px; }
-    .vx-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 9px 0; color: #b9bac3; }
-    .vx-sep { height: 1px; background: rgba(255, 255, 255, .08); margin: 10px 0; }
-    .vx-pop kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border-radius: 4px; background: rgba(255, 255, 255, .1); color: #ddd; }
-    .vx-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, .08); color: #8f909a; font-size: 12px; font-variant-numeric: tabular-nums; }
-    .vx-foot .err { color: #ff8a80; }
-    .vx-reset { border: 0; background: none; color: #b9bac3; font: inherit; cursor: pointer; padding: 0; flex: none; }
-    .vx-reset:hover { color: #fff; text-decoration: underline; }
+    .vx-line { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); margin: 9px 0; color: #b9bac3; }
     .vx-confirm { color: #ffb4a8; }
     .vx-confirm[hidden] { display: none; }
 
-    .vx-lvls { display: flex; flex-direction: column; gap: 4px; }
-    .vx-lvl { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; border: 0; border-radius: 8px; padding: 6px 9px; text-align: left;
+    .vx-lvls { display: flex; flex-direction: column; gap: var(--rk-s-4); }
+    .vx-lvl { display: flex; flex-direction: column; align-items: flex-start; gap: var(--rk-s-2); border: 0; border-radius: var(--rk-r-xs); padding: 6px 9px; text-align: left;
       background: rgba(255, 255, 255, .06); color: #c9cad2; font: inherit; cursor: pointer; }
-    .vx-lvl b { font-weight: 600; color: #e8e8ec; }
-    .vx-lvl span { font-size: 12px; color: #8f909a; }
+    .vx-lvl b { font-weight: var(--rk-fw-medium); color: #e8e8ec; }
+    .vx-lvl span { font-size: var(--rk-fs-xs); color: #8f909a; }
     .vx-lvl:hover { background: rgba(255, 255, 255, .1); }
     .vx-lvl.on { background: var(--kp-accent, #2ecc71); }
     .vx-lvl.on b, .vx-lvl.on span { color: var(--up-on-accent, #fff); }
     .vx-lvl:disabled { opacity: .35; cursor: default; }
 
-    .vx-toast {
-      position: absolute; top: 20px; left: 50%; transform: translateX(-50%); z-index: 61;
-      padding: 7px 14px; border-radius: 8px; background: rgba(0, 0, 0, .8); color: #fff;
-      font: 14px/1.3 system-ui, sans-serif; pointer-events: none;
-    }
 /* «Что крутит «Авто»» *∕
 .vx-plist { max-height: 220px; overflow-y: auto; }
 .vx-plist label { cursor: pointer; }
@@ -8886,13 +8926,12 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   const svg = (body) => '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
 
   // id -> { btn: имя кнопки, index, title, key: подсказка клавиши, icon, build() -> html, bind(pop), sync(pop), lit(), err(), reset: ключи }
-  // порядок совпадает с порядком кнопок в ряду
+  // toggle: выключатель в «Улучшениях»
   const PANELS = {};
   const POP = {};          // построенные панели
-  const BTN = {};          // их кнопки (в ряду плеера или пока нигде: узкий плеер)
-  let ui = null;           // { player, btn, pop } кнопки ✦: подсказки, Escape
+  const BTN = {};          // их кнопки (строки «Улучшений» или ряд родного плеера)
+  let ui = null;           // { player, btn, pop } кнопки «Картинка»: подсказки, Escape
   let openId = null;
-  let narrow = false;      // кнопки групп не помещаются в ряд: открываются из ✦
   let lastError = '';
 
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -8922,7 +8961,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     const p = PANELS[id];
     const pop = document.createElement('div');
     pop.className = 'vx-pop vx-pop-' + id;
-    pop.innerHTML = (id === 'main' ? '' : `<button type="button" class="vx-reset vx-back" data-open="main" hidden>‹ Картинка</button>`) + p.build();
+    pop.innerHTML = p.build();
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'wheel', 'keydown', 'keyup', 'touchstart', 'touchend']) {
       pop.addEventListener(ev, (e) => e.stopPropagation());
     }
@@ -8934,10 +8973,6 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     pop.querySelectorAll('select[data-k]').forEach((el) => el.addEventListener('change', () => setAny(el.dataset.k, typed(el.dataset.k, el.value))));
     pop.querySelectorAll('[data-seg] button').forEach((b) => b.addEventListener('click', () => { const k = b.parentNode.dataset.seg; setAny(k, typed(k, b.dataset.v)); }));
     pop.querySelectorAll('details[data-flag]').forEach((d) => d.addEventListener('toggle', () => { put(d.dataset.flag, d.open); save(); }));
-    pop.addEventListener('click', (e) => {
-      const b = e.target.closest && e.target.closest('[data-open]');
-      if (b) openPanel(b.dataset.open);
-    }, true);
     const rs = pop.querySelector('[data-reset]');
     if (rs) rs.addEventListener('click', () => resetPanel(id));
     if (p.bind) p.bind(pop);
@@ -8960,8 +8995,6 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     pop.querySelectorAll('[data-val]').forEach((el) => { const k = el.dataset.val; el.textContent = (FMT[k] || FMT.pct)(S[k]); });
     pop.querySelectorAll('[data-seg]').forEach((g) => { const k = g.dataset.seg; g.querySelectorAll('button').forEach((b) => b.classList.toggle('on', typed(k, b.dataset.v) === S[k])); });
     pop.querySelectorAll('[data-dep]').forEach((r) => { r.hidden = !S[r.dataset.dep]; });
-    const back = pop.querySelector('.vx-back');
-    if (back) back.hidden = !narrow;
   }
   const signed = (v) => (v > 0 ? '+' : '') + v;
   const FMT = {
@@ -9025,98 +9058,49 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     btn.addEventListener('click', (e) => { e.stopPropagation(); openPanel(openId === id ? null : id); });
     return btn;
   }
-  function dropPanel(h, id) {
+  function dropPanel(id) {
     if (openId === id) openId = null;
-    if (BTN[id]) { BTN[id].remove(); delete BTN[id]; if (h) HOST.dropButton(h, PANELS[id].btn); }
+    if (BTN[id]) { BTN[id].remove(); delete BTN[id]; }
     if (POP[id]) { POP[id].remove(); delete POP[id]; }
   }
-  function dropPanels(h) {
-    for (const id in PANELS) dropPanel(h, id);
+  function dropPanels() {
+    for (const id in PANELS) dropPanel(id);
     ui = null; openId = null;
   }
 
-  // хватает ли ряда управления на кнопки всех включённых групп. Считается без самих кнопок групп, поэтому туда-обратно не прыгает
-  function fitRow(h, n) {
-    if (!h.up || !n) return true;
-    const tpl = h.up.art && h.up.art.template;
-    if (!tpl || !tpl.$controlsLeft || !tpl.$controlsRight) return !narrow;
-    const row = tpl.$controlsLeft.parentElement;
-    if (!row.clientWidth) return !narrow;
-    const skip = new Set(Object.keys(PANELS).filter((id) => id !== 'main').map((id) => 'art-control-' + PANELS[id].btn));
-    skip.add('art-control-timeleft');
-    let sum = 0, one = 0;
-    for (const box of [tpl.$controlsLeft, tpl.$controlsRight]) {
-      for (const c of box.children) {
-        if ([...c.classList].some((x) => skip.has(x))) continue;
-        sum += c.offsetWidth;
-        if (box === tpl.$controlsRight && c.offsetWidth && (!one || c.classList.contains('art-control-' + PANELS.main.btn))) one = c.offsetWidth;
-      }
-    }
-    return sum + n * (one || 44) + 8 <= row.clientWidth;
+  function mountPanel(h, id) {
+    const p = PANELS[id], btn = newButton(h, id);
+    if (!HOST.addButton(h, btn, p.btn, p.index, p.toggle)) return false;
+    BTN[id] = btn;
+    const pop = POP[id] = buildPanel(id);
+    if (h.up) HOST.isolate(pop);
+    h.root.appendChild(pop);
+    if (p.mounted) p.mounted(pop);
+    return true;
   }
 
-  let sizeSeen = null, sizeFrame = 0;
-  function watchSize(root) {
-    if (typeof ResizeObserver !== 'function' || (sizeSeen && sizeSeen.root === root)) return;
-    if (sizeSeen) sizeSeen.ro.disconnect();
-    const ro = new ResizeObserver(() => { cancelAnimationFrame(sizeFrame); sizeFrame = requestAnimationFrame(() => { const h = HOST.find(); if (h && ui) mountPanels(h); }); });
-    ro.observe(root);
-    sizeSeen = { root, ro };
-  }
-  function unwatchSize() { cancelAnimationFrame(sizeFrame); if (sizeSeen) sizeSeen.ro.disconnect(); sizeSeen = null; }
-
-  // раз в секунду, при смене группы и размера: кнопки и панели по включённым группам
+  // раз в секунду и при смене группы: кнопки и панели по включённым группам
   function mountPanels(h) {
     frcExpose();
-    const player = h.root;
-    if (ui && (ui.player !== player || !ui.btn.isConnected || !player.contains(ui.pop))) dropPanels(h);
-    if (!ui) {
-      const btn = newButton(h, 'main');
-      if (!HOST.addButton(h, btn, PANELS.main.btn, PANELS.main.index)) return;
-      BTN.main = btn;
-      POP.main = buildPanel('main');
-      if (h.up) HOST.isolate(POP.main);
-      player.appendChild(POP.main);
-      ui = { player, btn, pop: POP.main };
-      watchSize(player);
-    }
+    if (ui && (ui.player !== h.root || !ui.btn.isConnected || !h.root.contains(ui.pop))) dropPanels();
     let changed = false;
-    const ids = Object.keys(PANELS).filter((id) => id !== 'main');
-    for (const id of ids) {
+    if (!ui) {
+      if (!mountPanel(h, 'main')) return;
+      ui = { player: h.root, btn: BTN.main, pop: POP.main };
+      changed = true;
+    }
+    for (const id in PANELS) {
+      if (id === 'main') continue;
       const on = groupOn(id);
-      if (on && !POP[id]) {
-        BTN[id] = newButton(h, id);
-        POP[id] = buildPanel(id);
-        if (h.up) HOST.isolate(POP[id]);
-        player.appendChild(POP[id]);
-        if (PANELS[id].mounted) PANELS[id].mounted(POP[id]);
-        changed = true;
-      } else if (!on && POP[id]) { dropPanel(h, id); changed = true; }
+      if (on && !POP[id]) changed = mountPanel(h, id) || changed;
+      else if (!on && POP[id]) { dropPanel(id); changed = true; }
     }
-    const live = ids.filter((id) => POP[id]);
-    const fit = fitRow(h, live.length);
-    for (const id of live) {
-      const btn = BTN[id];
-      if (fit && !btn.isConnected) { HOST.addButton(h, btn, PANELS[id].btn, PANELS[id].index); changed = true; }
-      else if (!fit && btn.isConnected) { HOST.dropButton(h, PANELS[id].btn); btn.remove(); changed = true; }
-    }
-    if (narrow !== !fit) { narrow = !fit; changed = true; }
-    if (changed) {
-      const nav = POP.main.querySelector('[data-nav]');
-      nav.hidden = !(narrow && live.length);
-      nav.innerHTML = narrow ? live.map((id) => `<button type="button" class="vx-navb" data-open="${id}" title="${esc(PANELS[id].title)}" aria-label="${esc(PANELS[id].title)}">${typeof PANELS[id].icon === 'function' ? '' : PANELS[id].icon}</button>`).join('') : '';
-      nav.querySelectorAll('[data-open]').forEach((b) => { const icon = PANELS[b.dataset.open].icon; if (typeof icon === 'function') b.append(icon()); });
-      syncUi();
-    }
+    if (changed) syncUi();
   }
 
   // ======================================================================
-  // ✦ Картинка
+  // «Картинка»
   // ======================================================================
-  // Значок «sparkles» из Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software
-  // for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
-  // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE.
-  const ICON = svg('<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>');
   const RADIUS_PICK = ['Мелкие', 'Средние', 'Крупные'];
   const SCALER_LIST = [[0, 'Как в браузере'], [2, 'Чёткое (Lanczos)'], [4, 'Самое резкое (RAVU)'], [1, 'Среднее (бикубическое), из «Тонкой настройки»']];
 
@@ -9188,7 +9172,8 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   }
 
   PANELS.main = {
-    btn: 'a-vx', index: 12, title: 'Картинка', key: 'E', icon: ICON, see: 'main',
+    btn: 'a-vx', index: 12, title: 'Картинка', key: 'E', see: 'main', toggle: toggleMain,
+    icon: svg('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'),
     // в «Авто» ручные бегунки спрятаны, и «Сбросить» их не трогает
     get reset() {
       const own = S.pilot ? ['pilotK', 'pilotLook', 'pilotOff'] : ['pilotK', 'auto', 'detail', 'sharp', 'shadows', 'vibr', 'vibrance', 'ml', 'volume', 'tone', 'bgamma', 'bcontrast', 'bsat'];
@@ -9198,7 +9183,6 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     err: () => !!lastError,
     bind: pilotBind,
     build: () => `${headHtml('Картинка', 'on')}
-      <div class="vx-nav" data-nav hidden></div>
       <div class="vx-body">
         ${seg('pilot', '', [[0, 'Вручную'], [1, 'Авто']])}
         <div data-dep="pilot">
@@ -9258,7 +9242,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   };
 
   // эти настройки меняют цену кадра: после правки облегчение начинается заново
-  const EASE_KEYS = ['pilot', 'sharpMode', 'ml', 'fineOn', 'fine', 'volume', 'dehazeOn', 'autoEase', 'scaler', 'chroma', 'vibr', 'on', 'hdr', 'split', 'sr', 'srPct1', 'srPct2', 'srPct4', 'srAuto', 'srWhere', 'srBlur', 'amode', 'asize'];
+  const EASE_KEYS = ['pilot', 'sharpMode', 'ml', 'fineOn', 'fine', 'volume', 'dehazeOn', 'autoEase', 'scaler', 'chroma', 'vibr', 'on', 'hdr', 'split', 'sr', 'srPct1', 'srPct2', 'srPct4', 'srAuto', 'srWhere', 'srBlur', 'aWhen', 'amode', 'aPick', 'asize'];
 
   const NOTE = { pilot: '«Авто»', on: 'обработка', hdr: 'HDR', split: 'шторка', auto: 'автоподстройка', autoEase: 'облегчение', ml: 'многослойная чёткость', dehazeOn: 'дымка' };
 
@@ -9266,7 +9250,8 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (NOTE[k] && S[k] !== val) easeNote(NOTE[k] + (val ? ': вкл' : ': выкл'));
     put(k, val);
     if (k === 'sr' && st) st.srHide = false;
-    if (k === 'amode' || k === 'asize' || k === 'on') anChanged();
+    if (k === 'aWhen') put('aPick', anOthers());      // выбрали в окне: прежнее решение для этого фильма больше не держим
+    if (['aWhen', 'aPick', 'amode', 'asize', 'on'].includes(k)) anChanged();
     if (/^g[A-Z]/.test(k)) { groupSync(); const h = HOST.find(); if (h && ui) mountPanels(h); }
     if (st && EASE_KEYS.includes(k)) resetEase(st);
     if (k === 'hdr' && val) hdrBad = '';         // новая попытка включить extended-холст
@@ -9627,6 +9612,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     icon: svg('<rect x="1.5" y="6" width="21" height="12" rx="2.5"/><text x="12" y="14.8" text-anchor="middle" font-size="7.5" font-weight="700" fill="currentColor" stroke="none">HDR</text>'),
     reset: ['hdrStr', 'hdrFire', 'hdrGlow', 'hdrCeil', 'hdrIdle', 'hdrZone', 'hdrCs', 'hdrSnd', 'hdrSplit'],
     lit: hdrLit,
+    toggle: toggleHdr,
     build: () => `${headHtml('HDR', 'hdr')}
       <div class="vx-note" data-hdr-note></div>
       <div class="vx-body">
@@ -9743,7 +9729,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (!S.hdr || !S.hdrMask || !cur.dbgUv || !cur.dbgVals) { if (dbgEl) dbgEl.style.display = 'none'; return; }
     if (!dbgEl) {
       dbgEl = document.createElement('pre');
-      dbgEl.style.cssText = 'position:fixed;z-index:2147483000;pointer-events:none;margin:0;padding:6px 8px;border-radius:6px;background:rgba(0,0,0,.78);color:#e8e8e8;font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;width:max-content;max-width:min(640px,90vw)';
+      dbgEl.style.cssText = 'position:fixed;z-index:2147483000;pointer-events:none;margin:0;padding:6px 8px;border-radius:var(--rk-r-xs);background:rgba(0,0,0,.78);color:#e8e8e8;font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;width:max-content;max-width:min(640px,90vw)';
       document.body.appendChild(dbgEl);
     }
     const lines = dbgLines(cur, cur.dbgVals);
@@ -10258,6 +10244,7 @@ if (fr.rfOn) {
     icon: svg('<rect x="2" y="7" width="5" height="10" rx="1"/><rect x="9.5" y="7" width="5" height="10" rx="1" stroke-dasharray="2 2"/><rect x="17" y="7" width="5" height="10" rx="1"/>'),
     reset: ['frcFps', 'frcDbg', 'frcClean', 'frcVec', 'frcChaos', 'frcHalf', 'frcAdj', 'rfDs', 'tlPred', 'tlPct', 'tlMode', 'tlF32'],
     lit: () => S.on && S.frc > 0 && !frcErr(),
+    toggle: toggleSmooth,
     err: () => !!frcErr(),
     build: () => `<div class="vx-head"${tip('frc')}><span>Плавность</span><label class="vx-switch"><input type="checkbox" data-frcon><i></i></label></div>
       <div class="vx-body">
@@ -13871,7 +13858,7 @@ fn at(h: vec2i) -> f32 {
   // ---- Аниме ------------------------------------------------------------------------------------------------------------------------------
   // Цепочка по md/GLSL_Instructions.md: Clamp_Highlights (замер) → Restore (A) или Restore_Soft (B) → Upscale x2 → Upscale x2 меньшего
   // размера → Clamp_Highlights (обрезка). Кадр → текстура in0; каждая сеть читает текстуру и пишет текстуру, главный проход берёт последнюю.
-  // Выключено (S.amode = 0): ни декодирования весов, ни одного конвейера, текстуры, буфера и прохода; st.an не создаётся.
+  // Не нужно (anMode() = 0): ни декодирования весов, ни одного конвейера, текстуры, буфера и прохода; st.an не создаётся.
   const AN_SIZES = ['S', 'M', 'L', 'VL', 'UL'];
   const AN_BUDGET = 0.5;                    // доля интервала кадра, в которую «Авто» укладывает сети
   const AN_UP = 1.2;                        // порог увеличения из шейдеров автора (WHEN OUTPUT / MAIN > 1,200)
@@ -13879,7 +13866,25 @@ fn at(h: vec2i) -> f32 {
   const AN_WARM = 3, AN_SAMPLES = 8;        // замеры после смены размера: столько пропускаем и столько копим
   let anBroken = '';                        // сеть уронила видеокарту: до перезагрузки страницы не включаем
 
-  const anWanted = (s) => !!(S.on && S.amode > 0 && s && !(s.an && s.an.quit) && !anBroken);
+  const anMedia = () => { const u = HOST.up(); return (u && u.media) || {}; };
+  const anKey = () => String(anMedia().film || anMedia().id || '');
+  const anOthers = () => S.aPick.filter(([k]) => k !== anKey());
+  // режим, который действует: 0 нет, 1 A, 2 B
+  function anMode() {
+    const own = S.aPick.length ? S.aPick.find(([k]) => k === anKey()) : null;
+    return (own ? own[1] : S.aWhen === 2 || (S.aWhen === 1 && anMedia().anime)) ? S.amode : 0;
+  }
+  // «Само» включилось без спроса: говорим об этом на экране, каждое один раз, пока открыт фильм
+  const AN_SAY = { start: ['Аниме: включаю нейросеть…', 15000], ready: ['Аниме: нейросеть работает, режим ', 3000],
+    slow: ['Аниме: видеокарта не успевает, нейросеть выключена', 4000], fail: ['Аниме: нейросеть не запустилась', 4000] };
+  const anSaid = new Set();
+  function anSay(step) {
+    if (S.aWhen !== 1 || !anMedia().anime || anSaid.has(step)) return;
+    anSaid.add(step);
+    toast(AN_SAY[step][0] + (step === 'ready' ? 'AB'[S.amode - 1] : ''), AN_SAY[step][1]);
+  }
+
+  const anWanted = (s) => !!(S.on && anMode() > 0 && s && !(s.an && s.an.quit) && !anBroken);
   const anName = (mode, z, up) => (up ? 'u' : mode === 1 ? 'r' : 's') + '_' + AN_SIZES[z].toLowerCase();
   // главный проход берёт кадр не из <video>, а из результата сетей
   function anPatchMain(src) {
@@ -14142,7 +14147,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
       const oom = typeof GPUOutOfMemoryError === 'function' && e instanceof GPUOutOfMemoryError;
       console.warn('[vx] аниме', e);
       if (oom && !S.asize && z > 0) { a.ceil = z - 1; a.idx = z - 1; a.want = ''; }
-      else { a.err = oom ? 'не хватило памяти видеокарты' : String((e && e.message) || e).slice(0, 160); anDestroy(a.set); a.set = null; }
+      else { a.err = oom ? 'не хватило памяти видеокарты' : String((e && e.message) || e).slice(0, 160); anDestroy(a.set); a.set = null; anSay('fail'); }
       syncUi();
       kick();
     }
@@ -14153,7 +14158,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     const v = s.video, w = v.videoWidth, h = v.videoHeight, a = anState(s);
     if (a.set && (a.set.w !== w || a.set.h !== h)) { anDestroy(a.set); a.set = null; }
     if (!s.needW) return a.set;
-    const mode = S.amode, k = anSteps(s);
+    const mode = anMode(), k = anSteps(s);
     const vkey = [w, h, k].join(), wkey = Math.round(s.needW / 64) + 'x' + Math.round(s.needH / 64);
     if (vkey !== a.vkey) { a.vkey = vkey; a.wkey = wkey; a.idx = 0; a.ceil = AN_SIZES.length - 1; a.want = ''; a.err = ''; }
     else if (wkey !== a.wkey) { a.wkey = wkey; a.ceil = AN_SIZES.length - 1; if (a.set) a.set.log.length = 0; }     // окно другое: оцениваем заново
@@ -14161,7 +14166,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     const key = [vkey, mode, z].join();
     if (a.want !== key) {
       a.want = key;
-      if (!a.set || a.set.key !== key) anBuild(s, a, { key, mode, z, k, w, h });
+      if (!a.set || a.set.key !== key) { anSay('start'); anBuild(s, a, { key, mode, z, k, w, h }); }
     }
     return a.set;
   }
@@ -14183,6 +14188,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     const { device } = gpu;
     set.sig = sig;
     set.have = true;
+    anSay('ready');
     device.queue.writeBuffer(set.u, 0, new Float32Array([S.split ? 1 : 0, 0, 0, 0]));
     const measure = newFrame && (set.n < AN_WARM + AN_SAMPLES || s.frame % 6 === 0);
     const t = measure && gpu.ts ? anTimer(s) : null;
@@ -14238,7 +14244,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     const a = s.an;
     set.log.length = 0;
     if (set.z > 0) { a.ceil = a.idx = set.z - 1; }
-    else { a.quit = true; anDestroy(a.set); a.set = null; a.want = ''; a.token++; }
+    else { a.quit = true; anDestroy(a.set); a.set = null; a.want = ''; a.token++; anSay('slow'); }
     s.dropLog.length = 0;
     syncUi();
     kick();
@@ -14259,9 +14265,9 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     return ['Аниме ' + (set.mode === 1 ? 'A' : 'B'), AN_SIZES[set.z] + (S.asize ? '' : ' (авто)'), set.n ? anMsText(set.ms) + per : '', set.ah !== set.h ? `${set.h}p → ${set.ah}p` : `${set.h}p`].filter(Boolean).join(' · ');
   }
   function anStatus() {
-    if (!S.amode) return ['Выключено: видеокарта не занята'];
+    if (!anMode()) return [S.aWhen === 1 && !anMedia().anime ? 'Это не аниме: видеокарта не занята' : 'Выключено' + (S.aWhen ? ' для этого фильма' : '') + ': видеокарта не занята'];
     if (anBroken) return ['Не работает: видеокарта не справилась, перезагрузите страницу'];
-    if (!st || !S.on) return [S.on ? 'Ждём видео…' : 'Выключена вся «Картинка» (✦)'];
+    if (!st || !S.on) return [S.on ? 'Ждём видео…' : 'Выключена вся «Картинка»'];
     const a = st.an;
     if (a && a.quit) return ['Не тянет: на этом ролике выключено. Видеокарта не успевает даже с размером S'];
     if (st.eased.includes('canvas')) return ['Компьютер не успевает: показано обычное видео'];
@@ -14275,7 +14281,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
   // нейросеть, которая прямо сейчас работает на экране: для строки «нейро» в панели плеера; '' = никакая
   function neuroLine(s) {
     if (!s || s.dead || !S.on) return '';
-    if (S.amode && s.an && s.an.quit) return 'Аниме: не тянет';
+    if (anMode() && s.an && s.an.quit) return 'Аниме: не тянет';
     if (!s.vis) return '';
     const still = stillShown(s);
     if (still) return s.srHide ? '' : still.label + ' · ' + (still.sec >= 1 ? still.sec.toFixed(1).replace('.', ',') + ' с' : anMsText(still.sec * 1000));
@@ -14300,23 +14306,26 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
 
   PANELS.anime = {
     btn: 'a-vxa', index: 12.6, title: 'Аниме', see: 'anime', icon: anIcon,
-    reset: ['amode', 'asize'],
-    lit: () => S.on && S.amode > 0,
-    err: () => !!(st && st.an && st.an.err) || (!!anBroken && S.amode > 0),
+    reset: ['aWhen', 'amode', 'asize'],
+    lit: () => S.on && anMode() > 0,
+    toggle: toggleAnime,
+    err: () => !!(st && st.an && st.an.err) || (!!anBroken && anMode() > 0),
     build: () => `${headHtml('Аниме')}
       <div class="vx-note">Перерисовывает линии и заливки нейросетью. Только для рисованного: на обычном кино лучше выключить.</div>
       <div class="vx-body">
-        ${seg('amode', 'Режим', [[0, 'Выкл'], [1, 'A'], [2, 'B']])}
+        ${seg('aWhen', 'Включать', [[0, 'Выкл'], [1, 'Само на аниме'], [2, 'Всегда']])}
+        <div class="vx-note" data-see="aWhen">Само: на Kinopub узнаёт аниме по жанру, на остальном ничего не делает.</div>
+        ${seg('amode', 'Режим', [[1, 'A'], [2, 'B']])}
         <div class="vx-note" data-see="amode" data-anmode="1"><b>A.</b> Картинка мыльная, линии размытые, грязь от сжатия. Подходит почти всему аниме в 1080p и старому. Чинит сильнее.</div>
         <div class="vx-note" data-see="amode" data-anmode="2"><b>B.</b> Картинка почти чёткая, но линии с лесенкой или ореолами. Подходит почти всему в 720p. Чинит мягче.</div>
         <div class="vx-note" data-see="amode">Не уверены: начните с A. Если линии стали слишком резкими или с ореолами, возьмите B.</div>
         ${seg('asize', 'Размер', [[0, 'Авто'], [1, 'S'], [2, 'M'], [3, 'L'], [4, 'VL'], [5, 'UL']])}
-        <div class="vx-note" data-see="asize">Больше размер: чище линии, но сильнее нагрузка. Авто подбирает сам. Все сети уже встроены (Anime4K).</div>
+        <div class="vx-note" data-see="asize">Больше размер: чище линии, но сильнее нагрузка. Часто хватает S. Авто берёт самый большой, который тянет видеокарта. Все сети уже встроены (Anime4K).</div>
       </div>
       ${footHtml()}`,
     sync(pop) {
       pop.querySelector('.vx-body').classList.toggle('vx-off', !S.on);
-      pop.querySelectorAll('[data-anmode]').forEach((x) => { x.style.opacity = S.amode && +x.dataset.anmode !== S.amode ? '.55' : '1'; });
+      pop.querySelectorAll('[data-anmode]').forEach((x) => { x.style.opacity = +x.dataset.anmode !== S.amode ? '.55' : '1'; });
     },
     tick(pop) { setStat(pop, lastError ? ['Ошибка: ' + lastError] : anStatus(), !!(lastError || (st && st.an && st.an.err))); },
   };
@@ -14334,22 +14343,18 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
       if (u) return u.video && u.root ? { up: u, root: u.root, video: u.video } : null;
       return null;
     },
-    // кнопка в ряду управления: у Uniplayer через addButton (правый ряд Artplayer), у родного плеера перед «Настройки»;
-    // false = ряда ещё нет
-    addButton(h, btn, name, index) {
+    // кнопка: у Uniplayer строка в меню «Улучшения» (toggle = выключатель в строке), у родного плеера в ряду перед «Настройки»;
+    // false = ставить ещё некуда
+    addButton(h, btn, name, index, toggle) {
       if (h.up) {
-        try { if (h.up.art && h.up.art.controls[name]) h.up.art.controls.remove(name); } catch (e) { /* ignore *∕ }
         btn.classList.add('up-btn');
-        h.up.addButton({ name, index, html: btn });
-        return btn.isConnected;   // addButton отдаёт не элемент, а компонент Artplayer: проверяем по самой кнопке
+        h.up.addButton({ name, index, html: btn, toggle });
+        return btn.isConnected;
       }
       const row = h.root.querySelector('.player-controls-row');
       if (!row) return false;
       row.insertBefore(btn, row.querySelector('.btn-settings') || null);
       return true;
-    },
-    dropButton(h, name) {
-      try { if (h && h.up && h.up.art && h.up.art.controls[name]) h.up.art.controls.remove(name); } catch (e) { /* ignore *∕ }
     },
     // панель внутри Uniplayer: события не доходят до плеера (клик не ставит паузу), колесо не меняет громкость (.up-ext)
     isolate(pop) {
@@ -14375,6 +14380,23 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     toast.timer = setTimeout(() => t.remove(), ms);
   }
 
+  // клавиши ⌥E, ⌥H, ⌥M и выключатели в «Улучшениях»
+  function toggleMain() { set('on', !S.on); toast(S.on ? 'Улучшение: вкл' : 'Улучшение: выкл'); }
+  // выключатель показывает то, что действует: при выключенной «Картинке» он погашен, а включение включает и её
+  function flip(live, write) { const on = !(S.on && live); if (on && !S.on) set('on', true); write(on); return on; }
+  function toggleHdr() {
+    if (!hdrAvail()) return toast('HDR: экран без HDR');
+    toast(flip(S.hdr, (on) => set('hdr', on)) ? 'HDR: вкл' : 'HDR: выкл');
+  }
+  function toggleSmooth() {
+    toast(flip(S.frc > 0, (on) => frcSet('frc', on ? S.frcLast || 2 : 0)) ? 'Плавность: ' + FRC_NAMES[Math.min(S.frc, FRC_MAX)] : 'Плавность: выкл');
+  }
+  // решает только за этот фильм (сериал): когда включать на остальных, выбирают в окне «Аниме»
+  function toggleAnime() {
+    const on = flip(anMode() > 0, (v) => { if (anMode() > 0 !== v) set('aPick', anOthers().concat([[anKey(), +v]]).slice(-200)); });
+    toast(`Аниме: ${on ? 'вкл' : 'выкл'} для этого фильма`);
+  }
+
   LIFE.listen(window, 'keydown', (e) => {
     const t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
@@ -14382,14 +14404,11 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
     const g = { KeyH: 'hdr', KeyB: 'hfx', KeyM: 'smooth', KeyQ: 'nets' }[e.code];
     if (g && !groupOn(g)) return;
-    if (e.code === 'KeyE') { set('on', !S.on); toast(S.on ? 'Улучшение: вкл' : 'Улучшение: выкл'); }
+    if (e.code === 'KeyE') toggleMain();
     else if (e.code === 'KeyC') { set('split', !S.split); toast(S.split ? (S.hdr && hdrWant() && S.hdrSplit ? 'Шторка: слева без HDR' : 'Шторка: слева оригинал') : 'Шторка выключена'); }
-    else if (e.code === 'KeyH') {
-      if (!hdrAvail()) { toast('HDR: экран без HDR'); }
-      else { set('hdr', !S.hdr); toast(S.hdr ? 'HDR: вкл' : 'HDR: выкл'); }
-    }
+    else if (e.code === 'KeyH') toggleHdr();
     else if (e.code === 'KeyB') { if (!e.repeat) markNow(); }
-    else if (e.code === 'KeyM') { if (e.repeat) return; frcSet('frc', S.frc > 0 ? 0 : (S.frcLast || 2)); toast(S.frc > 0 ? 'Плавность: ' + FRC_NAMES[Math.min(S.frc, FRC_MAX)] : 'Плавность: выкл'); }
+    else if (e.code === 'KeyM') { if (!e.repeat) toggleSmooth(); }
     else if (e.code === 'KeyQ') { if (!e.repeat) srCompare(); }
     else return;
     e.preventDefault();
@@ -14435,8 +14454,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
       frcPublish(0);
       detach();
       groupsOff();
-      dropPanels(HOST.find());
-      unwatchSize();
+      dropPanels();
       for (const k of ['__vxPanel', '__vxML', '__vxFrc']) delete window[k];
     },
     on() { publish(); groupSync(); tick(); },

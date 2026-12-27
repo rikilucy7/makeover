@@ -283,8 +283,8 @@ BUTTONS = [
     ('play', '.art-control-playAndPause', 'Пауза'), ('prev', '.art-control-prev', 'Предыдущая серия (значок внизу)'), ('next', '.art-control-next', 'Следующая серия (значок внизу)'),
     ('skip', '.up-skip-b', 'Назад и вперёд на 15 секунд'), ('episodes', '.up-ep-b', 'Соседние серии у названия'),
     ('list', '.art-control-up-episodes', 'Список серий'), ('volume', '.art-control-volume', 'Громкость'),
-    ('time', '.art-control-time', 'Время'), ('speed', '.art-control-speed', 'Скорость'), ('audio', '.art-control-audio', 'Озвучка'),
-    ('subs', '.art-control-subs', 'Субтитры'), ('quality', '.art-control-quality', 'Качество'),
+    ('time', '.art-control-time', 'Время'), ('speed', '.art-control-speed', 'Скорость'), ('quality', '.art-control-quality', 'Качество'),
+    ('audio', '.art-control-audio', 'Озвучка и субтитры'),
     ('pip', '.art-control-pip', 'Картинка в картинке'), ('airplay', '.art-control-airplay', 'AirPlay'),
     ('fullscreen', '.art-control-fullscreen', 'Во весь экран'),
 ]
@@ -392,8 +392,7 @@ def addon_module(src, names, order={}):
     """Модуль, который умеет выключаться: слушатели, таймеры, стили и наблюдатели берёт из LIFE. names: [(кнопка в исходнике, порядок)], order: новый порядок."""
     src = body(src)
     for n, idx in names:
-        src = rep(src, "HOST.addButton(h, btn, '%s', %d)" % (n, idx), "HOST.addButton(h, btn, 'a-%s', %s)" % (n, order.get(n, idx)))
-        src = rep(src, "HOST.dropButton(h, '%s')" % n, "HOST.dropButton(h, 'a-%s')" % n)
+        src = rep(src, "HOST.addButton(h, btn, '%s', %d" % (n, idx), "HOST.addButton(h, btn, 'a-%s', %s" % (n, order.get(n, idx)))
     src = re.sub(r"(?m)^(  |  for \([^\n]*\) )(window|document|document\.documentElement|W)\.addEventListener\(", r"\1LIFE.listen(\2, ", src)
     src = re.sub(r"(?<![\w.])setInterval\(", "LIFE.setInterval(", src)
     src = re.sub(r"new MutationObserver\(", "new LIFE.MutationObserver(", src)

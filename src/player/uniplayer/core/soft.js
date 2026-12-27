@@ -61,14 +61,6 @@
       await loadMedia(media, { first: true });
       if (gen !== S.gen) return;
       armWarm();
-      // время и полоса Artplayer обновляются по событиям видео, а до первого play их нет: стираем цифры прошлого фильма
-      try {
-        const $t = S.art.template.$player.querySelector('.art-control-time');
-        if ($t) $t.textContent = fmt(S.video.currentTime || 0) + ' / ' + fmt(S.video.duration || media.duration || 0);
-        for (const n of S.art.template.$player.querySelectorAll('.art-progress-played, .art-progress-loaded')) n.style.width = '0%';
-        const dot = S.art.template.$player.querySelector('.art-progress-indicator');
-        if (dot) dot.style.left = '0%';
-      } catch (e) { /* ignore */ }
       api.ready = true;
       api.emit('ready', api);
     }

@@ -252,7 +252,8 @@
           const t = eng.audios().find((a) => a.id === id);
           if (!t) return;
           const tr = (hls.audioTracks || []).find((x) => x.id === t.tid);
-          try { if (tr && hls.setAudioOption) hls.setAudioOption({ name: tr.name, lang: tr.lang }); else hls.audioTrack = t.tid; } catch (e) { hls.audioTrack = t.tid; }
+          // flushImmediate: старый голос стираем сразу и ждём новый, а не доигрываем накачанное
+          try { if (tr && hls.setAudioOption) hls.setAudioOption({ name: tr.name, lang: tr.lang, flushImmediate: true }); else hls.audioTrack = t.tid; } catch (e) { hls.audioTrack = t.tid; }
         },
         setQuality(q) {
           if (!hls || q === mode) return;      // повторный клик по тому же пункту не сбрасывает буфер

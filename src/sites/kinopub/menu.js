@@ -87,9 +87,9 @@
 
   GM_addStyle('.dropdown-menu[data-kpr-avm]{max-height:calc(100vh - 72px);overflow-y:auto;overscroll-behavior:contain}'
     + '.dropdown-item[data-kpr-row]{display:flex;align-items:center}.dropdown-item[data-kpr-row]>span{margin-right:auto;padding-right:.75em}'
-    + '.kpr-chev{transition:transform .15s}[aria-expanded=true]>.kpr-chev{transform:rotate(180deg)}'
+    + '.kpr-chev{transition:transform var(--rk-t-fast)}[aria-expanded=true]>.kpr-chev{transform:rotate(180deg)}'
     + '.kpr-sub{list-style:none;margin:0;padding:0}.kpr-sub .dropdown-item{padding-left:2.2rem}'
-    + '.kpr-note{padding:.2rem 1rem .45rem 2.2rem;max-width:17rem;font-size:.75rem;line-height:1.35;white-space:normal;opacity:.65}.kpr-note a{color:inherit;text-decoration:underline}');
+    + '.kpr-note{padding:.2rem 1rem .45rem 2.2rem;max-width:17rem;font-size:var(--rk-fs-xs);line-height:1.35;white-space:normal;opacity:.65}.kpr-note a{color:inherit;text-decoration:underline}');
 
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
   const icon = (i) => { const e = i ? i.cloneNode(false) : el('i', 'bi bi-dot'); e.classList.add('me-2'); return e; };

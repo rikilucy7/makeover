@@ -8,7 +8,7 @@
   LIFE.hook({
     off() {
       detach();
-      if (ui) { const h = HOST.find(); ui.btn.remove(); ui.pop.remove(); if (h) HOST.dropButton(h, 'a-kf'); ui = null; }
+      if (ui) { ui.btn.remove(); ui.pop.remove(); ui = null; }
     },
     on() { n = 0; },
   });

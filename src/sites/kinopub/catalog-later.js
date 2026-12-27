@@ -194,7 +194,7 @@
   // id пуст — из настроек: только выбрать. from — папка, откуда фильм переезжает
   function wlPick(id, title, list, from) {
     wlClose();
-    const box = el('div', 'kpr-pick'), rows = el('div', 'kpr-pick-list'), d = wlRead();
+    const box = el('div', 'kpr-pick-box'), rows = el('div', 'kpr-pick-list'), d = wlRead();
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', 'Папка для «Посмотреть позже»');
     box.append(el('b', '', 'Папка для «Посмотреть позже»'), rows);

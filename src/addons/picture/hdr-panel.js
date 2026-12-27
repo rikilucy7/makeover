@@ -6,6 +6,7 @@
     icon: svg('<rect x="1.5" y="6" width="21" height="12" rx="2.5"/><text x="12" y="14.8" text-anchor="middle" font-size="7.5" font-weight="700" fill="currentColor" stroke="none">HDR</text>'),
     reset: ['hdrStr', 'hdrFire', 'hdrGlow', 'hdrCeil', 'hdrIdle', 'hdrZone', 'hdrCs', 'hdrSnd', 'hdrSplit'],
     lit: hdrLit,
+    toggle: toggleHdr,
     build: () => `${headHtml('HDR', 'hdr')}
       <div class="vx-note" data-hdr-note></div>
       <div class="vx-body">

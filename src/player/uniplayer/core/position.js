@@ -2,6 +2,16 @@
     // ---------- позиция ----------
     // от какой секунды считать «±N секунд»: пока идёт прогрев, у <video> ещё ноль
     const seekBase = () => (S.cold && !S.video.readyState ? (S.coldSeek != null ? S.coldSeek : S.startAt || 0) : S.video.currentTime);
+    // длительность: пока поток не открыт, та, что назвал сайт
+    const span = () => { const d = S.video.duration; return d > 0 ? d : (S.media && S.media.duration) || 0; };
+    // Artplayer ставит полосу и время по <video>, а до первого кадра там пусто или ноль: сами держим место, откуда фильм начнётся
+    function drawStart() {
+      if (S.started || !S.media || S.destroyed) return;
+      const art = S.art, t = here(), d = span(), time = art.template.$player.querySelector('.art-control-time');
+      if (time) time.textContent = [t, d].map(art.constructor.utils.secondToTime).join(' / ');
+      art.emit('setBar', 'played', d > 0 ? Math.min(1, t / d) : 0);
+      tlTick();
+    }
     function flushPosition(force, why) {
       const v = S.video;
       if (!S.media || !S.adapter.savePosition || !v || S.pending || !S.played) return;   // ни разу не запускали: ничего не пишем

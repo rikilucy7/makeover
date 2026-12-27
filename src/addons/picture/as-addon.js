@@ -18,8 +18,7 @@
       frcPublish(0);
       detach();
       groupsOff();
-      dropPanels(HOST.find());
-      unwatchSize();
+      dropPanels();
       for (const k of ['__vxPanel', '__vxML', '__vxFrc']) delete window[k];
     },
     on() { publish(); groupSync(); tick(); },

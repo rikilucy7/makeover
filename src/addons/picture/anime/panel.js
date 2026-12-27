@@ -16,23 +16,26 @@
 
   PANELS.anime = {
     btn: 'a-vxa', index: 12.6, title: 'Аниме', see: 'anime', icon: anIcon,
-    reset: ['amode', 'asize'],
-    lit: () => S.on && S.amode > 0,
-    err: () => !!(st && st.an && st.an.err) || (!!anBroken && S.amode > 0),
+    reset: ['aWhen', 'amode', 'asize'],
+    lit: () => S.on && anMode() > 0,
+    toggle: toggleAnime,
+    err: () => !!(st && st.an && st.an.err) || (!!anBroken && anMode() > 0),
     build: () => `${headHtml('Аниме')}
       <div class="vx-note">Перерисовывает линии и заливки нейросетью. Только для рисованного: на обычном кино лучше выключить.</div>
       <div class="vx-body">
-        ${seg('amode', 'Режим', [[0, 'Выкл'], [1, 'A'], [2, 'B']])}
+        ${seg('aWhen', 'Включать', [[0, 'Выкл'], [1, 'Само на аниме'], [2, 'Всегда']])}
+        <div class="vx-note" data-see="aWhen">Само: на Kinopub узнаёт аниме по жанру, на остальном ничего не делает.</div>
+        ${seg('amode', 'Режим', [[1, 'A'], [2, 'B']])}
         <div class="vx-note" data-see="amode" data-anmode="1"><b>A.</b> Картинка мыльная, линии размытые, грязь от сжатия. Подходит почти всему аниме в 1080p и старому. Чинит сильнее.</div>
         <div class="vx-note" data-see="amode" data-anmode="2"><b>B.</b> Картинка почти чёткая, но линии с лесенкой или ореолами. Подходит почти всему в 720p. Чинит мягче.</div>
         <div class="vx-note" data-see="amode">Не уверены: начните с A. Если линии стали слишком резкими или с ореолами, возьмите B.</div>
         ${seg('asize', 'Размер', [[0, 'Авто'], [1, 'S'], [2, 'M'], [3, 'L'], [4, 'VL'], [5, 'UL']])}
-        <div class="vx-note" data-see="asize">Больше размер: чище линии, но сильнее нагрузка. Авто подбирает сам. Все сети уже встроены (Anime4K).</div>
+        <div class="vx-note" data-see="asize">Больше размер: чище линии, но сильнее нагрузка. Часто хватает S. Авто берёт самый большой, который тянет видеокарта. Все сети уже встроены (Anime4K).</div>
       </div>
       ${footHtml()}`,
     sync(pop) {
       pop.querySelector('.vx-body').classList.toggle('vx-off', !S.on);
-      pop.querySelectorAll('[data-anmode]').forEach((x) => { x.style.opacity = S.amode && +x.dataset.anmode !== S.amode ? '.55' : '1'; });
+      pop.querySelectorAll('[data-anmode]').forEach((x) => { x.style.opacity = +x.dataset.anmode !== S.amode ? '.55' : '1'; });
     },
     tick(pop) { setStat(pop, lastError ? ['Ошибка: ' + lastError] : anStatus(), !!(lastError || (st && st.an && st.an.err))); },
   };

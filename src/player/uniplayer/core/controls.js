@@ -22,18 +22,9 @@
         items: () => RATES.map((r) => ({ id: r, label: r === 1 ? 'Обычная' : r + '×', cur: S.rate === r })),
         pick: (r) => setRate(r),
       });
+      makeMenu(art, { name: 'audio', index: 7, html: ICON.mic, tooltip: 'Озвучка (A) и субтитры (C)', onOpen: () => { S.soundView = ''; }, body: soundMenu });
       makeMenu(art, {
-        name: 'audio', index: 6, html: ICON.audio, tooltip: 'Озвучка (A)', header: 'Озвучка',
-        items: () => audioItems().map((a) => ({ id: a.id, label: a.label, cur: a.id === S.currentAudio })),
-        pick: (id) => setAudio(id),
-      });
-      makeMenu(art, {
-        name: 'subs', index: 7, html: ICON.cc, tooltip: 'Субтитры (C)', header: 'Субтитры',
-        items: () => [{ id: null, label: 'Выключены', cur: !S.subId }].concat((S.media.subtitles || []).map((s) => ({ id: s.id, label: s.label, cur: s.id === S.subId }))),
-        pick: (id) => setSubtitle(id),
-      });
-      makeMenu(art, {
-        name: 'quality', index: 8, html: '<span class="up-q">—</span>', tooltip: 'Качество', cls: 'art-control-up-text', header: 'Качество', live: true,
+        name: 'quality', index: 6, html: '<span class="up-q"></span>', tooltip: 'Качество', cls: 'art-control-up-text', header: 'Качество', live: true,
         items: () => {
           const q = S.engine ? S.engine.qualities() : [];
           if (q.length < 2) return oneQuality(q[0]);
@@ -49,6 +40,7 @@
         },
         pick: (id) => { if (id !== 'one') setQuality(id); },
       });
+      buildMore(art);
       D.addEventListener('click', (ev) => { if (!S.host.contains(ev.target) || !ev.target.closest('.up-menu, .up-btn')) closeMenus(); }, true);
     }
 
@@ -71,10 +63,9 @@
     function refreshMenus() {
       omRefresh();
       if (!S.menus.audio) return;
-      const na = audioItems().length;
-      const ns = (S.media.subtitles || []).length;
-      const vis = (name, on) => { const b = S.menus[name]; if (b && b.parentElement) b.parentElement.style.display = on ? '' : 'none'; };
-      vis('audio', na > 1); vis('subs', ns > 0);
+      // выбирать нечего: одна озвучка, нет субтитров и «Как в оригинале» выключено
+      const any = audioItems().length > 1 || !!(S.media && S.media.subtitles || []).length || omEnabled();
+      S.menus.audio.parentElement.style.display = any ? '' : 'none';
       updateQualityLabel();
       const sp = S.host.querySelector('.up-sp'); if (sp) sp.textContent = S.rate + '×';
     }
@@ -82,11 +73,11 @@
       const q = S.host && S.host.querySelector('.up-q');
       const b = S.menus.quality;
       const cur = S.engine ? S.engine.currentQuality() : 0, many = !!S.engine && S.engine.qualities().length > 1;
-      // кнопка есть всегда, когда известно, что играет
-      if (b && b.parentElement) b.parentElement.style.display = cur || many ? '' : 'none';
+      // пока поток не открыт, на месте цифры заглушка; открылся и качества нет: кнопка не нужна
+      if (b && b.parentElement) b.parentElement.style.display = cur || many || !S.started ? '' : 'none';
       if (!q || !S.engine) return;
       const auto = many && S.engine.mode() === 'auto';
-      q.textContent = cur ? cur + 'p' : auto ? 'Авто' : '—';
+      q.textContent = cur ? cur + 'p' : '';
       q.classList.toggle('up-q-auto', auto && !!cur);   // мелкое «авто» над цифрой, подробности в меню
     }
 

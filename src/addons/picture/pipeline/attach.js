@@ -197,6 +197,7 @@
     if (!st) return;
     srStillDrop();
     release(st);
+    anSaid.clear();
     document.documentElement.classList.remove('vx-on');
     st = null;
   }

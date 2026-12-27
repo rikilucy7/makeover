@@ -65,7 +65,8 @@
     nnUL: false, nnBig: false,           // «Мощный» (Anime4K UL вместо Soft_M/M/VL), лимит 30% кадра вместо 15%
     zb: false, zbStr: 50,                // «Задний план»: пережатый фон (deblock + средние частоты), сила 0..100 %
     sr: 0, srPct1: 50, srPct2: 12,       // нейросеть чёткости ×2: 0 выкл, 1 маленькая, 2 большая; доля кадра у каждой своя, %
-    amode: 0, asize: 0,                  // «Аниме» (Anime4K по всему кадру): 0 выкл, 1 режим A, 2 режим B; размер 0 = Авто, 1..5 = S M L VL UL
+    aWhen: 1, amode: 1, asize: 0,        // «Аниме» (Anime4K по всему кадру): 0 выкл, 1 само на аниме, 2 всегда; режим 1 = A, 2 = B; размер 0 = Авто, 1..5 = S M L VL UL
+    aPick: [],                           // выключатель «Аниме» решает за один фильм или сериал: [[ключ, 0 | 1], …], новые в конце
     srMix: 100, srAuto: true, srSharp: 50,   // сила сети; «Авто» держит долю в бюджете времени; резкость рядом с сетью, % от обычной
     srTiles: false, srSplit: false,      // «Показать куски», шторка «до/после» только для сети
     srPct4: 1, srWhere: 0, srBlur: 2,   // без увеличения: доля кадра у 1440p/4K и размытых мест; 0 фокус, 1 размытые места (опыт); ужатие 2 или 4
@@ -81,7 +82,7 @@
     eSaved: null, eOpen: false,          // что было до готового набора («Вернуть моё»); раскрыты ли «Свои ручки»
     // выключатели кнопок в плеере (что в какой группе: groups.js); «Картинка» ✦ есть всегда
     gFine: false, gHdr: false, gHfx: false, gSmooth: false, gSmoothX: false, gNets: false, gAnime: true, gExtra: false,
-    gV: 1,                               // версия раскладки по группам (перенос настроек 1.3.x — один раз)
+    gV: 2,                               // версия сохранённого: 1 = раскладка по группам (перенос с 1.3.x), 2 = у «Аниме» отдельно «когда» и «режим»
     nums: false,                         // числа в панелях (время GPU, размеры, доли кадра)
   };
   const RADII = [3, 6, 12];            // σ guided filter в пикселях кадра 1/4 (×4 = в пикселях видео)
@@ -121,7 +122,6 @@
   let hiddenNow = [];                              // что было включено и после обновления спрятано: об этом один раз говорим
   function migrate(o) {                            // o = { ...DEFAULTS, ...saved }
     if (saved.gV) return o;
-    o.gV = DEFAULTS.gV;
     if (!Object.keys(saved).length) return o;
     // без hdrV в хранилище только то, что записала страница настроек (скрипт всегда пишет всё сразу): набор неполный
     const full = saved.hdrV !== undefined;
@@ -140,9 +140,10 @@
   // До 1.5.4 умолчания были другими. Кто уже пользовался «Картинкой» (она пишет настройки вместе с hdrV), нового не получает:
   // чего нет в его сохранённом, берётся по-прежнему
   const BEFORE = { detail: 30, sharp: 30, shadows: 30, grain: 10, vibrance: 25, ml: false, volume: 50, tone: false, bgamma: 0, bcontrast: 0, bsat: 0 };
-  const used = saved.hdrV !== undefined;
-  const RAW = migrate({ ...DEFAULTS, ...(used ? BEFORE : null), ...saved, hdrV: DEFAULTS.hdrV });   // сохранённое
+  const used = saved.hdrV !== undefined, old = saved.gV !== DEFAULTS.gV;
+  if (old) { if (saved.amode) saved.aWhen = 2; else delete saved.amode; }   // раньше amode 0 = выкл и было записано у всех
+  const RAW = migrate({ ...DEFAULTS, ...(used ? BEFORE : null), ...saved, hdrV: DEFAULTS.hdrV, gV: DEFAULTS.gV });   // сохранённое
   const S = {};                                    // действующее: заполняет apply() из groups.js
-  if (!saved.gV) GM_setValue('settings3', RAW);    // перенос записываем сразу: повторный запуск ничего не меняет
+  if (old) GM_setValue('settings3', RAW);    // перенос записываем сразу: повторный запуск ничего не меняет
   let saveTimer = null;
   const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => GM_setValue('settings3', RAW), 300); };

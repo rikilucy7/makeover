@@ -4,6 +4,7 @@
       const v = S.video;
       v.addEventListener('play', () => { S.played = true; S.wantPlay = true; if (S.cold) { S.cold = false; api.emit('started', { media: S.media }); } });   // до первого запуска колесо листает страницу
       art.on('video:timeupdate', () => flushPosition(false, 'time'));
+      for (const ev of ['loadedmetadata', 'timeupdate', 'progress']) art.on('video:' + ev, drawStart);   // после самого Artplayer: он пишет 00:00
       art.on('video:pause', () => { if (S.started) flushPosition(true, 'pause'); });   // до первого воспроизведения позицию не шлём (родной тоже)
       v.addEventListener('pause', () => { S.wantPlay = false; });
       art.on('video:seeked', () => flushPosition(true, 'seeked'));

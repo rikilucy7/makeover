@@ -124,19 +124,22 @@
     /* --- низ: оценки в одну строку --- */
     .kp-poster .kp-rating, .tr-row-poster .kp-rating {
       display: flex !important; flex-wrap: nowrap !important;
-      gap: 3px !important; max-width: 100%;
+      gap: var(--rk-s-2) !important; max-width: 100%;
     }
     .kp-poster .kp-rating-pill, .tr-row-poster .kp-rating-pill {
       display: inline-flex !important; align-items: center;
-      gap: 2px !important; padding: 1px 5px !important;
-      font-size: 10.5px !important; letter-spacing: -.2px;
+      gap: var(--rk-s-2) !important; padding: 1px 5px !important;
+      font-size: var(--rk-fs-xs) !important; letter-spacing: -.2px;
       white-space: nowrap; flex-shrink: 1; min-width: 0;
     }
     .kp-poster .kp-rating-pill .kp-mark, .tr-row-poster .kp-rating-pill .kp-mark { margin: 0 2px 0 0 !important; }
-    .kp-poster .kp-rating-pill .bi, .tr-row-poster .kp-rating-pill .bi { font-size: 9px !important; }
-    .kp-poster .kp-mark-imdb, .tr-row-poster .kp-mark-imdb { font-size: 7.5px !important; padding: 0 2px !important; line-height: 1.3 !important; }
+    .kp-poster .kp-rating-pill .bi, .tr-row-poster .kp-rating-pill .bi { font-size: var(--rk-fs-xs) !important; }
+    .kp-poster .kp-mark-imdb, .tr-row-poster .kp-mark-imdb { font-size: 7.5px !important; padding: 0 2px !important; line-height: 1.3 !important; } /* design: знак IMDb внутри плашки */
     .kp-poster .kp-mark-kinopoisk, .tr-row-poster .kp-mark-kinopoisk { width: 10px !important; height: 10px !important; background-size: contain !important; }
     .tr-row-poster .kp-rating-pill { height: 20px !important; }
+    /* на узком постере три оценки иначе не встают в ряд */
+    .tr-row-poster .kp-rating-pill { padding: 1px 3px !important; font-size: 10.5px !important; } /* design: узкий постер */
+    @media (max-width: 991.98px) { .kp-poster .kp-rating-pill { padding: 1px 3px !important; font-size: 10.5px !important; } } /* design: узкий постер */
 
     /* --- «просмотрено»: свой элемент вместо круглого значка --- */
     .kp-poster .kp-watched,
@@ -148,12 +151,8 @@
       position: absolute; top: 0; right: 0; z-index: 4;
       width: 26px; height: 26px;
       border-top-right-radius: inherit;
-      background: radial-gradient(circle at 100% 0, rgba(46, 204, 113, .5) 0 20px, transparent 21px);
+      background: radial-gradient(circle at 100% 0, var(--kpr-gold) 0 20px, transparent 21px);
       pointer-events: none;
-    }
-    .rikilucy7-watched .bi {
-      position: absolute; top: 5px; right: 5px;
-      color: rgba(255, 255, 255, 1); font-size: 10px; line-height: 1;
     }
 
     /* --- карточки-списки (закладки, поиск): постер крупнее, оценки на постере, текст мельче --- */
@@ -174,15 +173,15 @@
     .tr-row-poster .kp-rating-link { margin: 0 !important; min-height: 0 !important; min-width: 0 !important; }
     @media (max-width: 575.98px) { .tr-row-poster { width: ${Math.round(ROW_POSTER * .75)}px; } }
 
-    .kp-item-row.tr-row .kp-item-row-title { font-size: .95rem; }
-    .kp-item-row.tr-row .kp-type { font-size: .625rem; padding: 2px 6px; }
+    .kp-item-row.tr-row .kp-item-row-title { font-size: var(--rk-fs-lg); }
+    .kp-item-row.tr-row .kp-type { font-size: var(--rk-fs-xs); padding: 2px 6px; }
     .kp-item-row.tr-row .kp-item-row-sub,
     .kp-item-row.tr-row .kp-item-row-meta,
-    .kp-item-row.tr-row .kp-item-row-genres { font-size: .8125rem; }
-    .kp-item-row.tr-row .kp-item-row-plot { font-size: .78rem; line-height: 1.4; -webkit-line-clamp: 6; }
+    .kp-item-row.tr-row .kp-item-row-genres { font-size: var(--rk-fs-sm); }
+    .kp-item-row.tr-row .kp-item-row-plot { font-size: var(--rk-fs-xs); line-height: 1.4; -webkit-line-clamp: 6; }
 
     /* --- год перед оригинальным названием (years.js) --- */
-    .kp-poster-sub[data-kpr-year]::before { content: attr(data-kpr-year); color: var(--kp-text); font-weight: 600; }
+    .kp-poster-sub[data-kpr-year]::before { content: attr(data-kpr-year); color: var(--kp-text); font-weight: var(--rk-fw-medium); }
 
     /* --- страница фильма --- */
     .rikilucy7-end { opacity: .8; }
@@ -259,7 +258,7 @@
   }
 
   // ======================================================================
-  // Зелёный уголок «просмотрено»
+  // Золотой уголок «просмотрено»
   // ======================================================================
   function syncWatched(a) {
     const img = a.querySelector(IMG_SEL);
@@ -271,9 +270,8 @@
         if (getComputedStyle(img).position === 'static') img.style.position = 'relative';
         w = document.createElement('span');
         w.className = 'rikilucy7-watched';
-        const i = document.createElement('i');
-        i.className = 'bi bi-check-lg';
-        w.appendChild(i);
+        w.setAttribute('role', 'img');
+        w.setAttribute('aria-label', 'Просмотрено');
         img.appendChild(w);
       }
     } else if (w) {

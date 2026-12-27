@@ -1,0 +1,19 @@
+//! общие детали своих разделов на сайте: пилюля, круглая кнопка, всплывающее, «выбрано»; правила в docs/design.md. В своём файле у детали остаётся только место и размер
+/* выбранное и включённое, пара «фон — буквы на нём». Цвет сайта в светлой теме меняет обе сразу (accent.js) */
+html { --kpr-on-bg: color-mix(in srgb, var(--kp-accent) 14%, var(--kp-surface, #17181d)); --kpr-on-fg: var(--kp-accent); }
+
+/* пилюля: фильтр, условие, мелкое действие */
+:is(.kpr-pill, .kpr-map-filters, .kpr-sim-but) { display: inline-block; padding: 5px 12px; border: 1px solid transparent; border-radius: var(--rk-r-full); background: var(--kp-surface-2); color: var(--kp-text); font-size: var(--rk-fs-sm); font-weight: var(--rk-fw-medium); text-align: center; text-decoration: none; cursor: pointer; }
+:is(.kpr-pill, .kpr-map-filters, .kpr-sim-but):is(:hover, :focus-visible) { background: var(--kp-surface-3); color: var(--kp-text); }
+.kpr-pill:disabled { opacity: .4; cursor: default; }
+
+/* круглая кнопка поверх карты и ленты */
+:is(.kpr-map-btn, .kpr-mm-btn, .kpr-vw-arrow) { min-width: var(--rk-h-md); height: var(--rk-h-md); padding: 0; border: 0; border-radius: var(--rk-r-full); background: var(--kp-surface-2); color: var(--kp-text); font-weight: var(--rk-fw-bold); box-shadow: var(--rk-shadow-2); cursor: pointer; }
+:is(.kpr-map-btn, .kpr-mm-btn, .kpr-vw-arrow):is(:hover, :focus-visible) { background: var(--kp-surface-3); }
+
+/* всплывающее: меню, подсказка, уведомление */
+:is(.kpr-base-hints, .kpr-base-drop, .kpr-cut-panel, .kpr-map-tip, .kpr-mm-tip, .kpr-menu, .kpr-toast, .kpr-mm-toast, .kpr-pick-box) { border: 1px solid var(--kp-line); border-radius: var(--rk-r-sm); background: var(--kp-surface, #17181d); color: var(--kp-text, #eee); box-shadow: var(--rk-shadow-2); }
+
+/* выбрано */
+:is(.kpr-pill.active, .kpr-map-filters.active, .kpr-vw-tabs button.active, .kpr-vw-key.active, .kpr-hide[aria-pressed="true"], span.kpr-wseen.btn, .btn:is(.kpr-wseen, .kpr-lfilm)[aria-pressed="true"], .kpr-pick-box button[aria-current="true"]) { border-color: transparent; background: var(--kpr-on-bg); color: var(--kpr-on-fg); }
+:is(.kpr-pill, .kpr-map-filters).active:is(:hover, :focus-visible) { border-color: var(--kpr-on-fg); color: var(--kpr-on-fg); }

@@ -243,7 +243,9 @@
     // на странице фильма «Моя карта» за карточками не следит: говорим ей сами
     if (R.myFilms && R.myFilms.card) R.myFilms.card(card, on);
     request(id, on);
-    if (on) undos.set(id, toast((title ? '«' + title + '»' : 'Фильм') + ' отмечен просмотренным', () => undoSeen(id)));
+    if (!on) return;
+    goldDust(card.querySelector('.kp-poster-img') || card);
+    undos.set(id, toast((title ? '«' + title + '»' : 'Фильм') + ' отмечен просмотренным', () => undoSeen(id)));
   }
 
   // родной переключатель в списке рядами: свой запрос шлёт сайт, мы только помним

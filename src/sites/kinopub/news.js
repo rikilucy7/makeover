@@ -65,7 +65,7 @@
 
   R.sheets.add({ hash: HASH, title: NAME, node, draw, closed: () => R.sheets.light(''), heading: () => host.querySelector('h1') });
   // нужно на каждой странице, а не только на листе (остальное в news.css)
-  GM_addStyle('.kpr-credit{margin:0;padding:8px 16px 24px;text-align:center;font-size:12px}.kpr-credit a{color:var(--kp-text-3);text-decoration:none}.kpr-credit a:hover{color:var(--kp-text-2);text-decoration:underline}'
+  GM_addStyle('.kpr-credit{margin:0;padding:8px 16px 24px;text-align:center;font-size:var(--rk-fs-xs)}.kpr-credit a{color:var(--kp-text-3);text-decoration:none}.kpr-credit a:hover{color:var(--kp-text-2);text-decoration:underline}'
     + '@media (max-width:991.98px){.kpr-credit{padding-bottom:calc(var(--kp-tabbar-h,56px) + env(safe-area-inset-bottom) + 16px)}}'
     + 'html.kpr-news-new [data-kpr-sheet="#riki-news"] span::after{content:"";display:inline-block;width:.5em;height:.5em;margin-left:.5em;border-radius:50%;background:var(--kp-accent);vertical-align:middle}');
   dot();

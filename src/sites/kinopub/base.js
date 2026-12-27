@@ -207,22 +207,34 @@
   function tile(x) {
     const a = link('kpr-tile' + (x.big ? ' kpr-tile--big' : ''), undefined, to([x.kind, x.t])), pics = el('span', 'kpr-tile-pics'), text = el('span', 'kpr-tile-text');
     for (const kp of x.kps) { const img = posterImg(); img.dataset.kp = kp; pics.append(img); }
-    text.append(el('span', 'kpr-tile-name', x.t), el('span', 'kpr-tile-n', num(x.n)));
+    const name = el('span', 'kpr-tile-name', x.t);
+    name.lang = 'ru';   // перенос по слогам
+    text.append(name, el('span', 'kpr-tile-n', num(x.n)));
     a.append(pics, text);
     lazy.observe(a);
     return a;
   }
+  // неполный последний ряд прячем: эти темы есть в списке под плитками
+  const evenRows = new ResizeObserver((list) => {
+    for (const { target: grid } of list) {
+      const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length, tiles = [...grid.children];
+      const cells = tiles.reduce((n, t) => n + (t.classList.contains('kpr-tile--big') ? 4 : 1), 0), extra = cells > cols * 2 ? cells % cols : 0;
+      tiles.forEach((t, i) => { t.hidden = i >= tiles.length - extra; });
+    }
+  });
   function wallView(w) {
+    evenRows.disconnect();
     watch();
     const nav = el('nav', 'kpr-base-nav'), main = el('div', 'kpr-base-groups');
     nav.setAttribute('aria-label', 'Разделы');
-    nav.append(link('kpr-base-all btn btn-primary', kindWords().all, to()));
+    nav.append(link('kpr-base-jump kpr-base-all', kindWords().all, to()));
     for (const x of w.sections) {
       const s = el('section', 'kpr-base-group'), h = el('h2', 'kp-section-title', x.name), grid = el('div', 'kpr-tiles');
       h.tabIndex = -1;
       grid.append(...x.tiles.map(tile));
       s.append(h, grid);
       if (x.all) {
+        evenRows.observe(grid);
         const more = el('div'), list = el('div', 'kpr-base-series');
         const toggle = button('btn btn-secondary', `${x.allLabel} (${num(x.all.length)})`, () => {
           for (const [kind, v, n] of x.all) list.append(link('kpr-pill', `${v} · ${n}`, to([kind, v])));
@@ -486,7 +498,7 @@
     if (turn !== drawn || !open || mine !== chart) return;
     if (!r) { go(toMap(), true); return; }   // в адресе незнакомое
     const row = el('div', 'kpr-base-chosen');
-    row.append(link('kpr-map-back', '← Все темы', BASE_HASH));
+    row.append(link('kpr-pill', '← Все темы', BASE_HASH));
     for (const [kind, v] of r.subjects) {
       const x = button('kpr-pill active', v + ' ×', () => go(hashOf({ ...s, pick: s.pick.filter((p) => p[0] !== kind || p[1] !== v) }), true));
       x.setAttribute('aria-label', 'Убрать: ' + v);
@@ -736,7 +748,7 @@
   });
 
   // ---------- входы: меню слева и под аватаркой ----------
-  const menus = () => R.sheets.menus(BASE_HASH, NAME, 'bi-collection', { on, beta: true });
+  const menus = () => R.sheets.menus(BASE_HASH, NAME, 'bi-bookshelf', { on, beta: true });
   function start() { menus(); if (open) R.sheets.light(BASE_HASH); }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', start, { once: true }); else start();
   D.addEventListener('kp-softnav:load', start);

@@ -5,7 +5,9 @@
 //   contract: { v, min }     версия интерфейса; Плеер понимает допы с номером от min до v. Меняется что-то несовместимо: v и min растут
 //   claimed, ready           страница занята плеером; плеер собран
 //   video, root, art, media  один <video> на страницу, смена серии меняет только источник
-//   addButton({ name, index, html })                  кнопка в правом ряду
+//   addButton({ name, index, html, toggle })          строка в меню «Улучшения»: html = готовый элемент допа (название из его
+//                            aria-label, подсказка из title, щелчок по строке жмёт его), toggle() = выключатель, положение
+//                            рисуется по классу is-on / on самого элемента. Убрать: html.remove()
 //   on(имя, f) / события window 'uniplayer:<имя>'     ready, source, fullscreen, audio, quality, subtitle, destroy
 //   journal                  журнал просадок: add(кто, что, {числа, короткие строки}), probe(кто, f); без адресов и названий
 //   CSS на root: --up-accent (цвет плеера), --up-on-accent (читаемый текст на нём), --up-ui (масштаб интерфейса)
@@ -34,7 +36,7 @@ function rikiSee(R) {
   function style() {
     if (styled) return; styled = true;
     const s = document.createElement('style');
-    s.textContent = '.rk-no{display:none!important}.rk-more{display:block;margin-top:10px;font-size:12px;line-height:1.4;color:#a3a4ae!important;text-decoration:none!important;cursor:pointer}.rk-more:hover,.rk-more:focus-visible{color:#fff!important;text-decoration:underline!important}';
+    s.textContent = '.rk-no{display:none!important}.rk-more{display:block;margin-top:10px;font-size:var(--rk-fs-xs);line-height:1.4;color:#a3a4ae!important;text-decoration:none!important;cursor:pointer}.rk-more:hover,.rk-more:focus-visible{color:#fff!important;text-decoration:underline!important}';
     (document.head || document.documentElement).appendChild(s);
   }
   function paint(w) {

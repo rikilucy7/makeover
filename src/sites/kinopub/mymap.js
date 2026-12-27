@@ -8,8 +8,8 @@
 
   const TITLE = 'Моя карта', FAR = 30, MORE_SEEN = 300;
   const COLORS = {
-    dark: { group: ['#f2d94a', '#ee86bf', '#4ea5f0', '#ff7a3d', '#63d6f5', '#2fcf9a', '#bd9cff', '#ff6b6b', '#a5d64c'], none: '#aab4d0', grey: '#4a4d5a', ring: '#8a8e9e', fill: '#1c1d25', text: '#f2f2f6', soft: '#a9acba', halo: 'rgba(10,10,15,.88)', top: '#ffd36b' },
-    light: { group: ['#a68f00', '#bd4a89', '#1667b0', '#c94a0c', '#0f7fa8', '#00805c', '#6d42c4', '#c23b3b', '#5c8a0f'], none: '#5d678a', grey: '#c3c5cf', ring: '#7d8090', fill: '#e9eaf0', text: '#1b1b22', soft: '#55586a', halo: 'rgba(247,247,250,.92)', top: '#a86400' },
+    dark: { group: ['#e3bd6a', '#ee86bf', '#4ea5f0', '#ff7a3d', '#63d6f5', '#2fcf9a', '#bd9cff', '#ff6b6b', '#a5d64c'], none: '#b9b2a4', grey: '#4f4a40', ring: '#8b857a', fill: '#1b1916', text: '#e6e2da', soft: '#a8a297', halo: 'rgba(9,8,7,.88)', top: '#ffd36b' },
+    light: { group: ['#8a6414', '#bd4a89', '#1667b0', '#c94a0c', '#0f7fa8', '#00805c', '#6d42c4', '#c23b3b', '#5c8a0f'], none: '#6c665b', grey: '#cdc7bb', ring: '#7d766a', fill: '#ebe8e2', text: '#16140f', soft: '#565046', halo: 'rgba(245,243,239,.92)', top: '#a86400' },
   };
   const DASH = [[], [7, 5], [], [1.5, 4.5]], WIDTH = [1.6, 1.3, 3, 1.6], KIND = ['режиссёр', 'актёр', 'серия', 'тема'];
   const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';

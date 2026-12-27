@@ -14,15 +14,17 @@ from urllib.parse import urlsplit
 import rikilib as L
 from rikilib import read, body, rep, js
 
-VERSION = '1.23.4'
+VERSION = '1.24.0'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))
 jump = read('shared/kp-find.js') + '\n' + jump   # общее правило поиска
+icons = read('sites/kinopub/icons.js')
 menu = read('sites/kinopub/menu.js')
 film = read('sites/kinopub/softnav-film.js')   # разбор страницы фильма: в одном куске с softnav
 softnav = film + '\n' + softnav
 polish = read('sites/kinopub/polish.js')
+design = read('sites/kinopub/design.js')   # шкала размеров, теней и движения для всех остальных
 pager = read('sites/kinopub/pager.js')
 accent = read('sites/kinopub/accent.js')
 sheets = read('sites/kinopub/sheets.js')   # свои страницы поверх сайта: общий механизм настроек и кладбища
@@ -40,7 +42,7 @@ similar += '\n' + '\n'.join(read('sites/kinopub/%s.js' % n) for n in ('mymap-vie
 # --- проверки допущений сборки ---
 for nm, src in (('softnav', softnav), ('jump', jump)):
     assert 'GM_' not in src and 'unsafeWindow' not in src, nm + ' зависит от GM: в мир страницы его так не вынести'
-for nm, src in (('sidebar', sidebar), ('light', light), ('colors', colors), ('durations', durations), ('sliders', sliders), ('menu', menu), ('accent', accent), ('catalog', catalog), ('settings', settings), ('sheets', sheets)):
+for nm, src in (('sidebar', sidebar), ('light', light), ('colors', colors), ('durations', durations), ('sliders', sliders), ('menu', menu), ('icons', icons), ('accent', accent), ('catalog', catalog), ('settings', settings), ('sheets', sheets)):
     assert 'unsafeWindow' not in src and 'GM_xmlhttpRequest' not in src, nm
 # «Что нового»: карточки из news.json и подпись автора
 news = json.loads(read('sites/kinopub/news.json'))
@@ -114,10 +116,7 @@ schema = """{
     shared: KPSHARED = [%s],
     sections: KPSEC = [
       { id: 'color', title: 'Цвет', items: [
-        { key: 'accent', type: 'choice', def: 'green', live: true, label: 'Цвет сайта', find: 'акцент, зелёный, оранжевый, красный, серый',
-          options: [['green', 'Зелёный'], ['orange', 'Оранжевый'], ['blue', 'Синий'], ['red', 'Красный'], ['white', 'Белый'], ['gray', 'Серый'], ['own', 'Свой цвет']] },
-        { key: 'accentOwn', type: 'color', def: '#ff7a1a', live: true, when: { on: 'accent', eq: 'own', why: 'Выберите выше «Свой цвет»' }, label: 'Свой цвет сайта' },
-        { key: 'paintPlayer', type: 'bool', def: true, live: true, label: 'Перекрывать цвет плеера', hint: 'Плеер и дополнения на Kinopub берут цвет сайта. Выключено: у плеера свой цвет из настроек «Плеера».' },
+        { key: 'paintPlayer', type: 'bool', def: true, live: true, label: 'Плеер того же золота', find: 'цвет плеера, цвет сайта, акцент', hint: 'Плеер и дополнения на Kinopub берут цвет сайта. Выключено: у плеера свой цвет из настроек «Плеера».' },
       ] },
       { id: 'menu', title: 'Пункты меню слева', items: [
         { key: 'menu.hidden', type: 'checks', def: ['/concert', '/documovie', '/docuserial', '/tvshow', '/sport', '/watchlist', '/media/new-serial-episodes', '/kinoblog', '/plugin', '/donate', '/contact', '/telegram', 'ext:Спидтест', 'ext:Статус сайта'], live: true, label: 'Показывать в меню', hint: 'Выключенный пункт пропадёт из меню. Сама страница по ссылке открывается.',
@@ -181,6 +180,8 @@ try {
   h.appendChild(st); h.classList.add('kpr-boot');
   requestAnimationFrame(() => requestAnimationFrame(off));
 } catch (e) { console.error(LOG, 'не отключились переходы на старте:', e); }
+run('design', 'ds.');   // шкала раньше всех, кто ей пользуется
+run('icons');
 run('menu', 'menu.');   // первым: прячет пункты до первой отрисовки
 run('sheets', 'sh.');   // раньше каталога и настроек: они регистрируют в нём свои страницы
 run('catalog', 'cat.');   // тоже до первой отрисовки: скрытые карточки не должны мелькнуть
@@ -225,5 +226,5 @@ beta = []
 if L.BETA:
     beta = [('beta', read('sites/kinopub/beta-mark.js'))]
     runner += "run('beta', 'beta.');\n"
-L.write('kinopub-redesign.user.js', L.bundle(head, comment, schema, beta + [('menu', menu), ('sheets', sheets), ('catalog', catalog), ('similar', similar), ('settings', settings), ('light', light), ('colors', colors), ('polish', polish), ('pager', pager), ('accent', accent), ('sidebar', sidebar), ('durations', durations), ('sliders', sliders)], runner,
+L.write('kinopub-redesign.user.js', L.bundle(head, comment, schema, beta + [('design', design), ('menu', menu), ('icons', icons), ('sheets', sheets), ('catalog', catalog), ('similar', similar), ('settings', settings), ('light', light), ('colors', colors), ('polish', polish), ('pager', pager), ('accent', accent), ('sidebar', sidebar), ('durations', durations), ('sliders', sliders)], runner,
         early=L.early_exit(), prelude='if (R.page) return;\n', pre='let KPSEC, KPSHARED;\n'))

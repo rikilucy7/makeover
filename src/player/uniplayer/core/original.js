@@ -149,6 +149,7 @@
       omVoice();
     }
     function omSettings(menu) {
+      const view = el('div', { class: 'up-om-view' });
       const check = (name, key, on, after) => {
         const row = el('label', { class: 'up-om-set' }), c = el('input', { type: 'checkbox' });
         c.checked = on;
@@ -176,22 +177,23 @@
       }
       const go = el('button', { type: 'button' }, `Отмотать на ${omSec()} с и включить`);
       go.addEventListener('click', () => { closeMenus(); omPress(); });
-      menu.append(check('Субтитры оригинала', 'origTop', omTop()), check('Перевод под ними', 'origRu', omRu()), slider('Размер субтитров', 'origSubs', omSize(), 70, 250, 10, (n) => n + '%'), louder, loud, go);
-      omSample();
+      view.append(check('Субтитры оригинала', 'origTop', omTop()), check('Перевод под ними', 'origRu', omRu()), slider('Размер субтитров', 'origSubs', omSize(), 70, 250, 10, (n) => n + '%'), louder, loud, go);
+      menu.appendChild(view);
+      omSample(view);
     }
-    // пока меню открыто, на кадре образец: размер видно сразу. Идут настоящие субтитры — образец не нужен
-    function omSample() {
+    // пока настройки открыты, на кадре образец: размер видно сразу. Идут настоящие субтитры — образец не нужен
+    function omSample(view) {
       if (OM.on) return;
       const box = el('div', { class: 'up-om-subs up-om-sample' });
       box.append(el('div', { class: 'up-om-orig' }, '<span>This is how it looks</span>'), el('div', { class: 'up-om-ru' }, '<span>Так это будет выглядеть</span>'));
       S.art.template.$player.appendChild(box);   // во всю ширину кадра: размер букв считается от неё
-      const done = setInterval(() => { if (!S.host.classList.contains('up-menu-open') || !box.isConnected) { clearInterval(done); box.remove(); } }, 150);
+      const done = setInterval(() => { if (!view.closest('.up-open') || !box.isConnected) { clearInterval(done); box.remove(); } }, 150);
     }
 
     function omRefresh() {
-      const box = S.origEl, b = S.menus.orig;
+      const box = S.origEl, b = S.menus.audio;
       if (!box) return;
-      if (b) { b.parentElement.style.display = omEnabled() ? '' : 'none'; b.classList.toggle('on', OM.on); }
+      if (b) b.classList.toggle('on', OM.on);
       box.hidden = !omEnabled() || !S.media || !S.started || OM.on || !omPlan().ok;
       const main = omSec();
       if (+box.dataset.sec === main) return;
@@ -211,11 +213,10 @@
       overVideo(box);
       box.addEventListener('click', (e) => e.stopPropagation());   // промах между кнопками не ставит паузу
       art.template.$player.appendChild(box);
-      makeMenu(art, { name: 'orig', index: 4, html: ICON.orig, tooltip: 'Как в оригинале: субтитры и громкость речи', header: 'Как в оригинале', body: omSettings });
       setOrigLook();
       omRefresh();
     }
-    function setOrigBtn() { if (!omEnabled() && OM.on) omBack(); omRefresh(); }
+    function setOrigBtn() { if (!omEnabled() && OM.on) omBack(); refreshMenus(); }
 
     // ----- нажатие -----
     // sec: на сколько; клавиша O — сколько в настройках, «Ещё» — столько же, сколько в этот раз

@@ -4,7 +4,7 @@
   'use strict';
   const NEAR = 2;
   const pageOf = (href) => { const n = parseInt(new URL(href, location.href).searchParams.get('page'), 10); return n > 0 ? n : 0; };
-  GM_addStyle(`.kpr-page-go { width: 5.5em; min-height: var(--kp-tap); padding: 0 8px; border: 1px solid var(--kp-accent); border-radius: var(--bs-pagination-border-radius); background: var(--kp-surface); color: var(--kp-text); font-weight: 600; text-align: center; }
+  GM_addStyle(`.kpr-page-go { width: 5.5em; min-height: var(--kp-tap); padding: 0 8px; border: 1px solid var(--kp-accent); border-radius: var(--bs-pagination-border-radius); background: var(--kp-surface); color: var(--kp-text); font-weight: var(--rk-fw-medium); text-align: center; }
     .pagination button.page-link { cursor: pointer; }`);
 
   function draw(list) {

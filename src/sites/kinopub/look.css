@@ -1,0 +1,72 @@
+//! раскладка сайта: одно поле без перегородок. Шапка, меню и страница на общем фоне, порядок держат отступы и шрифт; рамка бывает только у поля ввода и у окна поверх страницы
+/* --- шапка и меню слева: тот же фон, без линий --- */
+html .kp-topbar { background: var(--kp-bg); border-bottom-color: transparent; }
+html .kp-nav-link { color: var(--kp-text-2); }
+html .kp-nav-link:hover { background: none; color: var(--kp-text); }
+html .kp-nav-link:hover .bi { color: var(--kp-text); }
+/* текущий раздел: короткая золотая черта у края и золотой значок, без плашки */
+html .kp-nav-link.active { background: linear-gradient(var(--kp-accent), var(--kp-accent)) 0 50% / 2px 18px no-repeat; color: var(--kp-accent); }
+
+/* --- шапка страницы: лёгкий крупный заголовок, под ним черта, уходящая в фон --- */
+html .kp-page-head { margin-bottom: var(--rk-s-24); padding-bottom: var(--rk-s-16); border-bottom: 0; background: linear-gradient(90deg, rgba(var(--kp-accent-rgb), .55), rgba(var(--kp-accent-rgb), .08) 40%, transparent 80%) 0 100% / 100% 1px no-repeat; }
+html .kp-page-head--plain { background: none; }
+html .kp-page-head h1 { font-weight: var(--rk-fw-head); letter-spacing: -.015em; }
+html :is(.kp-section-title, .kp-main hr + .lead) { font-weight: var(--rk-fw-medium); }
+
+/* --- кнопки и переключатели в шапке страницы: без рамок, видно только выбранное --- */
+html .kp-segment { border-color: transparent; background: none; box-shadow: none; }
+html .kp-segment .nav-link.active { box-shadow: none; }
+html .kp-segment .nav-link { display: flex; align-items: center; min-height: var(--rk-h-md); border-radius: var(--rk-r-sm); }
+/* соседи в ряду одной высоты */
+html .kp-page-head .kp-controls :is(.btn, .form-control, .form-select) { height: var(--rk-h-md); min-height: var(--rk-h-md); padding-block: 0; border-radius: var(--rk-r-sm); }
+html .kp-page-head .kp-controls .btn { display: inline-flex; align-items: center; }
+html .kp-page-head .kp-segment { padding: 0; }
+html .btn-secondary { --bs-btn-border-color: transparent; --bs-btn-hover-border-color: transparent; --bs-btn-active-border-color: transparent; --bs-btn-disabled-border-color: transparent; }
+/* «Фильтр»: действие второго плана, сплошным цветом на странице остаётся одна кнопка */
+html .kp-filter-toggle, html .kp-filter-toggle[aria-expanded="true"] { background: none; border-color: transparent; color: var(--kp-text-2); }
+html .kp-filter-toggle:hover { background: var(--kp-surface-2); color: var(--kp-text); }
+html .kp-filter-toggle[aria-expanded="true"] { background: var(--kpr-on-bg); color: var(--kpr-on-fg); }
+
+/* --- фильтры: две строки на фоне страницы, без коробок --- */
+html .kp-filters { margin-bottom: var(--rk-s-32); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html .kp-filters .kp-list-card { border: 0; border-radius: 0; background: none; box-shadow: none; }
+html .kp-filters .kp-cell { padding-left: 0; padding-right: var(--rk-s-24); border: 0; background: none; }
+html .kp-filters .kp-cell .form-select { background-color: transparent; }
+
+/* --- карточка фильма: сам постер и подпись под ним, без подложки --- */
+/* воздух вокруг карточки заметно больше, чем между постером и подписью: иначе постеры сливаются в стену, а подпись отрывается */
+html .kp-grid { row-gap: var(--rk-s-32); }
+@media (min-width: 768px) { html .kp-grid { column-gap: var(--rk-s-24); } }
+html .kp-poster, html .kp-poster:is(:hover, :focus-visible) { padding: 0; border: 0; border-radius: var(--rk-r-md); background: none; box-shadow: none; }
+html .kp-poster:is(:hover, :focus-visible) { transform: none; }
+html .kp-poster .kp-poster-img { border-radius: var(--rk-r-sm); box-shadow: none; transition: box-shadow var(--rk-t-fast) var(--rk-ease); }
+html .kp-poster:is(:hover, :focus-visible) .kp-poster-img { box-shadow: 0 0 0 2px rgba(var(--kp-accent-rgb), .8); }
+html .kp-poster:is(.is-winner, .is-winner:hover, .is-winner:focus-visible) { box-shadow: none; }
+html .kp-poster.is-winner .kp-poster-img { box-shadow: 0 0 0 2px var(--kpr-gold); }
+html .kp-poster .kp-poster-meta { padding: var(--rk-s-6) 0 0; }
+html .kp-poster .kp-poster-title { font-weight: var(--rk-fw-medium); letter-spacing: 0; transition: color var(--rk-t-fast) var(--rk-ease); }
+html .kp-poster:is(:hover, :focus-visible) .kp-poster-title { color: var(--kp-accent); }
+/* рамка под курсором рисуется снаружи: в ленте ей нужно место, иначе край срезан */
+html .kp-strip--posters > .kp-strip-track { padding: 3px; margin: -3px; }
+
+/* --- подсказки поиска: строка текстом, а не flex, иначе пропадает пробел после подсвеченного слова --- */
+html .kp-typeahead a { display: block; padding-block: calc((var(--kp-tap) - 1lh) / 2); }
+
+/* --- плашки поверх картинки: одно тёмное стекло без обводки --- */
+html :is(.kp-rating-pill, .kp-flag:not(.kp-flag-accent)) { border-color: transparent; }
+
+/* --- карточки-ряды: закладки, история, поиск, новые серии, устройства --- */
+html :is(.kp-item-row, .kp-list-card, .kp-app) { border-color: transparent; box-shadow: none; }
+html .kp-main .card { --bs-card-border-color: transparent; --bs-card-cap-bg: transparent; }
+html .kp-episode:not(.is-active) { border-color: transparent; }
+
+/* --- страница фильма: действия под постером одним столбцом строк, а не шестью коробками --- */
+html .kp-stack { gap: var(--rk-s-2); }
+html .kp-stack :is(.btn, .dropdown-toggle):not(.kpr-wseen[aria-pressed="true"], .kpr-lfilm[aria-pressed="true"]) { --bs-btn-bg: transparent; background: transparent; }
+html .kp-stack :is(.btn, .dropdown-toggle):not([aria-pressed="true"]):is(:hover, :focus-visible, .show) { background: var(--kp-surface-2); }
+html .kp-stack :is(.btn, .dropdown-toggle) { min-height: var(--rk-h-md); justify-content: flex-start; gap: var(--rk-s-12); padding-inline: var(--rk-s-12); font-weight: var(--rk-fw-normal); }
+/* цвет у значка только когда он что-то сообщает: до нажатия все одинаковые */
+html .kp-stack :is(.btn, .dropdown-toggle) :is(.bi, svg) { flex: none; width: 20px; margin: 0 !important; color: var(--kp-text-3) !important; font-size: var(--rk-fs-lg); text-align: center; }
+html .kp-stack :is(.btn, .dropdown-toggle):is(:hover, [aria-pressed="true"]) :is(.bi, svg) { color: inherit !important; }
+
+html .kp-stack + * { margin-top: var(--rk-s-16); }

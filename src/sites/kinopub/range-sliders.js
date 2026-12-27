@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const ACCENT = 'var(--bs-primary, #ff6b35)';
+  const ACCENT = 'var(--kp-accent)';
   const THUMB = 18; // px — диаметр ползунка
 
   // свои границы бегунков вместо сайтовых (null — как на сайте)
@@ -70,10 +70,10 @@
     .kp-cell.tr-actions {
       flex: 0 0 auto !important; width: auto !important; max-width: none !important;
       display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important;
-      align-items: center !important; gap: 8px; padding-top: 0 !important; padding-bottom: 0 !important;
+      align-items: center !important; gap: var(--rk-s-8); padding-top: 0 !important; padding-bottom: 0 !important;
     }
     .tr-actions .btn {
-      display: inline-flex !important; align-items: center; justify-content: center; gap: 6px;
+      display: inline-flex !important; align-items: center; justify-content: center; gap: var(--rk-s-6);
       width: auto !important; height: 40px; margin: 0 !important;
       padding: 0 16px !important; white-space: nowrap; line-height: 1;
     }
@@ -85,7 +85,7 @@
     .tr-wrap { position: relative; height: 26px; margin-top: 10px; user-select: none; }
     .tr-track, .tr-fill {
       position: absolute; top: 50%; height: 4px; margin-top: -2px;
-      border-radius: 2px; pointer-events: none;
+      border-radius: var(--rk-r-full); pointer-events: none;
     }
     .tr-track { left: 0; right: 0; background: rgba(127, 127, 127, .25); }
     .tr-fill  { background: ${ACCENT}; }
@@ -101,45 +101,45 @@
     .tr-wrap input[type=range]::-webkit-slider-thumb {
       -webkit-appearance: none; pointer-events: auto;
       width: ${THUMB}px; height: ${THUMB}px; margin-top: ${(26 - THUMB) / 2}px;
-      border-radius: 50%; background: #fff; border: 3px solid ${ACCENT};
-      box-shadow: 0 1px 4px rgba(0, 0, 0, .4); cursor: grab;
+      border-radius: 50%; background: ${ACCENT}; border: 0;
+      box-shadow: var(--rk-shadow-1); cursor: grab;
     }
     .tr-wrap input[type=range]::-moz-range-thumb {
       pointer-events: auto;
       width: ${THUMB - 6}px; height: ${THUMB - 6}px;
-      border-radius: 50%; background: #fff; border: 3px solid ${ACCENT};
-      box-shadow: 0 1px 4px rgba(0, 0, 0, .4); cursor: grab;
+      border-radius: 50%; background: ${ACCENT}; border: 0;
+      box-shadow: var(--rk-shadow-1); cursor: grab;
     }
     .tr-wrap input[type=range]:active::-webkit-slider-thumb { cursor: grabbing; transform: scale(1.1); }
 
     /* --- быстрый выбор: панель с «веером» вариантов --- */
     .qp {
       position: fixed; z-index: 2000;
-      display: flex; flex-wrap: wrap; gap: 6px; padding: 10px;
+      display: flex; flex-wrap: wrap; gap: var(--rk-s-6); padding: 10px;
       background: var(--bs-body-bg, #1b1e27); color: var(--bs-body-color, #e6e6e6);
-      border: 1px solid rgba(127, 127, 127, .25); border-radius: 14px;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, .5);
+      border: 1px solid rgba(127, 127, 127, .25); border-radius: var(--rk-r-md);
+      box-shadow: var(--rk-shadow-3);
       opacity: 0; pointer-events: none; transform: translateY(-4px);
-      transition: opacity .15s ease, transform .15s ease;
+      transition: opacity var(--rk-t-fast) ease, transform var(--rk-t-fast) ease;
     }
     .qp.open { opacity: 1; pointer-events: auto; transform: none; }
 
     .qp-chip {
       border: 1px solid rgba(127, 127, 127, .3); background: rgba(127, 127, 127, .12);
-      color: inherit; border-radius: 999px; padding: 7px 13px;
+      color: inherit; border-radius: var(--rk-r-full); padding: 7px 13px;
       font: 500 13px/1 system-ui, -apple-system, sans-serif; white-space: nowrap; cursor: pointer;
       opacity: 0; transform: translate(-8px, -10px) rotate(-14deg) scale(.85); transform-origin: 0 50%;
-      transition: transform .32s cubic-bezier(.2, .9, .3, 1.35), opacity .2s ease,
+      transition: transform var(--rk-t-base) cubic-bezier(.2, .9, .3, 1.35), opacity var(--rk-t-base) ease,
                   background .15s, border-color .15s;
     }
     .qp.open .qp-chip { opacity: 1; transform: none; transition-delay: calc(var(--i) * 10ms), calc(var(--i) * 10ms), 0s, 0s; }
     .qp-chip:hover { background: rgba(127, 127, 127, .26); }
-    .qp-chip.is-on { background: ${ACCENT}; border-color: ${ACCENT}; color: #fff; }
+    .qp-chip.is-on { background: ${ACCENT}; border-color: ${ACCENT}; color: var(--kp-on-accent); }
     .qp-chip.is-reset { border-style: dashed; background: transparent; }
-    .qp-chip.is-reset.is-on { border-style: solid; background: ${ACCENT}; color: #fff; }
+    .qp-chip.is-reset.is-on { border-style: solid; background: ${ACCENT}; color: var(--kp-on-accent); }
 
-    .kp-cell-hint.tr-hint { cursor: pointer; transition: color .15s; }
-    .kp-cell-hint.tr-active { color: ${ACCENT}; font-weight: 600; }
+    .kp-cell-hint.tr-hint { cursor: pointer; transition: color var(--rk-t-fast); }
+    .kp-cell-hint.tr-active { color: ${ACCENT}; font-weight: var(--rk-fw-medium); }
   `);
 
   // ======================================================================

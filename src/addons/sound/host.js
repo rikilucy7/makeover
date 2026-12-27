@@ -14,22 +14,18 @@
       const root = document.querySelector('media-player');
       return root ? { up: null, root, video: root.querySelector('media-provider video') } : null;
     },
-    // кнопка в ряду управления: у Uniplayer через addButton (правый ряд Artplayer), у родного плеера перед «Настройки»;
-    // false = ряда ещё нет
-    addButton(h, btn, name, index) {
+    // кнопка: у Uniplayer строка в меню «Улучшения» (toggle = выключатель в строке), у родного плеера в ряду перед «Настройки»;
+    // false = ставить ещё некуда
+    addButton(h, btn, name, index, toggle) {
       if (h.up) {
-        try { if (h.up.art && h.up.art.controls[name]) h.up.art.controls.remove(name); } catch (e) { /* ignore */ }
         btn.classList.add('up-btn');
-        h.up.addButton({ name, index, html: btn });
-        return btn.isConnected;   // addButton отдаёт не элемент, а компонент Artplayer: проверяем по самой кнопке
+        h.up.addButton({ name, index, html: btn, toggle });
+        return btn.isConnected;
       }
       const row = h.root.querySelector('.player-controls-row');
       if (!row) return false;
       row.insertBefore(btn, row.querySelector('.btn-settings') || null);
       return true;
-    },
-    dropButton(h, name) {
-      try { if (h && h.up && h.up.art && h.up.art.controls[name]) h.up.art.controls.remove(name); } catch (e) { /* ignore */ }
     },
     // панель внутри Uniplayer: события не доходят до плеера (клик не ставит паузу), колесо не меняет громкость (.up-ext)
     isolate(pop) {
@@ -41,7 +37,7 @@
   function mountUi(h) {
     const player = h.root;
     if (ui && ui.player === player && ui.btn.isConnected && player.contains(ui.pop)) return;
-    if (ui) { ui.btn.remove(); ui.pop.remove(); HOST.dropButton(h, 'ka'); }
+    if (ui) { ui.btn.remove(); ui.pop.remove(); }
     const btn = document.createElement(h.up ? 'div' : 'button');
     if (!h.up) { btn.type = 'button'; btn.className = 'control-button ka-btn'; } else btn.className = 'ka-btn';
     btn.setAttribute('aria-label', 'Звук');
@@ -49,7 +45,7 @@
     btn.innerHTML = ICON;
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick']) btn.addEventListener(ev, (e) => e.stopPropagation());
     btn.addEventListener('click', (e) => { e.stopPropagation(); openPop(!ui.pop.classList.contains('open')); });
-    if (!HOST.addButton(h, btn, 'ka', 11)) return;
+    if (!HOST.addButton(h, btn, 'ka', 11, toggleMaster)) return;
     const pop = buildPop();
     if (h.up) HOST.isolate(pop);
     player.appendChild(pop);
@@ -72,12 +68,15 @@
     toast.timer = setTimeout(() => t.remove(), 1200);
   }
 
+  // ⌥X и выключатель в «Улучшениях»
+  function toggleMaster() { S.master = !S.master; onAnyChange(); if (S.master) resumeOwn(); toast(S.master ? 'Звук: обработка вкл' : 'Звук: оригинал'); }
+
   window.addEventListener('keydown', (e) => {
     const t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (e.code === 'Escape' && ui && ui.pop.classList.contains('open')) { openPop(false); return; }
     if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    if (e.code === 'KeyX') { S.master = !S.master; onAnyChange(); if (S.master) resumeOwn(); toast(S.master ? 'Звук: обработка вкл' : 'Звук: оригинал'); }
+    if (e.code === 'KeyX') toggleMaster();
     else if (e.code === 'KeyN' && !S.master) toast(`Сначала включите улучшение звука: ${MOD}X`);
     else if (e.code === 'KeyN') {
       const n = S[activeProfile()].night;

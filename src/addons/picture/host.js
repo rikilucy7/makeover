@@ -14,22 +14,18 @@
       const root = document.querySelector('media-player');
       return root ? { up: null, root, video: root.querySelector('media-provider video') } : null;
     },
-    // кнопка в ряду управления: у Uniplayer через addButton (правый ряд Artplayer), у родного плеера перед «Настройки»;
-    // false = ряда ещё нет
-    addButton(h, btn, name, index) {
+    // кнопка: у Uniplayer строка в меню «Улучшения» (toggle = выключатель в строке), у родного плеера в ряду перед «Настройки»;
+    // false = ставить ещё некуда
+    addButton(h, btn, name, index, toggle) {
       if (h.up) {
-        try { if (h.up.art && h.up.art.controls[name]) h.up.art.controls.remove(name); } catch (e) { /* ignore */ }
         btn.classList.add('up-btn');
-        h.up.addButton({ name, index, html: btn });
-        return btn.isConnected;   // addButton отдаёт не элемент, а компонент Artplayer: проверяем по самой кнопке
+        h.up.addButton({ name, index, html: btn, toggle });
+        return btn.isConnected;
       }
       const row = h.root.querySelector('.player-controls-row');
       if (!row) return false;
       row.insertBefore(btn, row.querySelector('.btn-settings') || null);
       return true;
-    },
-    dropButton(h, name) {
-      try { if (h && h.up && h.up.art && h.up.art.controls[name]) h.up.art.controls.remove(name); } catch (e) { /* ignore */ }
     },
     // панель внутри Uniplayer: события не доходят до плеера (клик не ставит паузу), колесо не меняет громкость (.up-ext)
     isolate(pop) {
@@ -55,6 +51,23 @@
     toast.timer = setTimeout(() => t.remove(), ms);
   }
 
+  // клавиши ⌥E, ⌥H, ⌥M и выключатели в «Улучшениях»
+  function toggleMain() { set('on', !S.on); toast(S.on ? 'Улучшение: вкл' : 'Улучшение: выкл'); }
+  // выключатель показывает то, что действует: при выключенной «Картинке» он погашен, а включение включает и её
+  function flip(live, write) { const on = !(S.on && live); if (on && !S.on) set('on', true); write(on); return on; }
+  function toggleHdr() {
+    if (!hdrAvail()) return toast('HDR: экран без HDR');
+    toast(flip(S.hdr, (on) => set('hdr', on)) ? 'HDR: вкл' : 'HDR: выкл');
+  }
+  function toggleSmooth() {
+    toast(flip(S.frc > 0, (on) => frcSet('frc', on ? S.frcLast || 2 : 0)) ? 'Плавность: ' + FRC_NAMES[Math.min(S.frc, FRC_MAX)] : 'Плавность: выкл');
+  }
+  // решает только за этот фильм (сериал): когда включать на остальных, выбирают в окне «Аниме»
+  function toggleAnime() {
+    const on = flip(anMode() > 0, (v) => { if (anMode() > 0 !== v) set('aPick', anOthers().concat([[anKey(), +v]]).slice(-200)); });
+    toast(`Аниме: ${on ? 'вкл' : 'выкл'} для этого фильма`);
+  }
+
   window.addEventListener('keydown', (e) => {
     const t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
@@ -62,14 +75,11 @@
     if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
     const g = { KeyH: 'hdr', KeyB: 'hfx', KeyM: 'smooth', KeyQ: 'nets' }[e.code];
     if (g && !groupOn(g)) return;
-    if (e.code === 'KeyE') { set('on', !S.on); toast(S.on ? 'Улучшение: вкл' : 'Улучшение: выкл'); }
+    if (e.code === 'KeyE') toggleMain();
     else if (e.code === 'KeyC') { set('split', !S.split); toast(S.split ? (S.hdr && hdrWant() && S.hdrSplit ? 'Шторка: слева без HDR' : 'Шторка: слева оригинал') : 'Шторка выключена'); }
-    else if (e.code === 'KeyH') {
-      if (!hdrAvail()) { toast('HDR: экран без HDR'); }
-      else { set('hdr', !S.hdr); toast(S.hdr ? 'HDR: вкл' : 'HDR: выкл'); }
-    }
+    else if (e.code === 'KeyH') toggleHdr();
     else if (e.code === 'KeyB') { if (!e.repeat) markNow(); }
-    else if (e.code === 'KeyM') { if (e.repeat) return; frcSet('frc', S.frc > 0 ? 0 : (S.frcLast || 2)); toast(S.frc > 0 ? 'Плавность: ' + FRC_NAMES[Math.min(S.frc, FRC_MAX)] : 'Плавность: выкл'); }
+    else if (e.code === 'KeyM') { if (!e.repeat) toggleSmooth(); }
     else if (e.code === 'KeyQ') { if (!e.repeat) srCompare(); }
     else return;
     e.preventDefault();

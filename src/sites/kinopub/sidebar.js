@@ -20,7 +20,6 @@
   const LEAVE_DELAY = 200;  // мс — задержка перед сворачиванием (курсор чуть соскочил — не закрывается)
   const ANIM = 220;         // мс — длительность раскрытия/сворачивания
   const ROW_MIN = 420;      // px — минимальная ширина карточки в закладках/поиске (влезает 3 в ряд)
-  const RAIL_ALPHA = 62;    // % — непрозрачность свёрнутой полоски в режиме «поверх контента»
   const GUTTER = 12;        // px — зазор между полоской и текстом страницы (текст не уходит под полоску)
 
   const html = document.documentElement;
@@ -70,8 +69,8 @@
       html.ks-on .kp-sidebar {
         width: var(--kp-sidebar-w);
         overflow-x: hidden; overflow-y: auto;
-        background: var(--kp-surface) !important;
-        border-right: 1px solid var(--kp-line);
+        background: var(--kp-bg) !important;
+        border-right: 0;
         transition: width ${ANIM}ms cubic-bezier(.4, 0, .2, 1) ${LEAVE_DELAY}ms,
                     box-shadow ${ANIM}ms ease ${LEAVE_DELAY}ms;
       }
@@ -130,25 +129,23 @@
         position: sticky; bottom: 0; z-index: 1;
         margin: auto calc(-1 * var(--kp-space-2)) calc(-1 * var(--kp-space-2));
         padding: var(--kp-space-2);
-        border-top: 1px solid var(--kp-line);
-        background: var(--kp-surface);
+        background: var(--kp-bg);   /* пункты не просвечивают сквозь кнопку */
       }
-      .ks-pin { width: 100%; border: 0; background: none; font: inherit; font-size: .9375rem; text-align: left; }
+      .ks-pin { width: 100%; border: 0; background: none; font: inherit; font-size: var(--rk-fs-md); text-align: left; }
 
       /* --- «поверх контента»: свёрнутая полоска полупрозрачная и не занимает место (закреплённое меню — как раньше) ---
          цвета берутся из токенов сайта (--kp-surface), поэтому светлая и тёмная темы (kinopub-colors, kinopub-light-theme)
          работают сами */
       @supports (background: color-mix(in srgb, red 50%, transparent)) {
         html.ks-on.ks-ov:not(.ks-pinned) .kp-sidebar {
-          background: color-mix(in srgb, var(--kp-surface) ${RAIL_ALPHA}%, transparent) !important;
-          -webkit-backdrop-filter: blur(14px) saturate(1.35); backdrop-filter: blur(14px) saturate(1.35);
+          background: transparent !important;
           transition: width ${ANIM}ms cubic-bezier(.4, 0, .2, 1) ${LEAVE_DELAY}ms,
                       box-shadow ${ANIM}ms ease ${LEAVE_DELAY}ms,
                       background-color 170ms ease ${LEAVE_DELAY}ms;
         }
         /* наведение: сразу непрозрачная (без задержки), меню выдвигается как обычно */
         html.ks-on.ks-ov:not(.ks-pinned) .kp-sidebar:hover {
-          background: var(--kp-surface) !important;
+          background: var(--kp-bg) !important;
           transition: width ${ANIM}ms cubic-bezier(.4, 0, .2, 1) ${HOVER_DELAY}ms,
                       box-shadow ${ANIM}ms ease ${HOVER_DELAY}ms,
                       background-color 150ms ease 0ms;
@@ -156,9 +153,7 @@
         html.ks-on.ks-ov.ks-anim:not(.ks-pinned) .kp-sidebar {
           transition: width ${ANIM}ms ease, background-color 170ms ease;
         }
-        /* непрозрачный фон того же оттенка, что полоска: иначе пункты меню просвечивают сквозь кнопку */
-        html.ks-on.ks-ov:not(.ks-pinned) .kp-sidebar:not(:hover) .ks-pin-wrap { background: color-mix(in srgb, var(--kp-surface) ${RAIL_ALPHA}%, var(--kp-bg)); }
-        html.ks-on.ks-ov .kp-nav-link .bi { transition: opacity 170ms ease; }
+        html.ks-on.ks-ov .kp-nav-link .bi { transition: opacity var(--rk-t-fast) ease; }
         html.ks-on.ks-ov:not(.ks-pinned) .kp-sidebar:not(:hover) .kp-nav-link .bi { opacity: .7; }
         html.ks-on.ks-ov:not(.ks-pinned) .kp-sidebar:not(:hover) .kp-nav-link.active .bi { opacity: .85; }
 

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.17.2
-// @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «осталось до HH:MM», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
+// @version      3.17.3
+// @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
 // @match        *://*/item/view/*
@@ -528,6 +528,26 @@ function rikiInit(def) {
     const css = `
 :root{color-scheme:light;--bg:#fff;--side:#f5f5f7;--tx:#17171a;--tx2:#5d5e67;--ln:#e6e6ea;--field:#f3f3f6;--off:#8a8b95;--sel:#e7e7ec;--bad:#b3261e;--ac:#c75a00;--on:#fff}
 :root[data-th=dark]{color-scheme:dark;--bg:#121214;--side:#18181b;--tx:#ececf0;--tx2:#a2a3ad;--ln:#29292e;--field:#1f1f23;--off:#71727b;--sel:#2a2a30;--bad:#ff8a80}
+:root{--rk-u:1px;
+/* единицу --rk-u задаёт место до вставки: на сайте .0625rem (1px при обычном шрифте), в плеере calc(1px * var(--up-ui, 1)) *∕
+/* буквы: 12 нижняя граница *∕
+--rk-fs-xs: calc(12 * var(--rk-u)); --rk-fs-sm: calc(13 * var(--rk-u)); --rk-fs-md: calc(14 * var(--rk-u)); --rk-fs-lg: calc(16 * var(--rk-u));
+--rk-fs-xl: calc(18 * var(--rk-u)); --rk-fs-2xl: calc(22 * var(--rk-u)); --rk-fs-3xl: calc(30 * var(--rk-u));
+--rk-fw-normal: 400; --rk-fw-head: 500; --rk-fw-medium: 600; --rk-fw-bold: 700;
+/* отступы *∕
+--rk-s-2: calc(2 * var(--rk-u)); --rk-s-4: calc(4 * var(--rk-u)); --rk-s-6: calc(6 * var(--rk-u)); --rk-s-8: calc(8 * var(--rk-u));
+--rk-s-12: calc(12 * var(--rk-u)); --rk-s-16: calc(16 * var(--rk-u)); --rk-s-24: calc(24 * var(--rk-u)); --rk-s-32: calc(32 * var(--rk-u));
+/* скругления: те же, что у Kinopub (--kp-radius-*) *∕
+--rk-r-xs: calc(6 * var(--rk-u)); --rk-r-sm: calc(10 * var(--rk-u)); --rk-r-md: calc(16 * var(--rk-u)); --rk-r-lg: calc(22 * var(--rk-u)); --rk-r-full: 999px;
+/* высота кнопок и полей: мелкая, обычная, в шапке страницы *∕
+--rk-h-sm: calc(32 * var(--rk-u)); --rk-h-md: calc(40 * var(--rk-u)); --rk-h-lg: calc(46 * var(--rk-u));
+/* высота над страницей: карточка, всплывающее, окно *∕
+--rk-shadow-1: 0 1px 4px rgba(0, 0, 0, .2); --rk-shadow-2: 0 10px 28px rgba(0, 0, 0, .35); --rk-shadow-3: 0 16px 40px rgba(0, 0, 0, .5);
+/* движение: отклик на курсор и появление *∕
+--rk-t-fast: .15s; --rk-t-base: .25s; --rk-ease: cubic-bezier(.2, 0, 0, 1);
+/* поверх картинки, в обеих темах одинаково: подложка, она же под курсором, буквы, окно над фильмом *∕
+--rk-over: rgba(9, 8, 7, .8); --rk-over-hi: rgba(9, 8, 7, .95); --rk-on-over: #f3efe7; --rk-win: rgba(18, 17, 14, .95);
+}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;width:auto;background:var(--bg)}
 html{scrollbar-gutter:stable;scroll-padding-top:76px}
@@ -540,169 +560,169 @@ h1,h2,h3,h4,p{margin:0}
 .side{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--side);border-right:1px solid var(--ln);padding:20px 12px 0;scrollbar-width:thin;display:flex;flex-direction:column}
 .side>*{flex:none}
 .side>nav{flex:1 0 auto}
-.foot{position:sticky;bottom:0;display:grid;gap:8px;margin-top:12px;padding:10px 10px 14px;border-top:1px solid var(--ln);background:var(--side);font-size:12px;color:var(--tx2)}
-.seg{display:flex;gap:2px;width:max-content;padding:2px;border:1px solid var(--ln);border-radius:10px}
-.seg button{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:30px;padding:0 10px;border:0;border-radius:7px;background:none;font-size:13px;white-space:nowrap;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--sel);font-weight:600}
+.foot{position:sticky;bottom:0;display:grid;gap:var(--rk-s-8);margin-top:12px;padding:10px 10px 14px;border-top:1px solid var(--ln);background:var(--side);font-size:var(--rk-fs-xs);color:var(--tx2)}
+.seg{display:flex;gap:var(--rk-s-2);width:max-content;padding:2px;border:1px solid var(--ln);border-radius:var(--rk-r-sm)}
+.seg button{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:30px;padding:0 10px;border:0;border-radius:var(--rk-r-xs);background:none;font-size:var(--rk-fs-sm);white-space:nowrap;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sel);font-weight:var(--rk-fw-medium)}
 .themes button{width:40px;padding:0}
 .themes .ico{width:18px;height:18px}
 .themes [aria-pressed=true] .ico{color:var(--ac)}
 .by a{color:var(--tx2);text-underline-offset:3px}
 .by a:hover{color:var(--tx)}
-h1{font-size:17px;line-height:32px;font-weight:650;padding:0 10px;margin-bottom:12px}
-nav button{display:flex;align-items:center;gap:11px;width:100%;border:0;background:none;padding:7px 10px;min-height:36px;border-radius:8px;text-align:left;cursor:pointer}
+h1{font-size:var(--rk-fs-lg);line-height:32px;font-weight:var(--rk-fw-medium);padding:0 10px;margin-bottom:12px}
+nav button{display:flex;align-items:center;gap:var(--rk-s-12);width:100%;border:0;background:none;padding:7px 10px;min-height:36px;border-radius:var(--rk-r-xs);text-align:left;cursor:pointer}
 nav button:hover{background:color-mix(in srgb,var(--sel) 55%,transparent)}
-nav button[aria-current=true]{background:var(--sel);font-weight:600}
+nav button[aria-current=true]{background:var(--sel);font-weight:var(--rk-fw-medium)}
 nav button .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav button.dep{padding-left:28px}
 nav hr{border:0;border-top:1px solid var(--ln);margin:10px}
-.ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;color:var(--tx2);font-weight:600;font-size:13px}
+.ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;color:var(--tx2);font-weight:var(--rk-fw-medium);font-size:var(--rk-fs-sm)}
 .ico svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 [aria-current=true] .ico{color:var(--ac)}
-.state{flex:none;font-size:12px;font-weight:400;color:var(--tx2)}
+.state{flex:none;font-size:var(--rk-fs-xs);font-weight:var(--rk-fw-normal);color:var(--tx2)}
 .state.wait{width:18px;height:18px;border-radius:50%;text-align:center;font:700 12px/18px system-ui,sans-serif;background:var(--ac);color:var(--on)}
 nav button.isoff .nm,nav button.isoff .ico{color:var(--tx2)}
 nav button{position:relative}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.top{position:sticky;top:0;z-index:5;display:flex;gap:10px;padding:14px 40px;background:var(--bg);border-bottom:1px solid var(--ln)}
+.top{position:sticky;top:0;z-index:5;display:flex;gap:var(--rk-s-8);padding:14px 40px;background:var(--bg);border-bottom:1px solid var(--ln)}
 .fbox{position:relative;flex:1;max-width:560px}
-.find{width:100%;height:36px;padding:0 40px 0 12px;border:1px solid transparent;border-radius:8px;background:var(--field)}
+.find{width:100%;height:36px;padding:0 40px 0 12px;border:1px solid transparent;border-radius:var(--rk-r-xs);background:var(--field)}
 ::placeholder{color:var(--tx2);opacity:1}
-.fbox kbd{position:absolute;right:9px;top:8px;width:20px;height:20px;border:1px solid var(--ln);border-radius:5px;text-align:center;font:12px/18px system-ui,sans-serif;color:var(--tx2);pointer-events:none;background:var(--bg)}
+.fbox kbd{position:absolute;right:9px;top:8px;width:20px;height:20px;border:1px solid var(--ln);border-radius:var(--rk-r-xs);text-align:center;font:12px/18px system-ui,sans-serif;color:var(--tx2);pointer-events:none;background:var(--bg)}
 .find:focus+kbd,.find:not(:placeholder-shown)+kbd{display:none}
 .burger{display:none;padding:0 9px;align-items:center}
-.body{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:56px;padding:28px 40px 96px;align-items:start}
+.body{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:56px;padding:28px 40px 96px;align-items:start} /* design: две колонки страницы *∕
 .body.solo{grid-template-columns:minmax(0,1fr)}
-.head{display:flex;align-items:center;gap:14px;max-width:1360px;margin-bottom:24px}
-.head>.ico{width:28px;height:28px;color:var(--ac);font-size:20px}
+.head{display:flex;align-items:center;gap:var(--rk-s-12);max-width:1360px;margin-bottom:24px}
+.head>.ico{width:28px;height:28px;color:var(--ac);font-size:var(--rk-fs-xl)}
 .ht{flex:1;min-width:0}
-h2{font-size:24px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
-.sub{color:var(--tx2);font-size:14px;margin-top:2px}
+h2{font-size:var(--rk-fs-2xl);line-height:1.25;font-weight:var(--rk-fw-medium);letter-spacing:-.01em}
+.sub{color:var(--tx2);font-size:var(--rk-fs-md);margin-top:2px}
 .lead{margin:-12px 0 24px}
 .pw{display:flex;align-items:center;flex:none}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));column-gap:64px;max-width:1360px;align-items:start}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));column-gap:64px;max-width:1360px;align-items:start} /* design: две колонки страницы *∕
 main.one .head,.cols.one,main>section,main>details{max-width:820px}
 .cols>div:empty{display:none}
 section,details{margin:0 0 32px}
-.sh{display:flex;align-items:center;gap:10px;min-height:32px;border-bottom:1px solid var(--ln);padding-bottom:6px}
-h3{font-size:16px;line-height:1.35;font-weight:650;flex:1;min-width:0}
-.sh small{font-size:12px;color:var(--tx2)}
+.sh{display:flex;align-items:center;gap:var(--rk-s-8);min-height:32px;border-bottom:1px solid var(--ln);padding-bottom:6px}
+h3{font-size:var(--rk-fs-lg);line-height:1.35;font-weight:var(--rk-fw-medium);flex:1;min-width:0}
+.sh small{font-size:var(--rk-fs-xs);color:var(--tx2)}
 summary.sh{cursor:pointer;list-style:none}
 summary.sh::-webkit-details-marker{display:none}
-summary.sh h3::before{content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;border:solid var(--tx2);border-width:0 1.75px 1.75px 0;transform:rotate(-45deg);transition:transform .15s}
+summary.sh h3::before{content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;border:solid var(--tx2);border-width:0 1.75px 1.75px 0;transform:rotate(-45deg);transition:transform var(--rk-t-fast)}
 details[open]>summary h3::before{transform:rotate(45deg)}
 summary.sh:hover h3{color:var(--ac)}
 details:not([open]){margin-bottom:14px}
 .sh+.hint{margin:8px 0 2px}
 .hit>.sh{border-color:var(--ac)}
-h4{font-size:13px;font-weight:600;margin-bottom:8px}
-.hint{color:var(--tx2);font-size:13px;line-height:1.4}
-.row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:9px 0;min-height:50px;border-bottom:1px solid var(--ln)}
+h4{font-size:var(--rk-fs-sm);font-weight:var(--rk-fw-medium);margin-bottom:8px}
+.hint{color:var(--tx2);font-size:var(--rk-fs-sm);line-height:1.4}
+.row{display:flex;align-items:center;justify-content:space-between;gap:var(--rk-s-24);padding:9px 0;min-height:50px;border-bottom:1px solid var(--ln)}
 .row:last-child{border-bottom:0}
 .row.col{flex-wrap:wrap;gap:0}
 .row.col>.l{flex:1 1 60%}
 .row.in{padding-left:22px}
 .l{min-width:0;max-width:620px}
-.c{display:flex;align-items:center;gap:10px;flex:none}
+.c{display:flex;align-items:center;gap:var(--rk-s-8);flex:none}
 .lab{display:block}
 .ch .lab::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ac);margin:0 0 2px 8px}
 .dis .lab{color:var(--tx2)}
 .dis .sw,.dis .rng input,.dis .clr{opacity:.45}
 .dis select,.dis output{color:var(--tx2);opacity:1}
-.why{color:var(--tx2);font-size:13px;line-height:1.4;margin-top:1px}
+.why{color:var(--tx2);font-size:var(--rk-fs-sm);line-height:1.4;margin-top:1px}
 .hid .why{font-style:normal}
-.note{padding:10px 14px;margin:8px 0;border-radius:8px;background:var(--field);font-weight:600}
-.sw{appearance:none;flex:none;width:40px;height:24px;border-radius:12px;background:var(--off);position:relative;cursor:pointer;margin:0;transition:background .15s}
-.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.note{padding:10px 14px;margin:8px 0;border-radius:var(--rk-r-xs);background:var(--field);font-weight:var(--rk-fw-medium)}
+.sw{appearance:none;flex:none;width:40px;height:24px;border-radius:var(--rk-r-sm);background:var(--off);position:relative;cursor:pointer;margin:0;transition:background var(--rk-t-fast)}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform var(--rk-t-fast)}
 .sw:checked{background:var(--ac)}
 .sw:checked::after{transform:translateX(16px);background:var(--kn)}
 .sw:disabled{cursor:default}
-.rng{display:flex;align-items:center;gap:10px}
+.rng{display:flex;align-items:center;gap:var(--rk-s-8)}
 .rng input{appearance:none;width:160px;height:20px;margin:0;background:none;cursor:pointer}
-.rng input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--ac) var(--p),var(--sel) var(--p))}
+.rng input::-webkit-slider-runnable-track{height:4px;border-radius:var(--rk-r-full);background:linear-gradient(to right,var(--ac) var(--p),var(--sel) var(--p))}
 .rng input::-webkit-slider-thumb{appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:var(--ac)}
-.rng input::-moz-range-track{height:4px;border-radius:2px;background:var(--sel)}
-.rng input::-moz-range-progress{height:4px;border-radius:2px;background:var(--ac)}
+.rng input::-moz-range-track{height:4px;border-radius:var(--rk-r-full);background:var(--sel)}
+.rng input::-moz-range-progress{height:4px;border-radius:var(--rk-r-full);background:var(--ac)}
 .rng input::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--ac)}
-.rng output{min-width:44px;text-align:right;color:var(--tx2);font-size:14px;font-variant-numeric:tabular-nums}
-.clr{width:48px;height:32px;padding:2px;border:1px solid var(--ln);border-radius:8px;background:none}
-select,input[type=text],textarea{background:var(--field);border:1px solid var(--ln);border-radius:8px;padding:5px 10px;min-height:34px}
+.rng output{min-width:44px;text-align:right;color:var(--tx2);font-size:var(--rk-fs-md);font-variant-numeric:tabular-nums}
+.clr{width:48px;height:32px;padding:2px;border:1px solid var(--ln);border-radius:var(--rk-r-xs);background:none}
+select,input[type=text],textarea{background:var(--field);border:1px solid var(--ln);border-radius:var(--rk-r-xs);padding:5px 10px;min-height:34px}
 select{max-width:240px;cursor:pointer}
 input[type=text]{width:220px}
 textarea{width:100%;min-height:84px;resize:vertical;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;margin:4px 0 0}
-.b{border:1px solid var(--ln);background:var(--field);border-radius:8px;padding:5px 14px;min-height:34px;cursor:pointer;white-space:nowrap}
+.b{border:1px solid var(--ln);background:var(--field);border-radius:var(--rk-r-xs);padding:5px 14px;min-height:34px;cursor:pointer;white-space:nowrap}
 .b:hover{border-color:var(--off)}
 .b:disabled{opacity:.5;cursor:default;border-color:var(--ln)}
-.b.p{background:var(--ac);border-color:var(--ac);color:var(--on);font-weight:600}
+.b.p{background:var(--ac);border-color:var(--ac);color:var(--on);font-weight:var(--rk-fw-medium)}
 a.b{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
 a.b.p{color:var(--on)}
-.eye,.undo,.eye0{flex:none;width:30px;height:30px;padding:5px;border:0;border-radius:7px;background:none;cursor:pointer}
+.eye,.undo,.eye0{flex:none;width:30px;height:30px;padding:5px;border:0;border-radius:var(--rk-r-xs);background:none;cursor:pointer}
 .eye .ico,.undo .ico{color:inherit}
 .eye,.undo{color:var(--tx2)}
 .eye:hover,.undo:hover{background:var(--field);color:var(--tx)}
 .eye[aria-pressed=false]{color:var(--off)}
 .eye:disabled{opacity:.5;cursor:default;background:none}
 .eye0{cursor:default}
-.lnk{border:0;background:none;padding:0;color:var(--tx2);text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:13px}
+.lnk{border:0;background:none;padding:0;color:var(--tx2);text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:var(--rk-fs-sm)}
 .lnk:hover{color:var(--tx)}
-.crumb{flex:1;border:0;background:none;padding:0;text-align:left;font-weight:600;cursor:pointer}
+.crumb{flex:1;border:0;background:none;padding:0;text-align:left;font-weight:var(--rk-fw-medium);cursor:pointer}
 .crumb:hover{color:var(--ac)}
-.tools{position:sticky;top:92px;display:grid;gap:28px;max-height:calc(100vh - 110px);overflow-y:auto;scrollbar-width:thin;padding:2px}
-.toc{display:grid;gap:2px}
-.toc .lnk{text-decoration:none;font-size:14px;padding:4px 0}
-.cnt{font-size:14px}
+.tools{position:sticky;top:92px;display:grid;gap:var(--rk-s-24);max-height:calc(100vh - 110px);overflow-y:auto;scrollbar-width:thin;padding:2px}
+.toc{display:grid;gap:var(--rk-s-2)}
+.toc .lnk{text-decoration:none;font-size:var(--rk-fs-md);padding:4px 0}
+.cnt{font-size:var(--rk-fs-md)}
 .see .hint{margin-top:10px}
-.beta{font-weight:400;font-size:12px;color:var(--tx2);margin-left:6px}
-.all{display:flex;gap:8px;flex-wrap:wrap;flex:none}
-.add{display:flex;gap:8px;margin-top:10px;width:100%}
+.beta{font-weight:var(--rk-fw-normal);font-size:var(--rk-fs-xs);color:var(--tx2);margin-left:6px}
+.all{display:flex;gap:var(--rk-s-8);flex-wrap:wrap;flex:none}
+.add{display:flex;gap:var(--rk-s-8);margin-top:10px;width:100%}
 .row.col>.add+.hint{margin-top:12px;width:100%}
 .add.wr{flex-wrap:wrap}
 .add input{flex:1;min-width:0;width:auto}
 .lst{width:100%}
-.li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 0 4px 12px;margin-top:8px;border-radius:8px;background:var(--field);overflow-wrap:anywhere}
-.li button{border:0;background:none;cursor:pointer;color:var(--tx2);padding:4px 12px;font-size:13px}
+.li{display:flex;justify-content:space-between;align-items:center;gap:var(--rk-s-12);padding:4px 0 4px 12px;margin-top:8px;border-radius:var(--rk-r-xs);background:var(--field);overflow-wrap:anywhere}
+.li button{border:0;background:none;cursor:pointer;color:var(--tx2);padding:4px 12px;font-size:var(--rk-fs-sm)}
 .li button:hover{color:var(--tx)}
-.err{color:var(--bad);font-size:13px;margin-top:6px;width:100%}
+.err{color:var(--bad);font-size:var(--rk-fs-sm);margin-top:6px;width:100%}
 .err:empty{display:none}
-.scr{display:grid;grid-template-columns:20px minmax(0,1fr) 128px 112px 40px;align-items:center;gap:4px 16px;padding:8px 0;min-height:56px;border-bottom:1px solid var(--ln)}
+.scr{display:grid;grid-template-columns:20px minmax(0,1fr) 128px 112px 40px;align-items:center;gap:var(--rk-s-4) var(--rk-s-16);padding:8px 0;min-height:56px;border-bottom:1px solid var(--ln)}
 .scr:last-child{border-bottom:0}
 .scr.dep{padding-left:24px}
-.scr .nm{border:0;background:none;padding:0;font-weight:600;text-align:left;cursor:pointer}
+.scr .nm{border:0;background:none;padding:0;font-weight:var(--rk-fw-medium);text-align:left;cursor:pointer}
 .scr div.nm{cursor:default}
 .scr button.nm:hover{color:var(--ac)}
 .scr .d{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .scr[data-on="0"] .nm{color:var(--tx2)}
-.scr .st{font-size:13px;color:var(--tx2);font-variant-numeric:tabular-nums}
+.scr .st{font-size:var(--rk-fs-sm);color:var(--tx2);font-variant-numeric:tabular-nums}
 .scr .b{width:100%;padding:5px 8px}
 .pws{display:flex;justify-content:flex-end}
 main>.wide{max-width:1360px}
 .news{max-width:820px;padding:0 0 12px}
 .wide .row.col{max-width:820px}
-.t{position:fixed;left:50%;bottom:24px;z-index:20;transform:translate(-50%,16px);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;max-width:calc(100vw - 32px)}
+.t{position:fixed;left:50%;bottom:24px;z-index:20;transform:translate(-50%,16px);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:var(--rk-r-sm);opacity:0;pointer-events:none;transition:opacity var(--rk-t-fast),transform var(--rk-t-fast);max-width:calc(100vw - 32px)}
 .t.s{opacity:1;transform:translate(-50%,0)}
 :root[data-th=dark] .t{background:var(--sel);color:var(--tx);border:1px solid var(--ln)}
 .row.hit{background:var(--field)}
 .feat h4{margin:14px 0 2px}
 .feat.absent h3,.feat.absent .rows{color:var(--tx2)}
-.ft{display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--ln)}
+.ft{display:flex;align-items:baseline;gap:var(--rk-s-8);padding:6px 0;border-bottom:1px solid var(--ln)}
 .ft>:first-child{flex:1;min-width:0}
 .ftl{border:0;background:none;padding:0;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--off);text-underline-offset:3px}
 .ftl:hover{color:var(--ac)}
-.key,.defoff{flex:none;border:1px solid var(--ln);border-radius:5px;padding:0 6px;font:12px/18px system-ui,sans-serif;color:var(--tx2);white-space:nowrap}
+.key,.defoff{flex:none;border:1px solid var(--ln);border-radius:var(--rk-r-xs);padding:0 6px;font:12px/18px system-ui,sans-serif;color:var(--tx2);white-space:nowrap}
 .defoff{border-style:dashed}
 .ver{margin:0;border-bottom:1px solid var(--ln)}
-.ver>summary{cursor:pointer;padding:8px 0;font-weight:600}
-.ver>summary small{font-weight:400;color:var(--tx2);margin-left:10px}
+.ver>summary{cursor:pointer;padding:8px 0;font-weight:var(--rk-fw-medium)}
+.ver>summary small{font-weight:var(--rk-fw-normal);color:var(--tx2);margin-left:10px}
 .notes{padding:0 0 10px;max-width:760px}
 .notes h4{margin:8px 0 4px}
 .notes ul{margin:0;padding-left:20px}
 .newlog{padding:2px 0 6px 36px;border-bottom:1px solid var(--ln)}
 .newlog[hidden]{display:none}
-.scr .go{display:flex;flex-direction:column;align-items:center;gap:4px}
+.scr .go{display:flex;flex-direction:column;align-items:center;gap:var(--rk-s-4)}
 .veil{display:none}
-@media(max-width:1220px){.body{grid-template-columns:minmax(0,1fr);gap:0}.tools{position:static;max-height:none;gap:16px;margin-bottom:28px;max-width:820px}.tools:empty,.toc h4{display:none}.toc{display:flex;flex-wrap:wrap;gap:4px 18px}.see{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:center;padding:12px 0;border:solid var(--ln);border-width:1px 0}.see h4{margin:0}.see .add{margin:0;justify-content:flex-end;width:auto;grid-area:1/2/3/3}.see .hint{grid-column:1/-1;margin:4px 0 0}.rst{display:flex;gap:14px;align-items:baseline}.rst h4{margin:0}}
-@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.side{position:fixed;z-index:15;left:0;width:280px;visibility:hidden;transform:translateX(-100%);transition:transform .18s,visibility .18s}.menu .side{visibility:visible;transform:none}.menu .veil{display:block;position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.45)}.burger{display:inline-flex}.top{padding:12px 20px}.body{padding:20px 20px 80px}.scr{grid-template-columns:20px minmax(0,1fr) 112px 40px}.scr .st{grid-column:2;grid-row:2}.scr .txt{grid-row:1}.scr .go{grid-column:3;grid-row:1/3}.scr .pws{grid-column:4;grid-row:1/3}.scr .ico{grid-row:1/3}.scr .go>.cfg{display:none}.scr button.nm::after{content:" ›";color:var(--tx2)}}
-@media(max-width:560px){.toc{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.toc .lnk{white-space:nowrap}.row:not(.col){flex-wrap:wrap;gap:6px 12px}.row>.l{flex:1 1 200px}.row>.c{margin-left:auto}.head{flex-wrap:wrap}.ht{flex:1 1 200px}.see{grid-template-columns:1fr}.see .add{grid-area:auto;justify-content:flex-start}.scr{grid-template-columns:20px minmax(0,1fr) 40px;gap:4px 12px}.scr .go{grid-column:2;grid-row:3}.scr .pws{grid-column:3;grid-row:1}.scr .d{-webkit-line-clamp:4}.scr .b{width:auto;padding:5px 14px}}
+@media(max-width:1220px){.body{grid-template-columns:minmax(0,1fr);gap:0}.tools{position:static;max-height:none;gap:var(--rk-s-16);margin-bottom:28px;max-width:820px}.tools:empty,.toc h4{display:none}.toc{display:flex;flex-wrap:wrap;gap:var(--rk-s-4) var(--rk-s-16)}.see{display:grid;grid-template-columns:auto 1fr;gap:var(--rk-s-4) var(--rk-s-16);align-items:center;padding:12px 0;border:solid var(--ln);border-width:1px 0}.see h4{margin:0}.see .add{margin:0;justify-content:flex-end;width:auto;grid-area:1/2/3/3}.see .hint{grid-column:1/-1;margin:4px 0 0}.rst{display:flex;gap:var(--rk-s-12);align-items:baseline}.rst h4{margin:0}}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.side{position:fixed;z-index:15;left:0;width:280px;visibility:hidden;transform:translateX(-100%);transition:transform var(--rk-t-fast),visibility var(--rk-t-fast)}.menu .side{visibility:visible;transform:none}.menu .veil{display:block;position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.45)}.burger{display:inline-flex}.top{padding:12px 20px}.body{padding:20px 20px 80px}.scr{grid-template-columns:20px minmax(0,1fr) 112px 40px}.scr .st{grid-column:2;grid-row:2}.scr .txt{grid-row:1}.scr .go{grid-column:3;grid-row:1/3}.scr .pws{grid-column:4;grid-row:1/3}.scr .ico{grid-row:1/3}.scr .go>.cfg{display:none}.scr button.nm::after{content:" ›";color:var(--tx2)}}
+@media(max-width:560px){.toc{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.toc .lnk{white-space:nowrap}.row:not(.col){flex-wrap:wrap;gap:var(--rk-s-6) var(--rk-s-12)}.row>.l{flex:1 1 200px}.row>.c{margin-left:auto}.head{flex-wrap:wrap}.ht{flex:1 1 200px}.see{grid-template-columns:1fr}.see .add{grid-area:auto;justify-content:flex-start}.scr{grid-template-columns:20px minmax(0,1fr) 40px;gap:var(--rk-s-4) var(--rk-s-12)}.scr .go{grid-column:2;grid-row:3}.scr .pws{grid-column:3;grid-row:1}.scr .d{-webkit-line-clamp:4}.scr .b{width:auto;padding:5px 14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .more{margin:0 0 28px}`;
     for (const n of [...D.head.querySelectorAll('style,link,title')]) n.remove();
@@ -1302,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.17.2" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.17.3" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1312,7 +1332,7 @@ const R = rikiInit(Object.assign({ name: "Плеер", version: "3.17.2" }, {
       hint: 'На этих страницах Плеер не включается. Чтобы добавить страницу, откройте на ней меню Violentmonkey и нажмите «Настройки».' }],
     sections: [
       { id: 'look', title: 'Вид', items: [
-        { key: 'accent', gm: 'accent', type: 'choice', def: 'orange', live: true, label: 'Цвет плеера', hint: 'Полоса, отметки в меню и включённые кнопки дополнений. На Kinopub вместо него берётся «Цвет сайта», если в «Kinopub: редизайн» включено «Перекрывать цвет плеера».',
+        { key: 'accent', gm: 'accent', type: 'choice', def: 'orange', live: true, label: 'Цвет плеера', hint: 'Полоса, отметки в меню и включённые кнопки дополнений. На Kinopub с редизайном плеер всегда золотой, как сайт.',
           options: [['orange', 'Оранжевый'], ['blue', 'Синий'], ['green', 'Зелёный'], ['red', 'Красный'], ['white', 'Белый'], ['own', 'Свой цвет']] },
         { key: 'accentOwn', gm: 'accentOwn', type: 'color', def: '#ff7a1a', live: true, when: { on: 'accent', eq: 'own', why: 'Выберите выше «Свой цвет»' }, label: 'Свой цвет' },
         { key: 'bar', gm: 'bar', type: 'choice', def: 'normal', live: true, label: 'Толщина полосы', options: [['thin', 'Тонкая'], ['normal', 'Обычная'], ['thick', 'Толстая']] },
@@ -1371,7 +1391,7 @@ const R = rikiInit(Object.assign({ name: "Плеер", version: "3.17.2" }, {
         { key: 'cover', gm: 'cover', type: 'choice', def: 'dark', live: true, label: 'Вид', options: [['dark', 'Узор'], ['blur', 'Размытый постер']] },
         { key: 'coverLast', gm: 'coverLast', type: 'bool', def: true, label: 'Последний кадр, если фильм не досмотрен', find: 'обложка, продолжить, остановился', hint: 'Вместо узора видно место, где вы остановились. Кадр приглушён, хранится неделю и только в этом браузере.' },
         { key: 'coverTheme', gm: 'coverTheme', type: 'choice', def: 'auto', live: true, label: 'Тема', options: [['auto', 'Как у сайта'], ['dark', 'Тёмная'], ['light', 'Светлая']] },
-        { key: 'coverPat', gm: 'coverPat', type: 'choice', def: 'velvet', live: true, label: 'Рисунок узора', options: [['velvet', 'Замша'], ['linen', 'Лён'], ['diamond', 'Ромбы'], ['waves', 'Волны'], ['dunes', 'Дюны'], ['facets', 'Грани'], ['leather', 'Кожа'], ['braid', 'Плетёнка']] },
+        { key: 'coverPat', gm: 'coverPat', type: 'choice', def: 'linen', live: true, label: 'Рисунок узора', options: [['linen', 'Лён'], ['cube', 'Куб'], ['velvet', 'Замша'], ['diamond', 'Ромбы'], ['waves', 'Волны'], ['dunes', 'Дюны'], ['facets', 'Грани'], ['leather', 'Кожа'], ['braid', 'Плетёнка']] },
       ] },
       { id: 'buttons', title: 'Кнопки в плеере', fold: true, hint: 'Спрятанная кнопка исчезает только с панели: функция и её клавиши работают. Кнопки дополнений прячутся в их настройках.', items: [
         { key: 'btn.play', type: 'bool', def: false, live: true, label: "Пауза" },
@@ -1383,9 +1403,8 @@ const R = rikiInit(Object.assign({ name: "Плеер", version: "3.17.2" }, {
         { key: 'btn.volume', type: 'bool', def: true, live: true, label: "Громкость" },
         { key: 'btn.time', type: 'bool', def: true, live: true, label: "Время" },
         { key: 'btn.speed', type: 'bool', def: true, live: true, label: "Скорость" },
-        { key: 'btn.audio', type: 'bool', def: true, live: true, label: "Озвучка" },
-        { key: 'btn.subs', type: 'bool', def: true, live: true, label: "Субтитры" },
         { key: 'btn.quality', type: 'bool', def: true, live: true, label: "Качество" },
+        { key: 'btn.audio', type: 'bool', def: true, live: true, label: "Озвучка и субтитры" },
         { key: 'btn.pip', type: 'bool', def: false, live: true, label: "Картинка в картинке" },
         { key: 'btn.airplay', type: 'bool', def: true, live: true, label: "AirPlay" },
         { key: 'btn.fullscreen', type: 'bool', def: true, live: true, label: "Во весь экран" },
@@ -1515,7 +1534,7 @@ const lib = (() => {
     return got[name];
   };
 })();
-R.buttons = [["play", ".art-control-playAndPause"], ["prev", ".art-control-prev"], ["next", ".art-control-next"], ["skip", ".up-skip-b"], ["episodes", ".up-ep-b"], ["list", ".art-control-up-episodes"], ["volume", ".art-control-volume"], ["time", ".art-control-time"], ["speed", ".art-control-speed"], ["audio", ".art-control-audio"], ["subs", ".art-control-subs"], ["quality", ".art-control-quality"], ["pip", ".art-control-pip"], ["airplay", ".art-control-airplay"], ["fullscreen", ".art-control-fullscreen"], ["kf", ".art-control-a-kf"]];
+R.buttons = [["play", ".art-control-playAndPause"], ["prev", ".art-control-prev"], ["next", ".art-control-next"], ["skip", ".up-skip-b"], ["episodes", ".up-ep-b"], ["list", ".art-control-up-episodes"], ["volume", ".art-control-volume"], ["time", ".art-control-time"], ["speed", ".art-control-speed"], ["quality", ".art-control-quality"], ["audio", ".art-control-audio"], ["pip", ".art-control-pip"], ["airplay", ".art-control-airplay"], ["fullscreen", ".art-control-fullscreen"], ["kf", ".art-control-a-kf"]];
 // ======================================================================================================================
 // ДОП К ПЛЕЕРУ: общий код (вставляют сборщики: tools/rikilib.py, addon_bundle). Работает в мире страницы, функций GM здесь нет.
 //
@@ -1523,7 +1542,9 @@ R.buttons = [["play", ".art-control-playAndPause"], ["prev", ".art-control-prev"
 //   contract: { v, min }     версия интерфейса; Плеер понимает допы с номером от min до v. Меняется что-то несовместимо: v и min растут
 //   claimed, ready           страница занята плеером; плеер собран
 //   video, root, art, media  один <video> на страницу, смена серии меняет только источник
-//   addButton({ name, index, html })                  кнопка в правом ряду
+//   addButton({ name, index, html, toggle })          строка в меню «Улучшения»: html = готовый элемент допа (название из его
+//                            aria-label, подсказка из title, щелчок по строке жмёт его), toggle() = выключатель, положение
+//                            рисуется по классу is-on / on самого элемента. Убрать: html.remove()
 //   on(имя, f) / события window 'uniplayer:<имя>'     ready, source, fullscreen, audio, quality, subtitle, destroy
 //   journal                  журнал просадок: add(кто, что, {числа, короткие строки}), probe(кто, f); без адресов и названий
 //   CSS на root: --up-accent (цвет плеера), --up-on-accent (читаемый текст на нём), --up-ui (масштаб интерфейса)
@@ -1552,7 +1573,7 @@ function rikiSee(R) {
   function style() {
     if (styled) return; styled = true;
     const s = document.createElement('style');
-    s.textContent = '.rk-no{display:none!important}.rk-more{display:block;margin-top:10px;font-size:12px;line-height:1.4;color:#a3a4ae!important;text-decoration:none!important;cursor:pointer}.rk-more:hover,.rk-more:focus-visible{color:#fff!important;text-decoration:underline!important}';
+    s.textContent = '.rk-no{display:none!important}.rk-more{display:block;margin-top:10px;font-size:var(--rk-fs-xs);line-height:1.4;color:#a3a4ae!important;text-decoration:none!important;cursor:pointer}.rk-more:hover,.rk-more:focus-visible{color:#fff!important;text-decoration:underline!important}';
     (document.head || document.documentElement).appendChild(s);
   }
   function paint(w) {
@@ -1658,6 +1679,7 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
  *   savePosition(media, t, d) : сохранить позицию (t секунд, d длительность)
  *   next(media, dir, auto)    : Promise<{media}|{redirect}|null>, dir 0 вперёд / 1 назад
  *   episodes(media, season)   : необязательно, Promise<{ seasons: [номера], season, items: [{ id, label, cur, seen, at }] }|null>, season null: текущий; seen: просмотрена, at: секунда, где остановились
+ *   media.film, media.anime  : необязательно: ключ, общий для всех серий, и «это аниме» (undefined, пока неизвестно); читают допы
  *   openEpisode(media, season, id) : Promise<{media}|null>, серия из этого списка (кнопка видна при media.hasList)
  *   saveAudio(media, audio)   : запомнить выбор озвучки так же, как родной плеер
  *   saveSubtitle(media, sub)  : то же для субтитров (sub = null, если выключены)
@@ -1688,7 +1710,7 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
  *   События api.on(): 'ready', 'source' (новый источник загружен), 'fullscreen', 'audio', 'quality', 'subtitle', 'destroy'.
  *   То же приходит как window-события 'uniplayer:source' и т. д. (detail = данные события).
  *   Цвет плеера: CSS-переменные --up-accent и --up-on-accent (читаемый текст на этом цвете) на api.root; улучшалки берут их оттуда.
- *   Слот для кнопок: api.addButton({ name, html, tooltip, position:'right', index, click }) возвращает элемент.
+ *   Кнопки допов: api.addButton({ name, index, html, toggle }) кладёт строку в меню «Улучшения» (core/more.js) и возвращает её.
  *
  * Хоткеи без ⌥ (⌥ заняты другими скриптами): пробел/K, ←/→ ±5 с (Shift ±30), ↑/↓ громкость, F, M, </> скорость,
  * N / P следующая и предыдущая серия, A озвучка по кругу, C субтитры, 0..9 перемотка к N0 %. Колесо в правой нижней
@@ -1741,18 +1763,14 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
         for (const f of (handlers[n] || []).slice()) { try { f(detail); } catch (e) { warn('handler', n, e); } }
         try { W.dispatchEvent(new CustomEvent('uniplayer:' + n, { detail })); } catch (e) { /* ignore *∕ }
       },
-      addButton(o) {
-        if (!S.art) return null;
-        const c = S.art.controls.add({ position: 'right', index: 15, ...o });
-        return c ? c.$parent || c : null;
-      },
+      addButton(o) { return moreAdd(o); },      // core/more.js
     };
 
     // ---------- состояние ----------
     const S = {
       cover: null, coverMode: store.get('cover', 'dark') === 'blur' ? 'blur' : 'dark', coverGuard: false,
       adapter: null, art: null, video: null, media: null, engine: null, engineType: null, loadToken: 0,
-      host: null, armed: true, parked: false, gen: 0, dying: null, started: false, lastSave: 0, fsPending: null, destroyed: false,
+      host: null, moreList: null, soundView: '', armed: true, parked: false, gen: 0, dying: null, started: false, lastSave: 0, fsPending: null, destroyed: false,
       pending: null, warm: null, played: false, sourceIdx: 0, refreshTries: 0, loadAt: -1e9, refreshAt: 0, refreshLog: [], gotChunk: false, startAt: 0, wantPlay: false, seekT: 0, seekAt: -1e9, onSeek: null, rate: 1, quality: store.get('q', 'auto'), subId: null, menus: {}, startedAt: 0, headEl: null, headKey: '',
     };
 
@@ -1772,11 +1790,14 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
       // «Как было в оригинале»: стрелка назад по кругу и «ор» внутри
       orig: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M4.2 9.200a8.500 8.500 0 1 0 2.300-3.700"/><path fill="currentColor" d="M3.2 2.800l.5 6.300 6.100-1.200z"/><text x="12.300" y="15.600" text-anchor="middle" font-size="8.600" font-weight="800" font-family="system-ui,-apple-system,Segoe UI,Arial,sans-serif" fill="currentColor">ор</text></svg>',
       play: '<svg viewBox="0.083 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
-      audio: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" fill="currentColor" fill-rule="evenodd"><path d="M5 3.5h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-8.2L5.5 21.2a.6.6 0 0 1-1-.46V17.5A2.5 2.5 0 0 1 2.5 15V6A2.5 2.5 0 0 1 5 3.5zM6.5 8v1.6h11V8zm0 3.4V13h7v-1.6z"/></svg>',
-      // Значки перемотки, серий и субтитров — по Material Icons (Google, Apache-2.0)
+      // Значки «mic» и «tune» из Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software
+      // for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+      // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE.
+      mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>',
+      tune: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>',
+      // Значки перемотки и серий — по Material Icons (Google, Apache-2.0)
       skipBack: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 4a8.8 8.8 0 1 1-8.3 8.8M14.6 1 11.3 4l3.3 3"/><text x="12" y="15.7" text-anchor="middle" fill="currentColor" stroke="none" font-size="8.4" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">15</text></svg>',
       skipFwd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4a8.8 8.8 0 1 0 8.3 8.8M9.4 1l3.3 3-3.3 3"/><text x="12" y="15.7" text-anchor="middle" fill="currentColor" stroke="none" font-size="8.4" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">15</text></svg>',
-      cc: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" fill="currentColor"><path d="M19 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM11 11H9.5v-.5h-2v3h2V13H11v1a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1z"/></svg>',
       next: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6h2v12h-2z"/></svg>',
       prev: '<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>',
     };
@@ -1806,21 +1827,41 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
     const CSS = `
 .up-root{position:relative;width:100%;height:100%;min-height:200px;background:#000;overflow:hidden;line-height:normal;text-align:left;
   font:calc(14px * var(--up-ui,1))/1.3 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+.up-root{--rk-u:calc(1px * var(--up-ui,1));
+/* единицу --rk-u задаёт место до вставки: на сайте .0625rem (1px при обычном шрифте), в плеере calc(1px * var(--up-ui, 1)) *∕
+/* буквы: 12 нижняя граница *∕
+--rk-fs-xs: calc(12 * var(--rk-u)); --rk-fs-sm: calc(13 * var(--rk-u)); --rk-fs-md: calc(14 * var(--rk-u)); --rk-fs-lg: calc(16 * var(--rk-u));
+--rk-fs-xl: calc(18 * var(--rk-u)); --rk-fs-2xl: calc(22 * var(--rk-u)); --rk-fs-3xl: calc(30 * var(--rk-u));
+--rk-fw-normal: 400; --rk-fw-head: 500; --rk-fw-medium: 600; --rk-fw-bold: 700;
+/* отступы *∕
+--rk-s-2: calc(2 * var(--rk-u)); --rk-s-4: calc(4 * var(--rk-u)); --rk-s-6: calc(6 * var(--rk-u)); --rk-s-8: calc(8 * var(--rk-u));
+--rk-s-12: calc(12 * var(--rk-u)); --rk-s-16: calc(16 * var(--rk-u)); --rk-s-24: calc(24 * var(--rk-u)); --rk-s-32: calc(32 * var(--rk-u));
+/* скругления: те же, что у Kinopub (--kp-radius-*) *∕
+--rk-r-xs: calc(6 * var(--rk-u)); --rk-r-sm: calc(10 * var(--rk-u)); --rk-r-md: calc(16 * var(--rk-u)); --rk-r-lg: calc(22 * var(--rk-u)); --rk-r-full: 999px;
+/* высота кнопок и полей: мелкая, обычная, в шапке страницы *∕
+--rk-h-sm: calc(32 * var(--rk-u)); --rk-h-md: calc(40 * var(--rk-u)); --rk-h-lg: calc(46 * var(--rk-u));
+/* высота над страницей: карточка, всплывающее, окно *∕
+--rk-shadow-1: 0 1px 4px rgba(0, 0, 0, .2); --rk-shadow-2: 0 10px 28px rgba(0, 0, 0, .35); --rk-shadow-3: 0 16px 40px rgba(0, 0, 0, .5);
+/* движение: отклик на курсор и появление *∕
+--rk-t-fast: .15s; --rk-t-base: .25s; --rk-ease: cubic-bezier(.2, 0, 0, 1);
+/* поверх картинки, в обеих темах одинаково: подложка, она же под курсором, буквы, окно над фильмом *∕
+--rk-over: rgba(9, 8, 7, .8); --rk-over-hi: rgba(9, 8, 7, .95); --rk-on-over: #f3efe7; --rk-win: rgba(18, 17, 14, .95);
+}
 .up-root *{box-sizing:border-box}
 /* тонкая рамка: на светлой странице светлая обложка почти того же цвета, и край плеера теряется. Рисуется внутри (вёрстку и размер видео не меняет,
    overflow родителя её не срежет) и повторяет скругление; isolation: её слой не поднимается над шапкой сайта. В полном экране не видна *∕
 .up-root{isolation:isolate}
 .up-root::after{content:"";position:absolute;inset:0;border:1px solid rgba(0,0,0,.28);border-radius:inherit;pointer-events:none;z-index:99}
-html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{border-color:rgba(255,255,255,.12)}
+html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{border-color:rgba(255,238,208,.06)}
 .up-root:fullscreen::after{display:none}
 /* Kinopub: блок сайта .kp-player скруглён и режет всё за дугой, прямую рамку тоже — плеер повторяет его углы. --up-ui гасит встречный zoom
    темы; !important сильнее радиуса, перенесённого с родной оболочки. В полном экране углы прямые *∕
-.kp-player .up-root:not(:fullscreen){border-radius:calc(var(--kp-radius,16px) * var(--up-ui,1))!important}
+.kp-player .up-root:not(:fullscreen){border-radius:calc(var(--kp-radius,var(--rk-r-md)) * var(--up-ui,1))!important}
 .up-root:fullscreen{border-radius:0!important}
-.up-root .art-video-player{--art-font-color:#ececf1;--art-widget-background:rgba(20,21,26,.94);--art-tip-background:rgba(20,21,26,.9);
+.up-root .art-video-player{--art-font-color:var(--rk-on-over);--art-widget-background:var(--rk-win);--art-tip-background:var(--rk-win);
   --art-control-height:calc(44px * var(--up-ui,1));--art-padding:calc(12px * var(--up-ui,1));--art-progress-height:calc(16px * var(--up-ui,1));--art-progress-top-gap:4px;--art-bottom-gap:0px;
   --art-progress-color:rgba(255,255,255,.24);--art-loaded-color:rgba(255,255,255,.5);--art-hover-color:rgba(255,255,255,.2);--art-indicator-size:calc(16px * var(--up-ui,1));
-  --art-control-icon-size:calc(34px * var(--up-ui,1));--art-border-radius:10px;--art-subtitle-font-size:calc(22px * var(--up-ui,1));--art-state-size:calc(76px * var(--up-ui,1));--art-state-opacity:1;
+  --art-control-icon-size:calc(34px * var(--up-ui,1));--art-border-radius:var(--rk-r-sm);--art-subtitle-font-size:calc(22px * var(--up-ui,1));--art-state-size:calc(76px * var(--up-ui,1));--art-state-opacity:1;
   width:100%;height:100%;font-family:inherit;border-radius:0}
 .up-root .art-video-player video{background:#000}
 /* под обложкой фон того же цвета: иначе на скруглённых углах просвечивает чёрный *∕
@@ -1832,85 +1873,46 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-controls svg{filter:drop-shadow(0 0 1px rgba(0,0,0,.9)) drop-shadow(0 1px 3px rgba(0,0,0,.75))}
 .up-root .art-controls{text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 4px rgba(0,0,0,.8)}
 .up-root .up-menu{text-shadow:none}
-.up-root .art-control-progress-inner{box-shadow:0 0 0 1px rgba(0,0,0,.4),0 1px 5px rgba(0,0,0,.55)}
+.up-root .art-control-progress-inner{box-shadow:0 0 0 1px rgba(0,0,0,.4),0 1px 5px rgba(0,0,0,.55)} /* design: край полосы на светлом кадре *∕
 /* полоса перемотки: одна толщина у просмотренного, загруженного и остального. Под курсором толстеет вверх (и с шириной плеера), соседи не сдвигаются *∕
-.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner{height:calc(var(--up-bar,7px) * var(--up-ui,1));border-radius:99px;transition:height .15s ease,margin .15s ease}
+.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner{height:calc(var(--up-bar,7px) * var(--up-ui,1));border-radius:var(--rk-r-full);transition:height var(--rk-t-fast) ease,margin var(--rk-t-fast) ease}
 .up-root .art-bottom .art-progress:hover{z-index:11;--up-bar-now:max(var(--up-bar-h,18)*1px*var(--up-ui,1),var(--up-bar-h,18)*.0887cqi);--art-indicator-size:calc(var(--up-bar-now)*1.4)}
 .up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner{height:var(--up-bar-now);margin-bottom:max(0px,var(--up-bar-now) - var(--art-progress-height))}
 /* зона, где полоса ловит курсор. Попал: она становится намного выше самой полосы, и ровно вести не нужно; ушёл из неё: снова обычная *∕
 .up-root .art-bottom .art-progress::before{content:"";position:absolute;left:0;right:0;top:-4px;bottom:0}
 .up-root .art-bottom .art-progress:hover::before{top:calc(-1*clamp(40px,5cqi,200px));bottom:calc(-12px*var(--up-ui,1))}
-.up-root .art-control-progress-inner .art-progress-loaded,.up-root .art-control-progress-inner .art-progress-played,.up-root .art-control-progress-inner .art-progress-hover{border-radius:99px}
-.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(0);box-shadow:0 1px 5px rgba(0,0,0,.6)}
+.up-root .art-control-progress-inner .art-progress-loaded,.up-root .art-control-progress-inner .art-progress-played,.up-root .art-control-progress-inner .art-progress-hover{border-radius:var(--rk-r-full)}
+.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(0);box-shadow: var(--rk-shadow-1)}
 .up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(1)}
 /* время под курсором: размер от ширины плеера, чтобы читалось с дивана *∕
 .up-root .art-bottom .art-progress{container-type:inline-size}
 .up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-tip{top:auto;bottom:calc(100% + 12px * var(--up-ui,1));padding:.22em .45em;border-radius:.3em;
-  font-size:clamp(26px,3cqw,120px);font-weight:700;font-variant-numeric:tabular-nums;color:#fff;background:rgba(14,15,19,.86);pointer-events:none}
-.up-root.up-cv-on.up-cv-light .art-video-player{--art-progress-color:rgba(38,38,42,.16);--art-loaded-color:rgba(38,38,42,.24)}
+  font-size:clamp(26px,3cqw,120px);font-weight:var(--rk-fw-bold);font-variant-numeric:tabular-nums;color:#fff;background:rgba(9,8,7,.86);pointer-events:none}
+.up-root.up-cv-on.up-cv-light .art-video-player{--art-progress-color:rgba(40,34,22,.24);--art-loaded-color:rgba(40,34,22,.34)}
 /* включённая кнопка улучшалки: полоска цвета плеера под значком; сам значок остаётся белым *∕
-.up-root .up-btn.is-on::after,.up-root .up-btn.on::after{content:"";position:absolute;left:22%;right:22%;bottom:calc(2px * var(--up-ui,1));height:calc(3px * var(--up-ui,1));border-radius:2px;background:var(--up-accent);pointer-events:none}
-/* зона «громкость колесом»: рамка и крупный значок только на обложке; во время фильма значок виден вместе с панелью, при прокрутке в нём уровень *∕
-.up-root .up-wz{position:absolute;right:0;bottom:0;width:50%;height:50%;z-index:41;pointer-events:none;display:none}
-.up-root[data-wz=half] .up-wz{height:100%}
-.up-root[data-wz=quarter] .up-wz,.up-root[data-wz=half] .up-wz,.up-root[data-wz=full] .up-wz{display:block}
-.up-root .up-wz-z{position:absolute;inset:12px 12px calc(78px * var(--up-ui,1)) 0;border:2px dashed var(--up-accent);border-radius:14px;opacity:0;
-  clip-path:polygon(var(--cx,0px) 0,100% 0,100% 100%,0 100%,0 var(--cy,0px),var(--cx,0px) var(--cy,0px))}
-.up-root .up-wz-b{position:absolute;right:calc(26px * var(--up-ui,1));bottom:calc(92px * var(--up-ui,1));display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;
-  background:rgba(20,21,26,.72);color:#fff;font-weight:600;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .2s ease}
-.up-root .up-wz svg{display:block;flex:none;width:calc(52px * var(--up-ui,1));height:calc(36px * var(--up-ui,1))}
-/* у Artplayer своя заливка svg белым: контуры оставляем пустыми *∕
-.up-root .up-wz svg *{fill:none}
-.up-root .up-wz svg .up-wz-f{fill:currentColor}
-.up-root .up-wz svg .up-wz-w{fill:var(--up-accent)}
-/* обложка: крупный значок с подписью посередине рамки; размер (data-s) выбирает wheel.js, чтобы не задеть название *∕
-.up-root .up-wz-c{position:absolute;inset:12px 12px calc(78px * var(--up-ui,1)) 0;display:none;align-items:center;justify-content:center}
-.up-root .up-wz-c>div{--k:1;display:flex;flex-direction:column;align-items:center;gap:calc(8px * var(--up-ui,1) * var(--k));opacity:.85}
-.up-root .up-wz .up-wz-c svg{width:calc(130px * var(--up-ui,1) * var(--k));height:calc(90px * var(--up-ui,1) * var(--k))}
-.up-root .up-wz-c b{font-size:1.15em;font-weight:600;line-height:1.2;white-space:nowrap;text-shadow:var(--cv-ts)}
-.up-root .up-wz-c small{margin-top:calc(-4px * var(--up-ui,1));font-size:.85em;line-height:1.2;white-space:nowrap;opacity:.8;text-shadow:var(--cv-ts)}
-.up-root .up-wz-c small{text-align:center}
-.up-root .up-wz[data-w] .up-wz-c small span{display:block}
-.up-root .up-wz-a{display:none}
-.up-root[data-wz=full] .up-wz-q{display:none}
-.up-root[data-wz=full] .up-wz-a{display:block}
-.up-root .up-wz[data-s="3"] .up-wz-c>div{--k:.75}
-.up-root .up-wz[data-s="2"] .up-wz-c>div{--k:.55}
-.up-root .up-wz[data-s="2"] .up-wz-c b{font-size:.95em}
-.up-root .up-wz[data-s="1"] .up-wz-c{align-items:flex-end;justify-content:flex-end}
-.up-root .up-wz[data-s="1"] .up-wz-c>div{--k:.45}
-.up-root .up-wz[data-s="1"] .up-wz-c small,.up-root .up-wz[data-s="1"] .up-wz-c b{display:none}
-/* в полном экране колесо работает по всему кадру: ни рамки, ни подписи *∕
-.up-root :fullscreen .up-wz-z,.up-root :fullscreen .up-wz-c b,.up-root :fullscreen .up-wz-c small,.up-root:fullscreen .up-wz-z,.up-root:fullscreen .up-wz-c b,.up-root:fullscreen .up-wz-c small{display:none}
-.up-root .up-wz[data-s="0"] .up-wz-c>div{visibility:hidden}
-.up-root .up-wz-n,.up-root .up-wz-l{display:none}
-.up-root .up-wz-l{width:calc(72px * var(--up-ui,1));height:4px;border-radius:2px;background:rgba(255,255,255,.28);overflow:hidden}
+.up-root .art-control>.up-btn:is(.is-on,.on)::after,.up-root .art-control-up-more:has(.up-more-row .up-btn:is(.is-on,.on))>.up-btn::after{content:"";position:absolute;left:22%;right:22%;bottom:calc(2px * var(--up-ui,1));height:calc(3px * var(--up-ui,1));border-radius:var(--rk-r-full);background:var(--up-accent);pointer-events:none}
+/* громкость колесом: уровень в углу, виден только пока крутят *∕
+.up-root .up-wz{position:absolute;right:calc(26px * var(--up-ui,1));bottom:calc(92px * var(--up-ui,1));z-index:41;pointer-events:none;display:flex;align-items:center;gap:var(--rk-s-8);padding:6px 12px;border-radius:var(--rk-r-full);
+  background:var(--rk-over);color:#fff;font-weight:var(--rk-fw-medium);font-variant-numeric:tabular-nums;opacity:0;transition:opacity var(--rk-t-base) ease}
+.up-root .up-wz.up-wz-act{opacity:1}
+.up-root .up-wz svg{flex:none;width:calc(24px * var(--up-ui,1));height:calc(24px * var(--up-ui,1));fill:currentColor}
+.up-root .up-wz .up-wz-a{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.up-root .up-wz-l{width:calc(72px * var(--up-ui,1));height:4px;border-radius:var(--rk-r-full);background:rgba(255,255,255,.28);overflow:hidden}
 .up-root .up-wz-l i{display:block;height:100%;background:var(--up-accent);transform-origin:left;transform:scaleX(var(--v,0))}
 .up-root .up-wz-n{min-width:2.9em;text-align:right}
-.up-root .art-control-show .up-wz.up-wz-in .up-wz-b,.up-root .art-hover .up-wz.up-wz-in .up-wz-b{opacity:.9}
-.up-root .up-wz.up-wz-act .up-wz-b{opacity:1}
-.up-root .up-wz.up-wz-act .up-wz-n,.up-root .up-wz.up-wz-act .up-wz-l{display:block}
-.up-root.up-cv-on .up-wz{color:var(--cv-fg);z-index:56}
-.up-root.up-cv-on:not([data-wz=full]) .up-wz-z{opacity:.6}
-/* светлая обложка: тонкая тень, иначе белый и бледный цвет плеера на ней не виден *∕
-.up-root.up-cv-on.up-cv-light:not([data-wz=full]) .up-wz-z{opacity:.8;filter:drop-shadow(0 0 1px rgba(38,38,42,.5))}
-.up-root.up-cv-on .up-wz .up-wz-b{display:none}
-.up-root.up-cv-on .up-wz .up-wz-c{display:flex}
-/* низкий плеер: значок меньше и ближе к углу, при прокрутке вместо него проценты (рядом кнопка +15 с) *∕
-.up-root .up-wz-sm .up-wz-b{right:12px;bottom:calc(66px * var(--up-ui,1));padding:4px 8px}
-.up-root .up-wz-sm .up-wz-b svg{width:calc(40px * var(--up-ui,1));height:calc(28px * var(--up-ui,1))}
-.up-root .up-wz-sm.up-wz-act .up-wz-b svg,.up-root .up-wz-sm.up-wz-act .up-wz-b .up-wz-l{display:none}
 .up-root .art-controls .art-control{font-size:1em}
 /* ползунок громкости: крупный, а прозрачные поля вокруг (::before) держат его открытым, если курсор ушёл вбок *∕
 .up-root .art-control-volume{--art-volume-height:clamp(170px,min(13vw,45vh),380px);--art-volume-handle-size:28px}
-.up-root .art-control-volume .art-volume-panel{left:50%;right:auto;width:60px;margin-left:-30px;padding:0;font-size:17px;font-weight:600}
+.up-root .art-control-volume .art-volume-panel{left:50%;right:auto;width:60px;margin-left:-30px;padding:0;font-size:var(--rk-fs-lg);font-weight:var(--rk-fw-medium)}
 .up-root .art-control-volume .art-volume-panel::before{content:"";position:absolute;inset:-24px -40px 0}
-.up-root .art-control-volume .art-volume-panel .art-volume-inner{position:relative;box-sizing:border-box;gap:20px;padding:12px 0 24px}
-.up-root .art-control-volume .art-volume-panel .art-volume-inner .art-volume-slider .art-volume-handle{width:12px;border-radius:6px}
+.up-root .art-control-volume .art-volume-panel .art-volume-inner{position:relative;box-sizing:border-box;gap:var(--rk-s-16);padding:12px 0 24px}
+.up-root .art-control-volume .art-volume-panel .art-volume-inner .art-volume-slider .art-volume-handle{width:12px;border-radius:var(--rk-r-xs)}
 .up-root .art-control-volume:active .art-volume-panel{opacity:1;transform:none;pointer-events:auto}
-.up-root .art-control-up-text{padding:0 8px;min-width:48px;justify-content:center;font-weight:600;font-variant-numeric:tabular-nums;opacity:.9;cursor:pointer}
+.up-root .art-control-up-text{padding:0 8px;min-width:48px;justify-content:center;font-weight:var(--rk-fw-medium);font-variant-numeric:tabular-nums;opacity:.9;cursor:pointer}
 .up-root .art-control-up-text:hover{opacity:1}
-.up-root .up-q{position:relative}
+.up-root .up-q{position:relative;display:inline-block;min-width:3.2em;text-align:center}
+/* качество ещё неизвестно: место занято, соседи не сдвинутся *∕
+.up-root .up-q:empty::after{content:"";display:inline-block;width:2.4em;height:.55em;border-radius:var(--rk-r-full);background:currentColor;opacity:.25}
 .up-root .up-q-auto::before{content:"авто";position:absolute;left:0;right:0;bottom:calc(100% - .15em);text-align:center;font-size:.72em;line-height:1;color:var(--up-accent)}
 .up-root .art-control-timeleft{padding:0 6px 0 2px;min-width:0;cursor:default;font-variant-numeric:tabular-nums;white-space:nowrap}
 .up-root .art-control{position:relative}
@@ -1924,28 +1926,30 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root.up-narrow .art-control-showtime span{display:none}
 .up-root .up-btn{display:flex;align-items:center;justify-content:center;height:100%;padding:0 4px;cursor:pointer;opacity:.9}
 .up-root .up-btn:hover{opacity:1}
+/* значки ряда и строк «Улучшений» одного размера *∕
+.up-root .art-control-up-audio>.up-btn svg,.up-root .art-control-up-more>.up-btn svg{fill:none;width:calc(26px * var(--up-ui,1));height:calc(26px * var(--up-ui,1))}
 .up-root .up-btn.up-off{opacity:.4;cursor:default}
 /* «Как было в оригинале»: сверху язык оригинала (крупный белый), под ним русский (меньше, жёлтый). Ряды в одной колонке и не
    пересекаются; над панелью колонка поднимается. Размер от ширины плеера (cqw): читается и на 4K *∕
 .up-root .up-om-subs{position:absolute;left:0;right:0;bottom:4.5%;z-index:55;container-type:inline-size;display:flex;flex-direction:column;align-items:center;gap:.35em;pointer-events:none;text-align:center}
 .up-root .art-video-player.art-control-show .up-om-subs,.up-root .art-video-player.art-hover .up-om-subs{bottom:max(4.5%,calc(var(--art-control-height) + var(--art-progress-height) + 14px))}
 .up-root .up-om-orig,.up-root .up-om-ru{max-width:86%;line-height:1.28;text-wrap:balance}
-.up-root .up-om-orig{font-size:calc(clamp(15px,2.7cqw,112px)*var(--up-om-k,1));font-weight:600;color:#fff}
-.up-root .up-om-ru{font-size:calc(clamp(13px,2.15cqw,90px)*var(--up-om-k,1));font-weight:500;color:#ffd977}
+.up-root .up-om-orig{font-size:calc(clamp(15px,2.7cqw,112px)*var(--up-om-k,1));font-weight:var(--rk-fw-medium);color:#fff}
+.up-root .up-om-ru{font-size:calc(clamp(13px,2.15cqw,90px)*var(--up-om-k,1));font-weight:500;color:#ffd977} /* design: вторая строка субтитров *∕
 .up-root .up-om-subs span{padding:.04em .4em;border-radius:.22em;background:rgba(0,0,0,.66);-webkit-box-decoration-break:clone;box-decoration-break:clone;text-shadow:0 1px 2px #000}
 /* ниже строк «видео, сеть, звук» в правом верхнем углу *∕
 .up-root .up-om-tag{position:absolute;right:12px;top:max(7.4em,17%);z-index:62;max-width:calc(100% - 24px);display:flex;flex-direction:column;align-items:flex-end;gap:.45em;padding:.6em .7em;border-radius:.7em;
-  background:rgba(14,15,19,.78);font-size:clamp(12px,1.05vw,34px);line-height:1.25;opacity:.6;transition:opacity .2s;cursor:default}
+  background:rgba(9,8,7,.78);font-size:clamp(12px,1.05vw,34px);line-height:1.25;opacity:.6;transition:opacity var(--rk-t-base);cursor:default}
 .up-root .art-video-player.art-control-show .up-om-tag,.up-root .art-video-player.art-hover .up-om-tag,.up-root .up-om-tag:hover{opacity:1}
-/* меню кружка «ор»: субтитры и речь; образец стоит вверху кадра, чтобы меню его не закрывало *∕
+/* настройки «Как в оригинале»: субтитры и речь; образец стоит вверху кадра, чтобы меню его не закрывало *∕
 .up-root .up-om-set{display:grid;grid-template-columns:1fr auto;gap:.35em 1em;padding:8px 10px;white-space:nowrap}
 .up-root .up-om-set input{grid-column:1/-1;width:100%;height:1.6em;margin:0;accent-color:var(--up-accent);cursor:pointer}
 .up-root .up-om-set input[type=checkbox]{grid-column:auto;width:1.35em;height:1.35em;align-self:center}
 .up-root.up-om-notop .up-om-orig,.up-root.up-om-noru .up-om-ru{display:none}
 .up-root .up-om-set small{grid-column:1/-1;white-space:normal;opacity:.75}
 .up-root .up-om-set.up-off b,.up-root .up-om-set.up-off input{opacity:.35}
-.up-root .art-control-up-orig .up-menu{min-width:19em}
-.up-root .art-control-up-orig .up-menu button{width:calc(100% - 20px);margin:6px 10px 8px;min-height:2.6em;font:inherit;font-weight:600;color:var(--up-on-accent,#000);background:var(--up-accent);border:0;border-radius:.6em;cursor:pointer}
+.up-root .up-om-view{min-width:19em}
+.up-root .up-om-view button{width:calc(100% - 20px);margin:6px 10px 8px;min-height:2.6em;font:inherit;font-weight:var(--rk-fw-medium);color:var(--up-on-accent,#000);background:var(--up-accent);border:0;border-radius:.6em;cursor:pointer}
 .up-root .art-video-player.art-video-player .up-om-sample{top:4%;bottom:auto}
 /* «Остаться в оригинале»: фильм смотрят дальше, метка видна только вместе с панелью *∕
 .up-root .art-video-player .up-om-tag.up-om-stay{opacity:0;pointer-events:none}
@@ -1953,68 +1957,100 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 /* «Как в оригинале» на кадре: справа посередине, вместе с остальными кнопками; без движения мыши прячется и на паузе. Подложка общая с кнопками 15 с, ниже *∕
 .up-root .up-orig{position:absolute;left:0;right:0;top:50%;height:0;z-index:42;display:flex;align-items:center;justify-content:flex-end;container-type:inline-size;pointer-events:none}
 .up-root .up-orig[hidden],.up-root.up-cv-on .up-orig,.up-root.up-narrow .up-orig,.up-root.up-menu-open .up-orig{display:none}
-.up-root .up-orig-in{position:relative;margin-right:.4em;padding:1.3em 1.5em;font-size:clamp(13px,1.3cqi,48px);color:#fff;text-shadow:0 0 2px rgba(0,0,0,.8),0 1px 5px rgba(0,0,0,.7);visibility:hidden;transition:visibility 0s linear .25s}
-.up-root .up-orig-in::before{--up-fade:transparent,#000 22%,#000 78%,transparent;-webkit-mask:linear-gradient(90deg,var(--up-fade)),linear-gradient(var(--up-fade));-webkit-mask-composite:source-in;mask:linear-gradient(90deg,var(--up-fade)) intersect,linear-gradient(var(--up-fade))}
-.up-root .up-orig-in::before,.up-root .up-orig-b{opacity:0;transition:opacity .25s ease,transform .15s ease}
+.up-root .up-orig-in{position:relative;margin-right:.4em;padding:1.3em 1.5em;font-size:clamp(13px,1.3cqi,48px);color:#fff;text-shadow:0 0 2px rgba(0,0,0,.8),0 1px 5px rgba(0,0,0,.7);visibility:hidden;transition:visibility 0s linear var(--rk-t-base)}
+.up-root .up-orig-in::before,.up-root .up-orig-b{opacity:0;transition:opacity var(--rk-t-base) ease,transform var(--rk-t-fast) ease}
 .up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-in{visibility:visible;pointer-events:auto;transition:visibility 0s}
 .up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-in::before,.up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-main{opacity:1}
 .up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-row .up-orig-b{opacity:.75}
-.up-root.up-idle .art-video-player .up-orig-in{visibility:hidden;pointer-events:none;transition:visibility 0s linear .25s}
+.up-root.up-idle .art-video-player .up-orig-in{visibility:hidden;pointer-events:none;transition:visibility 0s linear var(--rk-t-base)}
 .up-root.up-idle .art-video-player .up-orig-in::before,.up-root.up-idle .art-video-player .up-orig-in .up-orig-b{opacity:0}
 .up-root .up-orig-row{display:flex;justify-content:space-between;position:relative}
-.up-root .up-orig-b{position:relative;margin:0;padding:.5em 0;border:0;background:none;color:inherit;font:inherit;font-weight:600;line-height:1.15;text-shadow:inherit;white-space:nowrap;cursor:pointer}
+.up-root .up-orig-b{position:relative;margin:0;padding:.5em 0;border:0;background:none;color:inherit;font:inherit;font-weight:var(--rk-fw-medium);line-height:1.15;text-shadow:inherit;white-space:nowrap;cursor:pointer}
 .up-root .up-orig-main{display:flex;align-items:center;gap:.6em;text-align:left;transform-origin:0 50%}
 .up-root .up-orig-main svg{flex:none;width:2.9em;height:2.9em;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
-.up-root .up-orig-main b{display:block;font-size:1.7em;font-weight:700}
+.up-root .up-orig-main b{display:block;font-size:1.7em;font-weight:var(--rk-fw-bold)}
 .up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-in .up-orig-b:is(:hover,:focus-visible){opacity:1;transform:scale(1.08)}
-.up-root .up-om-head{font-weight:700}
+.up-root .up-om-head{font-weight:var(--rk-fw-bold)}
 .up-root .up-om-note{opacity:.8;font-size:.92em;text-align:right}
 .up-root .up-om-row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4em}
 .up-root .up-om-row button{font:inherit;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:.5em;padding:.45em .75em;cursor:pointer}
 .up-root .up-om-row button:hover{background:var(--up-accent);color:var(--up-on-accent,#000)}
 /* пока переключается дорожка: видно, что плеер не завис *∕
-.up-root.up-om-wait .up-om-head::after{content:" · переключаю…";font-weight:400;opacity:.8}
-.up-root .up-menu{position:absolute;right:-6px;bottom:calc(100% + 8px);display:none;min-width:11em;max-width:26em;max-height:min(60vh,26em);overflow:auto;
-  padding:6px;border-radius:12px;background:rgba(20,21,26,.96);box-shadow:0 8px 28px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.07);
+.up-root.up-om-wait .up-om-head::after{content:" · переключаю…";font-weight:var(--rk-fw-normal);opacity:.8}
+.up-root .up-menu{box-sizing:border-box;position:absolute;right:-6px;bottom:calc(100% + 8px);display:none;min-width:11em;max-width:26em;max-height:min(60vh,26em);overflow:auto;
+  padding:6px;border-radius:var(--rk-r-sm);color:#fff;background:var(--rk-win);box-shadow:var(--rk-shadow-3),0 0 0 1px rgba(255,255,255,.07);
   backdrop-filter:blur(10px);z-index:60;text-align:left;cursor:default}
 .up-root .up-menu.up-open{display:block}
 .up-root .up-menu .up-h{padding:6px 10px 4px;font-size:.8em;letter-spacing:.06em;text-transform:uppercase;opacity:.5}
-.up-root .up-menu .up-it{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;cursor:pointer;white-space:nowrap;color:#ececf1;font-size:1em}
+.up-root .up-menu .up-it{display:flex;align-items:center;gap:var(--rk-s-8);padding:7px 10px;border-radius:var(--rk-r-xs);cursor:pointer;white-space:nowrap;color:var(--rk-on-over);font-size:1em}
 .up-root .art-control-up-episodes .up-menu{width:max-content}
 .up-root .art-control-up-episodes .up-it{white-space:normal}
-.up-root .up-seasons{position:sticky;top:-6px;z-index:1;display:flex;flex-wrap:wrap;gap:6px;margin:-6px -6px 0;padding:12px 14px 8px;background:#16171c}
-.up-root .up-seasons button{font:inherit;font-size:.9em;padding:4px 10px;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#ececf1;cursor:pointer}
+.up-root .up-seasons{position:sticky;top:-6px;z-index:1;display:flex;flex-wrap:wrap;gap:var(--rk-s-6);margin:-6px -6px 0;padding:12px 14px 8px;background:#12110e}
+.up-root .up-seasons button{font:inherit;font-size:.9em;padding:4px 10px;border:0;border-radius:var(--rk-r-full);background:rgba(255,255,255,.1);color:var(--rk-on-over);cursor:pointer}
 .up-root .up-seasons button:hover{background:rgba(255,255,255,.2)}
 .up-root .up-seasons .up-on{background:var(--up-accent);color:var(--up-on-accent)}
 .up-root .up-menu .up-it:hover{background:rgba(255,255,255,.1)}
-.up-root .up-menu .up-it.up-cur{color:#fff;font-weight:600}
+.up-root .up-menu .up-it.up-cur{color:#fff;font-weight:var(--rk-fw-medium)}
 .up-root .up-menu .up-it.up-cur::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--art-theme);flex:none}
 .up-root .up-menu .up-it:not(.up-cur)::before{content:"";width:6px;height:6px;flex:none}
-.up-root .up-menu .up-extra{margin-left:auto;padding-left:12px;font-size:.85em;font-weight:400;opacity:.6;font-variant-numeric:tabular-nums}
-.up-root .up-menu .up-rec{font-size:.78em;font-weight:400;color:var(--up-accent);opacity:.85}
-.up-root .up-menu .up-need{min-width:6.2em;font-size:.8em;font-weight:400;text-align:right}
+.up-root .up-menu .up-extra{margin-left:auto;padding-left:12px;font-size:.85em;font-weight:var(--rk-fw-normal);opacity:.6;font-variant-numeric:tabular-nums}
+.up-root .up-menu .up-rec{font-size:.78em;font-weight:var(--rk-fw-normal);color:var(--up-accent);opacity:.85}
+.up-root .up-menu .up-need{min-width:6.2em;font-size:.8em;font-weight:var(--rk-fw-normal);text-align:right}
 .up-root .up-menu .up-need:empty{display:none}
 .up-root .up-menu .up-ok{color:#7fd99a}.up-root .up-menu .up-mid{color:#ffc53d}.up-root .up-menu .up-no{color:#ff8a8a}
 .up-root .up-menu .up-note{padding:0 10px 6px 24px;max-width:24em;white-space:pre-line;font-size:.82em;line-height:1.35;color:#b9b9c4;font-variant-numeric:tabular-nums}
 .up-root .up-menu .up-note:empty{display:none}
 /* не помещается: сначала плотнее и без заголовка, потом из «почему» только первая строка *∕
 .up-root .up-menu.up-tight .up-h{display:none}
+.up-root .up-menu.up-tight .up-cols .up-h{display:block;padding-top:2px}
 .up-root .up-menu.up-tight .up-it{padding-top:2px;padding-bottom:2px}
 .up-root .up-menu.up-tight .up-note{padding-bottom:2px;line-height:1.2;font-size:.75em}
 .up-root .up-menu.up-tiny{font-size:.85em}
 .up-root .up-menu.up-tiny .up-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:1.3em}
+/* «Озвучка и субтитры»: две колонки, на узком плеере одна под другой *∕
+.up-root .art-control-up-audio .up-menu{width:max-content;max-width:46em}
+.up-root .up-cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(12em,auto);gap:var(--rk-s-8);align-items:start}
+.up-root.up-narrow .up-cols{grid-auto-flow:row;grid-auto-columns:auto}
+.up-root .up-langs{display:grid;grid-template-columns:repeat(3,auto);column-gap:var(--rk-s-8)}
+.up-root.up-narrow .up-langs{grid-template-columns:repeat(2,auto)}
+.up-root .up-menu .up-nav-orig{gap:var(--rk-s-12);margin-bottom:6px;padding:9px 10px;background:rgba(255,255,255,.06);font-weight:var(--rk-fw-medium)}
+.up-root .up-menu .up-nav-orig svg{flex:none;color:var(--up-accent)}
+.up-root .up-menu .up-nav-orig::before{display:none!important}
+/* переходы внутри меню и окон: «‹ назад» первой строкой, «дальше ›» со стрелкой справа *∕
+.up-root .up-back{position:sticky;top:-6px;z-index:2;display:flex;align-items:center;gap:var(--rk-s-8);box-sizing:border-box;width:100%;margin-bottom:6px;padding:9px 10px;border:0;border-radius:var(--rk-r-xs);background:var(--rk-win);color:var(--up-accent);font:inherit;font-weight:var(--rk-fw-medium);text-align:left;cursor:pointer}
+.up-root .up-ext>.up-back{top:calc(-1*var(--rk-s-12));width:calc(100% + 12px);margin:-6px -6px 8px;font-size:var(--rk-fs-md)}
+.up-root .up-back:hover{background:linear-gradient(rgba(255,255,255,.1) 0 0) var(--rk-win)}
+.up-root .up-menu .up-back{color:var(--up-accent)}
+.up-root .up-back::before,.up-root .up-fwd::after,.up-root .up-more-row .up-more-name::after{content:"";flex:none;box-sizing:border-box;width:.5em;height:.5em;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(45deg)}
+.up-root .up-menu .up-back::before{width:.5em;height:.5em;border-radius:0;background:none}
+.up-root .up-fwd::after,.up-root .up-more-row .up-more-name::after{border-width:1.5px 1.5px 0 0;opacity:.45}
+.up-root .up-fwd::after{margin-left:auto}
+/* «Улучшения»: значок, название, выключатель. Значок сам щелчков не ловит: нажимает вся строка *∕
+.up-root .art-control-up-more .up-menu{width:calc(300px * var(--up-ui,1))}
+.up-root .art-control-up-more:not(:has(.up-more-row .up-btn)),.up-root .up-more-row:not(:has(.up-btn)){display:none}
+.up-root .up-more-row{display:flex;align-items:center;gap:var(--rk-s-12);padding:6px 10px;border-radius:var(--rk-r-xs);cursor:pointer;white-space:nowrap;color:var(--rk-on-over)}
+.up-root .up-more-row:hover{background:rgba(255,255,255,.1)}
+.up-root .up-more-row .up-btn{flex:none;width:1.6em;height:1.6em;padding:0;pointer-events:none}
+.up-root .up-more-row .up-btn:is(.is-on,.on){color:var(--up-accent)}
+.up-root .up-more-row .up-btn svg{width:100%;height:100%;fill:none;filter:none}
+.up-root .up-more-name{flex:1;display:flex;align-items:center;gap:var(--rk-s-8)}
+.up-root .up-more-sw{flex:none;position:relative;width:2.5em;height:1.4em;margin-left:var(--rk-s-12);padding:0;border:0;border-radius:var(--rk-r-full);background:rgba(255,255,255,.18);cursor:pointer;transition:background var(--rk-t-fast)}
+.up-root .up-more-sw::after{content:"";position:absolute;top:.15em;left:.15em;width:1.1em;height:1.1em;border-radius:50%;background:#fff;transition:transform var(--rk-t-fast)}
+.up-root .up-btn:is(.is-on,.on)~.up-more-sw{background:var(--up-accent)}
+.up-root .up-btn:is(.is-on,.on)~.up-more-sw::after{background:var(--up-on-accent,#fff);transform:translateX(1.1em)}
+.up-root .up-menu.up-tight .up-more-row{padding-top:2px;padding-bottom:2px}
 .up-root.up-menu-open .art-bottom{opacity:1!important;visibility:visible!important;pointer-events:auto!important;transform:none!important}
-.up-root .up-title{position:absolute;top:0;left:0;right:0;z-index:61;padding:14px 18px;font-size:1.25em;font-weight:600;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5);
-  background:none;opacity:0;transition:opacity .25s;pointer-events:none;
+.up-root .up-title{position:absolute;top:0;left:0;right:0;z-index:61;padding:14px 18px;font-size:1.25em;font-weight:var(--rk-fw-medium);text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5);
+  background:none;opacity:0;transition:opacity var(--rk-t-base);pointer-events:none;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* название только вместе с панелью (класса art-playing у Artplayer 5.4 нет: прежнее :not(.art-playing) делало название вечным) *∕
 .up-root .art-video-player.art-control-show .up-title,.up-root .art-video-player.art-hover .up-title{opacity:1}
 /* панель в углу: видна вместе с нижней; contain: правка раз в секунду не пересчитывает вёрстку плеера. Выше субтитров, ниже нижней панели и меню *∕
-.up-root .up-fps{position:absolute;top:0;right:0;z-index:59;max-width:49%;padding:14px 16px;line-height:1.45;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none;color:#ececf1;
-  contain:layout style;opacity:0;visibility:hidden;transition:opacity .25s;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85)}
+.up-root .up-fps{position:absolute;top:0;right:0;z-index:59;max-width:49%;padding:14px 16px;line-height:1.45;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none;color:var(--rk-on-over);
+  contain:layout style;opacity:0;visibility:hidden;transition:opacity var(--rk-t-base);text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85)}
 .up-root .up-fps-row{display:flex;align-items:baseline}
 .up-root .up-fps-row[hidden]{display:none}
-.up-root .up-fps-row b{flex:none;width:4.6em;font-weight:600;opacity:.55;font-size:.9em;text-transform:uppercase;letter-spacing:.04em}
+.up-root .up-fps-row b{flex:none;width:4.6em;font-weight:var(--rk-fw-medium);opacity:.55;font-size:.9em;text-transform:uppercase;letter-spacing:.04em}
 .up-root .up-fps-row span{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;width:var(--up-fps-w,auto);min-width:0;white-space:pre;overflow:hidden;text-overflow:ellipsis}
 .up-root .art-video-player.art-control-show .up-fps,.up-root .art-video-player.art-hover .up-fps,.up-root.up-menu-open .up-fps{opacity:.9;visibility:visible}
 .up-root .up-fps.up-low .up-fps-f{color:#ffc53d}
@@ -2027,7 +2063,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root.up-fps-on.up-narrow:not(.up-idle) .up-title{padding-right:56%}
 /* шапка фильма в левом углу (head.js). Ширина задана (правую часть занимает панель .up-fps), внутри по ширине: сначала уходят плашки,
    потом оригинальное название. Видна вместе с панелью и всегда на обложке; прозрачность, а не visibility: ссылка берёт фокус с клавиатуры *∕
-.up-root .up-head{position:absolute;top:0;left:0;z-index:59;width:72%;--hy:14px;--hx:18px;--hk:8cqi;padding:var(--hy) var(--hx);container-type:inline-size;pointer-events:none;opacity:0;transition:opacity .25s;
+.up-root .up-head{position:absolute;top:0;left:0;z-index:59;width:72%;--hy:14px;--hx:18px;--hk:8cqi;padding:var(--hy) var(--hx);container-type:inline-size;pointer-events:none;opacity:0;transition:opacity var(--rk-t-base);
   line-height:1.3;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5)}
 .up-root .up-head:empty{display:none}
 .up-root.up-fps-on .up-head{width:50%}
@@ -2040,16 +2076,18 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-head>:first-child{margin-top:calc(-1*var(--hy));padding-top:var(--hy)}
 /* крупно, но не шире блока (cqi): в узком плеере мельче. Длинное название в две строки, оригинал всегда под ним *∕
 .up-root .up-head-line{line-height:1.2}
-.up-root .up-head-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:min(3.2em,var(--hk)*1.1);font-weight:700}
-.up-root .up-head-orig{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:min(2.1em,var(--hk)*.8);opacity:.65}
-.up-root .up-head-tags{display:flex;flex-wrap:wrap;gap:calc(4px * var(--up-ui,1));padding-top:calc(6px * var(--up-ui,1))}
+.up-root .up-head-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:min(3.2em,var(--hk)*1.1);font-weight:var(--rk-fw-bold)}
+.up-root .up-head-orig{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:min(2.1em,var(--hk)*.8);font-weight:var(--rk-fw-bold);color:var(--up-accent)}
+/* светлая обложка: цвет тот же, тень как поверх фильма, иначе жёлтого на белом не видно *∕
+.up-root.up-cv-on.up-cv-light .up-head-orig{text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.6)}
+.up-root .up-head-tags{display:flex;flex-wrap:wrap;gap:var(--rk-s-4);padding-top:calc(6px * var(--up-ui,1))}
 /* плашки как на постерах Kinopub: тёмные, 20px, 10px/700, скругление 6; важное (4K, AC3) цветом плеера, возраст жёлтым *∕
-.up-root .up-tag{display:inline-flex;align-items:center;height:calc(20px * var(--up-ui,1));padding:0 calc(5px * var(--up-ui,1));border-radius:calc(6px * var(--up-ui,1));
-  background:rgba(8,8,10,.8);color:#eef1f5;font-size:calc(10px * var(--up-ui,1));font-weight:700;line-height:1;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;text-shadow:none;text-decoration:none}
+.up-root .up-tag{display:inline-flex;align-items:center;height:calc(22px * var(--up-ui,1));padding:0 var(--rk-s-6);border-radius:var(--rk-r-xs);
+  background:rgba(9,8,7,.8);color:var(--rk-on-over);font-size:var(--rk-fs-xs);font-weight:var(--rk-fw-bold);line-height:1;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;text-shadow:none;text-decoration:none}
 .up-root .up-tag.up-tag-accent{background:var(--up-accent);color:var(--up-on-accent)}
 .up-root .up-tag.up-tag-age{color:#ffc53d}
 /* цвет ссылок темы сайта на тёмную плашку не переносим: на светлой теме синий не читался *∕
-.up-root a.up-tag.up-tag:not(.up-tag-accent):not(.up-tag-age){color:#eef1f5!important}
+.up-root a.up-tag.up-tag:not(.up-tag-accent):not(.up-tag-age){color:var(--rk-on-over)!important}
 .up-root a.up-tag:hover{filter:brightness(1.3);cursor:pointer!important}
 .up-root .up-tag.up-tag-age:hover{color:#ffc53d}
 .up-root a.up-tag:focus-visible{outline:2px solid var(--up-accent);outline-offset:2px}
@@ -2068,57 +2106,58 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 /* сообщения Artplayer («Громкость: 50%») стоят в том же углу: опускаем под блок *∕
 .up-root.up-head-on .art-video-player .art-notice{top:var(--up-head-h,100px)}
 .up-root .up-marks{position:absolute;inset:0;pointer-events:none}
-.up-root .up-mark{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.75);border-radius:1px}
-.up-root .up-msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:80%;text-align:center;padding:14px 18px;border-radius:12px;
-  background:rgba(20,21,26,.92);box-shadow:0 0 0 1px rgba(255,255,255,.08);z-index:70;font-size:1.1em}
-.up-root .up-msg button{margin-top:10px;padding:7px 14px;border:0;border-radius:8px;background:var(--up-accent);color:var(--up-on-accent);font:inherit;font-weight:600;cursor:pointer}
-.up-root .art-notice .art-notice-inner{border-radius:10px;background:rgba(20,21,26,.9);padding:8px 14px;font-weight:600}
+.up-root .up-mark{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.75);border-radius:var(--rk-r-full)}
+.up-root .up-msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:80%;text-align:center;padding:14px 18px;border-radius:var(--rk-r-sm);
+  background:var(--rk-win);box-shadow:0 0 0 1px rgba(255,255,255,.08);z-index:70;font-size:1.1em}
+.up-root .up-msg button{margin-top:10px;padding:7px 14px;border:0;border-radius:var(--rk-r-xs);background:var(--up-accent);color:var(--up-on-accent);font:inherit;font-weight:var(--rk-fw-medium);cursor:pointer}
+.up-root .art-notice .art-notice-inner{border-radius:var(--rk-r-sm);background:var(--rk-win);padding:8px 14px;font-weight:var(--rk-fw-medium)}
 .up-root .art-subtitle{font-family:inherit}
-.up-root .art-subtitle .art-subtitle-line{font-weight:600}
+.up-root .art-subtitle .art-subtitle-line{font-weight:var(--rk-fw-medium)}
 .up-root .art-contextmenus{display:none!important}
 .up-root .art-mini-progress-bar,.up-root [class*="mini-progress"]{display:none!important}
 /* панель скрыта = совсем не рисуется (без остатков внизу кадра): прозрачность гаснет как раньше, затем visibility *∕
-.up-root .art-video-player .art-bottom{visibility:hidden;transition:opacity .2s ease,visibility 0s linear .2s}
-.up-root .art-video-player.art-control-show .art-bottom,.up-root .art-video-player.art-hover .art-bottom{visibility:visible;transition:opacity .2s ease,visibility 0s}
-.up-root .art-video-player .art-mask .art-state{transition:opacity 350ms ease,background .18s ease;transform:none}
-/* центральная кнопка цветом плеера: на паузе (.art-state) и на обложке (.up-cv-play). Обводка цвета значка и тёмный край с тенью держат её на кадре
-   любого цвета: белую на светлом, чёрную на тёмном, оранжевую на огне *∕
+.up-root .art-video-player .art-bottom{visibility:hidden;transition:opacity var(--rk-t-base) ease,visibility 0s linear var(--rk-t-base)}
+.up-root .art-video-player.art-control-show .art-bottom,.up-root .art-video-player.art-hover .art-bottom{visibility:visible;transition:opacity var(--rk-t-base) ease,visibility 0s}
+.up-root .art-video-player .art-mask .art-state{transition:opacity var(--rk-t-base) ease,background var(--rk-t-fast) ease;transform:none}
+/* центральная кнопка цветом плеера: на паузе (.art-state) и на обложке (.up-cv-play). Тёмный край и тень держат её на кадре любого цвета *∕
 .up-root .art-mask .art-state,.up-root .up-cv-play{border-radius:50%;background:var(--up-accent,#ff7a1a);color:var(--up-on-accent,#121212);
-  border:2px solid color-mix(in srgb,var(--up-on-accent,#121212) 45%,var(--up-accent,#ff7a1a));box-shadow:0 0 0 1px rgba(0,0,0,.28),0 3px 18px rgba(0,0,0,.4)}
+  border:0;box-shadow:0 0 0 1px rgba(0,0,0,.2),0 4px 28px rgba(0,0,0,.45)} /* design: круг на любом кадре *∕
 .up-root .art-mask .art-state{cursor:pointer}
 .up-root .art-mask .art-state:hover,.up-root .up-cv-play:hover{background:color-mix(in srgb,var(--up-on-accent,#121212) 12%,var(--up-accent,#ff7a1a))}
 .up-root .art-mask .art-state .art-icon{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
 .up-root .art-mask .art-state svg,.up-root .up-cv-play svg{display:block;width:42%;height:42%;fill:currentColor}
-.up-root .art-video-player.up-pause-hide .art-mask .art-state{opacity:0!important;pointer-events:none!important}
+.up-root.up-idle.up-pause-hide .art-video-player .art-mask .art-state{opacity:0!important;pointer-events:none!important}
 /* кнопки −15 / +15 с по бокам от центральной: видны вместе с интерфейсом Artplayer (мышь двигалась / пауза), на паузе прячутся вместе с центральной
-   (.up-pause-hide), до первого play (обложка) их нет. Пустое место пропускает клики к видео (пауза, двойной клик = полный экран) *∕
+   (.up-idle), до первого play (обложка) их нет. Пустое место пропускает клики к видео (пауза, двойной клик = полный экран) *∕
 .up-root .up-skip{position:absolute;left:0;right:0;top:50%;height:0;z-index:40;display:flex;justify-content:center;align-items:center;container-type:inline-size;pointer-events:none}
 .up-root.up-cv-on .up-skip{display:none}
-/* подложка (::before): сам кадр, размытый и притемнённый, к краям сходит на нет (маска). Прозрачность у подложки и значка своя, а не общая:
+/* подложка (::before), одна у «15 секунд», «Как в оригинале» и «Продолжить с» на кадре фильма: сам кадр, размытый и притемнённый, к краям сходит на нет (маска). Прозрачность у подложки и значка своя, а не общая:
    внутри полупрозрачной обёртки размытие не видит кадр и включалось бы рывком в конце *∕
 .up-root .up-skip-b{position:relative;pointer-events:auto;flex:none;display:flex;align-items:center;justify-content:center;width:clamp(64px,8cqi,260px);aspect-ratio:1;padding:0;border:0;background:none;color:#fff;cursor:pointer;
-  touch-action:none;visibility:hidden;transition:visibility 0s linear .25s}
-.up-root :is(.up-skip-b,.up-orig-in)::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.14);backdrop-filter:blur(14px) brightness(.86)}
-.up-root .up-skip-b::before{-webkit-mask:radial-gradient(closest-side,#000 58%,transparent);mask:radial-gradient(closest-side,#000 58%,transparent)}
+  touch-action:none;visibility:hidden;transition:visibility 0s linear var(--rk-t-base)}
+.up-root :is(.up-skip-b,.up-orig-in,.up-cv-last .up-cv-resume)::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.14);backdrop-filter:blur(14px) brightness(.86)}
+/* край тает на 22 % стороны: у надписей прямоугольник, у «15 секунд» круг *∕
+.up-root :is(.up-orig-in,.up-cv-last .up-cv-resume)::before{--up-fade:transparent,#000 22%,#000 78%,transparent;-webkit-mask:linear-gradient(90deg,var(--up-fade)),linear-gradient(var(--up-fade));-webkit-mask-composite:source-in;mask:linear-gradient(90deg,var(--up-fade)) intersect,linear-gradient(var(--up-fade))}
+.up-root .up-skip-b::before{-webkit-mask:radial-gradient(closest-side,#000 56%,transparent);mask:radial-gradient(closest-side,#000 56%,transparent)}
 .up-root .up-skip-b svg{position:relative;display:block;width:50%;height:50%;overflow:visible;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
 .up-root .up-skip-b svg path{fill:none}
 /* свой слой заранее: после проявления Chrome сводил значок с размытой подложкой, и он через раз пропадал *∕
 .up-root :is(.up-skip-b svg,.up-orig-b){will-change:opacity}
-.up-root .up-skip-b::before,.up-root .up-skip-b svg{opacity:0;transition:opacity .25s ease,background .15s ease,transform .15s ease}
+.up-root .up-skip-b::before,.up-root .up-skip-b svg{opacity:0;transition:opacity var(--rk-t-base) ease,transform var(--rk-t-fast) ease}
 .up-root .art-video-player:is(.art-control-show,.art-hover,.up-pull) .up-skip-b{visibility:visible;transition:visibility 0s}
 .up-root .art-video-player:is(.art-control-show,.art-hover,.up-pull) .up-skip-b:is(*,:hover)::before,.up-root .art-video-player:is(.art-control-show,.art-hover,.up-pull) .up-skip-b svg{opacity:1}
 /* фильм пошёл: все три исчезают вместе и сразу (см. pause-buttons.js); на паузе прячутся с центральной. Пока тянут, остаются *∕
-.up-root .art-video-player.up-play .art-mask .art-state{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .12s ease,visibility 0s linear .12s}
-.up-root .art-video-player:is(.up-pause-hide,.up-run):not(.up-pull) .up-skip-b{visibility:hidden!important;pointer-events:none!important;transition:visibility 0s linear .25s}
-.up-root .art-video-player:is(.up-pause-hide,.up-run):not(.up-pull) .up-skip-b::before,.up-root .art-video-player:is(.up-pause-hide,.up-run):not(.up-pull) .up-skip-b svg{opacity:0!important}
+.up-root .art-video-player.up-play .art-mask .art-state{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity var(--rk-t-fast) ease,visibility 0s linear var(--rk-t-fast)}
+/* под курсором −15 / +15 с не прячем: щёлкают по нескольку раз, не двигая мышь *∕
+:is(.up-idle.up-pause-hide .art-video-player:not(.up-pull) .up-skip-b:not(:hover),.art-video-player.up-run:not(.up-pull) .up-skip-b){visibility:hidden!important;pointer-events:none!important;transition:visibility 0s linear var(--rk-t-base);
+  &::before,& svg{opacity:0!important}}
 .up-root .art-video-player.up-run:not(.up-pull) .up-skip-b{transition-delay:.12s}
 .up-root .art-video-player.up-run:not(.up-pull) .up-skip-b::before,.up-root .art-video-player.up-run:not(.up-pull) .up-skip-b svg{transition-duration:.12s}
-.up-root .up-skip-b:hover::before{background:rgba(0,0,0,.3)}
 .up-root .up-skip-b:hover svg{transform:scale(1.08)}
 .up-root .up-skip-b:active svg{transform:scale(.92)}
 /* тянут кнопку: над кнопками крупно, сколько перемотается и куда попадём; вторая кнопка и центральная уходят *∕
-.up-root .up-pull-n{position:absolute;left:0;right:0;bottom:clamp(50px,5.5cqi,180px);text-align:center;color:#fff;line-height:1.1;text-shadow:0 0 3px rgba(0,0,0,.9),0 2px 10px rgba(0,0,0,.8),0 0 24px rgba(0,0,0,.5);opacity:0;transition:opacity .15s ease}
-.up-root .up-pull-n b{display:block;font-size:clamp(40px,8cqi,260px);font-weight:700;font-variant-numeric:tabular-nums}
+.up-root .up-pull-n{position:absolute;left:0;right:0;bottom:clamp(50px,5.5cqi,180px);text-align:center;color:#fff;line-height:1.1;text-shadow:0 0 3px rgba(0,0,0,.9),0 2px 10px rgba(0,0,0,.8),0 0 24px rgba(0,0,0,.5);opacity:0;transition:opacity var(--rk-t-fast) ease}
+.up-root .up-pull-n b{display:block;font-size:clamp(40px,8cqi,260px);font-weight:var(--rk-fw-bold);font-variant-numeric:tabular-nums}
 .up-root .up-pull-n span{font-size:clamp(17px,2.4cqi,80px);opacity:.8;font-variant-numeric:tabular-nums}
 .up-root .up-pull .up-pull-n{opacity:1}
 .up-root .art-video-player.up-pull .up-skip-b{cursor:ew-resize}
@@ -2127,13 +2166,13 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 /* блок серии слева над полосой: три строки, текущая крупно, соседние мельче и бледнее. Размер от ширины плеера, чтобы читалось с дивана.
    Виден по тем же правилам, что название вверху; пока курсор на полосе, уступает место времени *∕
 .up-root .up-ep{position:absolute;left:0;bottom:calc(var(--art-control-height) + var(--art-progress-height) + 6px * var(--up-ui,1));z-index:59;box-sizing:border-box;width:50%;container-type:inline-size;padding:0 18px;
-  pointer-events:none;opacity:0;transition:opacity .25s;line-height:1.3;color:#fff;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5)}
+  pointer-events:none;opacity:0;transition:opacity var(--rk-t-base);line-height:1.3;color:#fff;text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5)}
 .up-root .up-ep.up-off{display:none}
 .up-root .up-ep>*{display:block;width:fit-content;max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.up-root .up-ep-now{font-size:clamp(20px,5cqi,100px);font-weight:700;cursor:text;user-select:text;-webkit-user-select:text;transition:opacity .2s ease}
+.up-root .up-ep-now{font-size:clamp(20px,5cqi,100px);font-weight:var(--rk-fw-bold);cursor:text;user-select:text;-webkit-user-select:text;transition:opacity var(--rk-t-base) ease}
 /* соседняя серия под курсором загорается и подрастает, текущая в это время бледнеет: видно, куда переходишь *∕
-.up-root .up-ep-b{margin:0;padding:.4em 0;border:0;background:none;color:inherit;font:inherit;font-size:clamp(15px,3.6cqi,72px);font-weight:500;text-align:left;text-shadow:inherit;cursor:pointer;
-  opacity:.6;transform-origin:0 50%;transition:opacity .2s ease,transform .2s ease}
+.up-root .up-ep-b{margin:0;padding:.4em 0;border:0;background:none;color:inherit;font:inherit;font-size:clamp(15px,3.6cqi,72px);font-weight:500;/* design: имена серий подобраны пользователем *∕text-align:left;text-shadow:inherit;cursor:pointer;
+  opacity:.6;transform-origin:0 50%;transition:opacity var(--rk-t-base) ease,transform var(--rk-t-base) ease}
 .up-root .up-ep-b:enabled:is(:hover,:focus-visible){opacity:1;transform:scale(1.12)}
 .up-root .up-ep:has(.up-ep-b:enabled:hover) .up-ep-now{opacity:.6}
 .up-root .up-ep-b:disabled{opacity:.35;cursor:default}
@@ -2146,29 +2185,30 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 /* стартовая обложка (до первого воспроизведения и пока грузится новая серия): тёмный фон или размытый постер, кнопка, название.
    Родной постер Artplayer (.art-poster) не показываем никогда. Обложка пропускает клики к видео (кроме кнопки). *∕
 .up-root .art-poster{display:none!important}
-.up-root .up-cover{position:absolute;inset:0;z-index:55;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(18px * var(--up-ui,1));
-  padding:0 8% calc(44px * var(--up-ui,1));overflow:hidden;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s;
+.up-root .up-cover{position:absolute;inset:0;z-index:55;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--rk-s-16);
+  padding:0 8% calc(44px * var(--up-ui,1));overflow:hidden;pointer-events:none;opacity:0;visibility:hidden;transition:opacity var(--rk-t-base) ease,visibility 0s var(--rk-t-base);
   background-color:var(--cv-base);background-image:var(--cv-vig),var(--cv-tile,none);background-size:auto,var(--cv-tile-px,256px);color:var(--cv-fg)}
-/* палитра обложки: тёмная по умолчанию, светлая (.up-cv-light) почти белая нейтральная «светлая кожа» в тон светлой теме сайта; в режиме «размытый постер» всегда тёмная *∕
-.up-root{--cv-base:#18171a;--cv-fg:#f2f2f5;--cv-title:#e9e9ee;--cv-sub:rgba(255,255,255,.55);--cv-ts:0 1px 8px rgba(0,0,0,.5);
+/* палитра обложки: тёмная по умолчанию, светлая (.up-cv-light) кремовая, у льна серая шерсть (--cv-base ставит cover-texture.js); в режиме «размытый постер» всегда тёмная *∕
+.up-root{--cv-base:#14120f;--cv-fg:var(--rk-on-over);--cv-title:#e6e2da;--cv-sub:rgba(255,255,255,.55);--cv-ts:0 1px 8px rgba(0,0,0,.5);
   --cv-btn-bg:rgba(255,255,255,.09);--cv-btn-bd:rgba(255,255,255,.2);--cv-btn-bg-h:rgba(255,255,255,.18);--cv-btn-bd-h:rgba(255,255,255,.35);
   --cv-vig:radial-gradient(115% 100% at 50% 40%,rgba(255,236,214,.045) 0%,rgba(255,236,214,0) 48%,rgba(0,0,0,.5) 100%)}
-.up-root.up-cv-light{--cv-base:#f4f2ee;--cv-fg:#26262a;--cv-title:#232327;--cv-sub:rgba(38,38,42,.66);--cv-ts:none;
-  --cv-btn-bg:rgba(30,30,36,.05);--cv-btn-bd:rgba(30,30,36,.2);--cv-btn-bg-h:rgba(30,30,36,.1);--cv-btn-bd-h:rgba(30,30,36,.34);
-  --cv-vig:radial-gradient(115% 100% at 50% 40%,rgba(255,255,255,.28) 0%,rgba(255,255,255,0) 50%,rgba(70,70,80,.06) 100%)}
-.up-root.up-cv-on.up-cv-light .art-loading svg{filter:brightness(0) opacity(.75)}
+.up-root.up-cv-light{--cv-base:#f3ede1;--cv-fg:#28241c;--cv-title:#16140f;--cv-sub:rgba(40,34,22,.7);--cv-ts:none;
+  --cv-btn-bg:rgba(40,34,22,.05);--cv-btn-bd:rgba(40,34,22,.2);--cv-btn-bg-h:rgba(40,34,22,.1);--cv-btn-bd-h:rgba(40,34,22,.34);
+  --cv-vig:radial-gradient(115% 100% at 50% 40%,rgba(255,255,255,.28) 0%,rgba(255,255,255,0) 50%,rgba(80,68,44,.06) 100%)}
 /* свой спиннер вместо SMIL-иконки Artplayer (12 <animate> тикают, даже когда .art-loading скрыт display:none: ~725 пересчётов стилей/с и ядро, не засыпающее на паузе);
    CSS-анимация у display:none элемента не идёт совсем *∕
-.up-root .art-loading .up-ld-b{animation:up-ld 1s linear infinite;opacity:1}
+.up-root .art-loading .up-ld-b{fill:var(--up-accent,#ff7a1a);animation:up-ld 1s linear infinite;opacity:1}
+/* на почти белой обложке тот же цвет темнее, иначе лучей не видно *∕
+.up-root.up-cv-on.up-cv-light .art-loading .up-ld-b{fill:color-mix(in srgb,var(--up-accent,#ff7a1a) 60%,#28241c)}
 @keyframes up-ld{from{opacity:1}to{opacity:0}}
 /* подпись под кружком загрузки (load-info.js) *∕
 .up-root .up-li{position:absolute;left:50%;top:calc(50% + 44px * var(--up-ui,1));z-index:71;transform:translateX(-50%);box-sizing:border-box;width:min(92%,24em);padding:.7em 1em .75em;display:grid;grid-template-columns:1fr auto;gap:.45em 1em;
-  border-radius:12px;background:rgba(14,14,17,.78);color:#fff;font-size:calc(14px * var(--up-ui,1));line-height:1.3;font-variant-numeric:tabular-nums;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .2s ease,visibility 0s .2s}
-.up-root .up-li.up-li-on{opacity:1;visibility:visible;transition:opacity .2s ease,visibility 0s}
-.up-root .up-li b{font-weight:600}
+  border-radius:var(--rk-r-sm);background:rgba(9,8,7,.78);color:#fff;font-size:var(--rk-fs-md);line-height:1.3;font-variant-numeric:tabular-nums;pointer-events:none;opacity:0;visibility:hidden;transition:opacity var(--rk-t-base) ease,visibility 0s var(--rk-t-base)}
+.up-root .up-li.up-li-on{opacity:1;visibility:visible;transition:opacity var(--rk-t-base) ease,visibility 0s}
+.up-root .up-li b{font-weight:var(--rk-fw-medium)}
 .up-root .up-li i{font-style:normal;opacity:.7}
-.up-root .up-li div{grid-column:1/-1;height:3px;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden}
-.up-root .up-li span{display:block;height:100%;background:var(--up-accent,#ff7a1a);transform:scaleX(0);transform-origin:0 50%;transition:transform .2s linear}
+.up-root .up-li div{grid-column:1/-1;height:3px;border-radius:var(--rk-r-full);background:rgba(255,255,255,.2);overflow:hidden}
+.up-root .up-li span{display:block;height:100%;background:var(--up-accent,#ff7a1a);transform:scaleX(0);transform-origin:0 50%;transition:transform var(--rk-t-base) linear}
 .up-root .up-li .up-li-run span{width:30%;transform:none;transition:none}
 .up-root .up-li.up-li-on .up-li-run span{animation:up-li 1.2s ease-in-out infinite alternate}
 @keyframes up-li{to{transform:translateX(233%)}}
@@ -2176,14 +2216,16 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 /* на обложке под кружком название: подпись ниже, над панелью *∕
 .up-root.up-cv-on .up-li{top:auto;bottom:calc(64px * var(--up-ui,1))}
 /* на светлой обложке подложки нет, панель рисуется тёмным (на кадре она белая с тенью) *∕
-.up-root.up-cv-on.up-cv-light .art-controls{color:#26262a;text-shadow:none}
-.up-root.up-cv-on.up-cv-light .art-controls svg{fill:#26262a!important;filter:none}
+.up-root.up-cv-on.up-cv-light .art-controls{color:#28241c;text-shadow:none}
+.up-root.up-cv-on.up-cv-light .art-controls svg:not(.up-menu svg){color:#28241c;filter:none}
+.up-root.up-cv-on.up-cv-light .art-controls svg:not(.up-menu svg,[fill=none]){fill:#28241c!important}   /* [fill=none]: рисунок линиями, заливка его закрасит *∕
+.up-root.up-cv-on.up-cv-light .up-q-auto::before{color:color-mix(in srgb,var(--up-accent) 50%,#28241c)}
 .up-root.up-cv-on.up-cv-light .art-control-progress-inner{box-shadow:none}
 /* пока обложка «занята» (кнопки нет), спиннер встаёт на место кнопки, а не на название *∕
 .up-root.up-cv-on:has(.up-cover.up-cv-busy) .art-loading{transform:translateY(calc(-58px * var(--up-ui,1)))}
-.up-root.up-cv-blur .up-cover{background:radial-gradient(120% 95% at 50% 38%,#1b1c21 0%,#101114 55%,#0b0b0b 100%)}
+.up-root.up-cv-blur .up-cover{background:radial-gradient(120% 95% at 50% 38%,#1b1916 0%,#12110e 55%,#090807 100%)}
 .up-root.up-cv-on .up-cover{opacity:1;visibility:visible;transition:none}
-.up-root .up-cv-bg{position:absolute;inset:-60px;background:center/cover no-repeat;opacity:0;transition:opacity .5s ease;filter:blur(30px) brightness(.35) saturate(1.1);transform:scale(1.08);display:none}
+.up-root .up-cv-bg{position:absolute;inset:-60px;background:center/cover no-repeat;opacity:0;/* design: обложка проявляется медленно *∕transition:opacity .5s ease;filter:blur(30px) brightness(.35) saturate(1.1);transform:scale(1.08);display:none}
 .up-root.up-cv-blur .up-cv-bg{display:block}
 .up-root.up-cv-blur .up-cv-bg.up-cv-img{opacity:1}
 /* последний кадр: на том же месте, что и в фильме, чуть темнее, чтобы читались кнопка и название *∕
@@ -2192,27 +2234,29 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root.up-cv-last .up-cv-bg{display:block;inset:0;background-size:contain;filter:brightness(var(--cv-dim,.5));transform:none}
 .up-root.up-cv-last .up-cv-bg.up-cv-img{opacity:1}
 .up-root .up-cv-play{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:calc(88px * var(--up-ui,1));height:calc(88px * var(--up-ui,1));
-  cursor:pointer;pointer-events:auto;padding:0;transition:background .18s ease,transform .18s ease}
+  cursor:pointer;pointer-events:auto;padding:0;transition:background var(--rk-t-fast) ease,transform var(--rk-t-fast) ease}
 .up-root .up-cv-play:hover{transform:scale(1.06)}
 .up-root .up-cv-play:active{transform:scale(.97)}
 .up-root .up-cover.up-cv-busy .up-cv-play{visibility:hidden;pointer-events:none}
 /* «Сначала» (есть сохранённая позиция): рядом с play, выезжает при наведении на плеер; на сенсорных видна сразу *∕
 .up-root .up-cv-act{position:relative;z-index:1;display:flex;flex:none}
 .up-root .up-cv-re{position:absolute;left:calc(100% + 16px * var(--up-ui,1));top:50%;display:none;align-items:center;gap:.5em;white-space:nowrap;
-  height:calc(40px * var(--up-ui,1));padding:0 1.1em 0 .85em;border-radius:999px;border:1px solid var(--cv-btn-bd);background:var(--cv-btn-bg);color:var(--cv-fg);
+  height:calc(40px * var(--up-ui,1));padding:0 1.1em 0 .85em;border-radius:var(--rk-r-full);border:1px solid var(--cv-btn-bd);background:var(--cv-btn-bg);color:var(--cv-fg);
   font:inherit;font-size:.92em;cursor:pointer;pointer-events:none;opacity:0;visibility:hidden;transform:translate(-10px,-50%);
-  transition:opacity .22s ease,transform .22s ease,background .18s ease,border-color .18s ease,visibility 0s .22s}
+  transition:opacity var(--rk-t-base) ease,transform var(--rk-t-base) ease,background var(--rk-t-fast) ease,border-color var(--rk-t-fast) ease,visibility 0s var(--rk-t-base)}
 .up-root .up-cover.up-cv-has-re .up-cv-re{display:flex}
-.up-root.up-cv-on:hover .up-cv-re,.up-root .up-cv-re:focus-visible,.up-root .up-cv-act:focus-within .up-cv-re{opacity:1;visibility:visible;pointer-events:auto;transform:translate(0,-50%);transition:opacity .22s ease,transform .22s ease,background .18s ease,border-color .18s ease,visibility 0s}
+.up-root.up-cv-on:hover .up-cv-re,.up-root .up-cv-re:focus-visible,.up-root .up-cv-act:focus-within .up-cv-re{opacity:1;visibility:visible;pointer-events:auto;transform:translate(0,-50%);transition:opacity var(--rk-t-base) ease,transform var(--rk-t-base) ease,background var(--rk-t-fast) ease,border-color var(--rk-t-fast) ease,visibility 0s}
 .up-root .up-cv-re:hover{background:var(--cv-btn-bg-h);border-color:var(--cv-btn-bd-h)}
 .up-root .up-cv-re svg{display:block;width:1.2em;height:1.2em;fill:currentColor}
 .up-root .up-cover.up-cv-busy .up-cv-re{visibility:hidden;pointer-events:none}
 @media (hover:none){.up-root .up-cv-re{opacity:1;visibility:visible;pointer-events:auto;transform:translate(0,-50%)}}
-.up-root .up-cv-resume{margin-top:.5em;font-size:.82em;color:var(--cv-sub);opacity:.85;text-shadow:var(--cv-ts)}
+.up-root .up-cv-resume{margin-top:.5em;font-size:var(--rk-fs-2xl);font-weight:var(--rk-fw-medium);line-height:1.25;font-variant-numeric:tabular-nums;color:var(--cv-title);text-shadow:var(--cv-ts)}
 .up-root .up-cv-resume:empty{display:none}
+.up-root.up-cv-last .up-cv-resume{position:relative;isolation:isolate;margin-top:0;padding:.7em 1.6em}   /* отступы: край подложки тает, под буквами она полная *∕
+.up-root.up-cv-last .up-cv-resume::before{z-index:-1}
 .up-root .up-cover.up-cv-busy .up-cv-resume{visibility:hidden}
 .up-root .up-cv-text{position:relative;z-index:1;max-width:min(100%,38em);text-align:center;pointer-events:none}
-.up-root .up-cv-title{font-size:1.45em;font-weight:600;line-height:1.25;color:var(--cv-title);text-shadow:var(--cv-ts);
+.up-root .up-cv-title{font-size:1.45em;font-weight:var(--rk-fw-medium);line-height:1.25;color:var(--cv-title);text-shadow:var(--cv-ts);
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .up-root .up-cv-sub{margin-top:.35em;font-size:1em;color:var(--cv-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .up-root .up-cv-title:empty,.up-root .up-cv-sub:empty{display:none}
@@ -2687,7 +2731,8 @@ function injectCss() {
           const t = eng.audios().find((a) => a.id === id);
           if (!t) return;
           const tr = (hls.audioTracks || []).find((x) => x.id === t.tid);
-          try { if (tr && hls.setAudioOption) hls.setAudioOption({ name: tr.name, lang: tr.lang }); else hls.audioTrack = t.tid; } catch (e) { hls.audioTrack = t.tid; }
+          // flushImmediate: старый голос стираем сразу и ждём новый, а не доигрываем накачанное
+          try { if (tr && hls.setAudioOption) hls.setAudioOption({ name: tr.name, lang: tr.lang, flushImmediate: true }); else hls.audioTrack = t.tid; } catch (e) { hls.audioTrack = t.tid; }
         },
         setQuality(q) {
           if (!hls || q === mode) return;      // повторный клик по тому же пункту не сбрасывает буфер
@@ -3008,14 +3053,17 @@ function injectCss() {
       const autoplay = opts.autoplay != null ? opts.autoplay : !!pos.autoplay;
       S.startAt = startAt; S.wantPlay = autoplay;
       showCover(media, autoplay, opts.startAt == null ? startAt : 0);
+      S.art.emit('setBar', 'loaded', 0);
       // по клику: на первой загрузке без автовоспроизведения движок не создаём и ничего не качаем, ждём первого play (startPending)
       if (opts.first && !autoplay && !opts.now && lazyMode()) {
         S.pending = { media, opts, startAt };
+        drawStart();
         showMessage(null);
         refreshMenus();
         api.emit('pending', { media, source: src });
         return;
       }
+      drawStart();
       if (S.dying) { const d = S.dying; S.dying = null; await d; if (token !== S.loadToken) return; }
       // серии листают одну за другой: грузим только ту, на которой остановились
       if (rush) { await dropEngine(); await new Promise((f) => setTimeout(f, RUSH / 2)); if (token !== S.loadToken) return; }
@@ -3440,9 +3488,15 @@ function injectCss() {
       for (const m of D.querySelectorAll('#uniplayer .up-menu.up-open')) m.classList.remove('up-open');
       S.host.classList.remove('up-menu-open');
     }
+    function menuRow(label, cur, click) {
+      const row = el('div', { class: 'up-it' + (cur ? ' up-cur' : '') });
+      row.append(D.createTextNode(label));
+      row.addEventListener('click', (ev) => { ev.stopPropagation(); click(); });
+      return row;
+    }
     function makeMenu(art, o) {
       // o: name, position, index, html (кнопка), tooltip, cls, header, items() -> [{id,label,cur,tag,extra,mark,note}], pick(id)
-      // body(menu): вместо пунктов своё содержимое. top(menu): строка над пунктами. onOpen(): меню сейчас откроют. scroll: длинный список, его листают, а не сжимают. note: строки под пунктом; tag: пометка сразу после названия; extra и mark: текст справа. Открытое меню качества обновляется на месте (клик не теряется)
+      // body(menu, redraw): вместо пунктов своё содержимое, redraw() строит его заново. top(menu): строка над пунктами. onOpen(): меню сейчас откроют. edge: меню на месте окон допов, у края плеера. scroll: длинный список, его листают, а не сжимают. note: строки под пунктом; tag: пометка сразу после названия; extra и mark: текст справа. Открытое меню качества обновляется на месте (клик не теряется)
       art.controls.add({
         name: o.name, position: o.position || 'right', index: o.index, html: '',
         mounted: ($el) => {
@@ -3467,16 +3521,14 @@ function injectCss() {
             menu.innerHTML = '';
             menu.classList.remove('up-tight', 'up-tiny');
             if (o.header) menu.appendChild(el('div', { class: 'up-h' }, o.header));
-            if (o.body) { o.body(menu); return 1; }
+            if (o.body) { o.body(menu, () => { render(); fit(); }); return 1; }
             if (o.top) o.top(menu);
             const items = o.items();
             parts = items.map((it) => {
-              const row = el('div', { class: 'up-it' + (it.cur ? ' up-cur' : '') });
-              const p = { t: D.createTextNode(it.label), id: it.id, cur: !!it.cur, x: el('span', { class: 'up-extra' }), k: el('span', { class: 'up-need' }), n: el('div', { class: 'up-note' }) };
-              row.append(p.t);
+              const row = menuRow(it.label, it.cur, () => { closeMenus(); o.pick(it.id); });
+              const p = { t: row.firstChild, id: it.id, cur: !!it.cur, x: el('span', { class: 'up-extra' }), k: el('span', { class: 'up-need' }), n: el('div', { class: 'up-note' }) };
               if (it.tag) row.append(el('span', { class: 'up-rec' }, it.tag));
               row.append(p.x, p.k);
-              row.addEventListener('click', (ev) => { ev.stopPropagation(); closeMenus(); o.pick(it.id); });
               menu.append(row, p.n);
               fill(p, it);
               return p;
@@ -3489,15 +3541,19 @@ function injectCss() {
           };
           // на маленьком плеере меню должно поместиться без прокрутки: читаем вёрстку только при открытии
           const fit = () => {
-            menu.style.right = '';
-            const room = btn.getBoundingClientRect().top - S.host.getBoundingClientRect().top - 14;
+            let right = -6;
+            menu.style.right = right + 'px';
+            const room = menu.getBoundingClientRect().bottom - S.host.getBoundingClientRect().top - 8;
             menu.style.maxHeight = Math.max(60, room) + 'px';
             const cur = o.scroll && menu.querySelector('.up-cur');
             if (cur) menu.scrollTop = cur.offsetTop - (menu.clientHeight - cur.offsetHeight) / 2;
             for (const cls of o.scroll ? [] : ['up-tight', 'up-tiny']) if (menu.scrollHeight > menu.clientHeight + 1) menu.classList.add(cls);
+            const box = menu.getBoundingClientRect(), host = S.host.getBoundingClientRect(), k = box.width / menu.offsetWidth || 1;
+            // edge: там же, где окна допов (12px от края кадра, shared/design/panel.css), чтобы переход туда и обратно не прыгал
+            if (o.edge) right += (box.right - host.right) / k + 12;
             // кнопка стоит близко к левому краю: широкое меню уехало бы за плеер, сдвигаем вправо
-            const box = menu.getBoundingClientRect(), over = S.host.getBoundingClientRect().left + 4 - box.left;
-            if (over > 0 && menu.offsetWidth) menu.style.right = (-6 - over * menu.offsetWidth / box.width) + 'px';
+            else right -= Math.max(0, host.left + 4 - box.left) / k;
+            menu.style.right = right + 'px';
           };
           btn.addEventListener('click', (ev) => {
             ev.stopPropagation();
@@ -3516,21 +3572,156 @@ function injectCss() {
       });
     }
 
+    // ---------- «Улучшения» ----------
+    // Строки живут постоянно (меню при открытии переносит тот же список): допы проверяют btn.isConnected. Убирает доп свою кнопку
+    // через btn.remove(), пустую строку прячет CSS. Выключатель рисуется по классу самой кнопки (is-on / on), JS его не трогает
+    function buildMore(art) {
+      const list = S.moreList = el('div');
+      makeMenu(art, { name: 'more', index: 9, html: ICON.tune, tooltip: 'Улучшения', header: 'Улучшения', edge: true,
+        body: (menu) => menu.appendChild(list), onMount: () => S.menus.moreMenu.appendChild(list) });
+    }
+    // окно допа открылось вместо меню: сверху строка, которая возвращает к списку
+    function addBack(btn) {
+      const pop = S.host.querySelector('.up-ext.open');
+      if (!pop || pop.querySelector('.up-back')) return;
+      const back = el('button', { class: 'up-back', type: 'button' }, 'Улучшения');
+      back.addEventListener('click', (e) => { e.stopPropagation(); btn.click(); S.menus.more.click(); });
+      pop.prepend(back);
+    }
+    // html: готовый элемент допа со своим обработчиком click (открывает окно допа); toggle: включить / выключить, без него нет выключателя
+    function moreAdd({ name, index = 15, html: btn, toggle }) {
+      const list = S.moreList;
+      if (!list) return null;
+      const cls = 'art-control-' + name;      // по этому классу настройка «Кнопки в плеере» прячет строку
+      const old = list.querySelector('.' + cls);
+      if (old) old.remove();
+      const label = btn.getAttribute('aria-label') || name;
+      const row = el('div', { class: 'up-more-row ' + cls, 'data-index': index });
+      const text = el('span', { class: 'up-more-name' });
+      text.textContent = label;
+      row.append(btn, text);
+      if (toggle) {
+        const sw = el('button', { class: 'up-more-sw', type: 'button', 'aria-label': label + ': вкл/выкл' });
+        sw.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
+        row.appendChild(sw);
+      }
+      row.addEventListener('pointerenter', () => { row.title = btn.title; });   // доп меняет подсказку на ходу
+      row.addEventListener('click', () => { closeMenus(); btn.click(); addBack(btn); });
+      list.insertBefore(row, [...list.children].find((n) => +n.dataset.index > index) || null);
+      return row;
+    }
+    // S.soundView: '' = колонки, 'orig' = настройки «Как в оригинале» (core/original.js), 'langs' = остальные языки
+    const SUB_MAIN = ['ru', 'en'];     // на виду; остальные прячем, когда их больше трёх
+    const langName = (() => {
+      let names = null;
+      return (code) => {
+        try { const n = (names ||= new W.Intl.DisplayNames('ru', { type: 'language' })).of(code); return n && n !== code ? n[0].toUpperCase() + n.slice(1) : ''; } catch (e) { return ''; }
+      };
+    })();
+    // «05. Многоголосый. Rezka (RUS)» → «Многоголосый. Rezka», язык справа, если он не русский
+    function audioRows() {
+      return audioItems().map((a) => {
+        const m = /^\d+\.\s+(.+?)\s*\(([A-Z]{3})\)\s*(.*)$/.exec(a.label);
+        return { id: a.id, tip: a.label, label: m ? (m[1] + ' ' + m[3]).trim() : a.label, extra: m && m[2] !== 'RUS' ? langName(m[2].toLowerCase()).toLowerCase() : '', cur: a.id === S.currentAudio };
+      });
+    }
+    // «RUS #13 Forced» → «Русский», второй такой же «Русский 2»; подпись другого вида остаётся как есть
+    function subRows() {
+      const count = {};
+      return (S.media.subtitles || []).map((s) => {
+        const m = /^([A-Z]{3}) #\d+\s*(.*)$/.exec(s.label), name = m && langName(m[1].toLowerCase());
+        let label = s.label;
+        if (name) {
+          label = omForced(s) ? name + ', только надписи' : [name, m[2]].filter(Boolean).join(' ');
+          count[label] = (count[label] || 0) + 1;
+          if (count[label] > 1) label += ' ' + count[label];
+        }
+        return { id: s.id, tip: s.label, label, lang: omLang(s), cur: s.id === S.subId };
+      });
+    }
+
+    function soundMenu(menu, redraw) {
+      const view = (label, to, cls) => {
+        const row = menuRow(label, false, () => { S.soundView = to; redraw(); });
+        row.classList.add('up-nav', cls);
+        return row;
+      };
+      const rows = (items, pick) => items.map((it) => {
+        const row = menuRow(it.label, it.cur, () => { closeMenus(); pick(it.id); });
+        if (it.tip) row.title = it.tip;
+        if (it.extra) row.append(el('span', { class: 'up-extra' }, it.extra));
+        return row;
+      });
+      const head = (title) => el('div', { class: 'up-h' }, title);
+      if (S.soundView === 'orig') { menu.append(view('Озвучка и субтитры', '', 'up-back'), head('Как в оригинале')); omSettings(menu); return; }
+
+      const subs = subRows();
+      const other = subs.filter((s) => s.lang && !SUB_MAIN.includes(s.lang)), hide = other.length > 3;
+      if (S.soundView === 'langs') {
+        const grid = el('div', { class: 'up-langs' });
+        grid.append(...rows(other.sort((a, b) => a.label.localeCompare(b.label, 'ru')), setSubtitle));
+        menu.append(view('Озвучка и субтитры', '', 'up-back'), head('Другие языки'), grid);
+        return;
+      }
+      if (omEnabled()) {
+        const row = view('Как в оригинале', 'orig', 'up-fwd');
+        row.classList.add('up-nav-orig');
+        row.insertAdjacentHTML('afterbegin', ICON.orig);
+        menu.appendChild(row);
+      }
+      const cols = el('div', { class: 'up-cols' });
+      const column = (title, list) => {
+        if (!list.length) return;
+        const col = el('div');
+        col.append(head(title), ...list);
+        cols.appendChild(col);
+      };
+      column('Озвучка', rows(audioRows(), setAudio));
+      if (subs.length) {
+        const near = subs.filter((s) => !hide || s.cur || !other.includes(s)).sort((a, b) => (a.lang === 'ru' ? 0 : 1) - (b.lang === 'ru' ? 0 : 1));
+        const list = rows([{ id: null, label: 'Выключены', cur: !S.subId }, ...near], setSubtitle);
+        if (hide) list.push(view('Другие языки', 'langs', 'up-fwd'));
+        column('Субтитры', list);
+      }
+      menu.appendChild(cols);
+    }
+
     // ---------- фон обложки: бархатный рельеф ----------
     // Один раз рисуем бесшовную плитку 256x256 device px на canvas (карта высот, свет сверху-слева, нормировка по std), кладём как
-    // data-URI в CSS-переменную. Без анимации, без внешних файлов. Рисунки: velvet (замша: мелкое зерно, по умолчанию), linen (рогожка:
-    // полотняное плетение), diamond (стёганые ромбы с зерном); фигурные (SHAPES): waves, dunes, facets, leather, braid. Выбор рисунка: GM-ключ `coverPat`, тема: `coverTheme` (auto/dark/light).
-    const COVER_PATS = ['velvet', 'linen', 'diamond', 'waves', 'dunes', 'facets', 'leather', 'braid'];
-    const COVER_PAL = {   // base: цвет плитки, amp: размах рельефа в уровнях яркости (1 std)
-      dark: { base: [25, 24, 27], amp: 2.7, warm: 0.35 },
-      light: { base: [244, 242, 238], amp: 2.5, warm: 0.25 },
+    // data-URI в CSS-переменную. Без анимации, без внешних файлов. Рисунки: velvet (замша: мелкое зерно), linen (рогожка:
+    // полотняное плетение, по умолчанию), diamond (стёганые ромбы с зерном); фигурные (SHAPES): cube, waves, dunes, facets, leather, braid. Выбор рисунка: GM-ключ `coverPat`, тема: `coverTheme` (auto/dark/light).
+    const COVER_PATS = ['cube', 'velvet', 'linen', 'diamond', 'waves', 'dunes', 'facets', 'leather', 'braid'];
+    // base: цвет плитки; lit и shade: куда уводят цвет свет и тень. На тёмной золотой блик, на светлой золотая тень;
+    // amp: размах замши, льна и ромбов в уровнях яркости (1 std); k: во столько раз сильнее размах фигурных
+    const COVER_PAL = {
+      dark: { base: [20, 18, 15], lit: [2.7, 2, 0.85], shade: [1, 0.92, 0.8], amp: 4.3, k: 1.6 },
+      light: { base: [243, 237, 225], lit: [0.4, 0.6, 1.1], shade: [0.75, 1.35, 2.9], amp: 5, k: 1.7 },
+      // лён в светлой теме: серая шерсть с мелкими золотыми вкраплениями
+      wool: { base: [164, 162, 158], lit: [1, 1, 1], shade: [1, 1, 1], amp: 13, gold: [212, 160, 72] },
     };
+    const coverPal = (theme, pat) => COVER_PAL[theme === 'light' && pat === 'linen' ? 'wool' : theme];
+    // сторона плитки; у шерсти больше: по золоту повтор заметнее
+    const coverN = (theme, pat) => (SHAPES[pat] ? SHAPES[pat].N : coverPal(theme, pat).gold ? 512 : 256);
+    // поле высот (среднее 0, std 1) в картинку плитки; thread: где лежит золотая нить (0..1)
+    function coverPaint(z, N, pal, amp, thread) {
+      const { base, lit, shade, gold } = pal, c = D.createElement('canvas');
+      c.width = c.height = N;
+      const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
+      for (let i = 0; i < N * N; i++) {
+        const v = Math.max(-2.6, Math.min(2.6, z[i])) * amp, tint = v > 0 ? lit : shade, g = thread ? thread[i] : 0;
+        for (let k = 0; k < 3; k++) d[i * 4 + k] = (g ? base[k] + (gold[k] - base[k]) * g : base[k]) + v * tint[k];
+        d[i * 4 + 3] = 255;
+      }
+      g.putImageData(im, 0, 0);
+      return c.toDataURL('image/png');
+    }
     // ---------- фигурные рисунки: крупная форма, общий свет и нормировка ----------
     // Высота h (и тон t: свой оттенок у чешуи, полоски, грани) считаются один раз на рисунок, обе темы берут одну форму и отличаются только
     // палитрой и размахом. Старые три рисунка идут своим путём ниже и не меняются. N: сторона плитки (device px), формы кратны N.
     const SHAPES = {
       // k: свет по склону, a: затенение по высоте, c: свой тон, g: зерно; dark/light: уровни яркости на 1 std;
       // dpr: крупную гладкую форму на Retina не уменьшаем вдвое, иначе повтор плитки бросается в глаза
+      cube: { N: 512, dpr: 1.6, k: 0.75, a: 0.5, c: 0.55, g: 0.1, dark: 2.6, light: 2.7 },
       waves: { N: 256, k: 0.55, a: 0.45, c: 0.75, g: 0.22, dark: 3.1, light: 3.8 },
       dunes: { N: 512, dpr: 0.8, k: 1, a: 0.35, c: 0, g: 0.22, dark: 3.4, light: 3.1 },
       facets: { N: 512, dpr: 1.25, k: 0, a: 0, c: 1, g: 0.12, dark: 2.4, light: 2.8 },
@@ -3561,6 +3752,17 @@ function injectCss() {
       return out;
     }
     const SHAPE_DRAW = {
+      // куб: квадраты в квадратах, уступами вглубь; у каждой клетки своя глубина и свой оттенок
+      cube(h, t, N, rnd) {
+        const C = 128, n = N / C, STEPS = 5, tone = [], deep = [];
+        for (let i = 0; i < n * n; i++) { tone.push(rnd() - 0.5); deep.push(rnd() < 0.5 ? 1 : -1); }
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          const o = y * N + x, i = Math.floor(y / C) * n + Math.floor(x / C);
+          const d = (1 - Math.max(Math.abs((x % C) + 0.5 - C / 2), Math.abs((y % C) + 0.5 - C / 2)) / (C / 2)) * STEPS, s = Math.floor(d), f = (d - s) * C / 2 / STEPS;
+          h[o] = deep[i] * 5 * (s + cvSmooth(f / 2.5));   // край уступа шириной 2,5 точки
+          t[o] = tone[i] * 1.2 + deep[i] * (s / STEPS - 0.5);
+        }
+      },
       // веера сэйгайха: круги диаметром 128, ряды через 32, нижний ряд ложится поверх верхнего
       waves(h, t, N, rnd) {
         const W = 128, R = 64, S = 32, rows = N / S, cols = N / W;
@@ -3669,23 +3871,12 @@ function injectCss() {
       for (let i = 0; i < N * N; i++) v[i] = P.k * e[i] + P.a * h[i] + P.c * t[i] + P.g * ((nz[i] - 0.5) * 3 + (rnd() - 0.5) * 1.8);
       return (shapeCache[pat] = cvUnit(v));
     }
-    function shapeTile(theme, pat) {
-      const P = SHAPES[pat], N = P.N, pal = COVER_PAL[theme] || COVER_PAL.dark, z = shapeField(pat), amp = P[theme] || P.dark;
-      const c = D.createElement('canvas'); c.width = c.height = N;
-      const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
-      for (let i = 0; i < N * N; i++) {
-        const v = Math.max(-2.6, Math.min(2.6, z[i])) * amp;
-        d[i * 4] = pal.base[0] + v * (1 + pal.warm * 0.25); d[i * 4 + 1] = pal.base[1] + v; d[i * 4 + 2] = pal.base[2] + v * (1 - pal.warm * 0.25); d[i * 4 + 3] = 255;
-      }
-      g.putImageData(im, 0, 0);
-      return c.toDataURL('image/png');
-    }
     const tileCache = {};
     function coverTile(theme, pat) {
       const key = theme + ':' + pat;
       if (tileCache[key]) return tileCache[key];
-      if (SHAPES[pat]) return (tileCache[key] = shapeTile(theme, pat));
-      const N = 256, pal = COVER_PAL[theme] || COVER_PAL.dark;
+      const pal = coverPal(theme, pat), N = coverN(theme, pat);
+      if (SHAPES[pat]) return (tileCache[key] = coverPaint(shapeField(pat), N, pal, SHAPES[pat][theme] * pal.k));
       let seed = 0x9e3779b1 ^ (pat.length * 7919) ^ (theme === 'light' ? 0x5bd1e995 : 0);
       const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       // периодический value-noise: решётка n x n с обёрткой, сглаженная интерполяция
@@ -3696,14 +3887,14 @@ function injectCss() {
         const xa = x0 % n, xb = (x0 + 1) % n, ya = y0 % n, yb = (y0 + 1) % n;
         return (a[ya * n + xa] * (1 - tx) + a[ya * n + xb] * tx) * (1 - ty) + (a[yb * n + xa] * (1 - tx) + a[yb * n + xb] * tx) * ty;
       };
-      const fine = [lat(128), lat(64), lat(32), lat(16)], fw = [0.9, 0.6, 0.22, 0.08];
+      const fine = [2, 4, 8, 16].map((s) => lat(N / s)), fw = [0.9, 0.6, 0.22, 0.08];
       const grain = new Float32Array(N * N);
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
         let v = 0;
-        for (let k = 0; k < 4; k++) v += fw[k] * vn(fine[k], 128 >> k, x, y);
+        for (let k = 0; k < 4; k++) v += fw[k] * vn(fine[k], (N / 2) >> k, x, y);
         grain[y * N + x] = v + 0.25 * rnd();
       }
-      let H = grain;   // карта высот
+      let H = grain, thread = null;   // карта высот; золотая нить
       if (pat === 'linen') {
         const P = 4, th = new Float32Array(2 * (N / P)).map(() => 0.85 + 0.3 * rnd());
         H = new Float32Array(N * N);
@@ -3712,6 +3903,15 @@ function injectCss() {
           const warp = Math.cos((x % P + 0.5) / P * Math.PI * 2 - Math.PI) * 0.5 + 0.5, weft = Math.cos((y % P + 0.5) / P * Math.PI * 2 - Math.PI) * 0.5 + 0.5;
           const hv = top ? 0.65 * warp * th[i] + 0.35 * weft * th[N / P + j] * 0.6 : 0.65 * weft * th[N / P + j] + 0.35 * warp * th[i] * 0.6;
           H[y * N + x] = hv * 2.2 + 0.35 * grain[y * N + x];
+        }
+        if (pal.gold) {   // стежок: отрезок одной нити, виден там, где она сверху
+          const M = N / P, on = new Float32Array(M * M);
+          thread = new Float32Array(N * N);
+          for (let s = 0; s < M * 7; s++) {
+            const down = rnd() < 0.5, a = Math.floor(rnd() * M), b = Math.floor(rnd() * M), len = 2 + Math.floor(rnd() * 5), g = 0.2 + 0.65 * rnd() * rnd();
+            for (let n = 0; n < len; n++) { const i = down ? a : (b + n) % M, j = down ? (b + n) % M : a; if (((i + j) & 1) === +down) on[j * M + i] = g; }
+          }
+          for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) thread[y * N + x] = on[Math.floor(y / P) * M + Math.floor(x / P)];
         }
       } else if (pat === 'diamond') {
         const S = 64;
@@ -3736,17 +3936,11 @@ function injectCss() {
       for (let i = 0; i < grain.length; i++) { gm += grain[i]; gq += grain[i] * grain[i]; }
       gm /= grain.length; const gs = Math.sqrt(Math.max(1e-9, gq / grain.length - gm * gm));
       const gk = pat === 'velvet' ? 0 : pat === 'linen' ? 0.3 : 0.7, ak = pat === 'diamond' ? 0.8 : 1;
-      const c = D.createElement('canvas'); c.width = c.height = N;
-      const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
-      for (let i = 0; i < N * N; i++) {
-        let v = (z[i] - m) / sd + gk * (grain[i] - gm) / gs;
-        v = Math.max(-2.6, Math.min(2.6, v)) * pal.amp * ak;
-        d[i * 4] = pal.base[0] + v * (1 + pal.warm * 0.25); d[i * 4 + 1] = pal.base[1] + v; d[i * 4 + 2] = pal.base[2] + v * (1 - pal.warm * 0.25); d[i * 4 + 3] = 255;
-      }
-      g.putImageData(im, 0, 0);
-      return (tileCache[key] = c.toDataURL('image/png'));
+      for (let i = 0; i < N * N; i++) z[i] = ((z[i] - m) / sd + gk * (grain[i] - gm) / gs) * ak;
+      return (tileCache[key] = coverPaint(z, N, pal, pal.amp, thread));
     }
-    const coverPat = () => { const v = store.get('coverPat', 'velvet'); return COVER_PATS.indexOf(v) >= 0 ? v : 'velvet'; };
+    const COVER_PAT = 'linen';   // рисунок по умолчанию
+    const coverPat = () => { const v = store.get('coverPat', COVER_PAT); return COVER_PATS.indexOf(v) >= 0 ? v : COVER_PAT; };
     const coverThemePref = () => { const v = store.get('coverTheme', 'auto'); return v === 'dark' || v === 'light' ? v : 'auto'; };
     // «авто»: тема САЙТА (её ставят наши скрипты kinopub-light-theme и krasview-theme, система при этом может быть другой), иначе система
     const coverThemeNow = () => {
@@ -3764,12 +3958,13 @@ function injectCss() {
       if (h.__cvKey === key) return;   // ничего не изменилось (вызывается из наблюдателя за атрибутами html)
       h.__cvKey = key;
       h.classList.toggle('up-cv-light', th === 'light' && !blur);
-      if (blur) { h.style.removeProperty('--cv-tile'); return; }
+      if (blur) { h.style.removeProperty('--cv-tile'); h.style.removeProperty('--cv-base'); return; }
       try {
         const dpr = Math.max(1, Math.min(3, W.devicePixelRatio || 1));
         const pat = coverPat();
+        h.style.setProperty('--cv-base', 'rgb(' + coverPal(th, pat).base + ')');
         h.style.setProperty('--cv-tile', 'url("' + coverTile(th, pat) + '")');
-        h.style.setProperty('--cv-tile-px', (SHAPES[pat] ? SHAPES[pat].N / Math.min(dpr, SHAPES[pat].dpr || dpr) : 256 / dpr) + 'px');
+        h.style.setProperty('--cv-tile-px', coverN(th, pat) / (SHAPES[pat] ? Math.min(dpr, SHAPES[pat].dpr || dpr) : dpr) + 'px');
       } catch (e) { warn('cover tile', e); h.style.removeProperty('--cv-tile'); }
     }
     function setCoverTheme(v) {
@@ -3780,7 +3975,7 @@ function injectCss() {
       return v;
     }
     function setCoverPat(v) {
-      store.set('coverPat', COVER_PATS.indexOf(v) >= 0 ? v : 'velvet');
+      store.set('coverPat', COVER_PATS.indexOf(v) >= 0 ? v : COVER_PAT);
       applyCoverTheme();
       return coverPat();
     }
@@ -3822,7 +4017,7 @@ function injectCss() {
       if (!v) return Promise.resolve();
       if (S.cover) S.cover.el.classList.add('up-cv-busy');
       if (S.pending) { S.pending.seek = 0; return startPending(); }
-      const go = () => { if (S.pending) { S.pending.seek = 0; return startPending(); } try { v.currentTime = 0; } catch (e) { /* ignore *∕ } if (S.engine && S.engine.startFrom) S.engine.startFrom(0); return S.art.play(); };
+      const go = () => { if (S.pending) { S.pending.seek = 0; return startPending(); } try { v.currentTime = 0; } catch (e) { /* ignore *∕ } S.startAt = 0; drawStart(); if (S.engine && S.engine.startFrom) S.engine.startFrom(0); return S.art.play(); };
       return (S.warm ? S.warm.then(go) : Promise.resolve(go())).catch((e) => { log('сначала: play отклонён', e && e.name); if (S.cover) S.cover.el.classList.remove('up-cv-busy'); });
     }
     // есть ли что продолжать: позиция > 30 с и не у самого конца (длительность известна: раньше max(конец − 60 с, 95%))
@@ -3907,18 +4102,9 @@ function injectCss() {
         items: () => RATES.map((r) => ({ id: r, label: r === 1 ? 'Обычная' : r + '×', cur: S.rate === r })),
         pick: (r) => setRate(r),
       });
+      makeMenu(art, { name: 'audio', index: 7, html: ICON.mic, tooltip: 'Озвучка (A) и субтитры (C)', onOpen: () => { S.soundView = ''; }, body: soundMenu });
       makeMenu(art, {
-        name: 'audio', index: 6, html: ICON.audio, tooltip: 'Озвучка (A)', header: 'Озвучка',
-        items: () => audioItems().map((a) => ({ id: a.id, label: a.label, cur: a.id === S.currentAudio })),
-        pick: (id) => setAudio(id),
-      });
-      makeMenu(art, {
-        name: 'subs', index: 7, html: ICON.cc, tooltip: 'Субтитры (C)', header: 'Субтитры',
-        items: () => [{ id: null, label: 'Выключены', cur: !S.subId }].concat((S.media.subtitles || []).map((s) => ({ id: s.id, label: s.label, cur: s.id === S.subId }))),
-        pick: (id) => setSubtitle(id),
-      });
-      makeMenu(art, {
-        name: 'quality', index: 8, html: '<span class="up-q">—</span>', tooltip: 'Качество', cls: 'art-control-up-text', header: 'Качество', live: true,
+        name: 'quality', index: 6, html: '<span class="up-q"></span>', tooltip: 'Качество', cls: 'art-control-up-text', header: 'Качество', live: true,
         items: () => {
           const q = S.engine ? S.engine.qualities() : [];
           if (q.length < 2) return oneQuality(q[0]);
@@ -3934,6 +4120,7 @@ function injectCss() {
         },
         pick: (id) => { if (id !== 'one') setQuality(id); },
       });
+      buildMore(art);
       D.addEventListener('click', (ev) => { if (!S.host.contains(ev.target) || !ev.target.closest('.up-menu, .up-btn')) closeMenus(); }, true);
     }
 
@@ -3956,10 +4143,9 @@ function injectCss() {
     function refreshMenus() {
       omRefresh();
       if (!S.menus.audio) return;
-      const na = audioItems().length;
-      const ns = (S.media.subtitles || []).length;
-      const vis = (name, on) => { const b = S.menus[name]; if (b && b.parentElement) b.parentElement.style.display = on ? '' : 'none'; };
-      vis('audio', na > 1); vis('subs', ns > 0);
+      // выбирать нечего: одна озвучка, нет субтитров и «Как в оригинале» выключено
+      const any = audioItems().length > 1 || !!(S.media && S.media.subtitles || []).length || omEnabled();
+      S.menus.audio.parentElement.style.display = any ? '' : 'none';
       updateQualityLabel();
       const sp = S.host.querySelector('.up-sp'); if (sp) sp.textContent = S.rate + '×';
     }
@@ -3967,11 +4153,11 @@ function injectCss() {
       const q = S.host && S.host.querySelector('.up-q');
       const b = S.menus.quality;
       const cur = S.engine ? S.engine.currentQuality() : 0, many = !!S.engine && S.engine.qualities().length > 1;
-      // кнопка есть всегда, когда известно, что играет
-      if (b && b.parentElement) b.parentElement.style.display = cur || many ? '' : 'none';
+      // пока поток не открыт, на месте цифры заглушка; открылся и качества нет: кнопка не нужна
+      if (b && b.parentElement) b.parentElement.style.display = cur || many || !S.started ? '' : 'none';
       if (!q || !S.engine) return;
       const auto = many && S.engine.mode() === 'auto';
-      q.textContent = cur ? cur + 'p' : auto ? 'Авто' : '—';
+      q.textContent = cur ? cur + 'p' : '';
       q.classList.toggle('up-q-auto', auto && !!cur);   // мелкое «авто» над цифрой, подробности в меню
     }
 
@@ -4220,6 +4406,7 @@ function injectCss() {
       omVoice();
     }
     function omSettings(menu) {
+      const view = el('div', { class: 'up-om-view' });
       const check = (name, key, on, after) => {
         const row = el('label', { class: 'up-om-set' }), c = el('input', { type: 'checkbox' });
         c.checked = on;
@@ -4247,22 +4434,23 @@ function injectCss() {
       }
       const go = el('button', { type: 'button' }, `Отмотать на ${omSec()} с и включить`);
       go.addEventListener('click', () => { closeMenus(); omPress(); });
-      menu.append(check('Субтитры оригинала', 'origTop', omTop()), check('Перевод под ними', 'origRu', omRu()), slider('Размер субтитров', 'origSubs', omSize(), 70, 250, 10, (n) => n + '%'), louder, loud, go);
-      omSample();
+      view.append(check('Субтитры оригинала', 'origTop', omTop()), check('Перевод под ними', 'origRu', omRu()), slider('Размер субтитров', 'origSubs', omSize(), 70, 250, 10, (n) => n + '%'), louder, loud, go);
+      menu.appendChild(view);
+      omSample(view);
     }
-    // пока меню открыто, на кадре образец: размер видно сразу. Идут настоящие субтитры — образец не нужен
-    function omSample() {
+    // пока настройки открыты, на кадре образец: размер видно сразу. Идут настоящие субтитры — образец не нужен
+    function omSample(view) {
       if (OM.on) return;
       const box = el('div', { class: 'up-om-subs up-om-sample' });
       box.append(el('div', { class: 'up-om-orig' }, '<span>This is how it looks</span>'), el('div', { class: 'up-om-ru' }, '<span>Так это будет выглядеть</span>'));
       S.art.template.$player.appendChild(box);   // во всю ширину кадра: размер букв считается от неё
-      const done = setInterval(() => { if (!S.host.classList.contains('up-menu-open') || !box.isConnected) { clearInterval(done); box.remove(); } }, 150);
+      const done = setInterval(() => { if (!view.closest('.up-open') || !box.isConnected) { clearInterval(done); box.remove(); } }, 150);
     }
 
     function omRefresh() {
-      const box = S.origEl, b = S.menus.orig;
+      const box = S.origEl, b = S.menus.audio;
       if (!box) return;
-      if (b) { b.parentElement.style.display = omEnabled() ? '' : 'none'; b.classList.toggle('on', OM.on); }
+      if (b) b.classList.toggle('on', OM.on);
       box.hidden = !omEnabled() || !S.media || !S.started || OM.on || !omPlan().ok;
       const main = omSec();
       if (+box.dataset.sec === main) return;
@@ -4282,11 +4470,10 @@ function injectCss() {
       overVideo(box);
       box.addEventListener('click', (e) => e.stopPropagation());   // промах между кнопками не ставит паузу
       art.template.$player.appendChild(box);
-      makeMenu(art, { name: 'orig', index: 4, html: ICON.orig, tooltip: 'Как в оригинале: субтитры и громкость речи', header: 'Как в оригинале', body: omSettings });
       setOrigLook();
       omRefresh();
     }
-    function setOrigBtn() { if (!omEnabled() && OM.on) omBack(); omRefresh(); }
+    function setOrigBtn() { if (!omEnabled() && OM.on) omBack(); refreshMenus(); }
 
     // ----- нажатие -----
     // sec: на сколько; клавиша O — сколько в настройках, «Ещё» — столько же, сколько в этот раз
@@ -4716,6 +4903,16 @@ function injectCss() {
     // ---------- позиция ----------
     // от какой секунды считать «±N секунд»: пока идёт прогрев, у <video> ещё ноль
     const seekBase = () => (S.cold && !S.video.readyState ? (S.coldSeek != null ? S.coldSeek : S.startAt || 0) : S.video.currentTime);
+    // длительность: пока поток не открыт, та, что назвал сайт
+    const span = () => { const d = S.video.duration; return d > 0 ? d : (S.media && S.media.duration) || 0; };
+    // Artplayer ставит полосу и время по <video>, а до первого кадра там пусто или ноль: сами держим место, откуда фильм начнётся
+    function drawStart() {
+      if (S.started || !S.media || S.destroyed) return;
+      const art = S.art, t = here(), d = span(), time = art.template.$player.querySelector('.art-control-time');
+      if (time) time.textContent = [t, d].map(art.constructor.utils.secondToTime).join(' / ');
+      art.emit('setBar', 'played', d > 0 ? Math.min(1, t / d) : 0);
+      tlTick();
+    }
     function flushPosition(force, why) {
       const v = S.video;
       if (!S.media || !S.adapter.savePosition || !v || S.pending || !S.played) return;   // ни разу не запускали: ничего не пишем
@@ -4854,6 +5051,7 @@ function injectCss() {
       const v = S.video;
       v.addEventListener('play', () => { S.played = true; S.wantPlay = true; if (S.cold) { S.cold = false; api.emit('started', { media: S.media }); } });   // до первого запуска колесо листает страницу
       art.on('video:timeupdate', () => flushPosition(false, 'time'));
+      for (const ev of ['loadedmetadata', 'timeupdate', 'progress']) art.on('video:' + ev, drawStart);   // после самого Artplayer: он пишет 00:00
       art.on('video:pause', () => { if (S.started) flushPosition(true, 'pause'); });   // до первого воспроизведения позицию не шлём (родной тоже)
       v.addEventListener('pause', () => { S.wantPlay = false; });
       art.on('video:seeked', () => flushPosition(true, 'seeked'));
@@ -4907,53 +5105,21 @@ function injectCss() {
       else { host.style.zoom = String(1 / z); host.style.setProperty('--up-ui', String(z)); }
     }
 
-    // ---------- центральные кнопки на паузе ----------
-    // На паузе крупный значок по центру (Artplayer: .art-mask > .art-state) закрывает кадр. Через 2 с паузы он плавно
-    // исчезает (opacity 0, pointer-events none: клик по центру идёт в видео), возвращается сразу, когда курсор входит в его
-    // зону (прямоугольник значка +20 px: скрытый элемент событий не получает), и снова прячется через 1,5 с после ухода.
+    // ---------- центральные кнопки: ▶ и −15 / +15 с ----------
+    // На паузе прячутся и появляются вместе со всем, что поверх кадра: общий признак покоя .up-idle (bindIdle в fps.js). Настройка pausehide = .up-pause-hide,
+    // без неё на паузе они стоят всегда. Сенсорные экраны ((hover: none)) не прячем: там наведения нет.
     // Фильм пошёл (.up-play): значок и −15 / +15 с исчезают вместе и сразу, даже под курсором. −15 / +15 с потом видны вместе с панелью, но не от
     // того движения, которым запустили (.up-run): мышь должна остановиться на RUN_REST и сдвинуться снова больше чем на RUN_MOVE.
-    // Нижнюю панель не трогаем. Сенсорные экраны ((hover: none)) не прячем: там наведения нет.
-    const PH_AFTER_PAUSE = 2000, PH_AFTER_LEAVE = 1500, PH_PAD = 20, RUN_REST = 400, RUN_MOVE = 12;
-    const PH = { on: store.get('pausehide', true) !== false, since: null, hover: false, leftAt: 0, zone: null, timer: 0, move: null, run: null };
-
-    function phZone(art, fresh) {
-      if (PH.zone && !fresh) return PH.zone;
-      const t = art.template, pr = t.$player.getBoundingClientRect();
-      if (!pr.width) return PH.zone;
-      // размер значка берём из вёрстки (offsetWidth не зависит от scale-анимации), к экрану приводим по отношению рамки маски
-      const mw = t.$mask ? t.$mask.offsetWidth : 0;
-      const k = mw ? pr.width / mw : 1;
-      const ow = t.$state ? t.$state.offsetWidth : 0;
-      const size = ow ? ow * k : (PH.zone ? PH.zone.size : 76 * k);
-      const cx = pr.left + pr.width / 2, cy = pr.top + pr.height / 2, h = size / 2 + PH_PAD;
-      const z = { l: cx - h, r: cx + h, t: cy - h, b: cy + h, size };
-      // крупные кнопки по бокам живут в той же зоне (прямоугольники скрытых кнопок в вёрстке остаются)
-      for (const n of S.skipEl ? S.skipEl.querySelectorAll('.up-skip-b') : []) {
-        const r = n.getBoundingClientRect();
-        if (!r.width) continue;
-        z.l = Math.min(z.l, r.left - PH_PAD); z.r = Math.max(z.r, r.right + PH_PAD); z.t = Math.min(z.t, r.top - PH_PAD); z.b = Math.max(z.b, r.bottom + PH_PAD);
-      }
-      return (PH.zone = z);
-    }
-
-    function phTick(art) {
-      const player = art.template.$player, v = S.video;
-      const now = performance.now();
-      const paused = v.paused;
-      if (paused && player.classList.contains('up-play')) phRun(art, false);   // новая серия: видео встаёт без события pause
-      if (!paused) PH.since = null; else if (PH.since == null) PH.since = now;
-      const hide = PH.on && paused && now - PH.since >= PH_AFTER_PAUSE && !PH.hover && now - PH.leftAt >= PH_AFTER_LEAVE
-        && !W.matchMedia('(hover: none)').matches;
-      if (paused) phZone(art, true);
-      if (hide !== player.classList.contains('up-pause-hide')) player.classList.toggle('up-pause-hide', hide);
-    }
+    const RUN_REST = 400, RUN_MOVE = 12;
+    const PH = { move: null, run: null };
+    const noHover = () => W.matchMedia('(hover: none)').matches;
+    const phMark = () => S.host.classList.toggle('up-pause-hide', store.get('pausehide', true) !== false && !noHover());
 
     // run: где и когда мышь двигалась последний раз с момента запуска; null: кнопки −15 / +15 с живут по обычным правилам
     function phRun(art, on) {
       const c = art.template.$player.classList;
       c.toggle('up-play', on);
-      const run = on && !W.matchMedia('(hover: none)').matches;   // на сенсорном экране ждать движения мыши нечего: ±15 с живут вместе с панелью
+      const run = on && !noHover();   // на сенсорном экране ждать движения мыши нечего: ±15 с живут вместе с панелью
       c.toggle('up-run', run);
       PH.run = run ? { at: performance.now(), x: null, y: null } : null;
     }
@@ -4973,39 +5139,24 @@ function injectCss() {
 
     function bindPauseHide(art) {
       const v = S.video, player = art.template.$player;
-      const tick = () => phTick(art);
-      const onPause = () => { phRun(art, false); PH.since = performance.now(); tick(); };
+      phMark();
+      v.addEventListener('pause', () => phRun(art, false));
+      v.addEventListener('emptied', () => { if (v.paused) phRun(art, false); });   // новая серия: видео встаёт без события pause
       // playing приходит и после перемотки во время фильма: тогда кнопки под курсором не трогаем
-      const onPlay = () => { PH.since = null; player.classList.remove('up-pause-hide'); if (!player.classList.contains('up-play')) phRun(art, true); };
-      v.addEventListener('pause', onPause);
+      const onPlay = () => { if (!player.classList.contains('up-play')) phRun(art, true); };
       v.addEventListener('play', onPlay);
       v.addEventListener('playing', onPlay);
-      PH.since = v.paused ? performance.now() : null;
-      PH.timer = setInterval(tick, 200);
-      PH.move = (e) => {
-        phRunMove(art, e);
-        if (e.pointerType === 'touch') return;  // курсор отслеживаем и при игре: на паузе нужно знать, где он
-        const z = phZone(art, false);
-        const inside = !!z && e.clientX >= z.l && e.clientX <= z.r && e.clientY >= z.t && e.clientY <= z.b;
-        if (inside) { PH.hover = true; PH.leftAt = performance.now(); tick(); }
-        else if (PH.hover) { PH.hover = false; PH.leftAt = performance.now(); }
-      };
-      D.addEventListener('pointermove', PH.move, { capture: true, passive: true });
-      PH.down = (e) => phRunMove(art, e);
-      D.addEventListener('pointerdown', PH.down, { capture: true, passive: true });
-      D.addEventListener('mouseleave', () => { if (PH.hover) { PH.hover = false; PH.leftAt = performance.now(); } });
-      art.on('fullscreen', () => { PH.zone = null; });
-      W.addEventListener('resize', () => { PH.zone = null; });
+      PH.move = (e) => phRunMove(art, e);
+      for (const n of ['pointermove', 'pointerdown']) D.addEventListener(n, PH.move, { capture: true, passive: true });
     }
 
     function setPauseHide(on) {
-      PH.on = !!on;
-      store.set('pausehide', PH.on);
+      store.set('pausehide', !!on);
       if (S.art && !S.destroyed) {
-        phTick(S.art);
-        S.art.notice.show = 'Кнопки на паузе: ' + (PH.on ? 'прятать' : 'не прятать');
+        phMark();
+        S.art.notice.show = 'Кнопки на паузе: ' + (on ? 'прятать' : 'не прятать');
       }
-      return PH.on;
+      return !!on;
     }
 
     // ---------- «Пауза, когда уходите в другое окно» (GM-ключ `awayPause`, по умолчанию выключено) ----------
@@ -5221,32 +5372,10 @@ function injectCss() {
     // ЖЕСТ решается по первому событию и не меняет смысл до паузы WHEEL_GAP: страница едет, и зона может сама оказаться под курсором.
     // Поэтому слушаем колесо на всей странице, даже вне плеера.
     const WHEEL_GAP = 300;
-    // мышь: контур, крупное колесо цвета плеера, над и под ним стрелки; рядом динамик
-    const VOL_ICON = '<svg viewBox="0 0 104 72" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="44" height="66" rx="22"/><path d="M20 17l6-6 6 6M20 49l6 6 6-6"/><rect class="up-wz-w" x="21" y="23" width="10" height="20" rx="5" stroke-width="2"/><path class="up-wz-f" d="M61 29v14h8l11 10V19L69 29z"/><path d="M88 28a11 11 0 0 1 0 16M94 20a22 22 0 0 1 0 32"/></svg>';
     function bindWheel(host, vol) {
-      const box = el('div', { class: 'up-wz', 'aria-hidden': 'true' }, '<div class="up-wz-z"></div><div class="up-wz-c"><div>' + VOL_ICON + '<b>Громкость колесом</b><small class="up-wz-q"><span>во время просмотра,</span> <span>не на весь экран</span></small><small class="up-wz-a"><span>во время просмотра,</span> <span>в любом месте</span></small></div></div><div class="up-wz-b">' + VOL_ICON + '<span class="up-wz-l"><i></i></span><span class="up-wz-n"></span></div>');
+      const box = el('div', { class: 'up-wz', 'aria-hidden': 'true' }, '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9z"/><path class="up-wz-a" d="M16.5 8.5a5 5 0 0 1 0 7"/></svg><span class="up-wz-l"><i></i></span><span class="up-wz-n"></span>');
       S.art.template.$player.appendChild(box);
       const num = box.querySelector('.up-wz-n');
-      // Значок на обложке: самый крупный размер, который не задевает кнопки и название; вторую строку подписи сперва переносим (data-w), потом мельчим; s1: только рисунок в углу, 0: места нет.
-      // У низкого плеера и значок в кадре меньше.
-      const mark = box.querySelector('.up-wz-c'), pic = mark.firstChild, cover = host.querySelector('.up-cover');
-      const busy = cover ? ['.up-cv-play', '.up-cv-title', '.up-cv-sub', '.up-cv-resume', '.up-cv-re'].map((q) => cover.querySelector(q)) : [];
-      const fit = () => {
-        if (S.destroyed || !box.offsetWidth) return;
-        box.classList.toggle('up-wz-sm', box.parentNode.clientHeight < 340 * (parseFloat(host.style.getPropertyValue('--up-ui')) || 1));
-        if (!host.classList.contains('up-cv-on')) return;
-        const m = mark.getBoundingClientRect(), rs = busy.map((n) => n.getBoundingClientRect()).filter((r) => r.width);
-        // рамка не перечёркивает название: левый верхний угол под текстом вырезан
-        const hit = rs.filter((r) => r.right > m.left && r.left < m.right && r.bottom > m.top && r.top < m.bottom);
-        box.style.setProperty('--cx', Math.max(0, ...hit.map((r) => r.right + 10 - m.left)) + 'px');
-        box.style.setProperty('--cy', Math.max(0, ...hit.map((r) => r.bottom + 8 - m.top)) + 'px');
-        for (const s of ['4', '4w', '3', '3w', '2', '2w', '1', '0']) {
-          box.setAttribute('data-s', s[0]); box.toggleAttribute('data-w', s.length > 1);
-          const p = pic.getBoundingClientRect();
-          if (p.top >= m.top && p.left >= m.left && !rs.some((r) => p.left < r.right + 8 && p.right > r.left - 8 && p.top < r.bottom + 6 && p.bottom > r.top - 6)) break;
-        }
-      };
-      try { const ro = new W.ResizeObserver(fit); for (const n of [box, ...busy]) ro.observe(n); } catch (e) { fit(); }
       const isFs = () => { const f = D.fullscreenElement; return !!f && (f.contains(host) || host.contains(f)); };
       const covered = () => !S.played || host.classList.contains('up-cv-on');
       const mode = () => host.getAttribute('data-wz');
@@ -5289,8 +5418,6 @@ function injectCss() {
         show();
       };
       W.addEventListener('wheel', S.onWheel, { passive: false, capture: true });
-      host.addEventListener('pointermove', (e) => { const on = e.pointerType !== 'touch' && !covered() && mode() !== 'full' && !isFs() && inZone(e); if (on !== box.classList.contains('up-wz-in')) box.classList.toggle('up-wz-in', on); }, { passive: true });
-      host.addEventListener('pointerleave', () => box.classList.remove('up-wz-in'));
     }
 
     // ---------- настройка wake: сколько пикселей пройти мышью, 0: сразу ----------
@@ -5507,10 +5634,10 @@ function injectCss() {
       }
       S.host.classList.toggle('up-blind', blind());
     }
-    // ---------- «осталось N мин · до HH:MM» рядом со временем ----------
+    // ---------- «до HH:MM (N мин)» рядом со временем ----------
     // Осталось = (длительность − позиция) / скорость; время окончания = сейчас + осталось (на паузе едет вперёд). Обновление раз в секунду
     // и на событиях плеера. Нет конечной длительности (live, NaN, Infinity): не показываем. Если плеер уже 600 px (или правые кнопки
-    // подходят вплотную), «до HH:MM» убирается, если и «осталось» не помещается, прячется всё. Включается GM-ключом `timeLeft`.
+    // подходят вплотную), скобки убираются, если и «до HH:MM» не помещается, прячется всё. Включается GM-ключом `timeLeft`.
     const TL = { on: store.get('timeLeft', true) !== false, el: null, timer: 0, text: '', fmt: null, sig: '' };
     function tlDur(sec) {
       if (sec < 60) return '<1 мин';
@@ -5525,13 +5652,12 @@ function injectCss() {
     function tlTick() {
       const c = TL.el, v = S.video;
       if (!c || !v || S.destroyed) return;
-      const d = v.duration;
-      // до первого play (lazy) duration подменён данными сайта и позиция = сохранённая: настоящей длительности ещё нет, не показываем
-      if (!TL.on || S.pending || S.cold || !(d > 0) || !isFinite(d)) { c.style.display = 'none'; TL.sig = ''; return; }
+      const d = span();
+      if (!TL.on || !(d > 0) || !isFinite(d)) { c.style.display = 'none'; TL.sig = ''; return; }
       const rate = v.playbackRate > 0 ? v.playbackRate : (S.rate || 1);   // Shaka на буферизации ставит 0
-      const left = Math.max(0, (d - (v.currentTime || 0)) / rate);
-      const rest = 'осталось ' + tlDur(left);
-      const full = rest + ' · до ' + tlClock(Date.now() + left * 1000);
+      const left = Math.max(0, (d - here()) / rate);
+      const till = 'до ' + tlClock(Date.now() + left * 1000);
+      const full = till + ' (' + tlDur(left) + ')';
       const wide = S.host.getBoundingClientRect().width >= 600;
       const set = (t) => { if (c.textContent !== t) c.textContent = t; c.style.display = ''; };
       const fits = () => {
@@ -5541,11 +5667,11 @@ function injectCss() {
         const lim = first ? first.getBoundingClientRect().left : Infinity;
         return !(lim - 8 < r.right);
       };
-      const want = wide ? full : rest;
+      const want = wide ? full : till;
       const sig = want + '|' + S.host.clientWidth + '|' + (S.art.template.$controlsRight ? S.art.template.$controlsRight.childElementCount : 0);
       if (sig === TL.sig && c.style.display !== 'none') return;   // текст и ширина те же: вёрстку не трогаем и не читаем
       set(want);
-      if (wide && !fits()) set(rest);
+      if (wide && !fits()) set(till);
       if (!fits()) { c.style.display = 'none'; TL.sig = ''; return; }
       TL.sig = sig;
     }
@@ -5955,10 +6081,8 @@ function injectCss() {
       if (S.adapter && S.adapter.pageHead) S.adapter.pageHead(false);
       if (TL.timer) { clearInterval(TL.timer); TL.timer = 0; }
       if (JR.timer) { clearInterval(JR.timer); JR.timer = 0; JR.live++; }
-      if (PH.timer) { clearInterval(PH.timer); PH.timer = 0; }
       if (S.onWheel) W.removeEventListener('wheel', S.onWheel, true);
-      if (PH.move) { D.removeEventListener('pointermove', PH.move, true); PH.move = null; }
-      if (PH.down) { D.removeEventListener('pointerdown', PH.down, true); PH.down = null; }
+      if (PH.move) { for (const n of ['pointermove', 'pointerdown']) D.removeEventListener(n, PH.move, true); PH.move = null; }
       try { S.art && S.art.destroy(true); } catch (e) { /* ignore *∕ }
       if (S.engine) S.engine.destroy();
       if (S.host) S.host.remove();
@@ -6030,14 +6154,6 @@ function injectCss() {
       await loadMedia(media, { first: true });
       if (gen !== S.gen) return;
       armWarm();
-      // время и полоса Artplayer обновляются по событиям видео, а до первого play их нет: стираем цифры прошлого фильма
-      try {
-        const $t = S.art.template.$player.querySelector('.art-control-time');
-        if ($t) $t.textContent = fmt(S.video.currentTime || 0) + ' / ' + fmt(S.video.duration || media.duration || 0);
-        for (const n of S.art.template.$player.querySelectorAll('.art-progress-played, .art-progress-loaded')) n.style.width = '0%';
-        const dot = S.art.template.$player.querySelector('.art-progress-indicator');
-        if (dot) dot.style.left = '0%';
-      } catch (e) { /* ignore *∕ }
       api.ready = true;
       api.emit('ready', api);
     }
@@ -6589,7 +6705,15 @@ function injectCss() {
       } else if (!rest) head.classList.add('up-head-off');
     }
 
+    // жанр «Аниме» в сведениях под плеером; undefined, пока страница до них не догрузилась
+    function readAnime() {
+      const dt = [...D.querySelectorAll('.kp-dl dt')].find((n) => plain(n) === 'Жанр');
+      if (dt) return [...dt.nextElementSibling.querySelectorAll('a')].some((a) => plain(a) === 'Аниме');
+      return D.readyState === 'loading' ? undefined : false;
+    }
+
     function toMedia(e, i) {
+      let anime;
       const t = e.title || '', et = e.episode_title || '';
       const prevEpisode = nearLabel(i, -1), nextEpisode = nearLabel(i, 1);
       const head = readHead();
@@ -6598,7 +6722,7 @@ function injectCss() {
         if (+e.season > 0) head.tags.unshift({ text: 'Сезон ' + e.season });
       }
       return {
-        head, id: String(e.media_id), title: t && et ? t + ' — ' + et : (t || et || 'Без названия'),
+        head, id: String(e.media_id), film: String(e.id), get anime() { return (anime ??= readAnime()); }, title: t && et ? t + ' — ' + et : (t || et || 'Без названия'),
         coverTitle: t || et || '', coverSub: isSerial() && (e.season != null || e.episode != null) ? 'Сезон ' + (e.season != null ? e.season : 1) + ' · Серия ' + (e.episode != null ? e.episode : 1) + (t && et ? ' — ' + et : '') : (t && et ? et : ''),
         poster: e.poster || e.thumb || '', duration: +e.duration || 0,
         sources: [{ type: 'hls', url: e.manifest }, { type: 'hls', engine: 'shaka', url: e.manifest, fallback: true }],
@@ -8276,15 +8400,79 @@ fn hl(uv: vec2f, lod: f32) -> vec3f {
   // Стили
   // ======================================================================
   LIFE.addStyle(`
-    .kf-prov { overflow: hidden !important; isolation: isolate; }
-    #uniplayer .kf-btn { --kp-accent: var(--art-theme, #7ab0ff); }
-    #uniplayer .kf-btn svg { width: calc(26px * var(--up-ui, 1)); height: calc(26px * var(--up-ui, 1)); }
-    #uniplayer .kf-pop {
-      --kp-accent: var(--art-theme, #7ab0ff); z-index: 85; text-shadow: none;
-      zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) *∕
-      bottom: calc(44px + 28px); max-height: min(calc(100% - 92px), 640px);
+    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop, .kf-toast, .ka-toast, .vx-toast, .udar-toast, .udar-note) {
+      --rk-u: 1px;   /* размер под интерфейс плеера окну даёт zoom ниже *∕
+/* единицу --rk-u задаёт место до вставки: на сайте .0625rem (1px при обычном шрифте), в плеере calc(1px * var(--up-ui, 1)) *∕
+/* буквы: 12 нижняя граница *∕
+--rk-fs-xs: calc(12 * var(--rk-u)); --rk-fs-sm: calc(13 * var(--rk-u)); --rk-fs-md: calc(14 * var(--rk-u)); --rk-fs-lg: calc(16 * var(--rk-u));
+--rk-fs-xl: calc(18 * var(--rk-u)); --rk-fs-2xl: calc(22 * var(--rk-u)); --rk-fs-3xl: calc(30 * var(--rk-u));
+--rk-fw-normal: 400; --rk-fw-head: 500; --rk-fw-medium: 600; --rk-fw-bold: 700;
+/* отступы *∕
+--rk-s-2: calc(2 * var(--rk-u)); --rk-s-4: calc(4 * var(--rk-u)); --rk-s-6: calc(6 * var(--rk-u)); --rk-s-8: calc(8 * var(--rk-u));
+--rk-s-12: calc(12 * var(--rk-u)); --rk-s-16: calc(16 * var(--rk-u)); --rk-s-24: calc(24 * var(--rk-u)); --rk-s-32: calc(32 * var(--rk-u));
+/* скругления: те же, что у Kinopub (--kp-radius-*) *∕
+--rk-r-xs: calc(6 * var(--rk-u)); --rk-r-sm: calc(10 * var(--rk-u)); --rk-r-md: calc(16 * var(--rk-u)); --rk-r-lg: calc(22 * var(--rk-u)); --rk-r-full: 999px;
+/* высота кнопок и полей: мелкая, обычная, в шапке страницы *∕
+--rk-h-sm: calc(32 * var(--rk-u)); --rk-h-md: calc(40 * var(--rk-u)); --rk-h-lg: calc(46 * var(--rk-u));
+/* высота над страницей: карточка, всплывающее, окно *∕
+--rk-shadow-1: 0 1px 4px rgba(0, 0, 0, .2); --rk-shadow-2: 0 10px 28px rgba(0, 0, 0, .35); --rk-shadow-3: 0 16px 40px rgba(0, 0, 0, .5);
+/* движение: отклик на курсор и появление *∕
+--rk-t-fast: .15s; --rk-t-base: .25s; --rk-ease: cubic-bezier(.2, 0, 0, 1);
+/* поверх картинки, в обеих темах одинаково: подложка, она же под курсором, буквы, окно над фильмом *∕
+--rk-over: rgba(9, 8, 7, .8); --rk-over-hi: rgba(9, 8, 7, .95); --rk-on-over: #f3efe7; --rk-win: rgba(18, 17, 14, .95);
     }
-    #uniplayer .kf-toast { z-index: 90; }
+    #uniplayer :is(.kf-btn, .ka-btn, .vx-btn, .kf-pop, .ka-pop, .vx-pop) { --kp-accent: var(--art-theme, #7ab0ff); }
+    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop) {
+      position: absolute; right: 12px; bottom: calc(var(--player-bottom-height, 84px) + 8px); z-index: 60; box-sizing: border-box;
+      width: 300px; max-height: calc(100% - var(--player-bottom-height, 84px) - 24px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+      padding: var(--rk-s-12); border: 0; border-radius: var(--rk-r-md);
+      background: var(--rk-win); box-shadow: var(--rk-shadow-3); backdrop-filter: blur(12px);
+      color: #e6e2da; font: 13px/1.35 system-ui, -apple-system, sans-serif; text-align: left; text-shadow: none;
+      display: none; cursor: default; user-select: none;
+    }
+    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).open { display: block; }
+    #uniplayer :is(.kf-pop, .ka-pop, .vx-pop) {
+      z-index: 85; zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) *∕
+      bottom: 52px; max-width: calc(100% - 24px); max-height: min(calc(100% - 72px), 640px);   /* низ там же, где у меню плеера *∕
+    }
+    :is(.kf-head, .ka-head, .vx-head) { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); margin-bottom: 8px; font-size: var(--rk-fs-md); font-weight: var(--rk-fw-medium); }
+    :is(.kf-lab, .ka-lab, .vx-lab) { display: flex; justify-content: space-between; margin-bottom: 4px; color: #b8b2a6; }
+    :is(.kf-lab, .ka-lab, .vx-lab) b { color: #fff; font-weight: var(--rk-fw-medium); font-variant-numeric: tabular-nums; }
+    :is(.kf-pop, .ka-pop, .vx-pop) input[type=range] { width: 100%; margin: 0; accent-color: var(--kp-accent, #2ecc71); cursor: pointer; }
+    :is(.kf-off, .ka-body.ka-off, .vx-off) { opacity: .4; pointer-events: none; }
+
+    /* выбор одного из нескольких *∕
+    :is(.kf-seg, .ka-seg, .vx-seg) { display: flex; flex-wrap: wrap; gap: var(--rk-s-4); padding: 3px; border-radius: calc(var(--rk-r-xs) + 3px); background: rgba(255, 255, 255, .06); }
+    :is(.kf-seg, .ka-seg, .vx-seg) button { flex: 1; padding: 5px 0; border: 0; border-radius: var(--rk-r-xs); background: transparent; color: #cbc5b9; font: inherit; cursor: pointer; }
+    :is(.kf-seg, .ka-seg, .vx-seg) button:hover { background: rgba(255, 255, 255, .08); }
+    :is(.kf-seg, .ka-seg, .vx-seg) button.on { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
+
+    /* выключатель *∕
+    :is(.kf-switch, .ka-switch, .vx-switch) { position: relative; flex: none; width: 36px; height: 20px; cursor: pointer; }
+    :is(.kf-switch, .ka-switch, .vx-switch) input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+    :is(.kf-switch, .ka-switch, .vx-switch) i { position: absolute; inset: 0; border-radius: var(--rk-r-full); background: rgba(255, 255, 255, .18); transition: background var(--rk-t-fast); pointer-events: none; }
+    :is(.kf-switch, .ka-switch, .vx-switch) i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform var(--rk-t-fast); }
+    :is(.kf-switch, .ka-switch, .vx-switch) input:checked + i { background: var(--kp-accent, #2ecc71); }
+    :is(.kf-switch, .ka-switch, .vx-switch) input:checked + i::after { background: var(--up-on-accent, #fff); transform: translateX(16px); }
+
+    :is(.kf-note, .ka-note, .vx-note) { margin: 4px 0 6px; color: #a8a297; font-size: var(--rk-fs-xs); line-height: 1.4; }
+    :is(.kf-sep, .ka-sep, .vx-sep) { height: 1px; margin: 10px 0; background: rgba(255, 255, 255, .08); }
+    :is(.kf-pop, .ka-pop, .vx-pop) kbd { padding: 1px 4px; border-radius: 4px; background: rgba(255, 255, 255, .1); color: #dcd7cc; font: 12px ui-monospace, monospace; }   /* design: клавиша мельче плашки, 6 на ней уже круг *∕
+    :is(.kf-foot, .ka-foot, .vx-foot) { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .08); color: #a8a297; font-size: var(--rk-fs-xs); font-variant-numeric: tabular-nums; }
+    :is(.kf-foot, .vx-foot) { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--rk-s-8); }
+    :is(.ka-foot, .vx-foot) .err { color: #ff8a80; }
+    :is(.kf-reset, .ka-reset, .vx-reset) { flex: none; padding: 0; border: 0; background: none; color: #b8b2a6; font: inherit; cursor: pointer; }
+    :is(.kf-reset, .ka-reset, .vx-reset):hover { color: #fff; text-decoration: underline; }
+
+    /* короткое сообщение вверху кадра *∕
+    :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) {
+      position: absolute; top: 20px; left: 50%; z-index: 61; transform: translateX(-50%); padding: 7px 14px; border-radius: var(--rk-r-sm);
+      background: var(--rk-over); color: #fff; font: 600 14px/1.3 system-ui, -apple-system, sans-serif; pointer-events: none;
+    }
+    #uniplayer :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) { z-index: 90; }
+    .kf-pop .kf-head { margin-top: 4px; }
+    .kf-pop .kf-note { margin-top: -2px; }
+    .kf-prov { overflow: hidden !important; isolation: isolate; }
     .kf-layer { position: absolute; display: none; z-index: -1; pointer-events: none; visibility: hidden; }
     .kf-cont { left: 0; top: 0; width: 100%; height: 100%; }
     .kf-prov.kf-ambi-on.kf-L-basic > .kf-ambi,
@@ -8297,65 +8485,19 @@ fn hl(uv: vec2f, lod: f32) -> vec3f {
     #uniplayer .kf-seamS { z-index: 13; }   /* над видео и холстом картинки (12), под интерфейсом плеера *∕
     .kf-prov:not(.kf-seam) > .kf-seamS, .kf-prov.kf-covered > .kf-seamS { display: none !important; }
 
-
-    .kf-pop {
-      position: absolute; right: 12px; bottom: calc(var(--player-bottom-height, 84px) + 8px); z-index: 60;
-      width: 300px; padding: 14px; border-radius: 14px;
-      background: rgba(14, 14, 18, .94); color: #e8e8ec;
-      border: 1px solid rgba(255, 255, 255, .08);
-      box-shadow: 0 16px 40px rgba(0, 0, 0, .55);
-      backdrop-filter: blur(12px);
-      font: 13px/1.35 system-ui, -apple-system, sans-serif;
-      display: none; cursor: default; user-select: none;
-      max-height: calc(100% - var(--player-bottom-height, 84px) - 24px); overflow-y: auto; box-sizing: border-box;
-    }
-    .kf-opt { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; color: #d5d6dd; }
-    .kf-pop.open { display: block; }
-    .kf-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 14px; margin: 4px 0 8px; }
-    .kf-head kbd { font-weight: 400; }
+    .kf-opt { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); margin: 6px 0; color: #d6d1c6; }
+    .kf-pop .kf-head kbd { font-weight: var(--rk-fw-normal); }
     .kf-row { margin: 7px 0; }
-    .kf-off { opacity: .4; pointer-events: none; }
-    .kf-lab { display: flex; justify-content: space-between; margin-bottom: 4px; color: #b9bac3; }
-    .kf-lab b { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
-    .kf-pop input[type=range] { width: 100%; margin: 0; accent-color: var(--kp-accent, #2ecc71); cursor: pointer; }
 
-    .kf-seg { display: flex; gap: 4px; background: rgba(255, 255, 255, .06); border-radius: 8px; padding: 3px; }
-    .kf-seg button { flex: 1; border: 0; border-radius: 6px; padding: 5px 0; background: transparent; color: #c9cad2; font: inherit; cursor: pointer; }
-    .kf-seg button:hover { background: rgba(255, 255, 255, .08); }
-    .kf-seg button.on { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
-
-    .kf-switch { position: relative; width: 36px; height: 20px; flex: none; cursor: pointer; }
-    .kf-switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-    .kf-switch i { position: absolute; inset: 0; border-radius: 10px; background: rgba(255, 255, 255, .18); transition: background .15s; pointer-events: none; }
-    .kf-switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
-    .kf-switch input:checked + i { background: var(--kp-accent, #2ecc71); }
-    .kf-switch input:checked + i::after { background: var(--up-on-accent, #fff); }
-    .kf-switch input:checked + i::after { transform: translateX(16px); }
-
-    .kf-note { margin: -2px 0 8px; color: #b9bac3; font-size: 12px; line-height: 1.4; }
     .kf-note[hidden] { display: none; }
-    .kf-sep { height: 1px; background: rgba(255, 255, 255, .08); margin: 12px 0; }
-    .kf-pop kbd { font: 11px ui-monospace, monospace; padding: 1px 4px; border-radius: 4px; background: rgba(255, 255, 255, .1); color: #ddd; }
-    .kf-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, .08); color: #8f909a; font-size: 12px; font-variant-numeric: tabular-nums; }
-    .kf-reset { border: 0; background: none; color: #b9bac3; font: inherit; cursor: pointer; padding: 0; flex: none; }
-    .kf-reset:hover { color: #fff; text-decoration: underline; }
 
-    .kf-toast {
-      position: absolute; top: 20px; left: 50%; transform: translateX(-50%); z-index: 61;
-      padding: 7px 14px; border-radius: 8px; background: rgba(0, 0, 0, .8); color: #fff;
-      font: 14px/1.3 system-ui, sans-serif; pointer-events: none;
-    }
   `);
 
   // ======================================================================
   // Панель в плеере
   // ======================================================================
-  // рамка с уголками и прямоугольник внутри
-  // Значок «fullscreen» из Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software
-  // for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
-  // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE.
-  const ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="8" width="10" height="8" rx="1"/></svg>';
+  // кадр с полосами сверху и снизу
+  const ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8.5h18M3 15.5h18"/></svg>';
 
   const SLIDERS = {
     maxCrop: { name: 'Обрезать по краям не больше', min: 0, max: 40, unit: '%' },
@@ -8523,22 +8665,18 @@ fn hl(uv: vec2f, lod: f32) -> vec3f {
       if (u) return u.video && u.root ? { up: u, root: u.root, video: u.video } : null;
       return null;
     },
-    // кнопка в ряду управления: у Uniplayer через addButton (правый ряд Artplayer), у родного плеера перед «Настройки»;
-    // false = ряда ещё нет
-    addButton(h, btn, name, index) {
+    // кнопка: у Uniplayer строка в меню «Улучшения» (toggle = выключатель в строке), у родного плеера в ряду перед «Настройки»;
+    // false = ставить ещё некуда
+    addButton(h, btn, name, index, toggle) {
       if (h.up) {
-        try { if (h.up.art && h.up.art.controls[name]) h.up.art.controls.remove(name); } catch (e) { /* ignore *∕ }
         btn.classList.add('up-btn');
-        h.up.addButton({ name, index, html: btn });
-        return btn.isConnected;   // addButton отдаёт не элемент, а компонент Artplayer: проверяем по самой кнопке
+        h.up.addButton({ name, index, html: btn, toggle });
+        return btn.isConnected;
       }
       const row = h.root.querySelector('.player-controls-row');
       if (!row) return false;
       row.insertBefore(btn, row.querySelector('.btn-settings') || null);
       return true;
-    },
-    dropButton(h, name) {
-      try { if (h && h.up && h.up.art && h.up.art.controls[name]) h.up.art.controls.remove(name); } catch (e) { /* ignore *∕ }
     },
     // панель внутри Uniplayer: события не доходят до плеера (клик не ставит паузу), колесо не меняет громкость (.up-ext)
     isolate(pop) {
@@ -8550,7 +8688,7 @@ fn hl(uv: vec2f, lod: f32) -> vec3f {
   function mountUi(h) {
     const player = h.root;
     if (ui && ui.player === player && ui.btn.isConnected && player.contains(ui.pop)) return;
-    if (ui) { ui.btn.remove(); ui.pop.remove(); HOST.dropButton(h, 'a-kf'); }
+    if (ui) { ui.btn.remove(); ui.pop.remove(); }
 
     const btn = document.createElement(h.up ? 'div' : 'button');
     if (!h.up) { btn.type = 'button'; btn.className = 'control-button kf-btn'; } else btn.className = 'kf-btn';
@@ -8623,7 +8761,7 @@ fn hl(uv: vec2f, lod: f32) -> vec3f {
   LIFE.hook({
     off() {
       detach();
-      if (ui) { const h = HOST.find(); ui.btn.remove(); ui.pop.remove(); if (h) HOST.dropButton(h, 'a-kf'); ui = null; }
+      if (ui) { ui.btn.remove(); ui.pop.remove(); ui = null; }
     },
     on() { n = 0; },
   });

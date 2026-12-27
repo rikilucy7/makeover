@@ -91,8 +91,8 @@ function rikiMapParse(buf, labelsText) {
 
 // ---------- полотно ----------
 const MAP_COLORS = {
-  dark: ['#8e97ad', '#f0e14a', '#e57fba', '#459ce6', '#ff6a2b', '#72d3ff', '#f5a623', '#1fc291', '#b995ff'],
-  light: ['#848ba0', '#a89200', '#c2568f', '#1267b0', '#cf4307', '#1c8cc4', '#b97600', '#008560', '#7446c9'],
+  dark: ['#a39c8e', '#e8c65c', '#e57fba', '#459ce6', '#ff6a2b', '#72d3ff', '#f5a623', '#1fc291', '#b995ff'],
+  light: ['#8b857a', '#94700f', '#c2568f', '#1267b0', '#cf4307', '#1c8cc4', '#b97600', '#008560', '#7446c9'],
 };
 const MAP_MAX = 120, MAP_POSTERS = 14, MAP_CARDS = 80;
 const MAP_WIDE = .64;   // высота поля в долях ширины: так раскладывает tools/filmdb/map.py, по середине квадрата
@@ -487,7 +487,7 @@ void main() {
     if (check && !free(x - tw / 2 - 3, y - th / 2, tw + 6, th)) return false;
     ctx.globalAlpha = alpha;
     ctx.lineWidth = 4;
-    ctx.strokeStyle = dark ? 'rgba(8,8,12,.85)' : 'rgba(255,255,255,.9)';
+    ctx.strokeStyle = dark ? 'rgba(9,8,7,.85)' : 'rgba(245,243,239,.92)';
     ctx.strokeText(str, x, y);
     ctx.fillStyle = color || text;
     ctx.fillText(str, x, y);

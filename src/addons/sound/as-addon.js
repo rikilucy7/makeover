@@ -8,7 +8,7 @@
   const settle = () => { for (const e of engines.values()) { e.hold = false; e.refresh(); try { e.vd.delayTime.setTargetAtTime(frcLagMs() / 1000, e.ctx.currentTime, 0.12); } catch (x) { /* ignore */ } } };
   LIFE.hook({
     off() {
-      if (ui) { const h = HOST.find(); ui.btn.remove(); ui.pop.remove(); if (h) HOST.dropButton(h, 'a-ka'); ui = null; }
+      if (ui) { ui.btn.remove(); ui.pop.remove(); ui = null; }
       delete window.__kaSnd;
       settle();
       // таймер засыпания выключен вместе с допом, поэтому усыпляем сразу; пока наше видео играет, звук идёт через этот контекст

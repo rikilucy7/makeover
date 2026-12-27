@@ -1,19 +1,40 @@
 //! фон обложки: бархатный рельеф на canvas
     // ---------- фон обложки: бархатный рельеф ----------
     // Один раз рисуем бесшовную плитку 256x256 device px на canvas (карта высот, свет сверху-слева, нормировка по std), кладём как
-    // data-URI в CSS-переменную. Без анимации, без внешних файлов. Рисунки: velvet (замша: мелкое зерно, по умолчанию), linen (рогожка:
-    // полотняное плетение), diamond (стёганые ромбы с зерном); фигурные (SHAPES): waves, dunes, facets, leather, braid. Выбор рисунка: GM-ключ `coverPat`, тема: `coverTheme` (auto/dark/light).
-    const COVER_PATS = ['velvet', 'linen', 'diamond', 'waves', 'dunes', 'facets', 'leather', 'braid'];
-    const COVER_PAL = {   // base: цвет плитки, amp: размах рельефа в уровнях яркости (1 std)
-      dark: { base: [25, 24, 27], amp: 2.7, warm: 0.35 },
-      light: { base: [244, 242, 238], amp: 2.5, warm: 0.25 },
+    // data-URI в CSS-переменную. Без анимации, без внешних файлов. Рисунки: velvet (замша: мелкое зерно), linen (рогожка:
+    // полотняное плетение, по умолчанию), diamond (стёганые ромбы с зерном); фигурные (SHAPES): cube, waves, dunes, facets, leather, braid. Выбор рисунка: GM-ключ `coverPat`, тема: `coverTheme` (auto/dark/light).
+    const COVER_PATS = ['cube', 'velvet', 'linen', 'diamond', 'waves', 'dunes', 'facets', 'leather', 'braid'];
+    // base: цвет плитки; lit и shade: куда уводят цвет свет и тень. На тёмной золотой блик, на светлой золотая тень;
+    // amp: размах замши, льна и ромбов в уровнях яркости (1 std); k: во столько раз сильнее размах фигурных
+    const COVER_PAL = {
+      dark: { base: [20, 18, 15], lit: [2.7, 2, 0.85], shade: [1, 0.92, 0.8], amp: 4.3, k: 1.6 },
+      light: { base: [243, 237, 225], lit: [0.4, 0.6, 1.1], shade: [0.75, 1.35, 2.9], amp: 5, k: 1.7 },
+      // лён в светлой теме: серая шерсть с мелкими золотыми вкраплениями
+      wool: { base: [164, 162, 158], lit: [1, 1, 1], shade: [1, 1, 1], amp: 13, gold: [212, 160, 72] },
     };
+    const coverPal = (theme, pat) => COVER_PAL[theme === 'light' && pat === 'linen' ? 'wool' : theme];
+    // сторона плитки; у шерсти больше: по золоту повтор заметнее
+    const coverN = (theme, pat) => (SHAPES[pat] ? SHAPES[pat].N : coverPal(theme, pat).gold ? 512 : 256);
+    // поле высот (среднее 0, std 1) в картинку плитки; thread: где лежит золотая нить (0..1)
+    function coverPaint(z, N, pal, amp, thread) {
+      const { base, lit, shade, gold } = pal, c = D.createElement('canvas');
+      c.width = c.height = N;
+      const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
+      for (let i = 0; i < N * N; i++) {
+        const v = Math.max(-2.6, Math.min(2.6, z[i])) * amp, tint = v > 0 ? lit : shade, g = thread ? thread[i] : 0;
+        for (let k = 0; k < 3; k++) d[i * 4 + k] = (g ? base[k] + (gold[k] - base[k]) * g : base[k]) + v * tint[k];
+        d[i * 4 + 3] = 255;
+      }
+      g.putImageData(im, 0, 0);
+      return c.toDataURL('image/png');
+    }
     // ---------- фигурные рисунки: крупная форма, общий свет и нормировка ----------
     // Высота h (и тон t: свой оттенок у чешуи, полоски, грани) считаются один раз на рисунок, обе темы берут одну форму и отличаются только
     // палитрой и размахом. Старые три рисунка идут своим путём ниже и не меняются. N: сторона плитки (device px), формы кратны N.
     const SHAPES = {
       // k: свет по склону, a: затенение по высоте, c: свой тон, g: зерно; dark/light: уровни яркости на 1 std;
       // dpr: крупную гладкую форму на Retina не уменьшаем вдвое, иначе повтор плитки бросается в глаза
+      cube: { N: 512, dpr: 1.6, k: 0.75, a: 0.5, c: 0.55, g: 0.1, dark: 2.6, light: 2.7 },
       waves: { N: 256, k: 0.55, a: 0.45, c: 0.75, g: 0.22, dark: 3.1, light: 3.8 },
       dunes: { N: 512, dpr: 0.8, k: 1, a: 0.35, c: 0, g: 0.22, dark: 3.4, light: 3.1 },
       facets: { N: 512, dpr: 1.25, k: 0, a: 0, c: 1, g: 0.12, dark: 2.4, light: 2.8 },
@@ -44,6 +65,17 @@
       return out;
     }
     const SHAPE_DRAW = {
+      // куб: квадраты в квадратах, уступами вглубь; у каждой клетки своя глубина и свой оттенок
+      cube(h, t, N, rnd) {
+        const C = 128, n = N / C, STEPS = 5, tone = [], deep = [];
+        for (let i = 0; i < n * n; i++) { tone.push(rnd() - 0.5); deep.push(rnd() < 0.5 ? 1 : -1); }
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          const o = y * N + x, i = Math.floor(y / C) * n + Math.floor(x / C);
+          const d = (1 - Math.max(Math.abs((x % C) + 0.5 - C / 2), Math.abs((y % C) + 0.5 - C / 2)) / (C / 2)) * STEPS, s = Math.floor(d), f = (d - s) * C / 2 / STEPS;
+          h[o] = deep[i] * 5 * (s + cvSmooth(f / 2.5));   // край уступа шириной 2,5 точки
+          t[o] = tone[i] * 1.2 + deep[i] * (s / STEPS - 0.5);
+        }
+      },
       // веера сэйгайха: круги диаметром 128, ряды через 32, нижний ряд ложится поверх верхнего
       waves(h, t, N, rnd) {
         const W = 128, R = 64, S = 32, rows = N / S, cols = N / W;
@@ -152,23 +184,12 @@
       for (let i = 0; i < N * N; i++) v[i] = P.k * e[i] + P.a * h[i] + P.c * t[i] + P.g * ((nz[i] - 0.5) * 3 + (rnd() - 0.5) * 1.8);
       return (shapeCache[pat] = cvUnit(v));
     }
-    function shapeTile(theme, pat) {
-      const P = SHAPES[pat], N = P.N, pal = COVER_PAL[theme] || COVER_PAL.dark, z = shapeField(pat), amp = P[theme] || P.dark;
-      const c = D.createElement('canvas'); c.width = c.height = N;
-      const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
-      for (let i = 0; i < N * N; i++) {
-        const v = Math.max(-2.6, Math.min(2.6, z[i])) * amp;
-        d[i * 4] = pal.base[0] + v * (1 + pal.warm * 0.25); d[i * 4 + 1] = pal.base[1] + v; d[i * 4 + 2] = pal.base[2] + v * (1 - pal.warm * 0.25); d[i * 4 + 3] = 255;
-      }
-      g.putImageData(im, 0, 0);
-      return c.toDataURL('image/png');
-    }
     const tileCache = {};
     function coverTile(theme, pat) {
       const key = theme + ':' + pat;
       if (tileCache[key]) return tileCache[key];
-      if (SHAPES[pat]) return (tileCache[key] = shapeTile(theme, pat));
-      const N = 256, pal = COVER_PAL[theme] || COVER_PAL.dark;
+      const pal = coverPal(theme, pat), N = coverN(theme, pat);
+      if (SHAPES[pat]) return (tileCache[key] = coverPaint(shapeField(pat), N, pal, SHAPES[pat][theme] * pal.k));
       let seed = 0x9e3779b1 ^ (pat.length * 7919) ^ (theme === 'light' ? 0x5bd1e995 : 0);
       const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       // периодический value-noise: решётка n x n с обёрткой, сглаженная интерполяция
@@ -179,14 +200,14 @@
         const xa = x0 % n, xb = (x0 + 1) % n, ya = y0 % n, yb = (y0 + 1) % n;
         return (a[ya * n + xa] * (1 - tx) + a[ya * n + xb] * tx) * (1 - ty) + (a[yb * n + xa] * (1 - tx) + a[yb * n + xb] * tx) * ty;
       };
-      const fine = [lat(128), lat(64), lat(32), lat(16)], fw = [0.9, 0.6, 0.22, 0.08];
+      const fine = [2, 4, 8, 16].map((s) => lat(N / s)), fw = [0.9, 0.6, 0.22, 0.08];
       const grain = new Float32Array(N * N);
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
         let v = 0;
-        for (let k = 0; k < 4; k++) v += fw[k] * vn(fine[k], 128 >> k, x, y);
+        for (let k = 0; k < 4; k++) v += fw[k] * vn(fine[k], (N / 2) >> k, x, y);
         grain[y * N + x] = v + 0.25 * rnd();
       }
-      let H = grain;   // карта высот
+      let H = grain, thread = null;   // карта высот; золотая нить
       if (pat === 'linen') {
         const P = 4, th = new Float32Array(2 * (N / P)).map(() => 0.85 + 0.3 * rnd());
         H = new Float32Array(N * N);
@@ -195,6 +216,15 @@
           const warp = Math.cos((x % P + 0.5) / P * Math.PI * 2 - Math.PI) * 0.5 + 0.5, weft = Math.cos((y % P + 0.5) / P * Math.PI * 2 - Math.PI) * 0.5 + 0.5;
           const hv = top ? 0.65 * warp * th[i] + 0.35 * weft * th[N / P + j] * 0.6 : 0.65 * weft * th[N / P + j] + 0.35 * warp * th[i] * 0.6;
           H[y * N + x] = hv * 2.2 + 0.35 * grain[y * N + x];
+        }
+        if (pal.gold) {   // стежок: отрезок одной нити, виден там, где она сверху
+          const M = N / P, on = new Float32Array(M * M);
+          thread = new Float32Array(N * N);
+          for (let s = 0; s < M * 7; s++) {
+            const down = rnd() < 0.5, a = Math.floor(rnd() * M), b = Math.floor(rnd() * M), len = 2 + Math.floor(rnd() * 5), g = 0.2 + 0.65 * rnd() * rnd();
+            for (let n = 0; n < len; n++) { const i = down ? a : (b + n) % M, j = down ? (b + n) % M : a; if (((i + j) & 1) === +down) on[j * M + i] = g; }
+          }
+          for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) thread[y * N + x] = on[Math.floor(y / P) * M + Math.floor(x / P)];
         }
       } else if (pat === 'diamond') {
         const S = 64;
@@ -219,17 +249,11 @@
       for (let i = 0; i < grain.length; i++) { gm += grain[i]; gq += grain[i] * grain[i]; }
       gm /= grain.length; const gs = Math.sqrt(Math.max(1e-9, gq / grain.length - gm * gm));
       const gk = pat === 'velvet' ? 0 : pat === 'linen' ? 0.3 : 0.7, ak = pat === 'diamond' ? 0.8 : 1;
-      const c = D.createElement('canvas'); c.width = c.height = N;
-      const g = c.getContext('2d'), im = g.createImageData(N, N), d = im.data;
-      for (let i = 0; i < N * N; i++) {
-        let v = (z[i] - m) / sd + gk * (grain[i] - gm) / gs;
-        v = Math.max(-2.6, Math.min(2.6, v)) * pal.amp * ak;
-        d[i * 4] = pal.base[0] + v * (1 + pal.warm * 0.25); d[i * 4 + 1] = pal.base[1] + v; d[i * 4 + 2] = pal.base[2] + v * (1 - pal.warm * 0.25); d[i * 4 + 3] = 255;
-      }
-      g.putImageData(im, 0, 0);
-      return (tileCache[key] = c.toDataURL('image/png'));
+      for (let i = 0; i < N * N; i++) z[i] = ((z[i] - m) / sd + gk * (grain[i] - gm) / gs) * ak;
+      return (tileCache[key] = coverPaint(z, N, pal, pal.amp, thread));
     }
-    const coverPat = () => { const v = store.get('coverPat', 'velvet'); return COVER_PATS.indexOf(v) >= 0 ? v : 'velvet'; };
+    const COVER_PAT = 'linen';   // рисунок по умолчанию
+    const coverPat = () => { const v = store.get('coverPat', COVER_PAT); return COVER_PATS.indexOf(v) >= 0 ? v : COVER_PAT; };
     const coverThemePref = () => { const v = store.get('coverTheme', 'auto'); return v === 'dark' || v === 'light' ? v : 'auto'; };
     // «авто»: тема САЙТА (её ставят наши скрипты kinopub-light-theme и krasview-theme, система при этом может быть другой), иначе система
     const coverThemeNow = () => {
@@ -247,12 +271,13 @@
       if (h.__cvKey === key) return;   // ничего не изменилось (вызывается из наблюдателя за атрибутами html)
       h.__cvKey = key;
       h.classList.toggle('up-cv-light', th === 'light' && !blur);
-      if (blur) { h.style.removeProperty('--cv-tile'); return; }
+      if (blur) { h.style.removeProperty('--cv-tile'); h.style.removeProperty('--cv-base'); return; }
       try {
         const dpr = Math.max(1, Math.min(3, W.devicePixelRatio || 1));
         const pat = coverPat();
+        h.style.setProperty('--cv-base', 'rgb(' + coverPal(th, pat).base + ')');
         h.style.setProperty('--cv-tile', 'url("' + coverTile(th, pat) + '")');
-        h.style.setProperty('--cv-tile-px', (SHAPES[pat] ? SHAPES[pat].N / Math.min(dpr, SHAPES[pat].dpr || dpr) : 256 / dpr) + 'px');
+        h.style.setProperty('--cv-tile-px', coverN(th, pat) / (SHAPES[pat] ? Math.min(dpr, SHAPES[pat].dpr || dpr) : dpr) + 'px');
       } catch (e) { warn('cover tile', e); h.style.removeProperty('--cv-tile'); }
     }
     function setCoverTheme(v) {
@@ -263,7 +288,7 @@
       return v;
     }
     function setCoverPat(v) {
-      store.set('coverPat', COVER_PATS.indexOf(v) >= 0 ? v : 'velvet');
+      store.set('coverPat', COVER_PATS.indexOf(v) >= 0 ? v : COVER_PAT);
       applyCoverTheme();
       return coverPat();
     }

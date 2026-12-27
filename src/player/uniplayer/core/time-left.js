@@ -1,4 +1,4 @@
-//! «осталось N мин · до HH:MM» и «Скрыть время»
+//! «до HH:MM (N мин)» и «Скрыть время»
     // ---------- «Скрыть время» (GM-ключ hideTime) ----------
     // Щелчок по времени убирает всё, по чему видно, какое место фильма идёт: полосу, время, «осталось», время в подсказках перемотки
     // и на обложке. На их месте кнопка «Показать время». Выбор запоминается
@@ -32,10 +32,10 @@
       }
       S.host.classList.toggle('up-blind', blind());
     }
-    // ---------- «осталось N мин · до HH:MM» рядом со временем ----------
+    // ---------- «до HH:MM (N мин)» рядом со временем ----------
     // Осталось = (длительность − позиция) / скорость; время окончания = сейчас + осталось (на паузе едет вперёд). Обновление раз в секунду
     // и на событиях плеера. Нет конечной длительности (live, NaN, Infinity): не показываем. Если плеер уже 600 px (или правые кнопки
-    // подходят вплотную), «до HH:MM» убирается, если и «осталось» не помещается, прячется всё. Включается GM-ключом `timeLeft`.
+    // подходят вплотную), скобки убираются, если и «до HH:MM» не помещается, прячется всё. Включается GM-ключом `timeLeft`.
     const TL = { on: store.get('timeLeft', true) !== false, el: null, timer: 0, text: '', fmt: null, sig: '' };
     function tlDur(sec) {
       if (sec < 60) return '<1 мин';
@@ -50,13 +50,12 @@
     function tlTick() {
       const c = TL.el, v = S.video;
       if (!c || !v || S.destroyed) return;
-      const d = v.duration;
-      // до первого play (lazy) duration подменён данными сайта и позиция = сохранённая: настоящей длительности ещё нет, не показываем
-      if (!TL.on || S.pending || S.cold || !(d > 0) || !isFinite(d)) { c.style.display = 'none'; TL.sig = ''; return; }
+      const d = span();
+      if (!TL.on || !(d > 0) || !isFinite(d)) { c.style.display = 'none'; TL.sig = ''; return; }
       const rate = v.playbackRate > 0 ? v.playbackRate : (S.rate || 1);   // Shaka на буферизации ставит 0
-      const left = Math.max(0, (d - (v.currentTime || 0)) / rate);
-      const rest = 'осталось ' + tlDur(left);
-      const full = rest + ' · до ' + tlClock(Date.now() + left * 1000);
+      const left = Math.max(0, (d - here()) / rate);
+      const till = 'до ' + tlClock(Date.now() + left * 1000);
+      const full = till + ' (' + tlDur(left) + ')';
       const wide = S.host.getBoundingClientRect().width >= 600;
       const set = (t) => { if (c.textContent !== t) c.textContent = t; c.style.display = ''; };
       const fits = () => {
@@ -66,11 +65,11 @@
         const lim = first ? first.getBoundingClientRect().left : Infinity;
         return !(lim - 8 < r.right);
       };
-      const want = wide ? full : rest;
+      const want = wide ? full : till;
       const sig = want + '|' + S.host.clientWidth + '|' + (S.art.template.$controlsRight ? S.art.template.$controlsRight.childElementCount : 0);
       if (sig === TL.sig && c.style.display !== 'none') return;   // текст и ширина те же: вёрстку не трогаем и не читаем
       set(want);
-      if (wide && !fits()) set(rest);
+      if (wide && !fits()) set(till);
       if (!fits()) { c.style.display = 'none'; TL.sig = ''; return; }
       TL.sig = sig;
     }

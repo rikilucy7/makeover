@@ -2,7 +2,7 @@
   // ---- Аниме ------------------------------------------------------------------------------------------------------------------------------
   // Цепочка по md/GLSL_Instructions.md: Clamp_Highlights (замер) → Restore (A) или Restore_Soft (B) → Upscale x2 → Upscale x2 меньшего
   // размера → Clamp_Highlights (обрезка). Кадр → текстура in0; каждая сеть читает текстуру и пишет текстуру, главный проход берёт последнюю.
-  // Выключено (S.amode = 0): ни декодирования весов, ни одного конвейера, текстуры, буфера и прохода; st.an не создаётся.
+  // Не нужно (anMode() = 0): ни декодирования весов, ни одного конвейера, текстуры, буфера и прохода; st.an не создаётся.
   const AN_SIZES = ['S', 'M', 'L', 'VL', 'UL'];
   const AN_BUDGET = 0.5;                    // доля интервала кадра, в которую «Авто» укладывает сети
   const AN_UP = 1.2;                        // порог увеличения из шейдеров автора (WHEN OUTPUT / MAIN > 1,200)
@@ -10,7 +10,25 @@
   const AN_WARM = 3, AN_SAMPLES = 8;        // замеры после смены размера: столько пропускаем и столько копим
   let anBroken = '';                        // сеть уронила видеокарту: до перезагрузки страницы не включаем
 
-  const anWanted = (s) => !!(S.on && S.amode > 0 && s && !(s.an && s.an.quit) && !anBroken);
+  const anMedia = () => { const u = HOST.up(); return (u && u.media) || {}; };
+  const anKey = () => String(anMedia().film || anMedia().id || '');
+  const anOthers = () => S.aPick.filter(([k]) => k !== anKey());
+  // режим, который действует: 0 нет, 1 A, 2 B
+  function anMode() {
+    const own = S.aPick.length ? S.aPick.find(([k]) => k === anKey()) : null;
+    return (own ? own[1] : S.aWhen === 2 || (S.aWhen === 1 && anMedia().anime)) ? S.amode : 0;
+  }
+  // «Само» включилось без спроса: говорим об этом на экране, каждое один раз, пока открыт фильм
+  const AN_SAY = { start: ['Аниме: включаю нейросеть…', 15000], ready: ['Аниме: нейросеть работает, режим ', 3000],
+    slow: ['Аниме: видеокарта не успевает, нейросеть выключена', 4000], fail: ['Аниме: нейросеть не запустилась', 4000] };
+  const anSaid = new Set();
+  function anSay(step) {
+    if (S.aWhen !== 1 || !anMedia().anime || anSaid.has(step)) return;
+    anSaid.add(step);
+    toast(AN_SAY[step][0] + (step === 'ready' ? 'AB'[S.amode - 1] : ''), AN_SAY[step][1]);
+  }
+
+  const anWanted = (s) => !!(S.on && anMode() > 0 && s && !(s.an && s.an.quit) && !anBroken);
   const anName = (mode, z, up) => (up ? 'u' : mode === 1 ? 'r' : 's') + '_' + AN_SIZES[z].toLowerCase();
   // главный проход берёт кадр не из <video>, а из результата сетей
   function anPatchMain(src) {
@@ -273,7 +291,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
       const oom = typeof GPUOutOfMemoryError === 'function' && e instanceof GPUOutOfMemoryError;
       console.warn('[vx] аниме', e);
       if (oom && !S.asize && z > 0) { a.ceil = z - 1; a.idx = z - 1; a.want = ''; }
-      else { a.err = oom ? 'не хватило памяти видеокарты' : String((e && e.message) || e).slice(0, 160); anDestroy(a.set); a.set = null; }
+      else { a.err = oom ? 'не хватило памяти видеокарты' : String((e && e.message) || e).slice(0, 160); anDestroy(a.set); a.set = null; anSay('fail'); }
       syncUi();
       kick();
     }
@@ -284,7 +302,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     const v = s.video, w = v.videoWidth, h = v.videoHeight, a = anState(s);
     if (a.set && (a.set.w !== w || a.set.h !== h)) { anDestroy(a.set); a.set = null; }
     if (!s.needW) return a.set;
-    const mode = S.amode, k = anSteps(s);
+    const mode = anMode(), k = anSteps(s);
     const vkey = [w, h, k].join(), wkey = Math.round(s.needW / 64) + 'x' + Math.round(s.needH / 64);
     if (vkey !== a.vkey) { a.vkey = vkey; a.wkey = wkey; a.idx = 0; a.ceil = AN_SIZES.length - 1; a.want = ''; a.err = ''; }
     else if (wkey !== a.wkey) { a.wkey = wkey; a.ceil = AN_SIZES.length - 1; if (a.set) a.set.log.length = 0; }     // окно другое: оцениваем заново
@@ -292,7 +310,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     const key = [vkey, mode, z].join();
     if (a.want !== key) {
       a.want = key;
-      if (!a.set || a.set.key !== key) anBuild(s, a, { key, mode, z, k, w, h });
+      if (!a.set || a.set.key !== key) { anSay('start'); anBuild(s, a, { key, mode, z, k, w, h }); }
     }
     return a.set;
   }
@@ -314,6 +332,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     const { device } = gpu;
     set.sig = sig;
     set.have = true;
+    anSay('ready');
     device.queue.writeBuffer(set.u, 0, new Float32Array([S.split ? 1 : 0, 0, 0, 0]));
     const measure = newFrame && (set.n < AN_WARM + AN_SAMPLES || s.frame % 6 === 0);
     const t = measure && gpu.ts ? anTimer(s) : null;
@@ -369,7 +388,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     const a = s.an;
     set.log.length = 0;
     if (set.z > 0) { a.ceil = a.idx = set.z - 1; }
-    else { a.quit = true; anDestroy(a.set); a.set = null; a.want = ''; a.token++; }
+    else { a.quit = true; anDestroy(a.set); a.set = null; a.want = ''; a.token++; anSay('slow'); }
     s.dropLog.length = 0;
     syncUi();
     kick();
@@ -390,9 +409,9 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     return ['Аниме ' + (set.mode === 1 ? 'A' : 'B'), AN_SIZES[set.z] + (S.asize ? '' : ' (авто)'), set.n ? anMsText(set.ms) + per : '', set.ah !== set.h ? `${set.h}p → ${set.ah}p` : `${set.h}p`].filter(Boolean).join(' · ');
   }
   function anStatus() {
-    if (!S.amode) return ['Выключено: видеокарта не занята'];
+    if (!anMode()) return [S.aWhen === 1 && !anMedia().anime ? 'Это не аниме: видеокарта не занята' : 'Выключено' + (S.aWhen ? ' для этого фильма' : '') + ': видеокарта не занята'];
     if (anBroken) return ['Не работает: видеокарта не справилась, перезагрузите страницу'];
-    if (!st || !S.on) return [S.on ? 'Ждём видео…' : 'Выключена вся «Картинка» (✦)'];
+    if (!st || !S.on) return [S.on ? 'Ждём видео…' : 'Выключена вся «Картинка»'];
     const a = st.an;
     if (a && a.quit) return ['Не тянет: на этом ролике выключено. Видеокарта не успевает даже с размером S'];
     if (st.eased.includes('canvas')) return ['Компьютер не успевает: показано обычное видео'];
@@ -406,7 +425,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
   // нейросеть, которая прямо сейчас работает на экране: для строки «нейро» в панели плеера; '' = никакая
   function neuroLine(s) {
     if (!s || s.dead || !S.on) return '';
-    if (S.amode && s.an && s.an.quit) return 'Аниме: не тянет';
+    if (anMode() && s.an && s.an.quit) return 'Аниме: не тянет';
     if (!s.vis) return '';
     const still = stillShown(s);
     if (still) return s.srHide ? '' : still.label + ' · ' + (still.sec >= 1 ? still.sec.toFixed(1).replace('.', ',') + ' с' : anMsText(still.sec * 1000));

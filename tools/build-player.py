@@ -4,7 +4,7 @@
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '3.17.2'
+VERSION = '3.17.3'
 NAME = 'Плеер'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player.user.js')   # адрес публикации: L.PUBLISH
 
@@ -48,7 +48,7 @@ schema = """{
     shared: [%s, %s],
     sections: [
       { id: 'look', title: 'Вид', items: [
-        { key: 'accent', gm: 'accent', type: 'choice', def: 'orange', live: true, label: 'Цвет плеера', hint: 'Полоса, отметки в меню и включённые кнопки дополнений. На Kinopub вместо него берётся «Цвет сайта», если в «Kinopub: редизайн» включено «Перекрывать цвет плеера».',
+        { key: 'accent', gm: 'accent', type: 'choice', def: 'orange', live: true, label: 'Цвет плеера', hint: 'Полоса, отметки в меню и включённые кнопки дополнений. На Kinopub с редизайном плеер всегда золотой, как сайт.',
           options: [['orange', 'Оранжевый'], ['blue', 'Синий'], ['green', 'Зелёный'], ['red', 'Красный'], ['white', 'Белый'], ['own', 'Свой цвет']] },
         { key: 'accentOwn', gm: 'accentOwn', type: 'color', def: '#ff7a1a', live: true, when: { on: 'accent', eq: 'own', why: 'Выберите выше «Свой цвет»' }, label: 'Свой цвет' },
         { key: 'bar', gm: 'bar', type: 'choice', def: 'normal', live: true, label: 'Толщина полосы', options: [['thin', 'Тонкая'], ['normal', 'Обычная'], ['thick', 'Толстая']] },
@@ -93,7 +93,7 @@ schema = """{
         { key: 'cover', gm: 'cover', type: 'choice', def: 'dark', live: true, label: 'Вид', options: [['dark', 'Узор'], ['blur', 'Размытый постер']] },
         { key: 'coverLast', gm: 'coverLast', type: 'bool', def: true, label: 'Последний кадр, если фильм не досмотрен', find: 'обложка, продолжить, остановился', hint: 'Вместо узора видно место, где вы остановились. Кадр приглушён, хранится неделю и только в этом браузере.' },
         { key: 'coverTheme', gm: 'coverTheme', type: 'choice', def: 'auto', live: true, label: 'Тема', options: [['auto', 'Как у сайта'], ['dark', 'Тёмная'], ['light', 'Светлая']] },
-        { key: 'coverPat', gm: 'coverPat', type: 'choice', def: 'velvet', live: true, label: 'Рисунок узора', options: [['velvet', 'Замша'], ['linen', 'Лён'], ['diamond', 'Ромбы'], ['waves', 'Волны'], ['dunes', 'Дюны'], ['facets', 'Грани'], ['leather', 'Кожа'], ['braid', 'Плетёнка']] },
+        { key: 'coverPat', gm: 'coverPat', type: 'choice', def: 'linen', live: true, label: 'Рисунок узора', options: [['linen', 'Лён'], ['cube', 'Куб'], ['velvet', 'Замша'], ['diamond', 'Ромбы'], ['waves', 'Волны'], ['dunes', 'Дюны'], ['facets', 'Грани'], ['leather', 'Кожа'], ['braid', 'Плетёнка']] },
       ] },
       { id: 'buttons', title: 'Кнопки в плеере', fold: true, hint: 'Спрятанная кнопка исчезает только с панели: функция и её клавиши работают. Кнопки дополнений прячутся в их настройках.', items: [
         %s
@@ -106,7 +106,7 @@ schema = """{
   }""" % (js(L.CONTRACT), L.KP_HOSTS, L.NATIVE_PAGES, js(fd['zoom']), frame, L.KP_WHEN, prewarm_kp, prewarm_kv, btn)
 
 head = L.header(NAME, 'riki.player', VERSION,
-  'Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «осталось до HH:MM», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: ' + L.PAGE,
+  'Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: ' + L.PAGE,
   L.player_matches(), resources=L.resources(usrc), inject='content', noframes=False, author=L.AUTHOR, update=UPDATE_URL, download=DOWNLOAD_URL)
 comment = """%s: собрано tools/build-player.py из uniplayer %s и kinopub-frame %s; не править руками.
 Забирает страницу у любого старого экземпляра Uniplayer при любом порядке загрузки. Допы подключаются через window.__uniplayer, интерфейс %d–%d

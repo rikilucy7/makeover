@@ -1033,19 +1033,18 @@ ${calls}
 
   // ---------------------------------------------------------------- интерфейс
   const CSS = `
+/*@include ../../shared/design/panel.css*/
 .udar-btn{display:flex;align-items:center;justify-content:center;width:100%;height:100%;cursor:pointer}
-.udar-btn svg{width:22px;height:22px;display:block}
-.udar-pop{position:absolute;right:12px;bottom:calc(var(--player-bottom-height,84px) + 8px);z-index:86;width:330px;max-height:min(70%,560px);overflow:auto;display:none;box-sizing:border-box;padding:12px 14px;border-radius:12px;background:rgba(18,18,20,.94);color:#e9e9ec;font:13px/1.35 -apple-system,system-ui,sans-serif;text-align:left;text-shadow:none;box-shadow:0 8px 30px rgba(0,0,0,.5);zoom:var(--up-ui,1)}
-.udar-pop.open{display:block}
+.udar-btn svg{display:block}
+.udar-pop.udar-pop{z-index:86;bottom:52px;width:330px;max-height:min(calc(100% - 72px),560px);zoom:var(--up-ui,1)}
 .udar-pop input{accent-color:var(--up-accent,#ff8a3d)}
-.udar-pop label{display:flex;align-items:center;gap:8px;cursor:pointer}
-.udar-pop h4{margin:12px 0 4px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#8f9097}
-.udar-m{padding:5px 0}.udar-m .r{display:flex;align-items:center;gap:8px;margin:4px 0 0 24px;color:#b9bac0;font-size:12px}
-.udar-m .r span{flex:0 0 96px}.udar-m .r input[type=range]{flex:1;min-width:0}.udar-m .r b{flex:0 0 34px;text-align:right;font-weight:500}
-.udar-m.off .r{display:none}.udar-err{color:#ff8d8d;font-size:12px;margin:2px 0 0 24px}
-.udar-foot{margin-top:10px;color:#8f9097;font-size:11.5px;white-space:pre-line}
-.udar-toast{position:absolute;top:20px;left:50%;transform:translateX(-50%);z-index:90;padding:7px 14px;border-radius:9px;background:rgba(18,18,20,.88);color:#fff;font:600 14px/1.2 -apple-system,system-ui,sans-serif;pointer-events:none}
-.udar-note{position:absolute;top:14px;right:16px;z-index:85;max-width:min(60%,420px);padding:4px 9px;border-radius:7px;background:rgba(18,18,20,.55);color:rgba(255,255,255,.72);font:12px/1.35 -apple-system,system-ui,sans-serif;pointer-events:none}`;
+.udar-pop label{display:flex;align-items:center;gap:var(--rk-s-8);cursor:pointer}
+.udar-pop h4{margin:12px 0 4px;font-size:var(--rk-fs-xs);font-weight:var(--rk-fw-medium);letter-spacing:.04em;text-transform:uppercase;color:#8f9097}
+.udar-m{padding:5px 0}.udar-m .r{display:flex;align-items:center;gap:var(--rk-s-8);margin:4px 0 0 24px;color:#b9bac0;font-size:var(--rk-fs-xs)}
+.udar-m .r span{flex:0 0 96px}.udar-m .r input[type=range]{flex:1;min-width:0}.udar-m .r b{flex:0 0 34px;text-align:right;font-weight:var(--rk-fw-medium)}
+.udar-m.off .r{display:none}.udar-err{color:#ff8d8d;font-size:var(--rk-fs-xs);margin:2px 0 0 24px}
+.udar-foot{margin-top:10px;color:#8f9097;font-size:var(--rk-fs-xs);white-space:pre-line}
+.udar-note{position:absolute;top:14px;right:16px;z-index:85;max-width:min(60%,420px);padding:4px 9px;border-radius:var(--rk-r-xs);background:rgba(18,17,14,.55);color:rgba(255,255,255,.72);font:12px/1.35 -apple-system,system-ui,sans-serif;pointer-events:none}`;
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
   function icon() {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24');
@@ -1056,7 +1055,7 @@ ${calls}
     const pop = el('div', 'udar-pop up-ext');
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'touchstart']) pop.addEventListener(ev, (e) => e.stopPropagation());
     const head = el('label'); const on = el('input'); on.type = 'checkbox'; on.checked = S.on; on.onchange = () => toggle(on.checked);
-    head.append(on, el('b', '', 'Удар'), el('span', '', navigator.platform.startsWith('Mac') ? '⌥U' : 'Alt+U')); head.lastChild.style.cssText = 'margin-left:auto;color:#8f9097;font-size:12px'; pop.append(head);
+    head.append(on, el('b', '', 'Удар'), el('span', '', navigator.platform.startsWith('Mac') ? '⌥U' : 'Alt+U')); head.lastChild.style.cssText = 'margin-left:auto;color:#8f9097;font-size:var(--rk-fs-xs)'; pop.append(head);
     // data-see: «показывать в плеере», ключи те же, что у пунктов на странице настроек (tools/build-udar.py)
     let last = null, grp = pop;
     for (const m of [...mods].filter((x) => !x.hidden).sort((a, b) => String(a.group).localeCompare(String(b.group), 'ru') || a.order - b.order)) {
@@ -1082,21 +1081,19 @@ ${calls}
   }
   let pokeT = 0;
   function poke() { if (st && st.video.paused && !pokeT) pokeT = requestAnimationFrame(() => { pokeT = 0; if (st && st.F) try { frame(st, performance.now() / 1000, st.video.currentTime, null); } catch (e) { /* ignore */ } }); }
-  function unmountUi(h) {
+  function unmountUi() {
     if (!ui) return;
     ui.btn.remove(); ui.pop.remove(); for (const t of ui.root.querySelectorAll('.udar-toast,.udar-note')) t.remove(); ui = null;
-    // h пуст, когда плеер ушёл с фильма (мягкий переход): кнопка всё равно должна уйти из списка Artplayer, иначе второй раз не добавится
-    try { const art = h ? h.up.art : UW.__uniplayer.art; if (art.controls['a-udar']) art.controls.remove('a-udar'); } catch (e) { /* плеер уже разобран */ }
   }
   function mountUi(h) {
     if (ui && ui.root === h.root && ui.btn.isConnected) { return; }
-    unmountUi(h);
+    unmountUi();
     if (!document.querySelector('style[data-udar]')) { const s = el('style'); s.dataset.udar = '1'; s.textContent = CSS; (document.head || document.documentElement).append(s); }
     const btn = el('div', 'udar-btn up-btn'); btn.append(icon()); btn.setAttribute('aria-label', 'Удар'); btn.title = `Удар (${navigator.platform.startsWith('Mac') ? '⌥' : 'Alt+'}U вкл/выкл)`;
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick']) btn.addEventListener(ev, (e) => e.stopPropagation());
     btn.addEventListener('click', (e) => { e.stopPropagation(); openPop(!ui.pop.classList.contains('open')); });
     if (!h.up.addButton) return;
-    h.up.addButton({ name: 'a-udar', index: 14, html: btn });
+    h.up.addButton({ name: 'a-udar', index: 14, html: btn, toggle: flip });
     if (!btn.isConnected) return;
     ui = { root: h.root, btn, pop: buildPop() }; h.root.appendChild(ui.pop); syncUi();
   }
@@ -1124,6 +1121,7 @@ ${calls}
   }
   function toggle(on) { S.on = on; save(); if (!on && ui) { const n = ui.root.querySelector('.udar-note'); if (n) n.remove(); } if (!on) rest(); else { gpuErr = ''; tick(); } syncUi(); toast(on ? 'Удар: вкл' : 'Удар: выкл'); }
 
+  const flip = () => toggle(!S.on);   // ⌥U и выключатель в «Улучшениях»
   function host() { try { const u = UW.__uniplayer; return u && u.claimed && u.video && u.root ? { up: u, root: u.root, video: u.video } : null; } catch (e) { return null; } }
   function tick() {
     const h = host();
@@ -1140,14 +1138,14 @@ ${calls}
       const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox')) return;
       if (e.code === 'Escape' && ui && ui.pop.classList.contains('open')) { openPop(false); return; }
       if (e.code !== 'KeyU' || !e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.repeat || !host()) return;
-      e.preventDefault(); e.stopImmediatePropagation(); toggle(!S.on);
+      e.preventDefault(); e.stopImmediatePropagation(); flip();
     }, true);
     life.listen(document, 'pointerdown', (e) => { if (ui && ui.pop.classList.contains('open') && !ui.pop.contains(e.target) && !ui.btn.contains(e.target)) openPop(false); }, true);
     life.listen(window, 'uniplayer:ready', tick); life.listen(window, 'uniplayer:source', () => { if (st) { st.reset = true; st.q = 2; } });
     life.setInterval(() => { tick(); foot(); }, 1000);
     // на паузе кадров нет: «Картинку» включили или выключили, под нами другое изображение, перерисовываем сами
     life.setInterval(() => { const s = st; if (!s || !s.F || !s.video.paused || !s.r) return; s.now = performance.now() / 1000; const v = vxUnder(s); if (s.vxDrawn !== undefined && v !== s.vxDrawn) settle(s); }, 250);
-    life.hook({ off() { const h = host(); rest(); unmountUi(h); }, on: () => { gpuErr = ''; tick(); } });
+    life.hook({ off() { rest(); unmountUi(); }, on: () => { gpuErr = ''; tick(); } });
     tick();
   }
 

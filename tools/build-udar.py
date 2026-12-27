@@ -7,7 +7,7 @@ import rikilib as L
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src' / 'addons' / 'udar'
-VERSION = '1.4.10'
+VERSION = '1.4.11'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('udar.user.js')
 args = sys.argv[1:]
 opt = lambda n, d=None: args[args.index(n) + 1] if n in args else d
@@ -16,9 +16,9 @@ out = pathlib.Path(opt('--out', L.DIST / 'udar.user.js'))
 only = opt('--only')
 names = [n for n in ('light', 'phys', 'film') if (SRC / f'{n}.js').exists() and (not only or n in only.split(','))]
 
-body = [(SRC / 'core.js').read_text(encoding='utf-8')]
+body = [L.assemble(SRC / 'core.js')]
 for n in names:
-    s = (SRC / f'{n}.js').read_text(encoding='utf-8')
+    s = L.assemble(SRC / f'{n}.js')
     body.append(f"// ---------------------------------------------------------------------- модуль: {n}\ntry {{ (function () {{\n{s}\n}})(); }} catch (e) {{ console.error('[Удар] {n}:', e); }}")
 code = '\n'.join(body)
 
@@ -52,7 +52,7 @@ else:
       { id: 'fx', title: 'Удар', items: [
         { key: 'on', type: 'bool', def: false, live: true, label: 'Включён', hint: 'В тёмных сценах пламя из фильма выходит на чёрные полосы и мягко освещает кадр. Срабатывает редко: в большинстве фильмов почти всё время не видно ничего. При первом включении качает 99 МБ (модель глубины, один раз на каждый сайт). Выключено: нет ни кнопки, ни ⌥U, ни нагрузки.' },
         { key: 'fx', gm: 'udar1', path: 'on', type: 'bool', def: true, live: true, needs: 'on', label: 'Показывать эффекты', hint: 'Быстро сравнить с исходным: ⌥U' },
-        { key: 'btn.udar', type: 'bool', def: true, live: true, needs: 'on', label: 'Кнопка в плеере' },
+        { key: 'btn.udar', type: 'bool', def: true, live: true, needs: 'on', label: 'Строка в меню «Улучшения»' },
       ] },
 %s      { id: 'menu', title: 'Что ещё показывать в меню плеера', fold: true, items: [
         { key: 'stat', type: 'view', see: true, label: 'Строка состояния' },

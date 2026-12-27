@@ -36,7 +36,7 @@
       if (!v) return Promise.resolve();
       if (S.cover) S.cover.el.classList.add('up-cv-busy');
       if (S.pending) { S.pending.seek = 0; return startPending(); }
-      const go = () => { if (S.pending) { S.pending.seek = 0; return startPending(); } try { v.currentTime = 0; } catch (e) { /* ignore */ } if (S.engine && S.engine.startFrom) S.engine.startFrom(0); return S.art.play(); };
+      const go = () => { if (S.pending) { S.pending.seek = 0; return startPending(); } try { v.currentTime = 0; } catch (e) { /* ignore */ } S.startAt = 0; drawStart(); if (S.engine && S.engine.startFrom) S.engine.startFrom(0); return S.art.play(); };
       return (S.warm ? S.warm.then(go) : Promise.resolve(go())).catch((e) => { log('сначала: play отклонён', e && e.name); if (S.cover) S.cover.el.classList.remove('up-cv-busy'); });
     }
     // есть ли что продолжать: позиция > 30 с и не у самого конца (длительность известна: раньше max(конец − 60 с, 95%))

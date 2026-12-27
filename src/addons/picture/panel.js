@@ -1,17 +1,16 @@
-//! панели в плеере: общая основа (кнопки, строки, сброс) и панель ✦
+//! панели в плеере: общая основа (кнопки, строки, сброс) и панель «Картинка»
   // ======================================================================
   // Основа панелей
   // ======================================================================
   const svg = (body) => '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
 
   // id -> { btn: имя кнопки, index, title, key: подсказка клавиши, icon, build() -> html, bind(pop), sync(pop), lit(), err(), reset: ключи }
-  // порядок совпадает с порядком кнопок в ряду
+  // toggle: выключатель в «Улучшениях»
   const PANELS = {};
   const POP = {};          // построенные панели
-  const BTN = {};          // их кнопки (в ряду плеера или пока нигде: узкий плеер)
-  let ui = null;           // { player, btn, pop } кнопки ✦: подсказки, Escape
+  const BTN = {};          // их кнопки (строки «Улучшений» или ряд родного плеера)
+  let ui = null;           // { player, btn, pop } кнопки «Картинка»: подсказки, Escape
   let openId = null;
-  let narrow = false;      // кнопки групп не помещаются в ряд: открываются из ✦
   let lastError = '';
 
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -41,7 +40,7 @@
     const p = PANELS[id];
     const pop = document.createElement('div');
     pop.className = 'vx-pop vx-pop-' + id;
-    pop.innerHTML = (id === 'main' ? '' : `<button type="button" class="vx-reset vx-back" data-open="main" hidden>‹ Картинка</button>`) + p.build();
+    pop.innerHTML = p.build();
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'wheel', 'keydown', 'keyup', 'touchstart', 'touchend']) {
       pop.addEventListener(ev, (e) => e.stopPropagation());
     }
@@ -53,10 +52,6 @@
     pop.querySelectorAll('select[data-k]').forEach((el) => el.addEventListener('change', () => setAny(el.dataset.k, typed(el.dataset.k, el.value))));
     pop.querySelectorAll('[data-seg] button').forEach((b) => b.addEventListener('click', () => { const k = b.parentNode.dataset.seg; setAny(k, typed(k, b.dataset.v)); }));
     pop.querySelectorAll('details[data-flag]').forEach((d) => d.addEventListener('toggle', () => { put(d.dataset.flag, d.open); save(); }));
-    pop.addEventListener('click', (e) => {
-      const b = e.target.closest && e.target.closest('[data-open]');
-      if (b) openPanel(b.dataset.open);
-    }, true);
     const rs = pop.querySelector('[data-reset]');
     if (rs) rs.addEventListener('click', () => resetPanel(id));
     if (p.bind) p.bind(pop);
@@ -79,8 +74,6 @@
     pop.querySelectorAll('[data-val]').forEach((el) => { const k = el.dataset.val; el.textContent = (FMT[k] || FMT.pct)(S[k]); });
     pop.querySelectorAll('[data-seg]').forEach((g) => { const k = g.dataset.seg; g.querySelectorAll('button').forEach((b) => b.classList.toggle('on', typed(k, b.dataset.v) === S[k])); });
     pop.querySelectorAll('[data-dep]').forEach((r) => { r.hidden = !S[r.dataset.dep]; });
-    const back = pop.querySelector('.vx-back');
-    if (back) back.hidden = !narrow;
   }
   const signed = (v) => (v > 0 ? '+' : '') + v;
   const FMT = {
@@ -144,98 +137,49 @@
     btn.addEventListener('click', (e) => { e.stopPropagation(); openPanel(openId === id ? null : id); });
     return btn;
   }
-  function dropPanel(h, id) {
+  function dropPanel(id) {
     if (openId === id) openId = null;
-    if (BTN[id]) { BTN[id].remove(); delete BTN[id]; if (h) HOST.dropButton(h, PANELS[id].btn); }
+    if (BTN[id]) { BTN[id].remove(); delete BTN[id]; }
     if (POP[id]) { POP[id].remove(); delete POP[id]; }
   }
-  function dropPanels(h) {
-    for (const id in PANELS) dropPanel(h, id);
+  function dropPanels() {
+    for (const id in PANELS) dropPanel(id);
     ui = null; openId = null;
   }
 
-  // хватает ли ряда управления на кнопки всех включённых групп. Считается без самих кнопок групп, поэтому туда-обратно не прыгает
-  function fitRow(h, n) {
-    if (!h.up || !n) return true;
-    const tpl = h.up.art && h.up.art.template;
-    if (!tpl || !tpl.$controlsLeft || !tpl.$controlsRight) return !narrow;
-    const row = tpl.$controlsLeft.parentElement;
-    if (!row.clientWidth) return !narrow;
-    const skip = new Set(Object.keys(PANELS).filter((id) => id !== 'main').map((id) => 'art-control-' + PANELS[id].btn));
-    skip.add('art-control-timeleft');
-    let sum = 0, one = 0;
-    for (const box of [tpl.$controlsLeft, tpl.$controlsRight]) {
-      for (const c of box.children) {
-        if ([...c.classList].some((x) => skip.has(x))) continue;
-        sum += c.offsetWidth;
-        if (box === tpl.$controlsRight && c.offsetWidth && (!one || c.classList.contains('art-control-' + PANELS.main.btn))) one = c.offsetWidth;
-      }
-    }
-    return sum + n * (one || 44) + 8 <= row.clientWidth;
+  function mountPanel(h, id) {
+    const p = PANELS[id], btn = newButton(h, id);
+    if (!HOST.addButton(h, btn, p.btn, p.index, p.toggle)) return false;
+    BTN[id] = btn;
+    const pop = POP[id] = buildPanel(id);
+    if (h.up) HOST.isolate(pop);
+    h.root.appendChild(pop);
+    if (p.mounted) p.mounted(pop);
+    return true;
   }
 
-  let sizeSeen = null, sizeFrame = 0;
-  function watchSize(root) {
-    if (typeof ResizeObserver !== 'function' || (sizeSeen && sizeSeen.root === root)) return;
-    if (sizeSeen) sizeSeen.ro.disconnect();
-    const ro = new ResizeObserver(() => { cancelAnimationFrame(sizeFrame); sizeFrame = requestAnimationFrame(() => { const h = HOST.find(); if (h && ui) mountPanels(h); }); });
-    ro.observe(root);
-    sizeSeen = { root, ro };
-  }
-  function unwatchSize() { cancelAnimationFrame(sizeFrame); if (sizeSeen) sizeSeen.ro.disconnect(); sizeSeen = null; }
-
-  // раз в секунду, при смене группы и размера: кнопки и панели по включённым группам
+  // раз в секунду и при смене группы: кнопки и панели по включённым группам
   function mountPanels(h) {
     frcExpose();
-    const player = h.root;
-    if (ui && (ui.player !== player || !ui.btn.isConnected || !player.contains(ui.pop))) dropPanels(h);
-    if (!ui) {
-      const btn = newButton(h, 'main');
-      if (!HOST.addButton(h, btn, PANELS.main.btn, PANELS.main.index)) return;
-      BTN.main = btn;
-      POP.main = buildPanel('main');
-      if (h.up) HOST.isolate(POP.main);
-      player.appendChild(POP.main);
-      ui = { player, btn, pop: POP.main };
-      watchSize(player);
-    }
+    if (ui && (ui.player !== h.root || !ui.btn.isConnected || !h.root.contains(ui.pop))) dropPanels();
     let changed = false;
-    const ids = Object.keys(PANELS).filter((id) => id !== 'main');
-    for (const id of ids) {
+    if (!ui) {
+      if (!mountPanel(h, 'main')) return;
+      ui = { player: h.root, btn: BTN.main, pop: POP.main };
+      changed = true;
+    }
+    for (const id in PANELS) {
+      if (id === 'main') continue;
       const on = groupOn(id);
-      if (on && !POP[id]) {
-        BTN[id] = newButton(h, id);
-        POP[id] = buildPanel(id);
-        if (h.up) HOST.isolate(POP[id]);
-        player.appendChild(POP[id]);
-        if (PANELS[id].mounted) PANELS[id].mounted(POP[id]);
-        changed = true;
-      } else if (!on && POP[id]) { dropPanel(h, id); changed = true; }
+      if (on && !POP[id]) changed = mountPanel(h, id) || changed;
+      else if (!on && POP[id]) { dropPanel(id); changed = true; }
     }
-    const live = ids.filter((id) => POP[id]);
-    const fit = fitRow(h, live.length);
-    for (const id of live) {
-      const btn = BTN[id];
-      if (fit && !btn.isConnected) { HOST.addButton(h, btn, PANELS[id].btn, PANELS[id].index); changed = true; }
-      else if (!fit && btn.isConnected) { HOST.dropButton(h, PANELS[id].btn); btn.remove(); changed = true; }
-    }
-    if (narrow !== !fit) { narrow = !fit; changed = true; }
-    if (changed) {
-      const nav = POP.main.querySelector('[data-nav]');
-      nav.hidden = !(narrow && live.length);
-      nav.innerHTML = narrow ? live.map((id) => `<button type="button" class="vx-navb" data-open="${id}" title="${esc(PANELS[id].title)}" aria-label="${esc(PANELS[id].title)}">${typeof PANELS[id].icon === 'function' ? '' : PANELS[id].icon}</button>`).join('') : '';
-      nav.querySelectorAll('[data-open]').forEach((b) => { const icon = PANELS[b.dataset.open].icon; if (typeof icon === 'function') b.append(icon()); });
-      syncUi();
-    }
+    if (changed) syncUi();
   }
 
   // ======================================================================
-  // ✦ Картинка
+  // «Картинка»
   // ======================================================================
-  // Значок «sparkles» из Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software
-  // for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
-  // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE.
-  const ICON = svg('<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>');
   const RADIUS_PICK = ['Мелкие', 'Средние', 'Крупные'];
   const SCALER_LIST = [[0, 'Как в браузере'], [2, 'Чёткое (Lanczos)'], [4, 'Самое резкое (RAVU)'], [1, 'Среднее (бикубическое), из «Тонкой настройки»']];
 
@@ -307,7 +251,8 @@
   }
 
   PANELS.main = {
-    btn: 'a-vx', index: 12, title: 'Картинка', key: 'E', icon: ICON, see: 'main',
+    btn: 'a-vx', index: 12, title: 'Картинка', key: 'E', see: 'main', toggle: toggleMain,
+    icon: svg('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'),
     // в «Авто» ручные бегунки спрятаны, и «Сбросить» их не трогает
     get reset() {
       const own = S.pilot ? ['pilotK', 'pilotLook', 'pilotOff'] : ['pilotK', 'auto', 'detail', 'sharp', 'shadows', 'vibr', 'vibrance', 'ml', 'volume', 'tone', 'bgamma', 'bcontrast', 'bsat'];
@@ -317,7 +262,6 @@
     err: () => !!lastError,
     bind: pilotBind,
     build: () => `${headHtml('Картинка', 'on')}
-      <div class="vx-nav" data-nav hidden></div>
       <div class="vx-body">
         ${seg('pilot', '', [[0, 'Вручную'], [1, 'Авто']])}
         <div data-dep="pilot">
@@ -377,7 +321,7 @@
   };
 
   // эти настройки меняют цену кадра: после правки облегчение начинается заново
-  const EASE_KEYS = ['pilot', 'sharpMode', 'ml', 'fineOn', 'fine', 'volume', 'dehazeOn', 'autoEase', 'scaler', 'chroma', 'vibr', 'on', 'hdr', 'split', 'sr', 'srPct1', 'srPct2', 'srPct4', 'srAuto', 'srWhere', 'srBlur', 'amode', 'asize'];
+  const EASE_KEYS = ['pilot', 'sharpMode', 'ml', 'fineOn', 'fine', 'volume', 'dehazeOn', 'autoEase', 'scaler', 'chroma', 'vibr', 'on', 'hdr', 'split', 'sr', 'srPct1', 'srPct2', 'srPct4', 'srAuto', 'srWhere', 'srBlur', 'aWhen', 'amode', 'aPick', 'asize'];
 
   const NOTE = { pilot: '«Авто»', on: 'обработка', hdr: 'HDR', split: 'шторка', auto: 'автоподстройка', autoEase: 'облегчение', ml: 'многослойная чёткость', dehazeOn: 'дымка' };
 
@@ -385,7 +329,8 @@
     if (NOTE[k] && S[k] !== val) easeNote(NOTE[k] + (val ? ': вкл' : ': выкл'));
     put(k, val);
     if (k === 'sr' && st) st.srHide = false;
-    if (k === 'amode' || k === 'asize' || k === 'on') anChanged();
+    if (k === 'aWhen') put('aPick', anOthers());      // выбрали в окне: прежнее решение для этого фильма больше не держим
+    if (['aWhen', 'aPick', 'amode', 'asize', 'on'].includes(k)) anChanged();
     if (/^g[A-Z]/.test(k)) { groupSync(); const h = HOST.find(); if (h && ui) mountPanels(h); }
     if (st && EASE_KEYS.includes(k)) resetEase(st);
     if (k === 'hdr' && val) hdrBad = '';         // новая попытка включить extended-холст

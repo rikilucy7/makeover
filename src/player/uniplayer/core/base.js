@@ -26,9 +26,5 @@
         for (const f of (handlers[n] || []).slice()) { try { f(detail); } catch (e) { warn('handler', n, e); } }
         try { W.dispatchEvent(new CustomEvent('uniplayer:' + n, { detail })); } catch (e) { /* ignore */ }
       },
-      addButton(o) {
-        if (!S.art) return null;
-        const c = S.art.controls.add({ position: 'right', index: 15, ...o });
-        return c ? c.$parent || c : null;
-      },
+      addButton(o) { return moreAdd(o); },      // core/more.js
     };

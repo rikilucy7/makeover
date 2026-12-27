@@ -17,58 +17,37 @@
   GM_addStyle(`
 /* ===== ТЁМНАЯ ===== */
 html[data-bs-theme="dark"]:root {
-  --kp-bg: #08080a !important;         /* фон страницы */
-  --kp-surface: #0e0e11 !important;    /* шапка, меню слева, панели */
-  --kp-surface-2: #17171b !important;  /* кнопки, выпадашки */
-  --kp-surface-3: #232328 !important;  /* наведение */
-  --kp-line: rgba(255, 255, 255, .075) !important;
-  --kp-text: #dcdde1 !important;
-  --kp-text-2: #9d9ea7 !important;
-  --kp-text-3: #81828c !important;
+  --kp-bg: #090807 !important;         /* фон страницы, шапка, меню слева */
+  --kp-surface: #12110e !important;    /* карточки, меню, окна */
+  --kp-surface-2: #1b1916 !important;  /* кнопки, поля */
+  --kp-surface-3: #282520 !important;  /* наведение */
+  --kp-line: rgba(255, 238, 208, .085) !important;
+  --kp-text: #e6e2da !important;
+  --kp-text-2: #a8a297 !important;
+  --kp-text-3: #8b857a !important;
   --kp-overlay: rgba(0, 0, 0, .72) !important;
   --kp-shadow: 0 12px 32px rgba(0, 0, 0, .6) !important;
 }
-html[data-bs-theme="dark"] .kp-poster:hover,
-html[data-bs-theme="dark"] .kp-poster:focus-visible {
-  background-color: rgba(255, 255, 255, .06) !important;
-}
-
 /* ===== СВЕТЛАЯ ===== */
 html[data-bs-theme="light"]:root {
-  --kp-bg: #f0f0f3 !important;
+  --kp-bg: #f5f3ef !important;
   --kp-surface: #ffffff !important;
-  --kp-surface-2: #f6f6f8 !important;
-  --kp-surface-3: #e2e2e7 !important;
-  --kp-line: rgba(0, 0, 0, .1) !important;
-  --kp-text: #101013 !important;
-  --kp-text-2: #4e4f58 !important;
-  --kp-text-3: #666771 !important;
-  --kp-accent: #0c8350 !important;
-  --kp-accent-rgb: 12, 131, 80 !important;
-  --kp-accent-hover: #0a7346 !important;
-  --kp-accent-active: #08613b !important;
-  --kp-on-accent: #ffffff !important;
+  --kp-surface-2: #ebe8e2 !important;
+  --kp-surface-3: #dfdbd3 !important;
+  --kp-line: rgba(40, 30, 10, .13) !important;
+  --kp-text: #16140f !important;
+  --kp-text-2: #565046 !important;
+  --kp-text-3: #6c665b !important;
   --kp-warn: #8f5a00 !important;
   --kp-danger: #c62828 !important;
   --kp-shadow: 0 10px 28px rgba(0, 0, 0, .13) !important;
 }
-html[data-bs-theme="light"] .kp-poster {
-  border-color: rgba(0, 0, 0, .09) !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .06) !important;
-}
-html[data-bs-theme="light"] .kp-poster:hover,
-html[data-bs-theme="light"] .kp-poster:focus-visible {
-  box-shadow: 0 8px 22px rgba(0, 0, 0, .12) !important;
-}
 /* жёлтый текст на белом не читался */
 html[data-bs-theme="light"] .kp-topbar .text-warning { color: #8f5a00 !important; }
 
-/* ===== ОБЩЕЕ: рамка карточки под курсором цветом сайта (у победителя она золотая) ===== */
-html .kp-poster:not(.is-winner):is(:hover, :focus-visible) { border-color: rgba(var(--kp-accent-rgb), .8) !important; }
-
 /* ===== ОБЩЕЕ: плашки на постерах без синевы ===== */
 .kp-rating-pill, .kp-flag:not(.kp-flag-accent) {
-  background-color: rgba(8, 8, 10, .8) !important;
+  background-color: var(--rk-over) !important;
 }
 
 /* ===== Кнопка «Верни обратно» (переключение на старый интерфейс) ===== */

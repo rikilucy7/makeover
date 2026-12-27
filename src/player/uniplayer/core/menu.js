@@ -4,9 +4,15 @@
       for (const m of D.querySelectorAll('#uniplayer .up-menu.up-open')) m.classList.remove('up-open');
       S.host.classList.remove('up-menu-open');
     }
+    function menuRow(label, cur, click) {
+      const row = el('div', { class: 'up-it' + (cur ? ' up-cur' : '') });
+      row.append(D.createTextNode(label));
+      row.addEventListener('click', (ev) => { ev.stopPropagation(); click(); });
+      return row;
+    }
     function makeMenu(art, o) {
       // o: name, position, index, html (кнопка), tooltip, cls, header, items() -> [{id,label,cur,tag,extra,mark,note}], pick(id)
-      // body(menu): вместо пунктов своё содержимое. top(menu): строка над пунктами. onOpen(): меню сейчас откроют. scroll: длинный список, его листают, а не сжимают. note: строки под пунктом; tag: пометка сразу после названия; extra и mark: текст справа. Открытое меню качества обновляется на месте (клик не теряется)
+      // body(menu, redraw): вместо пунктов своё содержимое, redraw() строит его заново. top(menu): строка над пунктами. onOpen(): меню сейчас откроют. edge: меню на месте окон допов, у края плеера. scroll: длинный список, его листают, а не сжимают. note: строки под пунктом; tag: пометка сразу после названия; extra и mark: текст справа. Открытое меню качества обновляется на месте (клик не теряется)
       art.controls.add({
         name: o.name, position: o.position || 'right', index: o.index, html: '',
         mounted: ($el) => {
@@ -31,16 +37,14 @@
             menu.innerHTML = '';
             menu.classList.remove('up-tight', 'up-tiny');
             if (o.header) menu.appendChild(el('div', { class: 'up-h' }, o.header));
-            if (o.body) { o.body(menu); return 1; }
+            if (o.body) { o.body(menu, () => { render(); fit(); }); return 1; }
             if (o.top) o.top(menu);
             const items = o.items();
             parts = items.map((it) => {
-              const row = el('div', { class: 'up-it' + (it.cur ? ' up-cur' : '') });
-              const p = { t: D.createTextNode(it.label), id: it.id, cur: !!it.cur, x: el('span', { class: 'up-extra' }), k: el('span', { class: 'up-need' }), n: el('div', { class: 'up-note' }) };
-              row.append(p.t);
+              const row = menuRow(it.label, it.cur, () => { closeMenus(); o.pick(it.id); });
+              const p = { t: row.firstChild, id: it.id, cur: !!it.cur, x: el('span', { class: 'up-extra' }), k: el('span', { class: 'up-need' }), n: el('div', { class: 'up-note' }) };
               if (it.tag) row.append(el('span', { class: 'up-rec' }, it.tag));
               row.append(p.x, p.k);
-              row.addEventListener('click', (ev) => { ev.stopPropagation(); closeMenus(); o.pick(it.id); });
               menu.append(row, p.n);
               fill(p, it);
               return p;
@@ -53,15 +57,19 @@
           };
           // на маленьком плеере меню должно поместиться без прокрутки: читаем вёрстку только при открытии
           const fit = () => {
-            menu.style.right = '';
-            const room = btn.getBoundingClientRect().top - S.host.getBoundingClientRect().top - 14;
+            let right = -6;
+            menu.style.right = right + 'px';
+            const room = menu.getBoundingClientRect().bottom - S.host.getBoundingClientRect().top - 8;
             menu.style.maxHeight = Math.max(60, room) + 'px';
             const cur = o.scroll && menu.querySelector('.up-cur');
             if (cur) menu.scrollTop = cur.offsetTop - (menu.clientHeight - cur.offsetHeight) / 2;
             for (const cls of o.scroll ? [] : ['up-tight', 'up-tiny']) if (menu.scrollHeight > menu.clientHeight + 1) menu.classList.add(cls);
+            const box = menu.getBoundingClientRect(), host = S.host.getBoundingClientRect(), k = box.width / menu.offsetWidth || 1;
+            // edge: там же, где окна допов (12px от края кадра, shared/design/panel.css), чтобы переход туда и обратно не прыгал
+            if (o.edge) right += (box.right - host.right) / k + 12;
             // кнопка стоит близко к левому краю: широкое меню уехало бы за плеер, сдвигаем вправо
-            const box = menu.getBoundingClientRect(), over = S.host.getBoundingClientRect().left + 4 - box.left;
-            if (over > 0 && menu.offsetWidth) menu.style.right = (-6 - over * menu.offsetWidth / box.width) + 'px';
+            else right -= Math.max(0, host.left + 4 - box.left) / k;
+            menu.style.right = right + 'px';
           };
           btn.addEventListener('click', (ev) => {
             ev.stopPropagation();

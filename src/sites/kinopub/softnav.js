@@ -47,7 +47,10 @@
   const BUSY = '[data-kp-countdown],[data-kp-cryptostatus],[data-kp-reload],[data-kp-slides],[data-kp-speed],[data-kp-twofa-box]';
 
   const style = document.createElement('style');
-  style.textContent = 'main#content.ksn-busy{opacity:.5;transition:opacity .18s ease .12s}';
+  // пелена, пока открывается страница: старая бледнеет, поверх неё чуть золота; обе части начинаются вместе
+  style.textContent = 'main#content.ksn-busy{opacity:.5;transition:opacity var(--rk-t-fast) ease var(--rk-t-fast)}'
+    + 'main#content.ksn-busy::after{content:"";position:fixed;inset:var(--kp-topbar-h,56px) 0 0;z-index:10;pointer-events:none;background:linear-gradient(transparent,var(--kpr-gold) 160px);opacity:.17;animation:ksn-tint var(--rk-t-fast) ease var(--rk-t-fast) backwards}'
+    + '@keyframes ksn-tint{from{opacity:0}}';
   (document.head || document.documentElement).appendChild(style);
 
   // проявление новой страницы: только opacity и только на время анимации, после неё на main ничего не остаётся. Начинается не с нуля
@@ -446,6 +449,16 @@
     }
   }
 
+  // шапка при подмене остаётся, поэтому подсказки поиска закрываем сами, родным для ui.js способом: Esc в поле.
+  // Открыли фильм: запрос больше не нужен, поле пустое, как после обычной загрузки
+  function closeSuggest(film) {
+    const q = document.querySelector('.kp-topbar form[data-kp-typeahead] input[name="query"]');
+    if (!q) return;
+    q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    if (film) q.value = '';
+    q.blur();
+  }
+
   // kind: 'push' (клик, форма) | 'pop' (назад/вперёд); y — позиция прокрутки для 'pop'
   async function go(href, kind, y) {
     const my = ++seq;
@@ -461,6 +474,7 @@
     const main = getMain(document);
     if (main) main.classList.add('ksn-busy');
     const wantFilm = kpFilm.isFilm(new URL(href, location.href).pathname);
+    closeSuggest(wantFilm);
     let doc = null, final = null, film = null, moved = false;
     const oldCss = cssAdded.slice();   // стили прошлой страницы держим до самой подмены
     // обычный переход; после смены адреса и при «назад»/«вперёд» — без новой записи в истории

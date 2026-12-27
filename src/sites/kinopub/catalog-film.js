@@ -62,7 +62,7 @@
     if (!b) {
       const after = m.querySelector('.kp-head-orig') || m.querySelector('h1');
       if (!stack && !after) return;
-      b = el(tag.toLowerCase(), 'kpr-wseen');
+      b = el(tag.toLowerCase(), 'btn btn-secondary kpr-wseen');
       if (tag === 'BUTTON') {
         b.type = 'button';
         b.addEventListener('click', (e) => { if (e.isTrusted) toggleFilm(); });
@@ -74,7 +74,7 @@
     b.dataset.state = state;
     const text = f.serial ? 'Сериал просмотрен' : on ? 'Просмотрено' : 'Отметить просмотренным';
     b.textContent = '';
-    if (on) b.appendChild(checkIcon());
+    b.appendChild(checkIcon());
     b.appendChild(document.createTextNode(text));
     if (tag !== 'BUTTON') return;
     b.setAttribute('aria-pressed', String(on));
@@ -95,6 +95,7 @@
     dropToast(id);
     filmRequest(id, on, info);
     if (!on) return;
+    goldDust(main().querySelector('.kpr-wseen'));
     undos.set(id, toast((info.title ? '«' + info.title + '»' : 'Фильм') + ' отмечен просмотренным', () => {
       if (busy(id) ? jobs.some((j) => j.id === id && !j.on) : !seen.get(id)?.[0]) return;
       const queued = jobs.find((j) => j.id === id);

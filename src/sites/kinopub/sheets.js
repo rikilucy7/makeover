@@ -65,7 +65,7 @@
   // Слева: после первого пункта сайта, а служебный (last) внизу за чертой, над «Держать открытым»
   GM_addStyle('.kp-nav .kpr-nav-line{flex:none;margin:auto 0 var(--kp-space-2);border:0;border-top:1px solid var(--kp-line);opacity:1}'
     + '.kp-nav:has(.kpr-nav-line:not([data-kpr-off])) .ks-pin-wrap{margin-top:var(--kp-space-2)}'
-    + '.kp-nav .kp-nav-link .kpr-nav-beta{flex:none;margin-left:-6px}.kpr-nav-beta{padding:3px 5px;border-radius:99px;background:color-mix(in srgb,var(--kp-accent) 16%,transparent);color:var(--kp-accent);font-size:.625rem;font-weight:700;line-height:1}');
+    + '.kp-nav .kp-nav-link .kpr-nav-beta{flex:none;margin-left:-6px}.kpr-nav-beta{padding:3px 5px;border-radius:var(--rk-r-full);background:color-mix(in srgb,var(--kp-accent) 16%,transparent);color:var(--kp-accent);font-size:var(--rk-fs-xs);font-weight:var(--rk-fw-bold);line-height:1}');
   function menus(hash, name, icon, { on = true, last = false, beta = false } = {}) {
     const had = (box, tag) => box.querySelector(tag + '[data-kpr-sheet="' + hash + '"]');
     if (!on) { for (const x of D.querySelectorAll('[data-kpr-sheet="' + hash + '"]')) x.remove(); return; }

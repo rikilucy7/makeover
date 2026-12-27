@@ -12,10 +12,8 @@
       if (S.adapter && S.adapter.pageHead) S.adapter.pageHead(false);
       if (TL.timer) { clearInterval(TL.timer); TL.timer = 0; }
       if (JR.timer) { clearInterval(JR.timer); JR.timer = 0; JR.live++; }
-      if (PH.timer) { clearInterval(PH.timer); PH.timer = 0; }
       if (S.onWheel) W.removeEventListener('wheel', S.onWheel, true);
-      if (PH.move) { D.removeEventListener('pointermove', PH.move, true); PH.move = null; }
-      if (PH.down) { D.removeEventListener('pointerdown', PH.down, true); PH.down = null; }
+      if (PH.move) { for (const n of ['pointermove', 'pointerdown']) D.removeEventListener(n, PH.move, true); PH.move = null; }
       try { S.art && S.art.destroy(true); } catch (e) { /* ignore */ }
       if (S.engine) S.engine.destroy();
       if (S.host) S.host.remove();

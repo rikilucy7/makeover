@@ -14,7 +14,7 @@
       keys: ['zn', 'znStr', 'znDbg', 'nnFire', 'nnBlik', 'nnText', 'nnFace', 'nnUL', 'nnBig', 'zb', 'zbStr', 'sr', 'srPct1', 'srPct2', 'srMix', 'srAuto', 'srSharp', 'srTiles', 'srSplit'] },
     extra: { flag: 'gExtra', btn: 'a-vxx', index: 12.05,
       keys: ['eOn', 'eWin', 'ePlans', 'eEye', 'eHdr', 'eDense', 'eApart', 'eTone', 'eGrab', 'eGrabC', 'eStyle', 'eStyleK', 'eSaved'] },
-    anime: { flag: 'gAnime', btn: 'a-vxa', index: 12.6, keys: ['amode', 'asize'] },
+    anime: { flag: 'gAnime', btn: 'a-vxa', index: 12.6, keys: ['aWhen', 'amode', 'asize', 'aPick'] },
   };
   const groupOn = (id) => { const g = GROUPS[id]; return !!RAW[g.flag] && (!g.up || groupOn(g.up)); };
   // действует ли сама настройка: из спрятанной группы — нет, сколько её ни двигай
@@ -29,6 +29,7 @@
       if (groupOn(id)) continue;
       for (const k of GROUPS[id].keys) S[k] = DEFAULTS[k];
     }
+    if (!groupOn('anime')) S.aWhen = 0;              // заводское «само на аниме» без кнопки не работает: выключить его было бы нечем
     if (!RAW.gSmoothX) {
       for (const k of SMOOTH_X) S[k] = DEFAULTS[k];
       S.frc = smoothPlain(S.frc); S.frcLast = smoothPlain(S.frcLast);

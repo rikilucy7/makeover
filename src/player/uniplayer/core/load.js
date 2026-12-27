@@ -164,14 +164,17 @@
       const autoplay = opts.autoplay != null ? opts.autoplay : !!pos.autoplay;
       S.startAt = startAt; S.wantPlay = autoplay;
       showCover(media, autoplay, opts.startAt == null ? startAt : 0);
+      S.art.emit('setBar', 'loaded', 0);
       // по клику: на первой загрузке без автовоспроизведения движок не создаём и ничего не качаем, ждём первого play (startPending)
       if (opts.first && !autoplay && !opts.now && lazyMode()) {
         S.pending = { media, opts, startAt };
+        drawStart();
         showMessage(null);
         refreshMenus();
         api.emit('pending', { media, source: src });
         return;
       }
+      drawStart();
       if (S.dying) { const d = S.dying; S.dying = null; await d; if (token !== S.loadToken) return; }
       // серии листают одну за другой: грузим только ту, на которой остановились
       if (rush) { await dropEngine(); await new Promise((f) => setTimeout(f, RUSH / 2)); if (token !== S.loadToken) return; }

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kinopub: редизайн
 // @namespace    rikilucy7.kinopub.redesign
-// @version      1.23.4
+// @version      1.24.0
 // @description  Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, скрытие просмотренного и неинтересного, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -455,6 +455,26 @@ function rikiInit(def) {
     const css = `
 :root{color-scheme:light;--bg:#fff;--side:#f5f5f7;--tx:#17171a;--tx2:#5d5e67;--ln:#e6e6ea;--field:#f3f3f6;--off:#8a8b95;--sel:#e7e7ec;--bad:#b3261e;--ac:#c75a00;--on:#fff}
 :root[data-th=dark]{color-scheme:dark;--bg:#121214;--side:#18181b;--tx:#ececf0;--tx2:#a2a3ad;--ln:#29292e;--field:#1f1f23;--off:#71727b;--sel:#2a2a30;--bad:#ff8a80}
+:root{--rk-u:1px;
+/* единицу --rk-u задаёт место до вставки: на сайте .0625rem (1px при обычном шрифте), в плеере calc(1px * var(--up-ui, 1)) *∕
+/* буквы: 12 нижняя граница *∕
+--rk-fs-xs: calc(12 * var(--rk-u)); --rk-fs-sm: calc(13 * var(--rk-u)); --rk-fs-md: calc(14 * var(--rk-u)); --rk-fs-lg: calc(16 * var(--rk-u));
+--rk-fs-xl: calc(18 * var(--rk-u)); --rk-fs-2xl: calc(22 * var(--rk-u)); --rk-fs-3xl: calc(30 * var(--rk-u));
+--rk-fw-normal: 400; --rk-fw-head: 500; --rk-fw-medium: 600; --rk-fw-bold: 700;
+/* отступы *∕
+--rk-s-2: calc(2 * var(--rk-u)); --rk-s-4: calc(4 * var(--rk-u)); --rk-s-6: calc(6 * var(--rk-u)); --rk-s-8: calc(8 * var(--rk-u));
+--rk-s-12: calc(12 * var(--rk-u)); --rk-s-16: calc(16 * var(--rk-u)); --rk-s-24: calc(24 * var(--rk-u)); --rk-s-32: calc(32 * var(--rk-u));
+/* скругления: те же, что у Kinopub (--kp-radius-*) *∕
+--rk-r-xs: calc(6 * var(--rk-u)); --rk-r-sm: calc(10 * var(--rk-u)); --rk-r-md: calc(16 * var(--rk-u)); --rk-r-lg: calc(22 * var(--rk-u)); --rk-r-full: 999px;
+/* высота кнопок и полей: мелкая, обычная, в шапке страницы *∕
+--rk-h-sm: calc(32 * var(--rk-u)); --rk-h-md: calc(40 * var(--rk-u)); --rk-h-lg: calc(46 * var(--rk-u));
+/* высота над страницей: карточка, всплывающее, окно *∕
+--rk-shadow-1: 0 1px 4px rgba(0, 0, 0, .2); --rk-shadow-2: 0 10px 28px rgba(0, 0, 0, .35); --rk-shadow-3: 0 16px 40px rgba(0, 0, 0, .5);
+/* движение: отклик на курсор и появление *∕
+--rk-t-fast: .15s; --rk-t-base: .25s; --rk-ease: cubic-bezier(.2, 0, 0, 1);
+/* поверх картинки, в обеих темах одинаково: подложка, она же под курсором, буквы, окно над фильмом *∕
+--rk-over: rgba(9, 8, 7, .8); --rk-over-hi: rgba(9, 8, 7, .95); --rk-on-over: #f3efe7; --rk-win: rgba(18, 17, 14, .95);
+}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;width:auto;background:var(--bg)}
 html{scrollbar-gutter:stable;scroll-padding-top:76px}
@@ -467,169 +487,169 @@ h1,h2,h3,h4,p{margin:0}
 .side{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--side);border-right:1px solid var(--ln);padding:20px 12px 0;scrollbar-width:thin;display:flex;flex-direction:column}
 .side>*{flex:none}
 .side>nav{flex:1 0 auto}
-.foot{position:sticky;bottom:0;display:grid;gap:8px;margin-top:12px;padding:10px 10px 14px;border-top:1px solid var(--ln);background:var(--side);font-size:12px;color:var(--tx2)}
-.seg{display:flex;gap:2px;width:max-content;padding:2px;border:1px solid var(--ln);border-radius:10px}
-.seg button{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:30px;padding:0 10px;border:0;border-radius:7px;background:none;font-size:13px;white-space:nowrap;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--sel);font-weight:600}
+.foot{position:sticky;bottom:0;display:grid;gap:var(--rk-s-8);margin-top:12px;padding:10px 10px 14px;border-top:1px solid var(--ln);background:var(--side);font-size:var(--rk-fs-xs);color:var(--tx2)}
+.seg{display:flex;gap:var(--rk-s-2);width:max-content;padding:2px;border:1px solid var(--ln);border-radius:var(--rk-r-sm)}
+.seg button{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:30px;padding:0 10px;border:0;border-radius:var(--rk-r-xs);background:none;font-size:var(--rk-fs-sm);white-space:nowrap;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sel);font-weight:var(--rk-fw-medium)}
 .themes button{width:40px;padding:0}
 .themes .ico{width:18px;height:18px}
 .themes [aria-pressed=true] .ico{color:var(--ac)}
 .by a{color:var(--tx2);text-underline-offset:3px}
 .by a:hover{color:var(--tx)}
-h1{font-size:17px;line-height:32px;font-weight:650;padding:0 10px;margin-bottom:12px}
-nav button{display:flex;align-items:center;gap:11px;width:100%;border:0;background:none;padding:7px 10px;min-height:36px;border-radius:8px;text-align:left;cursor:pointer}
+h1{font-size:var(--rk-fs-lg);line-height:32px;font-weight:var(--rk-fw-medium);padding:0 10px;margin-bottom:12px}
+nav button{display:flex;align-items:center;gap:var(--rk-s-12);width:100%;border:0;background:none;padding:7px 10px;min-height:36px;border-radius:var(--rk-r-xs);text-align:left;cursor:pointer}
 nav button:hover{background:color-mix(in srgb,var(--sel) 55%,transparent)}
-nav button[aria-current=true]{background:var(--sel);font-weight:600}
+nav button[aria-current=true]{background:var(--sel);font-weight:var(--rk-fw-medium)}
 nav button .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav button.dep{padding-left:28px}
 nav hr{border:0;border-top:1px solid var(--ln);margin:10px}
-.ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;color:var(--tx2);font-weight:600;font-size:13px}
+.ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;color:var(--tx2);font-weight:var(--rk-fw-medium);font-size:var(--rk-fs-sm)}
 .ico svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 [aria-current=true] .ico{color:var(--ac)}
-.state{flex:none;font-size:12px;font-weight:400;color:var(--tx2)}
+.state{flex:none;font-size:var(--rk-fs-xs);font-weight:var(--rk-fw-normal);color:var(--tx2)}
 .state.wait{width:18px;height:18px;border-radius:50%;text-align:center;font:700 12px/18px system-ui,sans-serif;background:var(--ac);color:var(--on)}
 nav button.isoff .nm,nav button.isoff .ico{color:var(--tx2)}
 nav button{position:relative}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.top{position:sticky;top:0;z-index:5;display:flex;gap:10px;padding:14px 40px;background:var(--bg);border-bottom:1px solid var(--ln)}
+.top{position:sticky;top:0;z-index:5;display:flex;gap:var(--rk-s-8);padding:14px 40px;background:var(--bg);border-bottom:1px solid var(--ln)}
 .fbox{position:relative;flex:1;max-width:560px}
-.find{width:100%;height:36px;padding:0 40px 0 12px;border:1px solid transparent;border-radius:8px;background:var(--field)}
+.find{width:100%;height:36px;padding:0 40px 0 12px;border:1px solid transparent;border-radius:var(--rk-r-xs);background:var(--field)}
 ::placeholder{color:var(--tx2);opacity:1}
-.fbox kbd{position:absolute;right:9px;top:8px;width:20px;height:20px;border:1px solid var(--ln);border-radius:5px;text-align:center;font:12px/18px system-ui,sans-serif;color:var(--tx2);pointer-events:none;background:var(--bg)}
+.fbox kbd{position:absolute;right:9px;top:8px;width:20px;height:20px;border:1px solid var(--ln);border-radius:var(--rk-r-xs);text-align:center;font:12px/18px system-ui,sans-serif;color:var(--tx2);pointer-events:none;background:var(--bg)}
 .find:focus+kbd,.find:not(:placeholder-shown)+kbd{display:none}
 .burger{display:none;padding:0 9px;align-items:center}
-.body{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:56px;padding:28px 40px 96px;align-items:start}
+.body{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:56px;padding:28px 40px 96px;align-items:start} /* design: две колонки страницы *∕
 .body.solo{grid-template-columns:minmax(0,1fr)}
-.head{display:flex;align-items:center;gap:14px;max-width:1360px;margin-bottom:24px}
-.head>.ico{width:28px;height:28px;color:var(--ac);font-size:20px}
+.head{display:flex;align-items:center;gap:var(--rk-s-12);max-width:1360px;margin-bottom:24px}
+.head>.ico{width:28px;height:28px;color:var(--ac);font-size:var(--rk-fs-xl)}
 .ht{flex:1;min-width:0}
-h2{font-size:24px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
-.sub{color:var(--tx2);font-size:14px;margin-top:2px}
+h2{font-size:var(--rk-fs-2xl);line-height:1.25;font-weight:var(--rk-fw-medium);letter-spacing:-.01em}
+.sub{color:var(--tx2);font-size:var(--rk-fs-md);margin-top:2px}
 .lead{margin:-12px 0 24px}
 .pw{display:flex;align-items:center;flex:none}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));column-gap:64px;max-width:1360px;align-items:start}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));column-gap:64px;max-width:1360px;align-items:start} /* design: две колонки страницы *∕
 main.one .head,.cols.one,main>section,main>details{max-width:820px}
 .cols>div:empty{display:none}
 section,details{margin:0 0 32px}
-.sh{display:flex;align-items:center;gap:10px;min-height:32px;border-bottom:1px solid var(--ln);padding-bottom:6px}
-h3{font-size:16px;line-height:1.35;font-weight:650;flex:1;min-width:0}
-.sh small{font-size:12px;color:var(--tx2)}
+.sh{display:flex;align-items:center;gap:var(--rk-s-8);min-height:32px;border-bottom:1px solid var(--ln);padding-bottom:6px}
+h3{font-size:var(--rk-fs-lg);line-height:1.35;font-weight:var(--rk-fw-medium);flex:1;min-width:0}
+.sh small{font-size:var(--rk-fs-xs);color:var(--tx2)}
 summary.sh{cursor:pointer;list-style:none}
 summary.sh::-webkit-details-marker{display:none}
-summary.sh h3::before{content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;border:solid var(--tx2);border-width:0 1.75px 1.75px 0;transform:rotate(-45deg);transition:transform .15s}
+summary.sh h3::before{content:"";display:inline-block;width:6px;height:6px;margin:0 10px 2px 2px;border:solid var(--tx2);border-width:0 1.75px 1.75px 0;transform:rotate(-45deg);transition:transform var(--rk-t-fast)}
 details[open]>summary h3::before{transform:rotate(45deg)}
 summary.sh:hover h3{color:var(--ac)}
 details:not([open]){margin-bottom:14px}
 .sh+.hint{margin:8px 0 2px}
 .hit>.sh{border-color:var(--ac)}
-h4{font-size:13px;font-weight:600;margin-bottom:8px}
-.hint{color:var(--tx2);font-size:13px;line-height:1.4}
-.row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:9px 0;min-height:50px;border-bottom:1px solid var(--ln)}
+h4{font-size:var(--rk-fs-sm);font-weight:var(--rk-fw-medium);margin-bottom:8px}
+.hint{color:var(--tx2);font-size:var(--rk-fs-sm);line-height:1.4}
+.row{display:flex;align-items:center;justify-content:space-between;gap:var(--rk-s-24);padding:9px 0;min-height:50px;border-bottom:1px solid var(--ln)}
 .row:last-child{border-bottom:0}
 .row.col{flex-wrap:wrap;gap:0}
 .row.col>.l{flex:1 1 60%}
 .row.in{padding-left:22px}
 .l{min-width:0;max-width:620px}
-.c{display:flex;align-items:center;gap:10px;flex:none}
+.c{display:flex;align-items:center;gap:var(--rk-s-8);flex:none}
 .lab{display:block}
 .ch .lab::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ac);margin:0 0 2px 8px}
 .dis .lab{color:var(--tx2)}
 .dis .sw,.dis .rng input,.dis .clr{opacity:.45}
 .dis select,.dis output{color:var(--tx2);opacity:1}
-.why{color:var(--tx2);font-size:13px;line-height:1.4;margin-top:1px}
+.why{color:var(--tx2);font-size:var(--rk-fs-sm);line-height:1.4;margin-top:1px}
 .hid .why{font-style:normal}
-.note{padding:10px 14px;margin:8px 0;border-radius:8px;background:var(--field);font-weight:600}
-.sw{appearance:none;flex:none;width:40px;height:24px;border-radius:12px;background:var(--off);position:relative;cursor:pointer;margin:0;transition:background .15s}
-.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.note{padding:10px 14px;margin:8px 0;border-radius:var(--rk-r-xs);background:var(--field);font-weight:var(--rk-fw-medium)}
+.sw{appearance:none;flex:none;width:40px;height:24px;border-radius:var(--rk-r-sm);background:var(--off);position:relative;cursor:pointer;margin:0;transition:background var(--rk-t-fast)}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform var(--rk-t-fast)}
 .sw:checked{background:var(--ac)}
 .sw:checked::after{transform:translateX(16px);background:var(--kn)}
 .sw:disabled{cursor:default}
-.rng{display:flex;align-items:center;gap:10px}
+.rng{display:flex;align-items:center;gap:var(--rk-s-8)}
 .rng input{appearance:none;width:160px;height:20px;margin:0;background:none;cursor:pointer}
-.rng input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--ac) var(--p),var(--sel) var(--p))}
+.rng input::-webkit-slider-runnable-track{height:4px;border-radius:var(--rk-r-full);background:linear-gradient(to right,var(--ac) var(--p),var(--sel) var(--p))}
 .rng input::-webkit-slider-thumb{appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:var(--ac)}
-.rng input::-moz-range-track{height:4px;border-radius:2px;background:var(--sel)}
-.rng input::-moz-range-progress{height:4px;border-radius:2px;background:var(--ac)}
+.rng input::-moz-range-track{height:4px;border-radius:var(--rk-r-full);background:var(--sel)}
+.rng input::-moz-range-progress{height:4px;border-radius:var(--rk-r-full);background:var(--ac)}
 .rng input::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--ac)}
-.rng output{min-width:44px;text-align:right;color:var(--tx2);font-size:14px;font-variant-numeric:tabular-nums}
-.clr{width:48px;height:32px;padding:2px;border:1px solid var(--ln);border-radius:8px;background:none}
-select,input[type=text],textarea{background:var(--field);border:1px solid var(--ln);border-radius:8px;padding:5px 10px;min-height:34px}
+.rng output{min-width:44px;text-align:right;color:var(--tx2);font-size:var(--rk-fs-md);font-variant-numeric:tabular-nums}
+.clr{width:48px;height:32px;padding:2px;border:1px solid var(--ln);border-radius:var(--rk-r-xs);background:none}
+select,input[type=text],textarea{background:var(--field);border:1px solid var(--ln);border-radius:var(--rk-r-xs);padding:5px 10px;min-height:34px}
 select{max-width:240px;cursor:pointer}
 input[type=text]{width:220px}
 textarea{width:100%;min-height:84px;resize:vertical;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;margin:4px 0 0}
-.b{border:1px solid var(--ln);background:var(--field);border-radius:8px;padding:5px 14px;min-height:34px;cursor:pointer;white-space:nowrap}
+.b{border:1px solid var(--ln);background:var(--field);border-radius:var(--rk-r-xs);padding:5px 14px;min-height:34px;cursor:pointer;white-space:nowrap}
 .b:hover{border-color:var(--off)}
 .b:disabled{opacity:.5;cursor:default;border-color:var(--ln)}
-.b.p{background:var(--ac);border-color:var(--ac);color:var(--on);font-weight:600}
+.b.p{background:var(--ac);border-color:var(--ac);color:var(--on);font-weight:var(--rk-fw-medium)}
 a.b{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
 a.b.p{color:var(--on)}
-.eye,.undo,.eye0{flex:none;width:30px;height:30px;padding:5px;border:0;border-radius:7px;background:none;cursor:pointer}
+.eye,.undo,.eye0{flex:none;width:30px;height:30px;padding:5px;border:0;border-radius:var(--rk-r-xs);background:none;cursor:pointer}
 .eye .ico,.undo .ico{color:inherit}
 .eye,.undo{color:var(--tx2)}
 .eye:hover,.undo:hover{background:var(--field);color:var(--tx)}
 .eye[aria-pressed=false]{color:var(--off)}
 .eye:disabled{opacity:.5;cursor:default;background:none}
 .eye0{cursor:default}
-.lnk{border:0;background:none;padding:0;color:var(--tx2);text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:13px}
+.lnk{border:0;background:none;padding:0;color:var(--tx2);text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:var(--rk-fs-sm)}
 .lnk:hover{color:var(--tx)}
-.crumb{flex:1;border:0;background:none;padding:0;text-align:left;font-weight:600;cursor:pointer}
+.crumb{flex:1;border:0;background:none;padding:0;text-align:left;font-weight:var(--rk-fw-medium);cursor:pointer}
 .crumb:hover{color:var(--ac)}
-.tools{position:sticky;top:92px;display:grid;gap:28px;max-height:calc(100vh - 110px);overflow-y:auto;scrollbar-width:thin;padding:2px}
-.toc{display:grid;gap:2px}
-.toc .lnk{text-decoration:none;font-size:14px;padding:4px 0}
-.cnt{font-size:14px}
+.tools{position:sticky;top:92px;display:grid;gap:var(--rk-s-24);max-height:calc(100vh - 110px);overflow-y:auto;scrollbar-width:thin;padding:2px}
+.toc{display:grid;gap:var(--rk-s-2)}
+.toc .lnk{text-decoration:none;font-size:var(--rk-fs-md);padding:4px 0}
+.cnt{font-size:var(--rk-fs-md)}
 .see .hint{margin-top:10px}
-.beta{font-weight:400;font-size:12px;color:var(--tx2);margin-left:6px}
-.all{display:flex;gap:8px;flex-wrap:wrap;flex:none}
-.add{display:flex;gap:8px;margin-top:10px;width:100%}
+.beta{font-weight:var(--rk-fw-normal);font-size:var(--rk-fs-xs);color:var(--tx2);margin-left:6px}
+.all{display:flex;gap:var(--rk-s-8);flex-wrap:wrap;flex:none}
+.add{display:flex;gap:var(--rk-s-8);margin-top:10px;width:100%}
 .row.col>.add+.hint{margin-top:12px;width:100%}
 .add.wr{flex-wrap:wrap}
 .add input{flex:1;min-width:0;width:auto}
 .lst{width:100%}
-.li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 0 4px 12px;margin-top:8px;border-radius:8px;background:var(--field);overflow-wrap:anywhere}
-.li button{border:0;background:none;cursor:pointer;color:var(--tx2);padding:4px 12px;font-size:13px}
+.li{display:flex;justify-content:space-between;align-items:center;gap:var(--rk-s-12);padding:4px 0 4px 12px;margin-top:8px;border-radius:var(--rk-r-xs);background:var(--field);overflow-wrap:anywhere}
+.li button{border:0;background:none;cursor:pointer;color:var(--tx2);padding:4px 12px;font-size:var(--rk-fs-sm)}
 .li button:hover{color:var(--tx)}
-.err{color:var(--bad);font-size:13px;margin-top:6px;width:100%}
+.err{color:var(--bad);font-size:var(--rk-fs-sm);margin-top:6px;width:100%}
 .err:empty{display:none}
-.scr{display:grid;grid-template-columns:20px minmax(0,1fr) 128px 112px 40px;align-items:center;gap:4px 16px;padding:8px 0;min-height:56px;border-bottom:1px solid var(--ln)}
+.scr{display:grid;grid-template-columns:20px minmax(0,1fr) 128px 112px 40px;align-items:center;gap:var(--rk-s-4) var(--rk-s-16);padding:8px 0;min-height:56px;border-bottom:1px solid var(--ln)}
 .scr:last-child{border-bottom:0}
 .scr.dep{padding-left:24px}
-.scr .nm{border:0;background:none;padding:0;font-weight:600;text-align:left;cursor:pointer}
+.scr .nm{border:0;background:none;padding:0;font-weight:var(--rk-fw-medium);text-align:left;cursor:pointer}
 .scr div.nm{cursor:default}
 .scr button.nm:hover{color:var(--ac)}
 .scr .d{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .scr[data-on="0"] .nm{color:var(--tx2)}
-.scr .st{font-size:13px;color:var(--tx2);font-variant-numeric:tabular-nums}
+.scr .st{font-size:var(--rk-fs-sm);color:var(--tx2);font-variant-numeric:tabular-nums}
 .scr .b{width:100%;padding:5px 8px}
 .pws{display:flex;justify-content:flex-end}
 main>.wide{max-width:1360px}
 .news{max-width:820px;padding:0 0 12px}
 .wide .row.col{max-width:820px}
-.t{position:fixed;left:50%;bottom:24px;z-index:20;transform:translate(-50%,16px);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;max-width:calc(100vw - 32px)}
+.t{position:fixed;left:50%;bottom:24px;z-index:20;transform:translate(-50%,16px);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:var(--rk-r-sm);opacity:0;pointer-events:none;transition:opacity var(--rk-t-fast),transform var(--rk-t-fast);max-width:calc(100vw - 32px)}
 .t.s{opacity:1;transform:translate(-50%,0)}
 :root[data-th=dark] .t{background:var(--sel);color:var(--tx);border:1px solid var(--ln)}
 .row.hit{background:var(--field)}
 .feat h4{margin:14px 0 2px}
 .feat.absent h3,.feat.absent .rows{color:var(--tx2)}
-.ft{display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--ln)}
+.ft{display:flex;align-items:baseline;gap:var(--rk-s-8);padding:6px 0;border-bottom:1px solid var(--ln)}
 .ft>:first-child{flex:1;min-width:0}
 .ftl{border:0;background:none;padding:0;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--off);text-underline-offset:3px}
 .ftl:hover{color:var(--ac)}
-.key,.defoff{flex:none;border:1px solid var(--ln);border-radius:5px;padding:0 6px;font:12px/18px system-ui,sans-serif;color:var(--tx2);white-space:nowrap}
+.key,.defoff{flex:none;border:1px solid var(--ln);border-radius:var(--rk-r-xs);padding:0 6px;font:12px/18px system-ui,sans-serif;color:var(--tx2);white-space:nowrap}
 .defoff{border-style:dashed}
 .ver{margin:0;border-bottom:1px solid var(--ln)}
-.ver>summary{cursor:pointer;padding:8px 0;font-weight:600}
-.ver>summary small{font-weight:400;color:var(--tx2);margin-left:10px}
+.ver>summary{cursor:pointer;padding:8px 0;font-weight:var(--rk-fw-medium)}
+.ver>summary small{font-weight:var(--rk-fw-normal);color:var(--tx2);margin-left:10px}
 .notes{padding:0 0 10px;max-width:760px}
 .notes h4{margin:8px 0 4px}
 .notes ul{margin:0;padding-left:20px}
 .newlog{padding:2px 0 6px 36px;border-bottom:1px solid var(--ln)}
 .newlog[hidden]{display:none}
-.scr .go{display:flex;flex-direction:column;align-items:center;gap:4px}
+.scr .go{display:flex;flex-direction:column;align-items:center;gap:var(--rk-s-4)}
 .veil{display:none}
-@media(max-width:1220px){.body{grid-template-columns:minmax(0,1fr);gap:0}.tools{position:static;max-height:none;gap:16px;margin-bottom:28px;max-width:820px}.tools:empty,.toc h4{display:none}.toc{display:flex;flex-wrap:wrap;gap:4px 18px}.see{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:center;padding:12px 0;border:solid var(--ln);border-width:1px 0}.see h4{margin:0}.see .add{margin:0;justify-content:flex-end;width:auto;grid-area:1/2/3/3}.see .hint{grid-column:1/-1;margin:4px 0 0}.rst{display:flex;gap:14px;align-items:baseline}.rst h4{margin:0}}
-@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.side{position:fixed;z-index:15;left:0;width:280px;visibility:hidden;transform:translateX(-100%);transition:transform .18s,visibility .18s}.menu .side{visibility:visible;transform:none}.menu .veil{display:block;position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.45)}.burger{display:inline-flex}.top{padding:12px 20px}.body{padding:20px 20px 80px}.scr{grid-template-columns:20px minmax(0,1fr) 112px 40px}.scr .st{grid-column:2;grid-row:2}.scr .txt{grid-row:1}.scr .go{grid-column:3;grid-row:1/3}.scr .pws{grid-column:4;grid-row:1/3}.scr .ico{grid-row:1/3}.scr .go>.cfg{display:none}.scr button.nm::after{content:" ›";color:var(--tx2)}}
-@media(max-width:560px){.toc{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.toc .lnk{white-space:nowrap}.row:not(.col){flex-wrap:wrap;gap:6px 12px}.row>.l{flex:1 1 200px}.row>.c{margin-left:auto}.head{flex-wrap:wrap}.ht{flex:1 1 200px}.see{grid-template-columns:1fr}.see .add{grid-area:auto;justify-content:flex-start}.scr{grid-template-columns:20px minmax(0,1fr) 40px;gap:4px 12px}.scr .go{grid-column:2;grid-row:3}.scr .pws{grid-column:3;grid-row:1}.scr .d{-webkit-line-clamp:4}.scr .b{width:auto;padding:5px 14px}}
+@media(max-width:1220px){.body{grid-template-columns:minmax(0,1fr);gap:0}.tools{position:static;max-height:none;gap:var(--rk-s-16);margin-bottom:28px;max-width:820px}.tools:empty,.toc h4{display:none}.toc{display:flex;flex-wrap:wrap;gap:var(--rk-s-4) var(--rk-s-16)}.see{display:grid;grid-template-columns:auto 1fr;gap:var(--rk-s-4) var(--rk-s-16);align-items:center;padding:12px 0;border:solid var(--ln);border-width:1px 0}.see h4{margin:0}.see .add{margin:0;justify-content:flex-end;width:auto;grid-area:1/2/3/3}.see .hint{grid-column:1/-1;margin:4px 0 0}.rst{display:flex;gap:var(--rk-s-12);align-items:baseline}.rst h4{margin:0}}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.side{position:fixed;z-index:15;left:0;width:280px;visibility:hidden;transform:translateX(-100%);transition:transform var(--rk-t-fast),visibility var(--rk-t-fast)}.menu .side{visibility:visible;transform:none}.menu .veil{display:block;position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.45)}.burger{display:inline-flex}.top{padding:12px 20px}.body{padding:20px 20px 80px}.scr{grid-template-columns:20px minmax(0,1fr) 112px 40px}.scr .st{grid-column:2;grid-row:2}.scr .txt{grid-row:1}.scr .go{grid-column:3;grid-row:1/3}.scr .pws{grid-column:4;grid-row:1/3}.scr .ico{grid-row:1/3}.scr .go>.cfg{display:none}.scr button.nm::after{content:" ›";color:var(--tx2)}}
+@media(max-width:560px){.toc{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.toc .lnk{white-space:nowrap}.row:not(.col){flex-wrap:wrap;gap:var(--rk-s-6) var(--rk-s-12)}.row>.l{flex:1 1 200px}.row>.c{margin-left:auto}.head{flex-wrap:wrap}.ht{flex:1 1 200px}.see{grid-template-columns:1fr}.see .add{grid-area:auto;justify-content:flex-start}.scr{grid-template-columns:20px minmax(0,1fr) 40px;gap:var(--rk-s-4) var(--rk-s-12)}.scr .go{grid-column:2;grid-row:3}.scr .pws{grid-column:3;grid-row:1}.scr .d{-webkit-line-clamp:4}.scr .b{width:auto;padding:5px 14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .more{margin:0 0 28px}`;
     for (const n of [...D.head.querySelectorAll('style,link,title')]) n.remove();
@@ -1230,7 +1250,7 @@ main>.wide{max-width:1360px}
 
 // ---------------------------------------------------------------------- настройки этого скрипта
 let KPSEC, KPSHARED;
-const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.23.4" }, {
+const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.24.0" }, {
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: { set: 'shared/kinopub.hosts', why: 'Укажите адрес Kinopub' },
     shared: KPSHARED = [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1238,10 +1258,7 @@ const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "
       hint: '«Включить» переносит адрес в список выше. «Убрать»: скрипты снова спросят на этом сайте.' }],
     sections: KPSEC = [
       { id: 'color', title: 'Цвет', items: [
-        { key: 'accent', type: 'choice', def: 'green', live: true, label: 'Цвет сайта', find: 'акцент, зелёный, оранжевый, красный, серый',
-          options: [['green', 'Зелёный'], ['orange', 'Оранжевый'], ['blue', 'Синий'], ['red', 'Красный'], ['white', 'Белый'], ['gray', 'Серый'], ['own', 'Свой цвет']] },
-        { key: 'accentOwn', type: 'color', def: '#ff7a1a', live: true, when: { on: 'accent', eq: 'own', why: 'Выберите выше «Свой цвет»' }, label: 'Свой цвет сайта' },
-        { key: 'paintPlayer', type: 'bool', def: true, live: true, label: 'Перекрывать цвет плеера', hint: 'Плеер и дополнения на Kinopub берут цвет сайта. Выключено: у плеера свой цвет из настроек «Плеера».' },
+        { key: 'paintPlayer', type: 'bool', def: true, live: true, label: 'Плеер того же золота', find: 'цвет плеера, цвет сайта, акцент', hint: 'Плеер и дополнения на Kinopub берут цвет сайта. Выключено: у плеера свой цвет из настроек «Плеера».' },
       ] },
       { id: 'menu', title: 'Пункты меню слева', items: [
         { key: 'menu.hidden', type: 'checks', def: ['/concert', '/documovie', '/docuserial', '/tvshow', '/sport', '/watchlist', '/media/new-serial-episodes', '/kinoblog', '/plugin', '/donate', '/contact', '/telegram', 'ext:Спидтест', 'ext:Статус сайта'], live: true, label: 'Показывать в меню', hint: 'Выключенный пункт пропадёт из меню. Сама страница по ссылке открывается.',
@@ -1286,6 +1303,124 @@ R.menu();
 if (R.off) return;   // выключен на странице настроек: дальше ни стилей, ни слушателей, ни запросов
 if (R.page) return;
 const MODULES = {};
+
+// ---------------------------------------------------------------------- модуль: design
+MODULES.design = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_addValueChangeListener, GM_registerMenuCommand, GM_unregisterMenuCommand) {
+GM_addStyle(`
+  html { --rk-u: .0625rem;
+/* единицу --rk-u задаёт место до вставки: на сайте .0625rem (1px при обычном шрифте), в плеере calc(1px * var(--up-ui, 1)) *∕
+/* буквы: 12 нижняя граница *∕
+--rk-fs-xs: calc(12 * var(--rk-u)); --rk-fs-sm: calc(13 * var(--rk-u)); --rk-fs-md: calc(14 * var(--rk-u)); --rk-fs-lg: calc(16 * var(--rk-u));
+--rk-fs-xl: calc(18 * var(--rk-u)); --rk-fs-2xl: calc(22 * var(--rk-u)); --rk-fs-3xl: calc(30 * var(--rk-u));
+--rk-fw-normal: 400; --rk-fw-head: 500; --rk-fw-medium: 600; --rk-fw-bold: 700;
+/* отступы *∕
+--rk-s-2: calc(2 * var(--rk-u)); --rk-s-4: calc(4 * var(--rk-u)); --rk-s-6: calc(6 * var(--rk-u)); --rk-s-8: calc(8 * var(--rk-u));
+--rk-s-12: calc(12 * var(--rk-u)); --rk-s-16: calc(16 * var(--rk-u)); --rk-s-24: calc(24 * var(--rk-u)); --rk-s-32: calc(32 * var(--rk-u));
+/* скругления: те же, что у Kinopub (--kp-radius-*) *∕
+--rk-r-xs: calc(6 * var(--rk-u)); --rk-r-sm: calc(10 * var(--rk-u)); --rk-r-md: calc(16 * var(--rk-u)); --rk-r-lg: calc(22 * var(--rk-u)); --rk-r-full: 999px;
+/* высота кнопок и полей: мелкая, обычная, в шапке страницы *∕
+--rk-h-sm: calc(32 * var(--rk-u)); --rk-h-md: calc(40 * var(--rk-u)); --rk-h-lg: calc(46 * var(--rk-u));
+/* высота над страницей: карточка, всплывающее, окно *∕
+--rk-shadow-1: 0 1px 4px rgba(0, 0, 0, .2); --rk-shadow-2: 0 10px 28px rgba(0, 0, 0, .35); --rk-shadow-3: 0 16px 40px rgba(0, 0, 0, .5);
+/* движение: отклик на курсор и появление *∕
+--rk-t-fast: .15s; --rk-t-base: .25s; --rk-ease: cubic-bezier(.2, 0, 0, 1);
+/* поверх картинки, в обеих темах одинаково: подложка, она же под курсором, буквы, окно над фильмом *∕
+--rk-over: rgba(9, 8, 7, .8); --rk-over-hi: rgba(9, 8, 7, .95); --rk-on-over: #f3efe7; --rk-win: rgba(18, 17, 14, .95);
+  }
+  /* на светлом фоне те же тени мягче *∕
+  html[data-bs-theme="light"] { --rk-shadow-1: 0 1px 3px rgba(0, 0, 0, .08); --rk-shadow-2: 0 10px 28px rgba(0, 0, 0, .14); --rk-shadow-3: 0 16px 40px rgba(0, 0, 0, .24); }
+/* выбранное и включённое, пара «фон — буквы на нём». Цвет сайта в светлой теме меняет обе сразу (accent.js) *∕
+html { --kpr-on-bg: color-mix(in srgb, var(--kp-accent) 14%, var(--kp-surface, #17181d)); --kpr-on-fg: var(--kp-accent); }
+
+/* пилюля: фильтр, условие, мелкое действие *∕
+:is(.kpr-pill, .kpr-map-filters, .kpr-sim-but) { display: inline-block; padding: 5px 12px; border: 1px solid transparent; border-radius: var(--rk-r-full); background: var(--kp-surface-2); color: var(--kp-text); font-size: var(--rk-fs-sm); font-weight: var(--rk-fw-medium); text-align: center; text-decoration: none; cursor: pointer; }
+:is(.kpr-pill, .kpr-map-filters, .kpr-sim-but):is(:hover, :focus-visible) { background: var(--kp-surface-3); color: var(--kp-text); }
+.kpr-pill:disabled { opacity: .4; cursor: default; }
+
+/* круглая кнопка поверх карты и ленты *∕
+:is(.kpr-map-btn, .kpr-mm-btn, .kpr-vw-arrow) { min-width: var(--rk-h-md); height: var(--rk-h-md); padding: 0; border: 0; border-radius: var(--rk-r-full); background: var(--kp-surface-2); color: var(--kp-text); font-weight: var(--rk-fw-bold); box-shadow: var(--rk-shadow-2); cursor: pointer; }
+:is(.kpr-map-btn, .kpr-mm-btn, .kpr-vw-arrow):is(:hover, :focus-visible) { background: var(--kp-surface-3); }
+
+/* всплывающее: меню, подсказка, уведомление *∕
+:is(.kpr-base-hints, .kpr-base-drop, .kpr-cut-panel, .kpr-map-tip, .kpr-mm-tip, .kpr-menu, .kpr-toast, .kpr-mm-toast, .kpr-pick-box) { border: 1px solid var(--kp-line); border-radius: var(--rk-r-sm); background: var(--kp-surface, #17181d); color: var(--kp-text, #eee); box-shadow: var(--rk-shadow-2); }
+
+/* выбрано *∕
+:is(.kpr-pill.active, .kpr-map-filters.active, .kpr-vw-tabs button.active, .kpr-vw-key.active, .kpr-hide[aria-pressed="true"], span.kpr-wseen.btn, .btn:is(.kpr-wseen, .kpr-lfilm)[aria-pressed="true"], .kpr-pick-box button[aria-current="true"]) { border-color: transparent; background: var(--kpr-on-bg); color: var(--kpr-on-fg); }
+:is(.kpr-pill, .kpr-map-filters).active:is(:hover, :focus-visible) { border-color: var(--kpr-on-fg); color: var(--kpr-on-fg); }
+/* --- шапка и меню слева: тот же фон, без линий --- *∕
+html .kp-topbar { background: var(--kp-bg); border-bottom-color: transparent; }
+html .kp-nav-link { color: var(--kp-text-2); }
+html .kp-nav-link:hover { background: none; color: var(--kp-text); }
+html .kp-nav-link:hover .bi { color: var(--kp-text); }
+/* текущий раздел: короткая золотая черта у края и золотой значок, без плашки *∕
+html .kp-nav-link.active { background: linear-gradient(var(--kp-accent), var(--kp-accent)) 0 50% / 2px 18px no-repeat; color: var(--kp-accent); }
+
+/* --- шапка страницы: лёгкий крупный заголовок, под ним черта, уходящая в фон --- *∕
+html .kp-page-head { margin-bottom: var(--rk-s-24); padding-bottom: var(--rk-s-16); border-bottom: 0; background: linear-gradient(90deg, rgba(var(--kp-accent-rgb), .55), rgba(var(--kp-accent-rgb), .08) 40%, transparent 80%) 0 100% / 100% 1px no-repeat; }
+html .kp-page-head--plain { background: none; }
+html .kp-page-head h1 { font-weight: var(--rk-fw-head); letter-spacing: -.015em; }
+html :is(.kp-section-title, .kp-main hr + .lead) { font-weight: var(--rk-fw-medium); }
+
+/* --- кнопки и переключатели в шапке страницы: без рамок, видно только выбранное --- *∕
+html .kp-segment { border-color: transparent; background: none; box-shadow: none; }
+html .kp-segment .nav-link.active { box-shadow: none; }
+html .kp-segment .nav-link { display: flex; align-items: center; min-height: var(--rk-h-md); border-radius: var(--rk-r-sm); }
+/* соседи в ряду одной высоты *∕
+html .kp-page-head .kp-controls :is(.btn, .form-control, .form-select) { height: var(--rk-h-md); min-height: var(--rk-h-md); padding-block: 0; border-radius: var(--rk-r-sm); }
+html .kp-page-head .kp-controls .btn { display: inline-flex; align-items: center; }
+html .kp-page-head .kp-segment { padding: 0; }
+html .btn-secondary { --bs-btn-border-color: transparent; --bs-btn-hover-border-color: transparent; --bs-btn-active-border-color: transparent; --bs-btn-disabled-border-color: transparent; }
+/* «Фильтр»: действие второго плана, сплошным цветом на странице остаётся одна кнопка *∕
+html .kp-filter-toggle, html .kp-filter-toggle[aria-expanded="true"] { background: none; border-color: transparent; color: var(--kp-text-2); }
+html .kp-filter-toggle:hover { background: var(--kp-surface-2); color: var(--kp-text); }
+html .kp-filter-toggle[aria-expanded="true"] { background: var(--kpr-on-bg); color: var(--kpr-on-fg); }
+
+/* --- фильтры: две строки на фоне страницы, без коробок --- *∕
+html .kp-filters { margin-bottom: var(--rk-s-32); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html .kp-filters .kp-list-card { border: 0; border-radius: 0; background: none; box-shadow: none; }
+html .kp-filters .kp-cell { padding-left: 0; padding-right: var(--rk-s-24); border: 0; background: none; }
+html .kp-filters .kp-cell .form-select { background-color: transparent; }
+
+/* --- карточка фильма: сам постер и подпись под ним, без подложки --- *∕
+/* воздух вокруг карточки заметно больше, чем между постером и подписью: иначе постеры сливаются в стену, а подпись отрывается *∕
+html .kp-grid { row-gap: var(--rk-s-32); }
+@media (min-width: 768px) { html .kp-grid { column-gap: var(--rk-s-24); } }
+html .kp-poster, html .kp-poster:is(:hover, :focus-visible) { padding: 0; border: 0; border-radius: var(--rk-r-md); background: none; box-shadow: none; }
+html .kp-poster:is(:hover, :focus-visible) { transform: none; }
+html .kp-poster .kp-poster-img { border-radius: var(--rk-r-sm); box-shadow: none; transition: box-shadow var(--rk-t-fast) var(--rk-ease); }
+html .kp-poster:is(:hover, :focus-visible) .kp-poster-img { box-shadow: 0 0 0 2px rgba(var(--kp-accent-rgb), .8); }
+html .kp-poster:is(.is-winner, .is-winner:hover, .is-winner:focus-visible) { box-shadow: none; }
+html .kp-poster.is-winner .kp-poster-img { box-shadow: 0 0 0 2px var(--kpr-gold); }
+html .kp-poster .kp-poster-meta { padding: var(--rk-s-6) 0 0; }
+html .kp-poster .kp-poster-title { font-weight: var(--rk-fw-medium); letter-spacing: 0; transition: color var(--rk-t-fast) var(--rk-ease); }
+html .kp-poster:is(:hover, :focus-visible) .kp-poster-title { color: var(--kp-accent); }
+/* рамка под курсором рисуется снаружи: в ленте ей нужно место, иначе край срезан *∕
+html .kp-strip--posters > .kp-strip-track { padding: 3px; margin: -3px; }
+
+/* --- подсказки поиска: строка текстом, а не flex, иначе пропадает пробел после подсвеченного слова --- *∕
+html .kp-typeahead a { display: block; padding-block: calc((var(--kp-tap) - 1lh) / 2); }
+
+/* --- плашки поверх картинки: одно тёмное стекло без обводки --- *∕
+html :is(.kp-rating-pill, .kp-flag:not(.kp-flag-accent)) { border-color: transparent; }
+
+/* --- карточки-ряды: закладки, история, поиск, новые серии, устройства --- *∕
+html :is(.kp-item-row, .kp-list-card, .kp-app) { border-color: transparent; box-shadow: none; }
+html .kp-main .card { --bs-card-border-color: transparent; --bs-card-cap-bg: transparent; }
+html .kp-episode:not(.is-active) { border-color: transparent; }
+
+/* --- страница фильма: действия под постером одним столбцом строк, а не шестью коробками --- *∕
+html .kp-stack { gap: var(--rk-s-2); }
+html .kp-stack :is(.btn, .dropdown-toggle):not(.kpr-wseen[aria-pressed="true"], .kpr-lfilm[aria-pressed="true"]) { --bs-btn-bg: transparent; background: transparent; }
+html .kp-stack :is(.btn, .dropdown-toggle):not([aria-pressed="true"]):is(:hover, :focus-visible, .show) { background: var(--kp-surface-2); }
+html .kp-stack :is(.btn, .dropdown-toggle) { min-height: var(--rk-h-md); justify-content: flex-start; gap: var(--rk-s-12); padding-inline: var(--rk-s-12); font-weight: var(--rk-fw-normal); }
+/* цвет у значка только когда он что-то сообщает: до нажатия все одинаковые *∕
+html .kp-stack :is(.btn, .dropdown-toggle) :is(.bi, svg) { flex: none; width: 20px; margin: 0 !important; color: var(--kp-text-3) !important; font-size: var(--rk-fs-lg); text-align: center; }
+html .kp-stack :is(.btn, .dropdown-toggle):is(:hover, [aria-pressed="true"]) :is(.bi, svg) { color: inherit !important; }
+
+html .kp-stack + * { margin-top: var(--rk-s-16); }
+`);
+
+};
 
 // ---------------------------------------------------------------------- модуль: menu
 MODULES.menu = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_addValueChangeListener, GM_registerMenuCommand, GM_unregisterMenuCommand) {
@@ -1377,9 +1512,9 @@ MODULES.menu = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue
 
   GM_addStyle('.dropdown-menu[data-kpr-avm]{max-height:calc(100vh - 72px);overflow-y:auto;overscroll-behavior:contain}'
     + '.dropdown-item[data-kpr-row]{display:flex;align-items:center}.dropdown-item[data-kpr-row]>span{margin-right:auto;padding-right:.75em}'
-    + '.kpr-chev{transition:transform .15s}[aria-expanded=true]>.kpr-chev{transform:rotate(180deg)}'
+    + '.kpr-chev{transition:transform var(--rk-t-fast)}[aria-expanded=true]>.kpr-chev{transform:rotate(180deg)}'
     + '.kpr-sub{list-style:none;margin:0;padding:0}.kpr-sub .dropdown-item{padding-left:2.2rem}'
-    + '.kpr-note{padding:.2rem 1rem .45rem 2.2rem;max-width:17rem;font-size:.75rem;line-height:1.35;white-space:normal;opacity:.65}.kpr-note a{color:inherit;text-decoration:underline}');
+    + '.kpr-note{padding:.2rem 1rem .45rem 2.2rem;max-width:17rem;font-size:var(--rk-fs-xs);line-height:1.35;white-space:normal;opacity:.65}.kpr-note a{color:inherit;text-decoration:underline}');
 
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
   const icon = (i) => { const e = i ? i.cloneNode(false) : el('i', 'bi bi-dot'); e.classList.add('me-2'); return e; };
@@ -1482,6 +1617,56 @@ MODULES.menu = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue
 
 };
 
+// ---------------------------------------------------------------------- модуль: icons
+MODULES.icons = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_addValueChangeListener, GM_registerMenuCommand, GM_unregisterMenuCommand) {
+(function () {
+  'use strict';
+  // Рисунки: Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software for any
+  // purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+  // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE. Свои: аниме (ворота тории), спорт.
+  const ring = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+  const box = (x, y, w, h, r = 2) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`;
+  // класс значка сайта -> линии
+  const ICONS = {
+    'stars': 'M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.800-1.900a2 2 0 0 0 1.300-1.300z',
+    'bookshelf': 'M16 6l4 14M12 6v14M8 8v12M4 4v16',
+    'film': 'M20.2 6 3 11l-.9-2.400c-.3-1.100.3-2.200 1.300-2.500l13.500-4c1.100-.3 2.200.3 2.500 1.300zM6.200 5.300l3.100 3.900M12.400 3.400l3.100 4M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+    'tv': box(2, 7, 20, 14) + 'M17 2l-5 5-5-5',
+    'brush': 'M2.500 4.500c5 1.600 14 1.600 19 0M5 10.500h14M7.500 6v15M16.500 6v15M12 6v4.500',
+    'music-note-beamed': 'M9 18V5l12-2v13' + ring(6, 18, 3) + ring(18, 16, 3),
+    'binoculars': ring(12, 12, 9) + 'M3 12h18M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18',
+    'compass': ring(12, 12, 9) + 'M15.500 8.500l-2 5-5 2 2-5z',
+    'camera-video': 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3',
+    'trophy': ring(12, 12, 9) + 'M3 12h18M12 3v18M5.600 5.600c3.500 3.500 3.500 9.300 0 12.800M18.400 5.600c-3.500 3.500-3.500 9.300 0 12.800',
+    'eye': ring(12, 12, 9) + 'M10 8.500l5.500 3.500-5.500 3.500z',
+    'bookmark': 'M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z',
+    'clock-history': 'M3 12a9 9 0 1 0 9-9a9.750 9.750 0 0 0-6.740 2.740L3 8M3 3v5h5M12 7v5l4 2',
+    'bell': 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.300 21a1.940 1.940 0 0 0 3.400 0',
+    'collection': 'M7 2h10M5 6h14' + box(3, 10, 18, 12),
+    'award': 'M6 9H4.500a2.500 2.500 0 0 1 0-5H6M18 9h1.500a2.500 2.500 0 0 0 0-5H18M5 22h14M10 14.700V17c0 .6-.5 1-1 1.200C7.900 18.800 7 20.200 7 22M14 14.700V17c0 .6.5 1 1 1.200c1.100.6 2 2 2 3.800M18 2H6v7a6 6 0 0 0 12 0z',
+    'journal-text': box(5, 3, 14, 18) + 'M9 8h6M9 12h6M9 16h3',
+    'book': 'M12 7v14M3 18V4h5a4 4 0 0 1 4 4a4 4 0 0 1 4-4h5v14h-6a3 3 0 0 0-3 3a3 3 0 0 0-3-3z',
+    'gem': 'M6 3h12l4 6-10 12L2 9zM2 9h20M12 21L8 9l3-6M12 21l4-12-3-6',
+    'envelope': box(2, 4, 20, 16) + 'M22 7l-10 6L2 7',
+    'telegram': 'M22 2l-7 20-4-9-9-4zM22 2L11 13',
+    'speedometer2': 'M12 14l4-4M3.340 19a10 10 0 1 1 17.320 0',
+    'activity': 'M22 12h-4l-3 9L9 3l-3 9H2',
+    'megaphone': box(3, 8, 18, 4, 1) + 'M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.500 8a2.500 2.500 0 0 1 0-5C10 3 11.500 5.500 12 8c.5-2.500 2-5 4.500-5a2.500 2.500 0 0 1 0 5',
+    'collection-play': box(3, 3, 7, 7, 1) + box(14, 3, 7, 7, 1) + box(3, 14, 7, 7, 1) + box(14, 14, 7, 7, 1),
+    'chat-dots': 'M7.900 20A9 9 0 1 0 4 16.100L2 22z',
+    'layout-sidebar': box(3, 3, 18, 18) + 'M9 3v18',
+    'layout-sidebar-inset': box(3, 3, 18, 18) + 'M9 3v18M16 9l-3 3 3 3',
+  };
+  const svg = (d) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'><path d='${d}'/></svg>`)}")`;
+  const AT = 'html :is(.kp-nav-link, .kp-topbar .dropdown-menu)';
+  GM_addStyle(`${AT} .bi:is(${Object.keys(ICONS).map((k) => '.bi-' + k).join()})::before {
+      content: ""; display: block; width: 1.25em; height: 1.25em; margin: -.125em; background: currentColor; mask: var(--kpr-i) center / contain no-repeat;
+    }
+    ` + Object.entries(ICONS).map(([k, d]) => `${AT} .bi-${k} { --kpr-i: ${svg(d)}; }`).join('\n'));
+})();
+
+};
+
 // ---------------------------------------------------------------------- модуль: sheets
 MODULES.sheets = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_addValueChangeListener, GM_registerMenuCommand, GM_unregisterMenuCommand) {
 (function () {
@@ -1547,7 +1732,7 @@ MODULES.sheets = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
   // Слева: после первого пункта сайта, а служебный (last) внизу за чертой, над «Держать открытым»
   GM_addStyle('.kp-nav .kpr-nav-line{flex:none;margin:auto 0 var(--kp-space-2);border:0;border-top:1px solid var(--kp-line);opacity:1}'
     + '.kp-nav:has(.kpr-nav-line:not([data-kpr-off])) .ks-pin-wrap{margin-top:var(--kp-space-2)}'
-    + '.kp-nav .kp-nav-link .kpr-nav-beta{flex:none;margin-left:-6px}.kpr-nav-beta{padding:3px 5px;border-radius:99px;background:color-mix(in srgb,var(--kp-accent) 16%,transparent);color:var(--kp-accent);font-size:.625rem;font-weight:700;line-height:1}');
+    + '.kp-nav .kp-nav-link .kpr-nav-beta{flex:none;margin-left:-6px}.kpr-nav-beta{padding:3px 5px;border-radius:var(--rk-r-full);background:color-mix(in srgb,var(--kp-accent) 16%,transparent);color:var(--kp-accent);font-size:var(--rk-fs-xs);font-weight:var(--rk-fw-bold);line-height:1}');
   function menus(hash, name, icon, { on = true, last = false, beta = false } = {}) {
     const had = (box, tag) => box.querySelector(tag + '[data-kpr-sheet="' + hash + '"]');
     if (!on) { for (const x of D.querySelectorAll('[data-kpr-sheet="' + hash + '"]')) x.remove(); return; }
@@ -2107,6 +2292,44 @@ const kpFind = (() => {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { back(false); later(); } });
   }
 
+  const DUST_MS = 950, DUST_N = 110, DUST_PAD = 48;
+  function goldDust(node) {
+    const r = node && node.getBoundingClientRect();
+    if (!r || !r.width || r.bottom < 0 || r.top > innerHeight) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if ([...document.querySelectorAll('.up-root video')].some((v) => !v.paused)) return;   // идёт фильм: не отвлекаем и не грузим
+    const cv = el('canvas', 'kpr-dust'), k = Math.min(2, devicePixelRatio || 1), w = r.width + DUST_PAD * 2, h = r.height + DUST_PAD * 2;
+    cv.width = w * k; cv.height = h * k;
+    cv.setAttribute('aria-hidden', 'true');
+    cv.style.cssText = `left:${r.left - DUST_PAD}px;top:${r.top - DUST_PAD}px;width:${w}px;height:${h}px`;
+    const g = cv.getContext('2d');
+    if (!g) return;
+    g.scale(k, k);
+    g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--kpr-gold').trim();
+    // волна идёт снизу вверх: верхние пылинки стартуют позже
+    const dots = Array.from({ length: DUST_N }, () => {
+      const y = Math.random();
+      return { x: DUST_PAD + Math.random() * r.width, y: DUST_PAD + y * r.height, at: (1 - y) * .35 + Math.random() * .1, vx: (Math.random() - .5) * 34, vy: -14 - Math.random() * 44, s: 1 + Math.random() * 1.8 };
+    });
+    document.body.append(cv);
+    let from = 0;
+    const step = (now) => {
+      from = from || now;
+      const t = (now - from) / DUST_MS;
+      if (t >= 1 || !cv.isConnected) { cv.remove(); return; }
+      g.clearRect(0, 0, w, h);
+      for (const d of dots) {
+        const p = (t - d.at) / (1 - d.at);
+        if (p <= 0) continue;
+        g.globalAlpha = Math.sin(Math.PI * p) * .9;
+        const e = 1 - (1 - p) * (1 - p);
+        g.fillRect(d.x + d.vx * e, d.y + d.vy * e, d.s, d.s);
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
   const SEEN_KEY = 'kpr-seen', SEEN_TTL = 30 * 60000, SEEN_WAIT = 30000, KIND_WAIT = 15000;
   const SERIAL_PAGES = /^\/(serial|docuserial|tvshow)(\/|$)/, FILM_PAGES = /^\/movie(\/|$)/;
   const lengths = R.gm('dur.');   // что длительности уже знают о фильме
@@ -2348,7 +2571,9 @@ const kpFind = (() => {
     // на странице фильма «Моя карта» за карточками не следит: говорим ей сами
     if (R.myFilms && R.myFilms.card) R.myFilms.card(card, on);
     request(id, on);
-    if (on) undos.set(id, toast((title ? '«' + title + '»' : 'Фильм') + ' отмечен просмотренным', () => undoSeen(id)));
+    if (!on) return;
+    goldDust(card.querySelector('.kp-poster-img') || card);
+    undos.set(id, toast((title ? '«' + title + '»' : 'Фильм') + ' отмечен просмотренным', () => undoSeen(id)));
   }
 
   // родной переключатель в списке рядами: свой запрос шлёт сайт, мы только помним
@@ -2419,7 +2644,7 @@ const kpFind = (() => {
     if (!b) {
       const after = m.querySelector('.kp-head-orig') || m.querySelector('h1');
       if (!stack && !after) return;
-      b = el(tag.toLowerCase(), 'kpr-wseen');
+      b = el(tag.toLowerCase(), 'btn btn-secondary kpr-wseen');
       if (tag === 'BUTTON') {
         b.type = 'button';
         b.addEventListener('click', (e) => { if (e.isTrusted) toggleFilm(); });
@@ -2431,7 +2656,7 @@ const kpFind = (() => {
     b.dataset.state = state;
     const text = f.serial ? 'Сериал просмотрен' : on ? 'Просмотрено' : 'Отметить просмотренным';
     b.textContent = '';
-    if (on) b.appendChild(checkIcon());
+    b.appendChild(checkIcon());
     b.appendChild(document.createTextNode(text));
     if (tag !== 'BUTTON') return;
     b.setAttribute('aria-pressed', String(on));
@@ -2452,6 +2677,7 @@ const kpFind = (() => {
     dropToast(id);
     filmRequest(id, on, info);
     if (!on) return;
+    goldDust(main().querySelector('.kpr-wseen'));
     undos.set(id, toast((info.title ? '«' + info.title + '»' : 'Фильм') + ' отмечен просмотренным', () => {
       if (busy(id) ? jobs.some((j) => j.id === id && !j.on) : !seen.get(id)?.[0]) return;
       const queued = jobs.find((j) => j.id === id);
@@ -2667,7 +2893,7 @@ const kpFind = (() => {
   // id пуст — из настроек: только выбрать. from — папка, откуда фильм переезжает
   function wlPick(id, title, list, from) {
     wlClose();
-    const box = el('div', 'kpr-pick'), rows = el('div', 'kpr-pick-list'), d = wlRead();
+    const box = el('div', 'kpr-pick-box'), rows = el('div', 'kpr-pick-list'), d = wlRead();
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', 'Папка для «Посмотреть позже»');
     box.append(el('b', '', 'Папка для «Посмотреть позже»'), rows);
@@ -3298,26 +3524,27 @@ const kpFind = (() => {
   GM_addStyle(`
     [data-riki-hide] { display: none !important; }
     .kpr-gi { width: 1.1em; height: 1.1em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    .kpr-out { opacity: 0 !important; transform: scale(.94); transition: opacity .25s ease, transform .25s ease !important; pointer-events: none; }
+    .kpr-dust { position: fixed; z-index: 1080; pointer-events: none; }
+    .kpr-out { opacity: 0 !important; transform: scale(.94); transition: opacity var(--rk-t-base) ease, transform var(--rk-t-base) ease !important; pointer-events: none; }
     /* постер: «⋯» в правом нижнем углу над оценками, меню над ней. Коробка узла лежит поверх постера и мышь не ловит *∕
     :is(a.kp-poster, .kp-item-row):has(> .kpr-act) { position: relative; }
-    .kpr-act { position: absolute; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .15s ease; text-align: left; }
+    .kpr-act { position: absolute; z-index: 5; pointer-events: none; opacity: 0; transition: opacity var(--rk-t-fast) ease; text-align: left; }
     :is(.kp-poster, .kp-item-row):hover > .kpr-act, .kpr-act:focus-within, .kpr-act.kpr-open, .kpr-act.kpr-busy { opacity: 1; }
     /* сенсорный экран: «наведение» от касания ничего не показывает, только открытое меню *∕
     @media (hover: none) { :is(.kp-poster, .kp-item-row):hover > .kpr-act:not(.kpr-open, .kpr-busy) { opacity: 0; } }
-    .kpr-dots, .kpr-act.kpr-solo .kpr-item { display: flex; align-items: center; justify-content: center; gap: 0; min-height: 0; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgba(8, 8, 10, .8); color: #eef1f5; font-size: 16px; cursor: pointer; pointer-events: auto; }
+    .kpr-dots, .kpr-act.kpr-solo .kpr-item { display: flex; align-items: center; justify-content: center; gap: 0; min-height: 0; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: var(--rk-over); color: var(--rk-on-over); font-size: var(--rk-fs-lg); cursor: pointer; pointer-events: auto; }
     .kpr-dots, .kpr-menu { position: absolute; right: 4px; bottom: 28px; }
     .kpr-dots > svg { stroke-width: 3; }
-    .kpr-dots:hover, .kpr-open > .kpr-dots { background: rgba(8, 8, 10, .95); color: #fff; }
-    .kpr-menu { display: flex; flex-direction: column; box-sizing: border-box; max-width: calc(100% - 8px); padding: 4px; border: 1px solid var(--kp-line); border-radius: var(--kp-radius-sm, 10px); background: var(--kp-surface, #17181d); color: var(--kp-text, #eee); box-shadow: 0 10px 28px rgba(0, 0, 0, .35); pointer-events: auto; opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity .15s ease, transform .15s ease, visibility 0s .15s; }
-    .kpr-open > .kpr-menu { opacity: 1; visibility: visible; transform: none; transition: opacity .15s ease, transform .15s ease; }
+    .kpr-dots:hover, .kpr-open > .kpr-dots { background: var(--rk-over-hi); color: #fff; }
+    .kpr-menu { display: flex; flex-direction: column; box-sizing: border-box; max-width: calc(100% - 8px); padding: 4px; pointer-events: auto; opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity var(--rk-t-fast) ease, transform var(--rk-t-fast) ease, visibility 0s var(--rk-t-fast); }
+    .kpr-open > .kpr-menu { opacity: 1; visibility: visible; transform: none; transition: opacity var(--rk-t-fast) ease, transform var(--rk-t-fast) ease; }
     .kpr-menu::after { content: ""; position: absolute; top: 100%; right: -1px; left: -1px; height: 6px; }   /* мостик к «⋯»: щелчок в промежутке не открывает фильм *∕
-    .kpr-item { display: flex; flex: none; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font-family: inherit; font-size: .8125rem; font-weight: 600; line-height: 1.2; text-align: left; white-space: nowrap; cursor: pointer; }
+    .kpr-item { display: flex; flex: none; align-items: center; gap: var(--rk-s-8); min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--rk-r-xs); background: transparent; color: inherit; font-family: inherit; font-size: var(--rk-fs-sm); font-weight: var(--rk-fw-medium); line-height: 1.2; text-align: left; white-space: nowrap; cursor: pointer; }
     a.kpr-item { text-decoration: none; }
-    .kpr-item:hover, .kpr-item:focus-visible { color: inherit; background: rgba(var(--kp-accent-rgb, 42, 192, 127), .18); }
+    .kpr-item:hover, .kpr-item:focus-visible { color: inherit; background: rgba(var(--kp-accent-rgb), .18); }
     .kpr-item > svg { width: 16px; height: 16px; }
     .kpr-lbl { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
-    .kpr-item[aria-pressed="true"] > svg { color: var(--kp-accent, #2ac07f); }
+    .kpr-item[aria-pressed="true"] > svg { color: var(--kp-accent); }
     .kpr-later[aria-pressed="true"] > svg { fill: currentColor; }
     .kpr-narrow .kpr-item { justify-content: center; width: 32px; padding: 0; }
     .kpr-narrow .kpr-lbl, .kpr-solo .kpr-lbl { display: none; }
@@ -3325,26 +3552,25 @@ const kpFind = (() => {
     .kpr-solo > .kpr-dots { display: none; }
     .kpr-act.kpr-solo > .kpr-menu { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; opacity: 1; visibility: visible; transform: none; }
     .kpr-solo > .kpr-menu::after { content: none; }
-    .kpr-act.kpr-solo .kpr-item[aria-pressed="true"] { background: var(--kp-accent, #2ac07f); color: var(--kp-on-accent, #fff); }
+    .kpr-act.kpr-solo .kpr-item[aria-pressed="true"] { background: var(--kpr-gold); color: var(--kpr-on-gold); }
     .kpr-solo .kpr-item[aria-pressed="true"] > svg { color: inherit; }
     .kpr-wait { cursor: progress; }
     .kpr-wait > svg, .kpr-busy > .kpr-dots > svg { display: none; }
     .kpr-wait::before, .kpr-busy > .kpr-dots::after { content: ""; flex: none; box-sizing: border-box; width: 14px; height: 14px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: kpr-wait .7s linear infinite; }
     @keyframes kpr-wait { to { transform: rotate(360deg); } }
     /* «в папке»: тихий значок в верхнем углу, рядом с уголком «просмотрено» *∕
-    .kpr-lmark { position: absolute; z-index: 4; top: 4px; right: 4px; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(8, 8, 10, .8); color: var(--kp-accent, #2ac07f); font-size: 11px; pointer-events: none; }
+    .kpr-lmark { position: absolute; z-index: 4; top: 4px; right: 4px; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--rk-over); color: var(--kpr-gold); font-size: var(--rk-fs-xs); pointer-events: none; }
     .kpr-lmark > svg { fill: currentColor; }
     :is(a.kp-poster, .kp-item-row).is-watched .kpr-lmark { right: 26px; }
     /* кнопки у вкладок: той же высоты и вида, что сегментный переключатель сайта *∕
-    .kpr-hide, .kpr-tomb { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: 46px; margin: 0; padding: 0 14px; border: 1px solid var(--kp-line); border-radius: var(--kp-radius-sm, 10px); background: var(--kp-surface-2); color: var(--kp-text-2); font-size: .875rem; font-weight: 600; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; }
+    .kpr-hide, .kpr-tomb { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--rk-s-8); box-sizing: border-box; height: var(--rk-h-md); margin: 0; padding: 0 14px; border: 0; border-radius: var(--rk-r-sm); background: var(--kp-surface-2); color: var(--kp-text-2); font-size: var(--rk-fs-md); font-weight: var(--rk-fw-medium); line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; }
     .kpr-hide:hover, .kpr-tomb:hover { color: var(--kp-text); }
     .kpr-hide:focus-visible, .kpr-tomb:focus-visible { outline: 2px solid var(--kp-accent); outline-offset: 2px; }
-    .kpr-hide[aria-pressed="true"] { border-color: transparent; background: var(--kpr-on-bg); color: var(--kp-accent); }
-    .kpr-hide > .bi { font-size: 1.05rem; }
-    .kpr-n { min-width: 1.7em; padding: 3px 5px; border-radius: 999px; background: rgba(var(--kp-accent-rgb), .14); color: var(--kp-accent); font-size: .75rem; font-variant-numeric: tabular-nums; text-align: center; }
+    .kpr-hide > .bi { font-size: var(--rk-fs-lg); }
+    .kpr-n { min-width: 1.7em; padding: 3px 5px; border-radius: var(--rk-r-full); background: rgba(var(--kp-accent-rgb), .14); color: var(--kp-accent); font-size: var(--rk-fs-xs); font-variant-numeric: tabular-nums; text-align: center; }
     .kpr-n:empty { display: none; }
     :is(.kpr-hide, .kpr-tomb)[hidden] { display: none; }
-    .kpr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+    .kpr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rk-s-8); margin: 0 0 12px; }
     .kpr-w { white-space: pre; }
     /* в шапке без вкладок: прижаты вправо и не делают шапку выше строки заголовка *∕
     .kp-page-head > .kpr-in-head { margin: -4px 0 -4px auto; }
@@ -3363,30 +3589,22 @@ const kpFind = (() => {
     }
     .kpr-empty { margin-bottom: 16px; }
     .kpr-more { display: flex; justify-content: center; margin-top: 24px; }
-    .kpr-toasts { position: fixed; z-index: 2000; left: 50%; bottom: 72px; display: flex; flex-direction: column; gap: 8px; width: max-content; max-width: calc(100vw - 24px); transform: translateX(-50%); }
-    .kpr-toast { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; border: 1px solid var(--kp-line); border-radius: var(--kp-radius-sm, 10px); background: var(--kp-surface, #17181d); color: var(--kp-text, #eee); box-shadow: 0 10px 28px rgba(0, 0, 0, .35); font-size: .875rem; }
+    .kpr-toasts { position: fixed; z-index: 2000; left: 50%; bottom: 72px; display: flex; flex-direction: column; gap: var(--rk-s-8); width: max-content; max-width: calc(100vw - 24px); transform: translateX(-50%); }
+    .kpr-toast { display: flex; align-items: center; gap: var(--rk-s-12); padding: 8px 8px 8px 14px; font-size: var(--rk-fs-md); }
     .kpr-toast button { flex: none; }
     .kpr-toast span { overflow: hidden; min-width: 0; max-width: 46ch; text-overflow: ellipsis; white-space: nowrap; }
-    /* «Просмотрено» на странице фильма, под названием *∕
-    .kpr-wseen { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: fit-content; max-width: 100%; min-height: 40px; margin: 10px 0; padding: 7px 16px; border: 2px solid var(--kp-accent, #2ac07f); border-radius: var(--kp-radius-sm, 10px); background: transparent; color: var(--kp-text, inherit); font-family: inherit; font-size: .9rem; font-weight: 600; line-height: 1.3; }
-    .kp-stack > .kpr-wseen { width: 100%; margin: 0; justify-content: center; }
-    html[data-kpr-watched] .up-root .up-head-tags::before { content: "✓ Просмотрено"; display: inline-flex; align-items: center; height: calc(20px * var(--up-ui, 1)); padding: 0 calc(6px * var(--up-ui, 1)); border-radius: calc(6px * var(--up-ui, 1)); background: #fff; color: #101013; font-size: calc(10px * var(--up-ui, 1)); font-weight: 700; line-height: 1; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; text-shadow: none; }
-    button.kpr-wseen { cursor: pointer; }
-    button.kpr-wseen:hover { background: rgba(var(--kp-accent-rgb, 42, 192, 127), .16); }
-    button.kpr-wseen:focus-visible { outline: 2px solid var(--kp-accent, #2ac07f); outline-offset: 2px; }
-    .kpr-wseen[aria-pressed="true"], button.kpr-wseen[aria-pressed="true"]:hover { background: var(--kp-accent, #2ac07f); color: var(--kp-on-accent, #fff); }
-    .kpr-wseen[aria-busy="true"] { opacity: .7; cursor: progress; }
-    span.kpr-wseen { background: rgba(var(--kp-accent-rgb, 42, 192, 127), .14); }
-    .kpr-film, .kpr-lfilm, .kpr-llike { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-    .kp-stack > :is(.kpr-lfilm, .kpr-llike) { width: 100%; }
-    .kpr-lfilm[aria-pressed="true"] > svg { fill: currentColor; color: var(--kp-accent, #2ac07f); }
-    .kpr-lfilm[aria-busy="true"] { opacity: .7; cursor: progress; }
-    .kpr-pick { position: fixed; z-index: 2001; top: 50%; left: 50%; display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; width: min(320px, calc(100vw - 24px)); max-height: 80vh; padding: 12px; border: 1px solid var(--kp-line); border-radius: var(--kp-radius-sm, 10px); background: var(--kp-surface, #17181d); color: var(--kp-text, #eee); box-shadow: 0 10px 40px rgba(0, 0, 0, .5); font-size: .875rem; transform: translate(-50%, -50%); }
-    .kpr-pick-list { display: flex; flex-direction: column; gap: 6px; overflow: auto; min-height: 0; }
+    /* «Просмотрено» в плеере, в шапке *∕
+    html[data-kpr-watched] .up-root .up-head-tags::before { content: "✓ Просмотрено"; display: inline-flex; align-items: center; height: calc(22px * var(--up-ui, 1)); padding: 0 var(--rk-s-6); border-radius: var(--rk-r-xs); background: #fff; color: #101013; font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); line-height: 1; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; text-shadow: none; }
+    .kpr-film, .kpr-wseen, .kpr-lfilm, .kpr-llike { display: inline-flex; align-items: center; justify-content: center; gap: var(--rk-s-8); }
+    .kp-stack > :is(.kpr-wseen, .kpr-lfilm, .kpr-llike) { width: 100%; }
+    span.kpr-wseen { pointer-events: none; }
+    .kpr-lfilm[aria-pressed="true"] > svg { fill: currentColor; }
+    :is(.kpr-wseen, .kpr-lfilm)[aria-busy="true"] { opacity: .7; cursor: progress; }
+    .kpr-pick-box { position: fixed; z-index: 2001; top: 50%; left: 50%; display: flex; flex-direction: column; gap: var(--rk-s-8); box-sizing: border-box; width: min(320px, calc(100vw - 24px)); max-height: 80vh; padding: 12px; font-size: var(--rk-fs-md); transform: translate(-50%, -50%); }
+    .kpr-pick-list { display: flex; flex-direction: column; gap: var(--rk-s-6); overflow: auto; min-height: 0; }
     .kpr-pick-list > button { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .kpr-pick button[aria-current="true"] { border-color: var(--kp-accent, #2ac07f); }
     .kpr-pick-no { align-self: flex-end; }
-    .kpr-grave-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .kpr-grave-item { display: flex; flex-direction: column; gap: var(--rk-s-6); min-width: 0; }
     .kpr-grave-item > .kp-poster { flex: 1 1 auto; }
     .kpr-grave-search { max-width: 320px; }
     .dropdown-item.kpr-grave-link { display: flex; align-items: center; }
@@ -5624,135 +5842,134 @@ const CSS = `
 .kpr-sim-item { display: flex; flex-direction: column; min-width: 0; }
 .kpr-sim-card { position: relative; }
 .kpr-sim-card .kp-poster-img img { position: relative; }
-.kpr-sim-noimg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8px; text-align: center; font-weight: 700; color: var(--kp-text-2); overflow-wrap: anywhere; }
-.kpr-sim-miss { position: absolute; left: 4px; right: 4px; bottom: 4px; z-index: 3; padding: 3px 6px; border-radius: 6px; background: rgba(8, 8, 10, .85); color: #eef1f5; font-size: .6875rem; font-weight: 700; line-height: 1.3; text-align: center; }
+.kpr-sim-noimg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8px; text-align: center; font-weight: var(--rk-fw-bold); color: var(--kp-text-2); overflow-wrap: anywhere; }
+.kpr-sim-miss { position: absolute; left: 4px; right: 4px; bottom: 4px; z-index: 3; padding: 3px 6px; border-radius: var(--rk-r-xs); background: rgba(8, 8, 10, .85); color: var(--rk-on-over); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); line-height: 1.3; text-align: center; }
 /* оценка запасной карточки не ложится на «нет на Kinopub» *∕
 .kp-poster-img:has(> .kpr-sim-miss) > .kp-rating { bottom: 30px !important; }
 /* durations.js дописал свою длительность — наша уходит *∕
 .kp-poster .kp-flags:has(> .rikilucy7-flag) > .kpr-card-len { display: none !important; }
-.kpr-sim-chip--wrap { white-space: normal !important; border-radius: 10px !important; }
-.kpr-sim-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 4px 0; }
-.kpr-sim-chip { max-width: 100%; overflow: hidden; padding: 2px 8px; border: 1px solid var(--kp-line); border-radius: 999px; background: var(--kp-surface-2); color: var(--kp-text-2); font-size: .6875rem; font-weight: 600; line-height: 1.4; white-space: nowrap; text-overflow: ellipsis; }
+.kpr-sim-chip--wrap { white-space: normal !important; border-radius: var(--rk-r-sm) !important; }
+.kpr-sim-chips { display: flex; flex-wrap: wrap; gap: var(--rk-s-4); padding: 6px 4px 0; }
+.kpr-sim-chip { max-width: 100%; overflow: hidden; padding: 2px 8px; border-radius: var(--rk-r-full); background: var(--kp-surface-2); color: var(--kp-text-2); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-medium); line-height: 1.4; white-space: nowrap; text-overflow: ellipsis; }
 a.kpr-sim-chip { text-decoration: none; }
 a.kpr-sim-chip:hover, a.kpr-sim-chip:focus-visible { color: var(--kp-text); border-color: var(--kp-text-2); }
 
 /* в сетках «Базы фильмов»: белые карточки ряда одной высоты, плашки под ними с одной линии *∕
 .kpr-base-grid > .kpr-base-card { display: grid; grid-row: span 2; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); row-gap: 0; }
-.kpr-card-under { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.kpr-card-under { display: flex; flex-direction: column; align-items: flex-start; gap: var(--rk-s-4); min-width: 0; }
 .kpr-card-under > * { min-width: 0; max-width: 100%; }
 .kpr-card-under:not(:empty) { padding-top: 6px; }
-.kpr-card-under .kpr-sim-chips { gap: 4px; padding: 0 2px; }
-.kpr-card-under .kpr-sim-chip { font-size: .75rem; }
+.kpr-card-under .kpr-sim-chips { gap: var(--rk-s-4); padding: 0 2px; }
+.kpr-card-under .kpr-sim-chip { font-size: var(--rk-fs-xs); }
 /* ряд «Похожих» на странице фильма; сама карточка — card.css *∕
 /* своих «Похожих» у сайта нет: раздел встаёт прямо под колонку кнопок *∕
 .kpr-sim-own { margin-top: var(--kp-space-6); }
 .kp-strip-track.kpr-sim-host, .kp-grid.kpr-sim-host { align-items: flex-start; }
 .kp-strip-track > .kpr-sim-item { flex: 0 0 auto; width: var(--kpr-w, 170px); scroll-snap-align: start; }
-.kpr-sim-sep { display: flex; align-items: center; justify-content: center; color: var(--kp-text-2); font-size: .75rem; font-weight: 600; white-space: nowrap; }
-.kp-strip-track > .kpr-sim-sep { flex: 0 0 auto; align-self: stretch; flex-direction: column; gap: 8px; width: 24px; }
-.kp-strip-track > .kpr-sim-sep::before, .kp-strip-track > .kpr-sim-sep::after { content: ""; flex: 1 1 0; border-left: 2px dashed var(--kp-text-2); opacity: .45; }
+.kpr-sim-sep { display: flex; align-items: center; justify-content: center; color: var(--kp-text-2); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-medium); white-space: nowrap; }
+.kp-strip-track > .kpr-sim-sep { flex: 0 0 auto; align-self: stretch; flex-direction: column; gap: var(--rk-s-8); width: 24px; }
+.kp-strip-track > .kpr-sim-sep::before, .kp-strip-track > .kpr-sim-sep::after { content: ""; flex: 1 1 0; border-left: 1px solid var(--kp-line); }
 .kp-strip-track > .kpr-sim-sep span { writing-mode: vertical-rl; transform: rotate(180deg); }
-.kp-grid > .kpr-sim-sep { grid-column: 1 / -1; gap: 12px; }
-.kp-grid > .kpr-sim-sep::before, .kp-grid > .kpr-sim-sep::after { content: ""; flex: 1 1 0; border-top: 2px dashed var(--kp-text-2); opacity: .45; }
-.kpr-sim-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.kp-grid > .kpr-sim-sep { grid-column: 1 / -1; gap: var(--rk-s-12); }
+.kp-grid > .kpr-sim-sep::before, .kp-grid > .kpr-sim-sep::after { content: ""; flex: 1 1 0; border-top: 1px solid var(--kp-line); }
+.kpr-sim-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--rk-s-8); }
 .kp-strip-track > .kpr-sim-tools { flex: 0 0 auto; align-self: center; flex-direction: column; align-items: stretch; scroll-snap-align: start; }
-.kpr-sim-but { padding: 6px 14px; border: 1px solid var(--kp-line); border-radius: 999px; background: var(--kp-surface-2); color: var(--kp-text); font-size: .8125rem; font-weight: 700; text-align: center; white-space: nowrap; text-decoration: none; }
-.kpr-sim-but:hover, .kpr-sim-but:focus-visible { border-color: var(--kp-text); color: var(--kp-text); }
+.kpr-sim-but { padding: 6px 14px; white-space: nowrap; }
 .kp-strip-track > .kpr-sim-more { flex: 0 0 auto; align-self: center; padding: 0 12px; scroll-snap-align: start; }
 .kp-grid > .kpr-sim-more { grid-column: 1 / -1; justify-self: center; }
 .kpr-base { color: var(--kp-text); }
-.kpr-base .kp-page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.kpr-base .kp-page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rk-s-12); }
 .kpr-base-home { color: inherit; text-decoration: none; }
-.kpr-base-name { display: flex; align-items: center; gap: 10px; }
+.kpr-base-name { display: flex; align-items: center; gap: var(--rk-s-8); }
 .kpr-base-kinds { flex: none; margin: 0; }
 .kpr-base-kinds[hidden] { display: none; }
 .kpr-base-kinds .nav-link { cursor: pointer; }
-.kpr-base-spots { margin: 0; padding: 0 4px; color: var(--kp-text-2); font-size: .75rem; line-height: 1.4; overflow-wrap: anywhere; }
-.kpr-base-beta { padding: 2px 8px; border: 1px solid var(--kp-line); border-radius: var(--kp-radius-xs); background: var(--kp-surface-2); color: var(--kp-text-2); font-size: .75rem; font-weight: 600; cursor: help; }
+.kpr-base-spots { margin: 0; padding: 0 4px; color: var(--kp-text-2); font-size: var(--rk-fs-xs); line-height: 1.4; overflow-wrap: anywhere; }
+.kpr-base-beta { padding: 2px 8px; border-radius: var(--kp-radius-xs); background: var(--kpr-on-bg); color: var(--kpr-on-fg); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-medium); cursor: help; }
 .kpr-base h1:focus, .kpr-base h2:focus { outline: none; }
 .kpr-base h2.kp-section-title, .kpr-base-title { scroll-margin-top: 72px; }
 .kpr-base-search { position: relative; flex: 0 1 26rem; }
-.kpr-base-hints { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; max-height: 70vh; overflow-y: auto; padding: 8px; border: 1px solid var(--kp-line); border-radius: 12px; background: var(--kp-surface); box-shadow: 0 8px 30px rgba(0,0,0,.3); }
+.kpr-base-hints { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; max-height: 70vh; overflow-y: auto; padding: 8px; }
 .kpr-base-hints[hidden] { display: none; }
-.kpr-base-hints a { display: block; padding: 6px 8px; border-radius: 8px; color: var(--kp-text); text-decoration: none; }
+.kpr-base-hints a { display: block; padding: 6px 8px; border-radius: var(--rk-r-xs); color: var(--kp-text); text-decoration: none; }
 .kpr-base-hints a:hover, .kpr-base-hints a:focus-visible { background: var(--kp-surface-2); }
 .kpr-base-hints p { margin: 0; padding: 6px 8px; color: var(--kp-text-2); }
-.kpr-base-label { display: block; padding: 6px 8px 2px; color: var(--kp-text-2); font-size: .75rem; font-weight: 700; text-transform: uppercase; }
+.kpr-base-label { display: block; padding: 6px 8px 2px; color: var(--kp-text-2); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); text-transform: uppercase; }
 .kpr-base-body { min-height: 60vh; }
 .kpr-base-body[aria-busy="true"] { cursor: progress; }
 .kpr-base-note { padding: 48px 0; text-align: center; color: var(--kp-text-2); }
-.kpr-base-foot { margin: 32px 0 16px; color: var(--kp-text-2); font-size: .8125rem; }
+.kpr-base-foot { margin: 32px 0 16px; color: var(--kp-text-2); font-size: var(--rk-fs-sm); }
 
-.kpr-base-wall { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 24px; align-items: start; }
-.kpr-base-nav { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 2px; max-height: calc(100vh - 88px); overflow-y: auto; }
-.kpr-base-all { margin-bottom: 8px; }
-.kpr-base-jump { padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--kp-text-2); text-align: left; cursor: pointer; }
-.kpr-base-jump:hover, .kpr-base-jump:focus-visible { background: var(--kp-surface-2); color: var(--kp-text); }
-.kpr-base-own { margin: 0 0 20px; color: var(--kp-text-2); font-size: .8125rem; }
+.kpr-base-wall { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: var(--rk-s-24); align-items: start; }
+.kpr-base-nav { position: sticky; top: 72px; display: flex; flex-direction: column; gap: var(--rk-s-2); max-height: calc(100vh - 88px); overflow-y: auto; }
+.kpr-base-jump { padding: 6px 0; border: 0; background: none; color: var(--kp-text-2); text-align: left; cursor: pointer; }
+.kpr-base-jump:is(:hover, :focus-visible) { color: var(--kp-text); }
+.kpr-base-all { color: var(--kp-accent); font-weight: var(--rk-fw-medium); text-decoration: none; }
+.kpr-base-all:is(:hover, :focus-visible) { color: var(--kp-accent-hover); }
+.kpr-base-own { margin: 0 0 20px; color: var(--kp-text-2); font-size: var(--rk-fs-sm); }
 .kpr-base-group { margin-bottom: 32px; }
-.kpr-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); grid-auto-rows: 7.5rem; grid-auto-flow: dense; gap: 12px; }
-.kpr-tile { position: relative; overflow: hidden; border-radius: 14px; background: #2b2b33; color: #fff; }
+.kpr-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); grid-auto-rows: 7.5rem; grid-auto-flow: dense; gap: var(--rk-s-8); }
+.kpr-tile { position: relative; overflow: hidden; border-radius: var(--rk-r-sm); background: var(--kp-surface-2); color: var(--rk-on-over); transition: box-shadow var(--rk-t-fast) var(--rk-ease); }
 .kpr-tile--big { grid-column: span 2; grid-row: span 2; }
 .kpr-tile-pics { position: absolute; inset: 0; display: flex; }
 .kpr-tile-pics img { flex: 1 1 0; min-width: 0; height: 100%; object-fit: cover; color: transparent; }
-.kpr-tile-text { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 10px 12px; background: linear-gradient(rgba(0,0,0,.2), rgba(0,0,0,.82)); transition: background-color .15s; }
-.kpr-tile:hover, .kpr-tile:focus-visible { color: #fff; box-shadow: 0 0 0 2px var(--kp-text-2); }
-.kpr-tile-name { font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-.kpr-tile--big .kpr-tile-name { font-size: 1.35rem; }
-.kpr-tile-n { font-size: .8125rem; opacity: .85; }
-.kpr-base-series { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.kpr-tile-text { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; background: linear-gradient(rgba(9, 8, 7, .25), rgba(9, 8, 7, .5) 45%, rgba(9, 8, 7, .92)); }
+.kpr-tile:hover, .kpr-tile:focus-visible { color: var(--rk-on-over); box-shadow: 0 0 0 2px rgba(var(--kp-accent-rgb), .8); }
+.kpr-tile-name { font-weight: var(--rk-fw-medium); line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
+.kpr-tile--big .kpr-tile-name { font-size: var(--rk-fs-2xl); font-weight: var(--rk-fw-head); }
+.kpr-tile-name::first-letter { text-transform: uppercase; }
+.kpr-tile[hidden] { display: none; }
+.kpr-tile-n { color: var(--kpr-gold); font-size: var(--rk-fs-sm); font-variant-numeric: tabular-nums; }
+.kpr-base-series { display: flex; flex-wrap: wrap; gap: var(--rk-s-6); margin-top: 12px; }
 .kpr-base-series:empty { display: none; }
 .kpr-base-series + *, .kpr-base-group > div > .btn { margin-top: 12px; }
 
-.kpr-pill { display: inline-block; padding: 5px 12px; border: 1px solid var(--kp-line); border-radius: 999px; background: var(--kp-surface-2); color: var(--kp-text); font-size: .8125rem; text-decoration: none; cursor: pointer; }
-.kpr-pill.active { border-color: var(--kp-text); background: var(--kp-text); color: var(--kp-surface); }
-.kpr-pill:disabled { opacity: .4; cursor: default; }
 .kpr-base-back { color: var(--kp-text-2); text-decoration: none; }
-.kpr-base-title { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0 12px; font-size: 1.6rem; font-weight: 700; }
-.kpr-base-subject { display: inline-flex; align-items: center; gap: 6px; }
+.kpr-base-title { display: flex; flex-wrap: wrap; gap: var(--rk-s-8) var(--rk-s-16); margin: 4px 0 12px; font-size: var(--rk-fs-2xl); font-weight: var(--rk-fw-bold); }
+.kpr-base-subject { display: inline-flex; align-items: center; gap: var(--rk-s-6); }
 .kpr-base-x { color: var(--kp-text-2); text-decoration: none; }
-.kpr-base-near { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.kpr-base-near { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rk-s-8); margin-bottom: 16px; }
 .kpr-base-near .kpr-base-label { padding: 0; }
-.kpr-base-pair { display: inline-flex; overflow: hidden; border: 1px solid var(--kp-line); border-radius: 999px; background: var(--kp-surface-2); font-size: .8125rem; }
+.kpr-base-pair { display: inline-flex; overflow: hidden; border-radius: var(--rk-r-full); background: var(--kp-surface-2); font-size: var(--rk-fs-sm); }
 .kpr-base-pair a { padding: 5px 10px; color: var(--kp-text); text-decoration: none; }
 .kpr-base-pair a:hover, .kpr-base-pair a:focus-visible { background: var(--kp-surface); }
-.kpr-base-pair .kpr-base-plus { border-left: 1px solid var(--kp-line); font-weight: 700; }
-.kpr-base-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.kpr-base-pair .kpr-base-plus { border-left: 1px solid var(--kp-line); font-weight: var(--rk-fw-bold); }
+.kpr-base-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rk-s-8); margin-bottom: 8px; }
 .kpr-base .kpr-base-select { width: auto; max-width: 100%; }
 .kpr-base .kpr-base-year { width: 6rem; }
 .kpr-base-multi { position: relative; }
 .kpr-base-multi summary { list-style: none; cursor: pointer; }
-.kpr-base-drop { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: flex; flex-wrap: wrap; gap: 6px; width: min(30rem, calc(100vw - 32px)); padding: 12px; border: 1px solid var(--kp-line); border-radius: 12px; background: var(--kp-surface); box-shadow: 0 8px 30px rgba(0,0,0,.3); }
-.kpr-base-sorts { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
-.kpr-base-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; min-height: 2rem; }
-.kpr-base-found { margin-left: auto; color: var(--kp-text-2); font-weight: 600; }
+.kpr-base-drop { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: flex; flex-wrap: wrap; gap: var(--rk-s-6); width: min(30rem, calc(100vw - 32px)); padding: 12px; }
+.kpr-base-sorts { display: flex; flex-wrap: wrap; gap: var(--rk-s-4); margin-left: auto; }
+.kpr-base-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rk-s-8); margin-bottom: 16px; min-height: 2rem; }
+.kpr-base-found { margin-left: auto; color: var(--kp-text-2); font-weight: var(--rk-fw-medium); }
 .kpr-base-dropped { margin: 0 0 .5rem; color: var(--kp-text-2); }
 .kpr-base-tail { display: flex; justify-content: center; margin-top: 16px; }
 
 .kpr-cut { position: relative; margin-left: auto; max-width: 100%; }
-.kpr-cut-button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.kpr-cut-panel { position: absolute; z-index: 40; top: calc(100% + 6px); right: 0; display: flex; flex-direction: column; gap: 10px; width: min(26rem, calc(100vw - 32px)); max-height: calc(100vh - 150px); overflow-y: auto; padding: 14px; border: 1px solid var(--kp-line); border-radius: 14px; background: var(--kp-surface); box-shadow: 0 8px 30px rgba(0,0,0,.3); }
+.kpr-cut-button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--rk-fw-medium); }
+.kpr-cut-panel { position: absolute; z-index: 40; top: calc(100% + 6px); right: 0; display: flex; flex-direction: column; gap: var(--rk-s-8); width: min(26rem, calc(100vw - 32px)); max-height: calc(100vh - 150px); overflow-y: auto; padding: 14px; border-radius: var(--rk-r-md); }
 .kpr-cut-panel[hidden] { display: none; }
 .kpr-cut-panel > * { flex: 0 0 auto; }
 .kpr-cut-panel .kpr-base-label { padding: 0; }
-.kpr-cut-power { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; }
+.kpr-cut-power { display: flex; align-items: center; gap: var(--rk-s-8); margin: 0; padding: 0; }
 .kpr-cut-power input { margin: 0 !important; float: none !important; }
-.kpr-cut-line, .kpr-cut-picked, .kpr-cut-countries { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.kpr-cut-line, .kpr-cut-picked, .kpr-cut-countries { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rk-s-6); }
 .kpr-cut-picked:empty { display: none; }
 .kpr-cut-countries { max-height: 11rem; overflow-y: auto; }
 .kpr-cut-years, .kpr-cut-hint { color: var(--kp-text-2); }
 .kpr-cut-slider { position: relative; height: 24px; }
-.kpr-cut-slider::before { content: ''; position: absolute; top: 10px; left: 0; right: 0; height: 4px; border-radius: 2px; background: var(--kp-line); }
+.kpr-cut-slider::before { content: ''; position: absolute; top: 10px; left: 0; right: 0; height: 4px; border-radius: var(--rk-r-full); background: var(--kp-line); }
 .kpr-cut-range { position: absolute; inset: 0; width: 100%; margin: 0; background: none; pointer-events: none; -webkit-appearance: none; appearance: none; }
 .kpr-cut-range::-webkit-slider-thumb { width: 20px; height: 20px; border: 2px solid var(--kp-surface); border-radius: 50%; background: var(--kp-text); cursor: pointer; pointer-events: auto; -webkit-appearance: none; appearance: none; }
 .kpr-cut-range::-moz-range-thumb { width: 18px; height: 18px; border: 2px solid var(--kp-surface); border-radius: 50%; background: var(--kp-text); cursor: pointer; pointer-events: auto; }
 .kpr-cut-range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--kp-text-2); outline-offset: 2px; }
 .kpr-cut-panel .kpr-cut-mins { width: 6rem; }
 .kpr-cut-foot { justify-content: space-between; }
-.kpr-cut-scope { margin: 0; color: var(--kp-text-2); font-size: .75rem; line-height: 1.35; }
-.kpr-cut-button small { margin-left: 6px; font-size: .7rem; font-weight: 400; opacity: .7; }
-.kpr-cut-result { font-weight: 700; }
-.kpr-base-cutmark { margin-left: 8px; color: var(--kp-text-2); font-size: .75rem; }
+.kpr-cut-scope { margin: 0; color: var(--kp-text-2); font-size: var(--rk-fs-xs); line-height: 1.35; }
+.kpr-cut-button small { margin-left: 6px; font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-normal); opacity: .7; }
+.kpr-cut-result { font-weight: var(--rk-fw-bold); }
+.kpr-base-cutmark { margin-left: 8px; color: var(--kp-text-2); font-size: var(--rk-fs-xs); }
 
 @media (max-width: 992px) {
   .kpr-base-wall { display: block; }
@@ -5776,94 +5993,88 @@ a.kpr-sim-chip:hover, a.kpr-sim-chip:focus-visible { color: var(--kp-text); bord
 .kpr-base--map .kpr-base-foot { display: none; }
 .kpr-base--map .kpr-base-body { min-height: 0; }
 .kpr-base.kpr-base--map .kp-page-head { margin: 0 0 8px; padding: 0 0 8px; }
-.kpr-base.kpr-base--map h1 { margin: 0; font-size: 1.4rem; }
-.kpr-map { position: relative; overflow: hidden; height: 70vh; border: 1px solid var(--kp-line); border-radius: 16px; background: #0d0d12; color: #f2f2f6; user-select: none; -webkit-user-select: none; }
-.kpr-map--light { background: #f7f7fa; color: #1c1c22; }
+.kpr-base.kpr-base--map h1 { margin: 0; font-size: var(--rk-fs-2xl); }
+.kpr-map { position: relative; overflow: hidden; height: 70vh; border-radius: var(--rk-r-md); background: var(--kp-bg); color: var(--kp-text); user-select: none; -webkit-user-select: none; }
 .kpr-map-stage { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; outline: none; }
 .kpr-map-stage.over { cursor: pointer; }
 .kpr-map-stage.drag { cursor: grabbing; }
 .kpr-map-points, .kpr-map-labels, .kpr-map-posters { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 .kpr-map-labels, .kpr-map-posters { pointer-events: none; }
-.kpr-map-poster { position: absolute; top: 0; left: 0; object-fit: cover; border-radius: 6px; box-shadow: 0 3px 12px rgba(0,0,0,.45); color: transparent; opacity: 0; transition: opacity .25s; }
+.kpr-map-poster { position: absolute; top: 0; left: 0; object-fit: cover; border-radius: var(--rk-r-xs); box-shadow: var(--rk-shadow-2); color: transparent; opacity: 0; transition: opacity var(--rk-t-base); }
 .kpr-map-poster.in { opacity: 1; }
-.kpr-map-hit { position: absolute; top: 0; left: 0; z-index: 2; border-radius: 6px; -webkit-user-drag: none; }
+.kpr-map-hit { position: absolute; top: 0; left: 0; z-index: 2; border-radius: var(--rk-r-xs); -webkit-user-drag: none; }
 .kpr-map-hit[hidden], .kpr-map-tip[hidden] { display: none; }
-.kpr-map-tip { position: absolute; z-index: 4; display: flex; gap: 10px; width: 17rem; max-width: calc(100% - 12px); padding: 8px; border: 1px solid var(--kp-line); border-radius: 12px; background: var(--kp-surface); box-shadow: 0 10px 34px rgba(0,0,0,.4); color: var(--kp-text); text-decoration: none; }
+.kpr-map-tip { position: absolute; z-index: 4; display: flex; gap: var(--rk-s-8); width: 17rem; max-width: calc(100% - 12px); padding: 8px; text-decoration: none; }
 .kpr-map-tip:hover { color: var(--kp-text); }
-.kpr-map-tip img { flex: 0 0 auto; width: 4.5rem; height: 6.75rem; object-fit: cover; border-radius: 6px; color: transparent; }
-.kpr-map-tip-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.kpr-map-tip-name { font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
-.kpr-map-tip-sub { color: var(--kp-text-2); font-size: .75rem; }
-.kpr-map-tip-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.kpr-map-top { position: absolute; z-index: 3; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: none; }
+.kpr-map-tip img { flex: 0 0 auto; width: 4.5rem; height: 6.75rem; object-fit: cover; border-radius: var(--rk-r-xs); color: transparent; }
+.kpr-map-tip-text { display: flex; flex-direction: column; gap: var(--rk-s-2); min-width: 0; }
+.kpr-map-tip-name { font-weight: var(--rk-fw-bold); line-height: 1.2; overflow-wrap: anywhere; }
+.kpr-map-tip-sub { color: var(--kp-text-2); font-size: var(--rk-fs-xs); }
+.kpr-map-tip-chips { display: flex; flex-wrap: wrap; gap: var(--rk-s-4); margin-top: 4px; }
+.kpr-map-top { position: absolute; z-index: 3; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--rk-s-6); pointer-events: none; }
 .kpr-map-top > * > * { pointer-events: auto; max-width: 100%; }
 .kpr-map-top .kpr-base-filters, .kpr-map-top .kpr-base-chosen { margin: 0; min-height: 0; }
 .kpr-map-top .kpr-base .kpr-base-select, .kpr-map-top .kpr-base-select { max-width: 11rem; }
 .kpr-map-top .kpr-base-sorts { display: none; }
-.kpr-map-top .kpr-base-found { margin-left: 0; padding: 4px 10px; border-radius: 999px; background: var(--kp-surface); font-size: .8125rem; }
-.kpr-map-top .kpr-base-select { width: auto; font-size: .8125rem; }
-.kpr-map-top .kpr-map-back { padding: 5px 12px; border: 1px solid var(--kp-line); border-radius: 999px; background: var(--kp-surface); color: var(--kp-text); font-size: .8125rem; text-decoration: none; }
-.kpr-map-foot { position: absolute; z-index: 3; left: 10px; right: 10px; bottom: 10px; display: grid; grid-template: "legend legend" auto "years tools" auto / minmax(0, 1fr) auto; align-items: end; gap: 6px 10px; pointer-events: none; }
-.kpr-map-tools { grid-area: tools; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: 6px; }
+.kpr-map-top .kpr-base-found { margin-left: 0; padding: 4px 10px; border-radius: var(--rk-r-full); background: var(--kp-surface); font-size: var(--rk-fs-sm); }
+.kpr-map-top .kpr-base-select { width: auto; font-size: var(--rk-fs-sm); }
+.kpr-map-foot { position: absolute; z-index: 3; left: 10px; right: 10px; bottom: 10px; display: grid; grid-template: "legend legend" auto "years tools" auto / minmax(0, 1fr) auto; align-items: end; gap: var(--rk-s-6) var(--rk-s-8); pointer-events: none; }
+.kpr-map-tools { grid-area: tools; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: var(--rk-s-6); }
 .kpr-map-tools > *, .kpr-map-years { pointer-events: auto; }
-.kpr-map-years { grid-area: years; justify-self: start; width: 100%; max-width: 40rem; padding: 4px 10px 2px; border: 1px solid var(--kp-line); border-radius: 12px; background: var(--kp-surface); color: var(--kp-text); }
+.kpr-map-years { grid-area: years; justify-self: start; width: 100%; max-width: 40rem; padding: 4px 10px 2px; border-radius: var(--rk-r-sm); background: var(--kp-surface); color: var(--kp-text); }
 .kpr-map-years[hidden] { display: none; }
-.kpr-map-span { display: block; font-size: .75rem; font-weight: 700; line-height: 1.3; }
+.kpr-map-span { display: block; font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); line-height: 1.3; }
 .kpr-map-track { position: relative; height: 44px; }
 .kpr-map-bars { position: absolute; left: 0; top: 0; width: 100%; height: 30px; color: var(--kp-text); }
 .kpr-map-track input { position: absolute; left: 0; bottom: 0; width: 100%; height: 14px; margin: 0; padding: 0; background: transparent; pointer-events: none; -webkit-appearance: none; appearance: none; }
 .kpr-map-track input::-webkit-slider-runnable-track { height: 2px; background: var(--kp-line); }
 .kpr-map-track input::-moz-range-track { height: 2px; background: var(--kp-line); }
-.kpr-map-track input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; border: 2px solid var(--kp-surface); border-radius: 50%; background: var(--kp-text); box-shadow: 0 1px 4px rgba(0,0,0,.4); pointer-events: auto; cursor: ew-resize; }
+.kpr-map-track input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; border: 2px solid var(--kp-surface); border-radius: 50%; background: var(--kp-text); box-shadow: var(--rk-shadow-1); pointer-events: auto; cursor: ew-resize; }
 .kpr-map-track input::-moz-range-thumb { width: 10px; height: 10px; border: 2px solid var(--kp-surface); border-radius: 50%; background: var(--kp-text); pointer-events: auto; cursor: ew-resize; }
 .kpr-map-track input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--kp-text-2); outline-offset: 2px; }
-.kpr-map-filters { padding: 5px 12px; border: 1px solid var(--kp-line); border-radius: 999px; background: var(--kp-surface); color: var(--kp-text); font-size: .8125rem; cursor: pointer; }
-.kpr-map-filters.active { font-weight: 700; border-color: var(--kp-text); }
 .kpr-map-panel { flex-basis: 100%; }
 .kpr-map-top .kpr-map-panel[hidden] { display: none; }
 .kpr-map-poster.seen { outline: 2px solid #fff; outline-offset: 1px; }
 .kpr-map--light .kpr-map-poster.seen { outline-color: #111118; }
-.kpr-map-btn { min-width: 2.25rem; height: 2.25rem; padding: 0 12px; border: 1px solid var(--kp-line); border-radius: 999px; background: var(--kp-surface); color: var(--kp-text); font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
-.kpr-map-btn:hover, .kpr-map-btn:focus-visible { background: var(--kp-surface-2); }
-.kpr-map-legend { grid-area: legend; justify-self: start; display: flex; flex-wrap: wrap; gap: 2px 12px; max-width: 100%; padding: 5px 10px; border-radius: 10px; background: rgba(255,255,255,.82); font-size: .6875rem; pointer-events: none; }
+.kpr-map-btn { padding: 0 12px; }   /* бывает и со словом *∕
+.kpr-map-legend { grid-area: legend; justify-self: start; display: flex; flex-wrap: wrap; gap: var(--rk-s-2) var(--rk-s-12); max-width: 100%; padding: 5px 10px; border-radius: var(--rk-r-sm); background: color-mix(in srgb, var(--kp-bg) 80%, transparent); font-size: var(--rk-fs-xs); pointer-events: none; }
 .kpr-map-legend:not(.open) { display: none; }
-.kpr-map:not(.kpr-map--light) .kpr-map-legend { background: rgba(14,14,20,.75); }
-.kpr-map-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.kpr-map-legend span { display: inline-flex; align-items: center; gap: var(--rk-s-4); }
 .kpr-map-legend i { width: 8px; height: 8px; border-radius: 50%; }
 .kpr-map-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; pointer-events: none; }
 .kpr-map-note:empty { display: none; }
 @media (max-width: 576px) {
-  .kpr-map { border-radius: 12px; }
-  .kpr-map-top .kpr-base-filters { gap: 4px; }
-  .kpr-map-top .kpr-base .kpr-base-select, .kpr-map-top .kpr-base-select { max-width: 8.5rem; padding-top: 3px; padding-bottom: 3px; font-size: .75rem; }
-  .kpr-map-top .kpr-map-back, .kpr-map-top .kpr-pill { padding: 3px 9px; font-size: .75rem; }
+  .kpr-map { border-radius: var(--rk-r-sm); }
+  .kpr-map-top .kpr-base-filters { gap: var(--rk-s-4); }
+  .kpr-map-top .kpr-base .kpr-base-select, .kpr-map-top .kpr-base-select { max-width: 8.5rem; padding-top: 3px; padding-bottom: 3px; font-size: var(--rk-fs-xs); }
+  .kpr-map-top .kpr-pill { padding: 3px 9px; font-size: var(--rk-fs-xs); }
   .kpr-map-tip { left: 6px !important; right: 6px; top: auto !important; bottom: 130px; width: auto; }
   .kpr-map-colors, .kpr-map-legend { display: none; }
   .kpr-map-foot { grid-template: "years" auto "tools" auto / minmax(0, 1fr); left: 6px; right: 6px; bottom: 6px; }
-  .kpr-map-top .kpr-map-filters { padding: 3px 9px; font-size: .75rem; }}
-.kpr-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .kpr-map-top .kpr-map-filters { padding: 3px 9px; font-size: var(--rk-fs-xs); }}
+.kpr-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--rk-s-12); margin-bottom: 24px; }
 @media (max-width: 1199px) { .kpr-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* как пункты меню слева: тонкий серый значок без подложки, цвет только при наведении *∕
-.kpr-tool { display: flex; align-items: center; gap: 14px; min-height: 4rem; padding: 10px 16px; border: 1px solid var(--kp-line); border-radius: var(--kp-radius-sm); color: var(--kp-text); background: var(--kp-surface-2); text-decoration: none; }
-.kpr-tool:hover, .kpr-tool:focus-visible { border-color: var(--kp-text-3); color: var(--kp-text); }
-.kpr-tool i { flex: 0 0 auto; font-size: 1.25rem; line-height: 1; color: var(--kp-text-2); }
+.kpr-tool { display: flex; align-items: center; gap: var(--rk-s-12); padding: 8px 0; color: var(--kp-text); text-decoration: none; }
+.kpr-tool:hover, .kpr-tool:focus-visible { color: var(--kp-accent); }
+.kpr-tool i { flex: 0 0 auto; font-size: var(--rk-fs-xl); line-height: 1; color: var(--kp-text-2); }
 .kpr-tool:hover i, .kpr-tool:focus-visible i { color: var(--kp-accent); }
 .kpr-tool-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.kpr-tool-text b { font-size: 1rem; font-weight: 600; }
-.kpr-tool-text span { color: var(--kp-text-2); font-size: .8125rem; }
+.kpr-tool-text b { font-size: var(--rk-fs-lg); font-weight: var(--rk-fw-medium); }
+.kpr-tool-text span { color: var(--kp-text-2); font-size: var(--rk-fs-sm); }
 
 .kpr-tiles:empty { display: none; }
-.kpr-cut-rated { display: flex; flex-direction: column; gap: 6px; }
+.kpr-cut-rated { display: flex; flex-direction: column; gap: var(--rk-s-6); }
 .kpr-cut-rated[hidden], .kpr-cut-panel .kpr-cut-line[hidden] { display: none; }
-.kpr-cut-offer { font-weight: 600; }
+.kpr-cut-offer { font-weight: var(--rk-fw-medium); }
 /* пояснения под карточкой, в одном блоке с плашками *∕
-.kpr-idea-why { margin: 0; padding: 0 4px; color: var(--kp-text-2); font-size: .8125rem; line-height: 1.3; overflow-wrap: anywhere; }
-.kpr-idea-shift { color: var(--kp-text); font-weight: 600; }
-.kpr-idea-approx { color: var(--kp-text-2); font-size: .75rem; font-style: italic; }
+.kpr-idea-why { margin: 0; padding: 0 4px; color: var(--kp-text-2); font-size: var(--rk-fs-sm); line-height: 1.3; overflow-wrap: anywhere; }
+.kpr-idea-shift { color: var(--kp-text); font-weight: var(--rk-fw-medium); }
+.kpr-idea-approx { color: var(--kp-text-2); font-size: var(--rk-fs-xs); font-style: italic; }
 /* «Смешать два»: от первого и от второго — своим тоном: цвет сайта и обычный текст *∕
 .kpr-card-under .kpr-idea-a, .kpr-card-under .kpr-idea-b, .kpr-card-under .kpr-idea-both { align-items: center; }
 .kpr-idea-both b { color: var(--kp-text-2); }
-.kpr-idea-a b, .kpr-idea-b b, .kpr-idea-both b { flex: 0 0 100%; font-size: .75rem; overflow-wrap: anywhere; }
+.kpr-idea-a b, .kpr-idea-b b, .kpr-idea-both b { flex: 0 0 100%; font-size: var(--rk-fs-xs); overflow-wrap: anywhere; }
 .kpr-idea-a b { color: var(--kp-accent); }
 .kpr-idea-b b { color: var(--kp-text); }
 .kpr-idea-a .kpr-sim-chip { border-color: var(--kp-accent); }
@@ -5872,27 +6083,26 @@ a.kpr-sim-chip:hover, a.kpr-sim-chip:focus-visible { color: var(--kp-text); bord
 /* «Как этот, но…»: исходный фильм в первом столбце той же сетки, что и похожие, рядом всё о нём *∕
 .kpr-idea-seed { align-items: start; margin: 8px 0 24px; }
 .kpr-idea-info { grid-column: 2 / -1; min-width: 0; }
-.kpr-idea-title { margin: 0; font-size: clamp(1.4rem, 2.6vw, 2rem); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-.kpr-idea-orig { margin: 2px 0 0; color: var(--kp-text-2); font-size: 1.05rem; overflow-wrap: anywhere; }
+.kpr-idea-title { margin: 0; font-size: clamp(1.4rem, 2.6vw, 2rem); font-weight: var(--rk-fw-bold); line-height: 1.15; overflow-wrap: anywhere; }
+.kpr-idea-orig { margin: 2px 0 0; color: var(--kp-text-2); font-size: var(--rk-fs-lg); overflow-wrap: anywhere; }
 .kpr-idea-meta { margin: 8px 0 0; overflow-wrap: anywhere; }
-.kpr-idea-info > .kpr-sim-chips { gap: 6px; padding: 10px 0 0; }
-.kpr-idea-info .kpr-sim-chip { padding: 3px 10px; font-size: .8125rem; }
-.kpr-idea-label { margin: 24px 0 10px; font-size: 1.15rem; font-weight: 700; }
-.kpr-idea-slot > .kpr-idea-title { margin-bottom: 8px; font-size: 1.15rem; }
-.kpr-idea-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-bottom: 12px; }
-.kpr-idea-knobs { display: flex; flex-wrap: wrap; gap: 8px; }
-.kpr-idea-knobs .kpr-pill, .kpr-idea-bar .kpr-idea-filters { padding: 8px 16px; font-size: .9rem; font-weight: 600; }
+.kpr-idea-info > .kpr-sim-chips { gap: var(--rk-s-6); padding: 10px 0 0; }
+.kpr-idea-info .kpr-sim-chip { padding: 3px 10px; font-size: var(--rk-fs-sm); }
+.kpr-idea-label { margin: 24px 0 10px; font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-bold); }
+.kpr-idea-slot > .kpr-idea-title { margin-bottom: 8px; font-size: var(--rk-fs-xl); }
+.kpr-idea-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--rk-s-8); margin-bottom: 12px; }
+.kpr-idea-knobs { display: flex; flex-wrap: wrap; gap: var(--rk-s-8); }
+.kpr-idea-knobs .kpr-pill, .kpr-idea-bar .kpr-idea-filters { padding: 8px 16px; font-size: var(--rk-fs-md); font-weight: var(--rk-fw-medium); }
 .kpr-idea-bar .kpr-idea-filters { border-style: dashed; }
 .kpr-idea-panel[hidden] { display: none; }
 .kpr-idea-panel .kpr-base-chosen { margin-bottom: 8px; min-height: 0; }
 .kpr-idea-panel .kpr-base-chosen:empty { display: none; }
 .kpr-base-note .kpr-pick { margin: 0 auto; text-align: left; }
-.kpr-idea-slots { display: grid; grid-template-columns: minmax(0, 14rem) auto minmax(0, 14rem); gap: 16px; align-items: center; justify-content: center; margin: 8px 0 16px; }
-.kpr-idea-slot { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; padding: 12px; border: 2px dashed var(--kp-line); border-radius: 16px; min-height: 8rem; justify-content: center; }
-.kpr-idea-slot--a { border-color: var(--kp-accent); }
-.kpr-idea-slot--b { border-color: var(--kp-text); }
-.kpr-idea-swap { font-size: 1.3rem; line-height: 1; padding: 10px 14px; }
-.kpr-idea-wild { margin: 4px 0 8px; font-size: clamp(1.6rem, 4vw, 2.6rem); font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.kpr-idea-slots { display: grid; grid-template-columns: minmax(0, 14rem) auto minmax(0, 14rem); gap: var(--rk-s-16); align-items: center; justify-content: center; margin: 8px 0 16px; }
+.kpr-idea-slot { display: flex; flex-direction: column; align-items: stretch; gap: var(--rk-s-8); min-width: 0; padding: 12px; border: 2px dashed var(--kp-line); border-radius: var(--rk-r-md); min-height: 8rem; justify-content: center; }
+.kpr-idea-slot:has(.kp-poster) { padding: 0; border: 0; }   /* пунктир только у пустого места *∕
+.kpr-idea-swap { font-size: var(--rk-fs-2xl); line-height: 1; padding: 10px 14px; }
+.kpr-idea-wild { margin: 4px 0 8px; font-size: clamp(1.6rem, 4vw, 2.6rem); font-weight: var(--rk-fw-bold); line-height: 1.1; overflow-wrap: anywhere; }
 .kpr-idea-next { margin-bottom: 16px; min-width: 10rem; }
 .kpr-idea-offer { max-width: 40rem; }
 .kpr-base-body > .btn { margin: 12px 0 16px; }
@@ -5902,26 +6112,26 @@ a.kpr-sim-chip:hover, a.kpr-sim-chip:focus-visible { color: var(--kp-text); bord
 .kpr-pick { position: relative; max-width: 28rem; margin-bottom: 12px; }
 .kpr-idea-slot .kpr-pick { margin: 0; }
 .kpr-pick .kpr-base-hints { left: 0; right: 0; min-width: min(18rem, calc(100vw - 48px)); }
-.kpr-pick-item { display: block; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--kp-text); text-align: left; cursor: pointer; }
+.kpr-pick-item { display: block; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--rk-r-xs); background: none; color: var(--kp-text); text-align: left; cursor: pointer; }
 .kpr-pick-item:hover, .kpr-pick-item:focus-visible { background: var(--kp-surface-2); }
 
 .kpr-about { max-width: 38rem; margin: 0 auto; text-align: center; }
-.kpr-about-kicker { margin: 16px 0 4px; font-size: .8125rem; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; color: var(--kp-text-2); }
-.kpr-about-figures { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 32px; margin: 0 0 8px; }
+.kpr-about-kicker { margin: 16px 0 4px; font-size: var(--rk-fs-sm); font-weight: var(--rk-fw-bold); letter-spacing: .3em; text-transform: uppercase; color: var(--kp-text-2); }
+.kpr-about-figures { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--rk-s-12) var(--rk-s-32); margin: 0 0 8px; }
 .kpr-about-figures div { display: flex; flex-direction: column-reverse; }
-.kpr-about-figures dt { color: var(--kp-text-2); font-weight: 400; font-size: .8125rem; }
-.kpr-about-figures dd { margin: 0; font-size: 2rem; font-weight: 900; line-height: 1.1; }
-.kpr-about-h { margin: 40px 0 16px; font-size: .8125rem; font-weight: 800; letter-spacing: .25em; text-transform: uppercase; color: var(--kp-text-2); }
+.kpr-about-figures dt { color: var(--kp-text-2); font-weight: var(--rk-fw-normal); font-size: var(--rk-fs-sm); }
+.kpr-about-figures dd { margin: 0; font-size: var(--rk-fs-3xl); font-weight: var(--rk-fw-bold); line-height: 1.1; }
+.kpr-about-h { margin: 40px 0 16px; font-size: var(--rk-fs-sm); font-weight: var(--rk-fw-bold); letter-spacing: .25em; text-transform: uppercase; color: var(--kp-text-2); }
 .kpr-about-source { margin-bottom: 28px; }
-.kpr-about-source h4 { margin: 0 0 4px; font-size: 1.2rem; font-weight: 800; }
+.kpr-about-source h4 { margin: 0 0 4px; font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-bold); }
 .kpr-about-source p { margin: 0 0 2px; }
-.kpr-about-lic { font-size: .875rem; color: var(--kp-text-2); }
-.kpr-about-why { font-weight: 600; }
-.kpr-about-end { margin: 48px 0 24px; font-weight: 800; letter-spacing: .4em; text-transform: uppercase; }
+.kpr-about-lic { font-size: var(--rk-fs-md); color: var(--kp-text-2); }
+.kpr-about-why { font-weight: var(--rk-fw-medium); }
+.kpr-about-end { margin: 48px 0 24px; font-weight: var(--rk-fw-bold); letter-spacing: .4em; text-transform: uppercase; }
 
 @media (max-width: 576px) {
-  .kpr-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .kpr-tool { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; }
+  .kpr-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--rk-s-8); }
+  .kpr-tool { flex-direction: column; align-items: flex-start; gap: var(--rk-s-8); padding: 12px; }
   /* узко: всё о фильме — под карточкой во всю ширину *∕
   .kpr-idea-info { grid-column: 1 / -1; }
   .kpr-idea-label { margin-top: 16px; }
@@ -5930,7 +6140,7 @@ a.kpr-sim-chip:hover, a.kpr-sim-chip:focus-visible { color: var(--kp-text); bord
   .kpr-idea-knobs { flex-wrap: nowrap; overflow-x: auto; min-width: 0; max-width: 100%; }
   .kpr-idea-bar .kpr-idea-filters { padding: 7px 12px; }
   .kpr-idea-knobs .kpr-pill { flex: 0 0 auto; padding: 7px 12px; }
-  .kpr-idea-slots { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; }
+  .kpr-idea-slots { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--rk-s-8); }
   .kpr-idea-slot { padding: 8px; }
   .kpr-idea-swap { padding: 8px 10px; }
 }
@@ -5938,58 +6148,57 @@ a.kpr-sim-chip:hover, a.kpr-sim-chip:focus-visible { color: var(--kp-text); bord
 .kp-page.kpr-mm { padding-bottom: 0; }
 /* пока открыта карта, два пальца вбок не тянут страницу «резинкой» и не уводят назад по истории *∕
 html:has(.kpr-mm), html:has(.kpr-map) { overscroll-behavior-x: none; }
-.kpr-mm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 8px; }
-.kpr-mm-head h1 { margin: 0; font-size: 1.4rem; }
-.kpr-mm-back { font-size: .8125rem; text-decoration: none; }
-.kpr-mm-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
-.kpr-mm-box { position: relative; display: flex; overflow: hidden; height: 70vh; border: 1px solid var(--kp-line); border-radius: 16px; background: #0d0d12; color: #f2f2f6; }
-.kpr-mm-box.kpr-mm--light { background: #f7f7fa; color: #1c1c22; }
-.kpr-mm-side { display: flex; flex-direction: column; flex: 0 0 min(400px, 46%); min-width: 0; min-height: 0; border-right: 1px solid var(--kp-line); background: var(--kp-surface); color: var(--kp-text); }
+.kpr-mm-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rk-s-6) var(--rk-s-12); margin: 0 0 8px; }
+.kpr-mm-head h1 { margin: 0; font-size: var(--rk-fs-2xl); }
+.kpr-mm-back { font-size: var(--rk-fs-sm); text-decoration: none; }
+.kpr-mm-bar { display: flex; flex-wrap: wrap; gap: var(--rk-s-6); margin-left: auto; }
+.kpr-mm-box { position: relative; display: flex; overflow: hidden; height: 70vh; border-radius: var(--rk-r-md); background: var(--kp-bg); color: var(--kp-text); }
+.kpr-mm-side { display: flex; flex-direction: column; flex: 0 0 min(400px, 46%); min-width: 0; min-height: 0; background: var(--kp-surface); color: var(--kp-text); }
 .kpr-mm-side[hidden] { display: none; }
-.kpr-mm-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 4px; }
-.kpr-mm-side-head h2 { margin: 0; font-size: 1.05rem; font-weight: 700; }
-.kpr-mm-x { width: 2rem; height: 2rem; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.kpr-mm-side-head { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); padding: 10px 14px 4px; }
+.kpr-mm-side-head h2 { margin: 0; font-size: var(--rk-fs-lg); font-weight: var(--rk-fw-bold); }
+.kpr-mm-x { width: 2rem; height: 2rem; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: var(--rk-fs-2xl); line-height: 1; cursor: pointer; }
 .kpr-mm-side-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 6px 14px 14px; }
-.kpr-mm-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--kp-line); font-size: .8125rem; }
+.kpr-mm-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rk-s-8); padding: 10px 14px; font-size: var(--rk-fs-sm); }
 .kpr-mm-foot:empty { display: none; }
-.kpr-mm-collect { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 8px; pointer-events: auto; }
+.kpr-mm-collect { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: var(--rk-s-8); pointer-events: auto; }
 .kpr-mm-collect:empty { display: none; }
 .kpr-mm-collect ul { max-height: 30vh; margin: 4px 0 0; overflow: auto; }
-.kpr-mm-local { display: inline-flex; flex: 1 1 100%; align-items: center; gap: 6px; font-size: .75rem; cursor: pointer; }
+.kpr-mm-local { display: inline-flex; flex: 1 1 100%; align-items: center; gap: var(--rk-s-6); font-size: var(--rk-fs-xs); cursor: pointer; }
 .kpr-mm-foot progress { flex: 1 1 8rem; }
 .kpr-mm-foot > .btn-primary { width: 100%; }
-.kpr-mm-intro, .kpr-mm-sub { color: var(--kp-text-2); font-size: .75rem; }
-.kpr-mm-intro { font-size: .8125rem; }
-.kpr-mm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 10px 8px; margin-top: 10px; }
+.kpr-mm-intro, .kpr-mm-sub { color: var(--kp-text-2); font-size: var(--rk-fs-xs); }
+.kpr-mm-intro { font-size: var(--rk-fs-sm); }
+.kpr-mm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: var(--rk-s-8) var(--rk-s-8); margin-top: 10px; }
 .kpr-mm-grid:empty { display: none; }
-.kpr-mm-pick { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
-.kpr-mm-pick-pic { position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background: var(--kp-surface-2); }
+.kpr-mm-pick { display: flex; flex-direction: column; gap: var(--rk-s-2); min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.kpr-mm-pick-pic { position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden; border-radius: var(--rk-r-xs); background: var(--kp-surface-2); }
 .kpr-mm-pick-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; color: transparent; }
-.kpr-mm-pick-name { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 6px; font-size: .6875rem; text-align: center; overflow-wrap: anywhere; }
-.kpr-mm-pick-pic i { position: absolute; z-index: 1; top: 4px; right: 4px; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 2px solid rgba(255,255,255,.85); border-radius: 50%; background: rgba(8,8,10,.55); color: transparent; font-style: normal; font-weight: 700; }
-.kpr-mm-pick[aria-pressed="true"] .kpr-mm-pick-pic { box-shadow: 0 0 0 3px var(--kp-accent, #2ac07f); }
-.kpr-mm-pick[aria-pressed="true"] i { border-color: #fff; background: var(--kp-accent, #2ac07f); color: #fff; }
-.kpr-mm-pick-title { overflow: hidden; font-size: .6875rem; font-weight: 700; line-height: 1.25; white-space: nowrap; text-overflow: ellipsis; }
+.kpr-mm-pick-name { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 6px; font-size: var(--rk-fs-xs); text-align: center; overflow-wrap: anywhere; }
+.kpr-mm-pick-pic i { position: absolute; z-index: 1; top: 4px; right: 4px; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 2px solid rgba(255,255,255,.85); border-radius: 50%; background: rgba(8,8,10,.55); color: transparent; font-style: normal; font-weight: var(--rk-fw-bold); }
+.kpr-mm-pick[aria-pressed="true"] .kpr-mm-pick-pic { box-shadow: 0 0 0 3px var(--kp-accent); }
+.kpr-mm-pick[aria-pressed="true"] i { border-color: #fff; background: var(--kpr-gold); color: var(--kpr-on-gold); }
+.kpr-mm-pick-title { overflow: hidden; font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); line-height: 1.25; white-space: nowrap; text-overflow: ellipsis; }
 .kpr-mm-more { margin-top: 12px; width: 100%; }
-.kpr-mm-bk-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
-.kpr-mm-bk-msg { margin: 0 0 10px; font-size: .8125rem; }
+.kpr-mm-bk-acts { display: flex; flex-wrap: wrap; gap: var(--rk-s-8); margin: 0 0 8px; }
+.kpr-mm-bk-msg { margin: 0 0 10px; font-size: var(--rk-fs-sm); }
 .kpr-mm-bk-msg:empty { display: none; }
-.kpr-mm-bk-ask { margin: 0 0 14px; padding: 10px; border: 1px solid var(--kp-line); border-radius: 10px; font-size: .8125rem; }
+.kpr-mm-bk-ask { margin: 0 0 14px; padding: 10px; border: 1px solid var(--kp-line); border-radius: var(--rk-r-sm); font-size: var(--rk-fs-sm); }
 .kpr-mm-bk-ask p { margin: 4px 0 8px; }
 .kpr-mm-bk-ask .kpr-mm-bk-acts { margin: 0; }
-.kpr-mm-bk-snap { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: .8125rem; }
+.kpr-mm-bk-snap { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); padding: 4px 0; font-size: var(--rk-fs-sm); }
 .kpr-mm-sec { margin: 0 0 14px; }
-.kpr-mm-sec h3 { margin: 0 0 6px; font-size: .8125rem; font-weight: 700; }
-.kpr-mm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.kpr-mm-hole { display: block; padding: 3px 0; font-size: .875rem; }
+.kpr-mm-sec h3 { margin: 0 0 6px; font-size: var(--rk-fs-sm); font-weight: var(--rk-fw-bold); }
+.kpr-mm-chips { display: flex; flex-wrap: wrap; gap: var(--rk-s-6); }
+.kpr-mm-hole { display: block; padding: 3px 0; font-size: var(--rk-fs-md); }
 .kpr-mm-range { position: relative; height: 26px; }
 .kpr-mm-range input { position: absolute; inset: 0; width: 100%; margin: 0; background: none; pointer-events: none; -webkit-appearance: none; appearance: none; }
-.kpr-mm-range::before { content: ''; position: absolute; left: 0; right: 0; top: 11px; height: 4px; border-radius: 2px; background: var(--kp-line); }
-.kpr-mm-range input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border: 2px solid #fff; border-radius: 50%; background: var(--kp-accent, #2ac07f); box-shadow: 0 1px 5px rgba(0,0,0,.4); pointer-events: auto; cursor: pointer; }
+.kpr-mm-range::before { content: ''; position: absolute; left: 0; right: 0; top: 11px; height: 4px; border-radius: var(--rk-r-full); background: var(--kp-line); }
+.kpr-mm-range input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--kp-accent); box-shadow: var(--rk-shadow-1); pointer-events: auto; cursor: pointer; }
 .kpr-mm-sec > input[type="range"] { width: 100%; }
-.kpr-mm-ends { display: flex; justify-content: space-between; color: var(--kp-text-2); font-size: .75rem; }
-.kpr-mm-lines { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; color: var(--kp-text-2); font-size: .75rem; }
-.kpr-mm-lines span { display: inline-flex; align-items: center; gap: 6px; }
+.kpr-mm-ends { display: flex; justify-content: space-between; color: var(--kp-text-2); font-size: var(--rk-fs-xs); }
+.kpr-mm-lines { display: flex; flex-wrap: wrap; gap: var(--rk-s-4) var(--rk-s-12); margin-top: 8px; color: var(--kp-text-2); font-size: var(--rk-fs-xs); }
+.kpr-mm-lines span { display: inline-flex; align-items: center; gap: var(--rk-s-6); }
 .kpr-mm-lines i { width: 24px; border-top: 2px solid currentColor; }
 .kpr-mm-lines i.l1 { border-top-style: dashed; }
 .kpr-mm-lines i.l2 { border-top-width: 4px; }
@@ -5998,89 +6207,85 @@ html:has(.kpr-mm), html:has(.kpr-map) { overscroll-behavior-x: none; }
 .kpr-mm-stage:focus-visible { box-shadow: inset 0 0 0 1px var(--kp-line); }
 .kpr-mm-stage.drag { cursor: grabbing; }
 .kpr-mm-stage canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-.kpr-mm-hit { position: absolute; z-index: 2; border-radius: 8px; -webkit-user-drag: none; cursor: pointer; }
+.kpr-mm-hit { position: absolute; z-index: 2; border-radius: var(--rk-r-xs); -webkit-user-drag: none; cursor: pointer; }
 .kpr-mm-hit[hidden], .kpr-mm-check[hidden], .kpr-mm-tip[hidden], .kpr-mm-best[hidden], .kpr-mm-legend[hidden] { display: none; }
-.kpr-mm-check { position: absolute; z-index: 5; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: rgba(8,8,10,.8); color: #fff; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,.4); cursor: pointer; }
-.kpr-mm-check:hover, .kpr-mm-check.on { background: var(--kp-accent, #2ac07f); }
-.kpr-mm-tip { position: absolute; z-index: 4; display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 6px 10px; width: 19rem; max-width: calc(100% - 12px); max-height: calc(100% - 12px); overflow: auto; padding: 10px; border: 1px solid var(--kp-line); border-radius: 12px; background: var(--kp-surface); box-shadow: 0 10px 34px rgba(0,0,0,.4); color: var(--kp-text); cursor: default; }
-.kpr-mm-tip-pic { display: block; width: 4.5rem; height: 6.75rem; overflow: hidden; border-radius: 6px; background: var(--kp-surface-2); }
+.kpr-mm-check { position: absolute; z-index: 5; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: var(--rk-over); color: #fff; font-weight: var(--rk-fw-bold); box-shadow: var(--rk-shadow-2); cursor: pointer; }
+.kpr-mm-check:hover, .kpr-mm-check.on { background: var(--kp-accent); }
+.kpr-mm-tip { position: absolute; z-index: 4; display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: var(--rk-s-6) var(--rk-s-8); width: 19rem; max-width: calc(100% - 12px); max-height: calc(100% - 12px); overflow: auto; padding: 10px; color: var(--kp-text); cursor: default; }
+.kpr-mm-tip-pic { display: block; width: 4.5rem; height: 6.75rem; overflow: hidden; border-radius: var(--rk-r-xs); background: var(--kp-surface-2); }
 .kpr-mm-tip-pic img { display: block; width: 100%; height: 100%; object-fit: cover; color: transparent; }
-.kpr-mm-tip-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.kpr-mm-tip-text { display: flex; flex-direction: column; gap: var(--rk-s-2); min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
 .kpr-mm-why, .kpr-mm-tip-acts, .kpr-mm-seen { grid-column: 1 / -1; }
 /* строка «что знает Kinopub»: одна строка с зарезервированным местом, чтобы ответ сайта не сдвигал кнопки *∕
 .kpr-mm-onsite { display: block; height: 1.4em; line-height: 1.4; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .kpr-mm-seen { display: flex; flex-direction: column; line-height: 1.3; }
-.kpr-mm-seen--on > b { color: var(--kp-accent, #2ac07f); }
-.kpr-mm-why { font-size: .75rem; }
+.kpr-mm-seen--on > b { color: var(--kp-accent); }
+.kpr-mm-why { font-size: var(--rk-fs-xs); }
 .kpr-mm-why p { margin: 3px 0 0; }
 .kpr-mm-why > .btn { margin-top: 4px; }
-.kpr-mm-label { font-weight: 700; }
+.kpr-mm-label { font-weight: var(--rk-fw-bold); }
 .kpr-mm-site { color: var(--kp-text-2); }
-.kpr-mm-tip-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.kpr-mm-tip-acts { display: flex; flex-wrap: wrap; gap: var(--rk-s-6); }
 .kpr-mm-tip-acts > * { flex: 1; }
 .kpr-mm-tip-acts > .kpr-mm-from { flex: 1 0 100%; }
 .kpr-mm-path { margin: 0 0 12px; padding-left: 1.2rem; }
 .kpr-mm-path li { margin-bottom: 8px; }
 .kpr-mm-path li > .kpr-mm-sub:first-child { display: block; }
-.kpr-mm-path a { font-weight: 700; }
-.kpr-mm-status { position: absolute; z-index: 3; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 4px 6px; pointer-events: none; }
-.kpr-mm-status > * { padding: 3px 10px; border: 1px solid var(--kp-line); border-radius: 999px; background: var(--kp-surface); color: var(--kp-text); font-size: .75rem; }
-.kpr-mm-status > .kpr-mm-collect { border-radius: 12px; }
-.kpr-mm-status > button { pointer-events: auto; font-weight: 700; cursor: pointer; }
-.kpr-mm-note { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; pointer-events: none; }
+.kpr-mm-path a { font-weight: var(--rk-fw-bold); }
+.kpr-mm-status { position: absolute; z-index: 3; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: var(--rk-s-4) var(--rk-s-6); pointer-events: none; }
+.kpr-mm-status > * { padding: 3px 10px; border-radius: var(--rk-r-full); background: var(--kp-surface); color: var(--kp-text); font-size: var(--rk-fs-xs); }
+.kpr-mm-status > .kpr-mm-collect { border-radius: var(--rk-r-sm); }
+.kpr-mm-status > button { pointer-events: auto; font-weight: var(--rk-fw-bold); cursor: pointer; }
+.kpr-mm-note { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--rk-s-8); padding: 24px; text-align: center; pointer-events: none; }
 .kpr-mm-note:empty { display: none; }
-.kpr-mm-note b { font-size: 1.2rem; }
-.kpr-mm-note p { max-width: 30rem; margin: 0; opacity: .75; font-size: .875rem; }
+.kpr-mm-note b { font-size: var(--rk-fs-xl); }
+.kpr-mm-note p { max-width: 30rem; margin: 0; opacity: .75; font-size: var(--rk-fs-md); }
 .kpr-mm-note button { pointer-events: auto; }
 .kpr-mm-tools[hidden] { display: none; }
-.kpr-mm-tools { position: absolute; z-index: 3; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
-.kpr-mm-btn { width: 2.25rem; height: 2.25rem; padding: 0; border: 1px solid var(--kp-line); border-radius: 999px; background: var(--kp-surface); color: var(--kp-text); font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
-.kpr-mm-btn:hover, .kpr-mm-btn:focus-visible { background: var(--kp-surface-2); }
-.kpr-mm-best { position: absolute; z-index: 3; left: 50%; bottom: 10px; max-width: calc(100% - 110px); padding: 9px 18px; border: 0; border-radius: 999px; background: var(--kp-accent, #2ac07f); color: var(--kp-on-accent, #0d1a14); font-size: .875rem; font-weight: 700; line-height: 1.2; transform: translateX(-50%); box-shadow: 0 6px 22px rgba(0,0,0,.35); cursor: pointer; }
-.kpr-mm-legend { position: absolute; z-index: 1; left: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; border-radius: 10px; background: rgba(14,14,20,.72); font-size: .6875rem; pointer-events: none; }
-.kpr-mm--light .kpr-mm-legend { background: rgba(255,255,255,.85); }
-.kpr-mm-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.kpr-mm-tools { position: absolute; z-index: 3; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: var(--rk-s-6); }
+.kpr-mm-best { position: absolute; z-index: 3; left: 50%; bottom: 10px; max-width: calc(100% - 110px); padding: 9px 18px; border: 0; border-radius: var(--rk-r-full); background: var(--kp-accent); color: var(--kp-on-accent, #0d1a14); font-size: var(--rk-fs-md); font-weight: var(--rk-fw-bold); line-height: 1.2; transform: translateX(-50%); box-shadow: var(--rk-shadow-2); cursor: pointer; }
+.kpr-mm-legend { position: absolute; z-index: 1; left: 10px; bottom: 10px; display: flex; flex-direction: column; gap: var(--rk-s-2); padding: 6px 10px; border-radius: var(--rk-r-sm); background: color-mix(in srgb, var(--kp-bg) 80%, transparent); font-size: var(--rk-fs-xs); pointer-events: none; }
+.kpr-mm-legend span { display: inline-flex; align-items: center; gap: var(--rk-s-6); }
 .kpr-mm-legend i { width: 10px; height: 10px; border-radius: 50%; }
-.kpr-mm-legend i.site { background: #4ea5f0; border: 1.5px solid currentColor; }
-.kpr-mm-legend i.local { background: #4ea5f0; border: 1.5px dashed currentColor; }
+.kpr-mm-legend i.site { background: var(--kpr-gold); border: 1.5px solid currentColor; }
+.kpr-mm-legend i.local { background: var(--kpr-gold); border: 1.5px dashed currentColor; }
 .kpr-mm-legend i.grey { border: 1.5px solid #8a8e9e; }
 /* сверху и под карточкой: «Вернуть» не должна перехватывать щелчок по её кнопкам *∕
 .kpr-mm-toasts { position: absolute; z-index: 8; left: 50%; top: 44px; transform: translateX(-50%); max-width: calc(100% - 20px); width: max-content; }
-.kpr-mm-toast { display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 14px; border: 1px solid var(--kp-line); border-radius: 10px; background: var(--kp-surface); color: var(--kp-text); box-shadow: 0 10px 28px rgba(0,0,0,.35); font-size: .8125rem; }
+.kpr-mm-toast { display: flex; align-items: center; gap: var(--rk-s-12); padding: 6px 8px 6px 14px; font-size: var(--rk-fs-sm); }
 /* подсказка без кнопки не должна закрывать собой точки: щелчок проходит сквозь неё *∕
 .kpr-mm-toasts, .kpr-mm-toast:not(:has(button)) { pointer-events: none; }
 .kpr-mm-toast:has(button) { pointer-events: auto; }
 .kpr-mm-toast span { overflow: hidden; max-width: 42ch; white-space: nowrap; text-overflow: ellipsis; }
 /* узкий экран: панель листом снизу *∕
-.kpr-mm--narrow .kpr-mm-box { flex-direction: column-reverse; border-radius: 12px; }
-.kpr-mm--narrow .kpr-mm-side { flex: 0 0 62%; border-right: 0; border-top: 1px solid var(--kp-line); border-radius: 16px 16px 0 0; }
+.kpr-mm--narrow .kpr-mm-box { flex-direction: column-reverse; border-radius: var(--rk-r-sm); }
+.kpr-mm--narrow .kpr-mm-side { flex: 0 0 62%;  border-radius: var(--rk-r-md) var(--rk-r-md) 0 0; }
 .kpr-mm--narrow .kpr-mm-bar { margin-left: 0; width: 100%; }
 .kpr-mm--narrow .kpr-mm-bar .kpr-pill { white-space: nowrap; }
 .kpr-mm--narrow .kpr-mm-legend { display: none; }
 .kpr-mm--narrow .kpr-mm-tip { left: 6px; right: 6px; bottom: 6px; width: auto; max-height: 75%; z-index: 7; }
-.kpr-mm--narrow .kpr-mm-best { left: 10px; transform: none; max-width: calc(100% - 66px); padding: 8px 12px; font-size: .75rem; }
+.kpr-mm--narrow .kpr-mm-best { left: 10px; transform: none; max-width: calc(100% - 66px); padding: 8px 12px; font-size: var(--rk-fs-xs); }
 .kpr-mm--narrow .kpr-mm-box[data-panel]:not([data-panel=""]) .kpr-mm-best { display: none; }
 @media (prefers-reduced-motion: reduce) { .kpr-mm * { transition: none !important; animation: none !important; } }
 /* «Моя карта»: переключатель и виды «Полки», «Таблица», «Люди», «Годы» *∕
-.kpr-vw-tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--kp-line); border-radius: 999px; background: var(--kp-surface-2); }
-.kpr-vw-tabs button { padding: 4px 14px; border: 0; border-radius: 999px; background: none; color: var(--kp-text-2); font-size: .8125rem; font-weight: 700; cursor: pointer; }
-.kpr-vw-tabs button:hover { color: var(--kp-text); }
-.kpr-vw-tabs button.active { background: var(--kp-accent, #2ac07f); color: var(--kp-on-accent, #0d1a14); }
-.kpr-vw-tabs button:focus-visible, .kpr-vw :focus-visible, .kpr-vw-card :focus-visible { outline: 2px solid var(--kp-accent, #2ac07f); outline-offset: 1px; }
+.kpr-vw-tabs { display: inline-flex; flex-wrap: wrap; gap: var(--rk-s-2); }
+.kpr-vw-tabs button { min-height: var(--rk-h-md); padding: 0 14px; border: 0; border-radius: var(--rk-r-sm); background: none; color: var(--kp-text-2); font-size: var(--rk-fs-sm); font-weight: var(--rk-fw-bold); cursor: pointer; }
+.kpr-vw-tabs button:not(.active):hover { color: var(--kp-text); }
+.kpr-vw-tabs button:focus-visible, .kpr-vw :focus-visible, .kpr-vw-card :focus-visible { outline: 2px solid var(--kp-accent); outline-offset: 1px; }
 .kpr-vw-card:focus { outline: none; }
 
 /* холст под видом не виден и не рисуется; ход сбора из истории остаётся на виду *∕
 .kpr-mm-box.kpr-vw-on { border: 0; border-radius: 0; background: none; color: var(--kp-text); }
 .kpr-vw-on > .kpr-mm-stage { position: absolute; inset: 0; z-index: 6; visibility: hidden; }
 .kpr-vw-on .kpr-mm-status { top: auto; bottom: 12px; justify-content: center; }
-.kpr-vw-on .kpr-mm-status > .kpr-mm-collect { flex: 0 1 auto; visibility: visible; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
-.kpr-vw-on > .kpr-mm-side { border: 1px solid var(--kp-line); border-radius: 14px; overflow: hidden; margin-right: 16px; }
+.kpr-vw-on .kpr-mm-status > .kpr-mm-collect { flex: 0 1 auto; visibility: visible; box-shadow: var(--rk-shadow-2); }
+.kpr-vw-on > .kpr-mm-side { border-radius: var(--rk-r-md); overflow: hidden; margin-right: 16px; }
 .kpr-vw-on .kpr-mm-toasts { z-index: 9; top: auto; bottom: 12px; }
 .kpr-vw-on:has(.kpr-mm-collect:not(:empty)) .kpr-vw-body { padding-bottom: 80px; }
 
 /* цвета групп те же, что на карте (COLORS в mymap.js) *∕
-.kpr-vw { --g0: #f2d94a; --g1: #ee86bf; --g2: #4ea5f0; --g3: #ff7a3d; --g4: #63d6f5; --g5: #2fcf9a; --g6: #bd9cff; --g7: #ff6b6b; --g8: #a5d64c; --gn: #7f89a6; }
-[data-bs-theme="light"] .kpr-vw { --g0: #a68f00; --g1: #bd4a89; --g2: #1667b0; --g3: #c94a0c; --g4: #0f7fa8; --g5: #00805c; --g6: #6d42c4; --g7: #c23b3b; --g8: #5c8a0f; --gn: #8b91a6; }
+.kpr-vw { --g0: #e3bd6a; --g1: #ee86bf; --g2: #4ea5f0; --g3: #ff7a3d; --g4: #63d6f5; --g5: #2fcf9a; --g6: #bd9cff; --g7: #ff6b6b; --g8: #a5d64c; --gn: #7f89a6; }
+[data-bs-theme="light"] .kpr-vw { --g0: #8a6414; --g1: #bd4a89; --g2: #1667b0; --g3: #c94a0c; --g4: #0f7fa8; --g5: #00805c; --g6: #6d42c4; --g7: #c23b3b; --g8: #5c8a0f; --gn: #8b91a6; }
 .kpr-vw [data-g="0"] { --c: var(--g0); }
 .kpr-vw [data-g="1"] { --c: var(--g1); }
 .kpr-vw [data-g="2"] { --c: var(--g2); }
@@ -6094,50 +6299,50 @@ html:has(.kpr-mm), html:has(.kpr-map) { overscroll-behavior-x: none; }
 .kpr-vw { --w: 8.5rem; container-type: inline-size; display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; color: var(--kp-text); }
 .kpr-vw[hidden] { display: none; }
 @container (min-width: 1700px) { .kpr-vw-body { --w: 10rem; } }
-.kpr-vw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px 2px 10px; }
+.kpr-vw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rk-s-8); padding: 2px 2px 10px; }
 .kpr-vw-bar:empty { display: none; }
 .kpr-vw-body { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 2px 2px 24px; animation: kpr-vw-in .14s ease-out; }
 @keyframes kpr-vw-in { from { opacity: 0; } }
-.kpr-vw-meta, .kpr-vw-count { color: var(--kp-text-2); font-size: .8125rem; font-weight: 400; }
-.kpr-vw-note { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 56px 16px; text-align: center; color: var(--kp-text-2); }
+.kpr-vw-meta, .kpr-vw-count { color: var(--kp-text-2); font-size: var(--rk-fs-sm); font-weight: var(--rk-fw-normal); }
+.kpr-vw-note { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--rk-s-8); padding: 56px 16px; text-align: center; color: var(--kp-text-2); }
 .kpr-vw-note p { flex: 1 0 100%; margin: 0 0 8px; }
 .kpr-vw-dot { display: inline-block; flex: 0 0 auto; width: .6em; height: .6em; margin-right: .5em; border-radius: 50%; background: var(--c, var(--gn)); }
 
 /* плитка *∕
 .kpr-vw-film { display: flex; flex: 0 0 var(--w); flex-direction: column; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
-.kpr-vw-pic { position: relative; display: block; aspect-ratio: 2 / 3; width: 100%; overflow: hidden; border-radius: 10px; background: var(--kp-surface); }
+.kpr-vw-pic { position: relative; display: block; aspect-ratio: 2 / 3; width: 100%; overflow: hidden; border-radius: var(--rk-r-sm); background: var(--kp-surface); }
 .kpr-vw-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; color: transparent; }
-.kpr-vw-noimg { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 10px; border-top: 4px solid var(--c, var(--gn)); border-radius: inherit; background: var(--kp-surface); }
-.kpr-vw-noimg b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; color: var(--kp-text); font-size: 1rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-.kpr-vw-noimg small { color: var(--c, var(--kp-text-2)); font-size: .75rem; font-weight: 700; }
-.kpr-vw-t { overflow: hidden; margin-top: 6px; font-size: .8125rem; font-weight: 700; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
-.kpr-vw-s { overflow: hidden; color: var(--kp-text-2); font-size: .75rem; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
-.kpr-vw-film .kpr-vw-pic img { transition: filter .15s; }
+.kpr-vw-noimg { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--rk-s-6); padding: 10px; border-top: 4px solid var(--c, var(--gn)); border-radius: inherit; background: var(--kp-surface); }
+.kpr-vw-noimg b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; color: var(--kp-text); font-size: var(--rk-fs-lg); font-weight: var(--rk-fw-bold); line-height: 1.15; overflow-wrap: anywhere; }
+.kpr-vw-noimg small { color: var(--c, var(--kp-text-2)); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); }
+.kpr-vw-t { overflow: hidden; margin-top: 6px; font-size: var(--rk-fs-sm); font-weight: var(--rk-fw-bold); line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
+.kpr-vw-s { overflow: hidden; color: var(--kp-text-2); font-size: var(--rk-fs-xs); line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
+.kpr-vw-film .kpr-vw-pic img { transition: filter var(--rk-t-fast); }
 .kpr-vw-film:not(.seen) .kpr-vw-pic img { filter: saturate(.35) brightness(.62); }
 [data-bs-theme="light"] .kpr-vw-film:not(.seen) .kpr-vw-pic img { filter: saturate(.3) brightness(1.12) contrast(.75); }
 .kpr-vw-film:not(.seen) .kpr-vw-noimg { border: 1px dashed var(--kp-text-2); background: var(--kp-bg); }
 .kpr-vw-film:not(.seen):hover .kpr-vw-pic img, .kpr-vw-film:not(.seen):focus-visible .kpr-vw-pic img { filter: none; }
-.kpr-vw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w), 1fr)); gap: 16px 12px; }
+.kpr-vw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w), 1fr)); gap: var(--rk-s-16) var(--rk-s-12); }
 
 /* полки *∕
 .kpr-vw-shelf { margin: 0 0 28px; }
-.kpr-vw-shelf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
-.kpr-vw-shelf-head h2, .kpr-vw-span h2, .kpr-vw-empty h2 { display: flex; flex-wrap: wrap; align-items: baseline; margin: 0; font-size: 1.15rem; font-weight: 700; }
-.kpr-vw-link { margin-left: auto; padding: 2px 8px; border: 0; border-radius: 8px; background: none; color: var(--kp-text-2); font-size: .8125rem; font-weight: 700; cursor: pointer; }
+.kpr-vw-shelf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rk-s-4) var(--rk-s-12); margin-bottom: 8px; }
+.kpr-vw-shelf-head h2, .kpr-vw-span h2, .kpr-vw-empty h2 { display: flex; flex-wrap: wrap; align-items: baseline; margin: 0; font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-bold); }
+.kpr-vw-link { margin-left: auto; padding: 2px 8px; border: 0; border-radius: var(--rk-r-xs); background: none; color: var(--kp-text-2); font-size: var(--rk-fs-sm); font-weight: var(--rk-fw-bold); cursor: pointer; }
 .kpr-vw-link:hover { background: var(--kp-surface-2); color: var(--kp-text); }
 .kpr-vw-rail { position: relative; }
-.kpr-vw-row { display: flex; align-items: flex-start; gap: 12px; min-height: 15.5rem; padding: 3px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.kpr-vw-row { display: flex; align-items: flex-start; gap: var(--rk-s-12); min-height: 15.5rem; padding: 3px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .kpr-vw-row::-webkit-scrollbar { display: none; }
-.kpr-vw-arrow { position: absolute; z-index: 2; top: calc(var(--w) * .75 - 1rem); width: 2.5rem; height: 2.5rem; border: 1px solid var(--kp-line); border-radius: 50%; background: var(--kp-surface); color: var(--kp-text); font-size: 1.4rem; line-height: 1; box-shadow: 0 6px 18px rgba(0,0,0,.35); opacity: 0; transition: opacity .15s; cursor: pointer; }
+.kpr-vw-arrow { position: absolute; z-index: 2; top: calc(var(--w) * .75 - 1rem); font-size: var(--rk-fs-2xl); line-height: 1; opacity: 0; transition: opacity var(--rk-t-fast); }
 .kpr-vw-arrow.prev { left: 6px; }
 .kpr-vw-arrow.next { right: 6px; }
 .kpr-vw-arrow[hidden] { display: none; }
 .kpr-vw-rail:hover .kpr-vw-arrow, .kpr-vw-rail:focus-within .kpr-vw-arrow { opacity: 1; }
 @media (hover: none) { .kpr-vw-arrow { display: none; } }
-.kpr-vw-sep { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; align-self: stretch; margin: 0 6px; padding-left: 10px; border-left: 2px solid var(--c, var(--gn)); color: var(--kp-text-2); font-size: .75rem; font-weight: 700; }
+.kpr-vw-sep { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; align-self: stretch; margin: 0 6px; padding-left: 10px; border-left: 2px solid var(--c, var(--gn)); color: var(--kp-text-2); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); }
 .kpr-vw-sep span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
-.kpr-vw-rest { flex: 0 0 var(--w); aspect-ratio: 2 / 3; border: 1px solid var(--kp-line); border-radius: 10px; background: var(--kp-surface); color: var(--kp-text); font-weight: 700; cursor: pointer; }
-.kpr-vw-shelf.open .kpr-vw-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w), 1fr)); gap: 16px 12px; overflow: visible; }
+.kpr-vw-rest { flex: 0 0 var(--w); aspect-ratio: 2 / 3; border: 0; border-radius: var(--rk-r-sm); background: var(--kp-surface); color: var(--kp-text); font-weight: var(--rk-fw-bold); cursor: pointer; }
+.kpr-vw-shelf.open .kpr-vw-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w), 1fr)); gap: var(--rk-s-16) var(--rk-s-12); overflow: visible; }
 .kpr-vw-shelf.open .kpr-vw-sep { grid-column: 1 / -1; justify-content: flex-start; margin: 4px 0 0; padding: 10px 0 0; border-left: 0; border-top: 2px solid var(--c, var(--gn)); }
 .kpr-vw-shelf.open .kpr-vw-sep span { writing-mode: horizontal-tb; transform: none; }
 .kpr-vw-shelf.open .kpr-vw-arrow { display: none; }
@@ -6146,8 +6351,8 @@ html:has(.kpr-mm), html:has(.kpr-map) { overscroll-behavior-x: none; }
 .kpr-vw-bar .kpr-vw-find { flex: 1 1 16rem; max-width: 22rem; }
 .kpr-vw-bar .form-select { flex: 0 1 11rem; width: auto; min-width: 8rem; }
 .kpr-vw-bar .kpr-vw-count { margin-left: auto; white-space: nowrap; }
-.kpr-vw[data-view="table"] .kpr-vw-body { padding-top: 0; border: 1px solid var(--kp-line); border-radius: 14px; background: var(--kp-surface); }
-.kpr-vw-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: .8125rem; }
+.kpr-vw[data-view="table"] .kpr-vw-body { padding-top: 0; }
+.kpr-vw-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: var(--rk-fs-sm); }
 .kpr-vw-table col.c-year { width: 4.5rem; }
 .kpr-vw-table col.c-dir { width: 13rem; }
 .kpr-vw-table col.c-group { width: 16rem; }
@@ -6156,8 +6361,8 @@ html:has(.kpr-mm), html:has(.kpr-map) { overscroll-behavior-x: none; }
 .kpr-vw-table col.c-rate { width: 5rem; }
 .kpr-vw-table col.c-added { width: 6.5rem; }
 .kpr-vw-table col.c-where { width: 10rem; }
-.kpr-vw-table th { position: sticky; top: 0; z-index: 1; padding: 0 4px; border-bottom: 1px solid var(--kp-line); background: var(--kp-surface); text-align: left; }
-.kpr-vw-table th button { width: 100%; overflow: hidden; padding: 10px 6px; border: 0; background: none; color: var(--kp-text-2); font-size: .75rem; font-weight: 700; text-align: left; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.kpr-vw-table th { position: sticky; top: 0; z-index: 1; padding: 0 4px; border-bottom: 1px solid var(--kp-line); background: var(--kp-bg); text-align: left; }
+.kpr-vw-table th button { width: 100%; overflow: hidden; padding: 10px 6px; border: 0; background: none; color: var(--kp-text-2); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); text-align: left; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
 .kpr-vw-table th button:hover { color: var(--kp-text); }
 .kpr-vw-table th[aria-sort] button { color: var(--kp-text); }
 .kpr-vw-table th[aria-sort="ascending"] button::after { content: " ↑"; }
@@ -6165,10 +6370,10 @@ html:has(.kpr-mm), html:has(.kpr-map) { overscroll-behavior-x: none; }
 .kpr-vw-table td { overflow: hidden; height: 52px; padding: 0 10px; border-bottom: 1px solid var(--kp-line); white-space: nowrap; text-overflow: ellipsis; }
 .kpr-vw-gap td { padding: 0; border: 0; }
 .kpr-vw-table .a, .kpr-vw-table .b { display: block; overflow: hidden; max-width: 100%; line-height: 1.35; white-space: nowrap; text-overflow: ellipsis; }
-.kpr-vw-table .b { color: var(--kp-text-2); font-size: .75rem; }
+.kpr-vw-table .b { color: var(--kp-text-2); font-size: var(--rk-fs-xs); }
 .kpr-vw-table .b:empty { display: none; }
-.kpr-vw-table .c-name .a { padding: 0; border: 0; background: none; color: var(--kp-text); font-weight: 700; text-align: left; text-decoration: none; cursor: pointer; }
-.kpr-vw-table .lost .c-name .a { font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
+.kpr-vw-table .c-name .a { padding: 0; border: 0; background: none; color: var(--kp-text); font-weight: var(--rk-fw-bold); text-align: left; text-decoration: none; cursor: pointer; }
+.kpr-vw-table .lost .c-name .a { font-weight: var(--rk-fw-normal); text-decoration: underline; text-underline-offset: 3px; }
 .kpr-vw-line { cursor: pointer; }
 .kpr-vw-line.lost { cursor: default; }
 .kpr-vw-line:hover td { background: var(--kp-surface-2); }
@@ -6178,22 +6383,22 @@ html:has(.kpr-mm), html:has(.kpr-map) { overscroll-behavior-x: none; }
 .kpr-vw-film.no { opacity: .3; }
 
 /* люди *∕
-.kpr-vw-seg { display: flex; gap: 6px; margin-right: 8px; }
-.kpr-vw-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 12px; align-items: stretch; }
-.kpr-vw-person { min-width: 0; border-radius: 14px; background: var(--kp-surface); }
+.kpr-vw-seg { display: flex; gap: var(--rk-s-6); margin-right: 8px; }
+.kpr-vw-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: var(--rk-s-12); align-items: stretch; }
+.kpr-vw-person { min-width: 0; border-radius: var(--rk-r-md); background: var(--kp-surface); }
 .kpr-vw-person.open { grid-column: 1 / -1; padding-bottom: 16px; }
 .kpr-vw-person.open > .kpr-vw-grid, .kpr-vw-person.open > h3 { margin-inline: 16px; }
-.kpr-vw-person-head { display: flex; flex-direction: column; gap: 4px; width: 100%; height: 100%; padding: 14px 16px; border: 0; border-radius: inherit; background: none; color: inherit; text-align: left; cursor: pointer; }
+.kpr-vw-person-head { display: flex; flex-direction: column; gap: var(--rk-s-4); width: 100%; height: 100%; padding: 14px 16px; border: 0; border-radius: inherit; background: none; color: inherit; text-align: left; cursor: pointer; }
 .kpr-vw-person-head:hover { background: var(--kp-surface-2); }
 .kpr-vw-person.open > .kpr-vw-person-head { height: auto; }
-.kpr-vw-person-head b { font-size: 1.05rem; line-height: 1.25; }
-.kpr-vw-bar-line { display: block; height: 3px; width: 100%; margin: 4px 0; border-radius: 2px; background: var(--kp-line); }
-.kpr-vw-bar-line i { display: block; height: 100%; border-radius: 2px; background: var(--kp-accent, #2ac07f); }
-.kpr-vw-minis { display: flex; gap: 6px; margin-top: 4px; }
-.kpr-vw-mini { position: relative; flex: 0 1 3rem; aspect-ratio: 2 / 3; overflow: hidden; border-top: 3px solid var(--c, var(--gn)); border-radius: 6px; background: var(--kp-surface-2); }
-.kpr-vw-mini small { display: block; padding: 3px; overflow: hidden; font-size: .5625rem; line-height: 1.15; overflow-wrap: anywhere; }
+.kpr-vw-person-head b { font-size: var(--rk-fs-lg); line-height: 1.25; }
+.kpr-vw-bar-line { display: block; height: 3px; width: 100%; margin: 4px 0; border-radius: var(--rk-r-full); background: var(--kp-line); }
+.kpr-vw-bar-line i { display: block; height: 100%; border-radius: var(--rk-r-full); background: var(--kp-accent); }
+.kpr-vw-minis { display: flex; gap: var(--rk-s-6); margin-top: 4px; }
+.kpr-vw-mini { position: relative; flex: 0 1 3rem; aspect-ratio: 2 / 3; overflow: hidden; border-top: 3px solid var(--c, var(--gn)); border-radius: var(--rk-r-xs); background: var(--kp-surface-2); }
+.kpr-vw-mini small { display: block; padding: 3px; overflow: hidden; font-size: var(--rk-fs-xs); line-height: 1.15; overflow-wrap: anywhere; }
 .kpr-vw-mini img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; color: transparent; }
-.kpr-vw-person h3, .kpr-vw-span h3, .kpr-vw-empty h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-top: 16px; margin-bottom: 10px; font-size: .9375rem; font-weight: 700; }
+.kpr-vw-person h3, .kpr-vw-span h3, .kpr-vw-empty h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rk-s-8); margin-top: 16px; margin-bottom: 10px; font-size: var(--rk-fs-md); font-weight: var(--rk-fw-bold); }
 .kpr-vw-morep { display: block; margin: 16px auto 0; }
 
 /* годы *∕
@@ -6201,25 +6406,24 @@ html:has(.kpr-mm), html:has(.kpr-map) { overscroll-behavior-x: none; }
 .kpr-vw-bars { display: flex; align-items: stretch; height: clamp(9rem, 26vh, 17rem); }
 .kpr-vw-col { display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; align-items: stretch; min-width: 0; padding: 0 1px; border: 0; background: none; color: var(--kp-text-2); cursor: pointer; }
 .kpr-vw-col:hover, .kpr-vw-col.on { background: var(--kp-surface-2); }
-.kpr-vw-n { display: block; height: 16px; font-size: .625rem; line-height: 16px; text-align: center; white-space: nowrap; }
-.kpr-vw-stack { display: flex; flex-direction: column-reverse; overflow: hidden; height: calc((100% - 16px) * var(--h, 0)); min-height: 0; border-radius: 3px 3px 0 0; }
-.kpr-vw-stack i { flex: 1 1 0; min-height: 0; background: var(--c, var(--gn)); transition: opacity .15s; }
+.kpr-vw-n { display: block; height: 16px; font-size: var(--rk-fs-xs); line-height: 16px; text-align: center; white-space: nowrap; }
+.kpr-vw-stack { display: flex; flex-direction: column-reverse; overflow: hidden; height: calc((100% - 16px) * var(--h, 0)); min-height: 0; border-radius: var(--rk-r-full) var(--rk-r-full) 0 0; }
+.kpr-vw-stack i { flex: 1 1 0; min-height: 0; background: var(--c, var(--gn)); transition: opacity var(--rk-t-fast); }
 .kpr-vw-stack i.dim { opacity: .15; }
 .kpr-vw-axis { display: flex; }
 .kpr-vw-dec { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; overflow: hidden; min-width: 0; padding: 4px 1px; border: 0; border-top: 2px solid var(--kp-line); background: none; color: var(--kp-text); line-height: 1.25; white-space: nowrap; cursor: pointer; }
-.kpr-vw-dec b { font-size: .8125rem; }
-.kpr-vw-dec small { color: var(--kp-text-2); font-size: .6875rem; }
+.kpr-vw-dec b { font-size: var(--rk-fs-sm); }
+.kpr-vw-dec small { color: var(--kp-text-2); font-size: var(--rk-fs-xs); }
 .kpr-vw-dec:hover { background: var(--kp-surface-2); }
 .kpr-vw-dec.empty { border-top-style: dashed; }
-.kpr-vw-dec.empty b { color: var(--kp-text-2); font-weight: 400; }
-.kpr-vw-dec.active { border-top-color: var(--kp-accent, #2ac07f); }
+.kpr-vw-dec.empty b { color: var(--kp-text-2); font-weight: var(--rk-fw-normal); }
+.kpr-vw-dec.active { border-top-color: var(--kp-accent); }
 .kpr-vw-col { overflow: hidden; }
-@container (max-width: 1100px) { .kpr-vw-n { visibility: hidden; } .kpr-vw-dec b { font-size: .6875rem; } }
-.kpr-vw-legend { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-bottom: 20px; }
-.kpr-vw-key { display: inline-flex; align-items: center; padding: 3px 10px; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--kp-text-2); font-size: .75rem; cursor: pointer; }
-.kpr-vw-key:hover { color: var(--kp-text); }
-.kpr-vw-key.active { border-color: var(--kp-line); background: var(--kp-surface-2); color: var(--kp-text); }
-.kpr-vw-span h2 { gap: 12px; margin-bottom: 12px; }
+@container (max-width: 1100px) { .kpr-vw-n { visibility: hidden; } .kpr-vw-dec b { font-size: var(--rk-fs-xs); } }
+.kpr-vw-legend { display: flex; flex-wrap: wrap; gap: var(--rk-s-4) var(--rk-s-6); margin-bottom: 20px; }
+.kpr-vw-key { display: inline-flex; align-items: center; padding: 3px 10px; border: 1px solid transparent; border-radius: var(--rk-r-full); background: none; color: var(--kp-text-2); font-size: var(--rk-fs-xs); cursor: pointer; }
+.kpr-vw-key:not(.active):hover { color: var(--kp-text); }
+.kpr-vw-span h2 { gap: var(--rk-s-12); margin-bottom: 12px; }
 .kpr-vw-suggest h3 { margin-top: 24px; }
 .kpr-vw-empty { margin-top: 32px; }
 
@@ -6239,22 +6443,22 @@ html:has(.kpr-mm), html:has(.kpr-map) { overscroll-behavior-x: none; }
 .kpr-news-by { margin: 4px 0 0; }
 .kpr-news-by a { color: var(--kp-text-2); }
 .kpr-news-day { margin-top: 28px; }
-.kpr-news-day > summary { display: flex; align-items: baseline; gap: 14px; cursor: pointer; list-style: none; }
+.kpr-news-day > summary { display: flex; align-items: baseline; gap: var(--rk-s-12); cursor: pointer; list-style: none; }
 .kpr-news-day > summary::-webkit-details-marker { display: none; }
-.kpr-news-day h2 { flex: 0 0 auto; margin: 0; font-size: 1.375rem; font-weight: 700; }
+.kpr-news-day h2 { flex: 0 0 auto; margin: 0; font-size: var(--rk-fs-2xl); font-weight: var(--rk-fw-bold); }
 .kpr-news-day h2::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 12px 3px 2px; border: solid var(--kp-text-2); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .kpr-news-day[open] h2::before { margin-bottom: 5px; transform: rotate(45deg); }
 .kpr-news-day > summary:hover h2 { color: var(--kp-accent); }
 .kpr-news-about { overflow: hidden; color: var(--kp-text-2); text-overflow: ellipsis; white-space: nowrap; }
 .kpr-news-day[open] .kpr-news-about { display: none; }
-.kpr-news-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
-.kpr-news-card { display: flex; gap: 16px; padding: 20px; border: 1px solid var(--kp-line); border-radius: var(--kp-radius); background: var(--kp-surface); }
-.kpr-news-card > i { display: grid; flex: 0 0 48px; place-items: center; height: 48px; border-radius: 12px; background: color-mix(in srgb, var(--kp-accent) 14%, transparent); color: var(--kp-accent); font-size: 1.375rem; }
+.kpr-news-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--rk-s-16); margin-top: 16px; }
+.kpr-news-card { display: flex; gap: var(--rk-s-16); padding: 0; }
+.kpr-news-card > i { display: grid; flex: 0 0 48px; place-items: center; height: 48px; border-radius: var(--rk-r-sm); background: color-mix(in srgb, var(--kp-accent) 14%, transparent); color: var(--kp-accent); font-size: var(--rk-fs-2xl); }
 .kpr-news-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
-.kpr-news-in { color: var(--kp-text-2); font-size: .75rem; font-weight: 600; }
-.kpr-news-card h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 6px; font-size: 1.125rem; font-weight: 700; line-height: 1.3; }
+.kpr-news-in { color: var(--kp-text-2); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-medium); }
+.kpr-news-card h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rk-s-8); margin: 2px 0 6px; font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-bold); line-height: 1.3; }
 .kpr-news-card p { margin: 0; line-height: 1.45; }
-.kpr-news-card .kpr-news-how { margin-top: 8px; color: var(--kp-text-2); font-size: .875rem; }
+.kpr-news-card .kpr-news-how { margin-top: 8px; color: var(--kp-text-2); font-size: var(--rk-fs-md); }
 .kpr-news-card .btn { margin-top: 12px; }
 .kpr-news-more { margin-top: 14px; color: var(--kp-text-2); }
 .kpr-news-more summary { width: fit-content; cursor: pointer; }
@@ -6262,8 +6466,8 @@ html:has(.kpr-mm), html:has(.kpr-map) { overscroll-behavior-x: none; }
 .kpr-news-miss { margin: 32px 0 0; color: var(--kp-text-2); }
 .kpr-news-miss a { color: var(--kp-accent); }
 @media (max-width: 767.98px) {
-  .kpr-news-cards { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .kpr-news-card { gap: 12px; padding: 16px; }
+  .kpr-news-cards { grid-template-columns: minmax(0, 1fr); gap: var(--rk-s-12); }
+  .kpr-news-card { gap: var(--rk-s-12); padding: 16px; }
 }`;
 const el = (tag, cls, txt) => { const n = D.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
 const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, '');
@@ -7154,8 +7358,8 @@ function rikiMapParse(buf, labelsText) {
 
 // ---------- полотно ----------
 const MAP_COLORS = {
-  dark: ['#8e97ad', '#f0e14a', '#e57fba', '#459ce6', '#ff6a2b', '#72d3ff', '#f5a623', '#1fc291', '#b995ff'],
-  light: ['#848ba0', '#a89200', '#c2568f', '#1267b0', '#cf4307', '#1c8cc4', '#b97600', '#008560', '#7446c9'],
+  dark: ['#a39c8e', '#e8c65c', '#e57fba', '#459ce6', '#ff6a2b', '#72d3ff', '#f5a623', '#1fc291', '#b995ff'],
+  light: ['#8b857a', '#94700f', '#c2568f', '#1267b0', '#cf4307', '#1c8cc4', '#b97600', '#008560', '#7446c9'],
 };
 const MAP_MAX = 120, MAP_POSTERS = 14, MAP_CARDS = 80;
 const MAP_WIDE = .64;   // высота поля в долях ширины: так раскладывает tools/filmdb/map.py, по середине квадрата
@@ -7550,7 +7754,7 @@ void main() {
     if (check && !free(x - tw / 2 - 3, y - th / 2, tw + 6, th)) return false;
     ctx.globalAlpha = alpha;
     ctx.lineWidth = 4;
-    ctx.strokeStyle = dark ? 'rgba(8,8,12,.85)' : 'rgba(255,255,255,.9)';
+    ctx.strokeStyle = dark ? 'rgba(9,8,7,.85)' : 'rgba(245,243,239,.92)';
     ctx.strokeText(str, x, y);
     ctx.fillStyle = color || text;
     ctx.fillText(str, x, y);
@@ -10082,8 +10286,8 @@ function rikiMyLayout(nodes, o) {
 
   const TITLE = 'Моя карта', FAR = 30, MORE_SEEN = 300;
   const COLORS = {
-    dark: { group: ['#f2d94a', '#ee86bf', '#4ea5f0', '#ff7a3d', '#63d6f5', '#2fcf9a', '#bd9cff', '#ff6b6b', '#a5d64c'], none: '#aab4d0', grey: '#4a4d5a', ring: '#8a8e9e', fill: '#1c1d25', text: '#f2f2f6', soft: '#a9acba', halo: 'rgba(10,10,15,.88)', top: '#ffd36b' },
-    light: { group: ['#a68f00', '#bd4a89', '#1667b0', '#c94a0c', '#0f7fa8', '#00805c', '#6d42c4', '#c23b3b', '#5c8a0f'], none: '#5d678a', grey: '#c3c5cf', ring: '#7d8090', fill: '#e9eaf0', text: '#1b1b22', soft: '#55586a', halo: 'rgba(247,247,250,.92)', top: '#a86400' },
+    dark: { group: ['#e3bd6a', '#ee86bf', '#4ea5f0', '#ff7a3d', '#63d6f5', '#2fcf9a', '#bd9cff', '#ff6b6b', '#a5d64c'], none: '#b9b2a4', grey: '#4f4a40', ring: '#8b857a', fill: '#1b1916', text: '#e6e2da', soft: '#a8a297', halo: 'rgba(9,8,7,.88)', top: '#ffd36b' },
+    light: { group: ['#8a6414', '#bd4a89', '#1667b0', '#c94a0c', '#0f7fa8', '#00805c', '#6d42c4', '#c23b3b', '#5c8a0f'], none: '#6c665b', grey: '#cdc7bb', ring: '#7d766a', fill: '#ebe8e2', text: '#16140f', soft: '#565046', halo: 'rgba(245,243,239,.92)', top: '#a86400' },
   };
   const DASH = [[], [7, 5], [], [1.5, 4.5]], WIDTH = [1.6, 1.3, 3, 1.6], KIND = ['режиссёр', 'актёр', 'серия', 'тема'];
   const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -11699,22 +11903,34 @@ function rikiMyLayout(nodes, o) {
   function tile(x) {
     const a = link('kpr-tile' + (x.big ? ' kpr-tile--big' : ''), undefined, to([x.kind, x.t])), pics = el('span', 'kpr-tile-pics'), text = el('span', 'kpr-tile-text');
     for (const kp of x.kps) { const img = posterImg(); img.dataset.kp = kp; pics.append(img); }
-    text.append(el('span', 'kpr-tile-name', x.t), el('span', 'kpr-tile-n', num(x.n)));
+    const name = el('span', 'kpr-tile-name', x.t);
+    name.lang = 'ru';   // перенос по слогам
+    text.append(name, el('span', 'kpr-tile-n', num(x.n)));
     a.append(pics, text);
     lazy.observe(a);
     return a;
   }
+  // неполный последний ряд прячем: эти темы есть в списке под плитками
+  const evenRows = new ResizeObserver((list) => {
+    for (const { target: grid } of list) {
+      const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length, tiles = [...grid.children];
+      const cells = tiles.reduce((n, t) => n + (t.classList.contains('kpr-tile--big') ? 4 : 1), 0), extra = cells > cols * 2 ? cells % cols : 0;
+      tiles.forEach((t, i) => { t.hidden = i >= tiles.length - extra; });
+    }
+  });
   function wallView(w) {
+    evenRows.disconnect();
     watch();
     const nav = el('nav', 'kpr-base-nav'), main = el('div', 'kpr-base-groups');
     nav.setAttribute('aria-label', 'Разделы');
-    nav.append(link('kpr-base-all btn btn-primary', kindWords().all, to()));
+    nav.append(link('kpr-base-jump kpr-base-all', kindWords().all, to()));
     for (const x of w.sections) {
       const s = el('section', 'kpr-base-group'), h = el('h2', 'kp-section-title', x.name), grid = el('div', 'kpr-tiles');
       h.tabIndex = -1;
       grid.append(...x.tiles.map(tile));
       s.append(h, grid);
       if (x.all) {
+        evenRows.observe(grid);
         const more = el('div'), list = el('div', 'kpr-base-series');
         const toggle = button('btn btn-secondary', `${x.allLabel} (${num(x.all.length)})`, () => {
           for (const [kind, v, n] of x.all) list.append(link('kpr-pill', `${v} · ${n}`, to([kind, v])));
@@ -11978,7 +12194,7 @@ function rikiMyLayout(nodes, o) {
     if (turn !== drawn || !open || mine !== chart) return;
     if (!r) { go(toMap(), true); return; }   // в адресе незнакомое
     const row = el('div', 'kpr-base-chosen');
-    row.append(link('kpr-map-back', '← Все темы', BASE_HASH));
+    row.append(link('kpr-pill', '← Все темы', BASE_HASH));
     for (const [kind, v] of r.subjects) {
       const x = button('kpr-pill active', v + ' ×', () => go(hashOf({ ...s, pick: s.pick.filter((p) => p[0] !== kind || p[1] !== v) }), true));
       x.setAttribute('aria-label', 'Убрать: ' + v);
@@ -12411,7 +12627,7 @@ function rikiMyLayout(nodes, o) {
   });
 
   // ---------- входы: меню слева и под аватаркой ----------
-  const menus = () => R.sheets.menus(BASE_HASH, NAME, 'bi-collection', { on, beta: true });
+  const menus = () => R.sheets.menus(BASE_HASH, NAME, 'bi-bookshelf', { on, beta: true });
   function start() { menus(); if (open) R.sheets.light(BASE_HASH); }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', start, { once: true }); else start();
   D.addEventListener('kp-softnav:load', start);
@@ -13420,7 +13636,7 @@ function rikiViewsMake() {
 (function () {
   'use strict';
 
-  const HASH = '#riki-news', NAME = 'Что нового', DAYS = [{"d": "2026-12-27", "cards": [{"in": "Плеер", "icon": "lightning", "t": "Зажмите «15 секунд» и тяните", "d": "Крупная цифра растёт от 20 секунд до 10 минут. Отпустили, и фильм перемотан. Потянули обратно: отмена. Обычный щелчок работает как раньше.", "how": "Правую кнопку тяните вправо, левую влево"}, {"in": "Плеер", "icon": "tv", "t": "Соседние серии по названиям", "d": "Слева внизу видно предыдущую, текущую и следующую серию. Щёлкните по соседней, и она включится.", "how": "Сериал → проведите мышью по видео"}, {"in": "Плеер", "icon": "sliders", "t": "Полоса, по которой легко попасть", "d": "Под курсором она толстеет, и вести по ней ровно не нужно. Время над полосой крупное, видно с дивана.", "how": "Наведите на полосу внизу плеера"}, {"in": "Плеер", "icon": "collection-play", "t": "Все серии прямо в плеере", "d": "Список серий по сезонам: щёлкните по любой, и она включится. Просмотренные отмечены галочкой.", "how": "Сериал → кнопка «Серии» внизу плеера"}, {"in": "Kinopub", "icon": "tv", "t": "Сериалы в «Базе фильмов»", "beta": true, "d": "Больше 11 тысяч сериалов по темам, а под каждым сериалом есть похожие.", "how": "Меню слева → «База фильмов» → «Сериалы»", "open": "#riki-base"}, {"in": "Плеер", "icon": "image", "t": "Кадр, где вы остановились", "d": "Не досмотрели фильм: под кнопкой «Продолжить» виден тот самый кадр. Хранится неделю.", "how": "Сам появится на странице фильма"}, {"in": "Плеер", "icon": "mouse", "t": "Кнопки не выскакивают зря", "d": "Случайно задели мышь, и поверх фильма ничего не вылезет. Чтобы появились кнопки, проведите курсором чуть дальше.", "how": "Расстояние меняется в настройках Плеера → «Управление»", "panel": "player"}, {"in": "Плеер", "icon": "hourglass-split", "t": "Видно, что грузится", "d": "Под кружком загрузки написано, сколько скачано, какая скорость и сколько ещё ждать.", "how": "Само, когда фильм грузится дольше обычного"}, {"in": "Kinopub", "icon": "geo-alt", "t": "Где снято", "beta": true, "d": "Выберите страну или город, и база покажет, что там снимали.", "how": "«База фильмов» → «Все фильмы» → фильтр «Где снято»", "open": "#riki-base"}], "small": ["Кнопки «15 секунд» и «Как в оригинале» крупнее и без рамок", "На весь экран можно развернуть и до запуска видео", "Сведения о видео в углу крупнее. Скрыть совсем: настройки Плеера → «Управление»", "Ползунок громкости внизу плеера крупный, попасть по нему легко", "Нижняя панель проще: значки соседних серий и «Картинка в картинке» спрятаны. Вернуть: настройки Плеера → «Кнопки в плеере»", "«Следующая серия» больше не прыгает на вторую", "Если сервер не отдаёт видео, плеер пробует снова сам и показывает, когда следующая попытка", "Кнопки паузы внизу плеера больше нет: щёлкните по видео или нажмите пробел. Вернуть можно в настройках Плеера → «Кнопки в плеере»", "Название фильма в плеере крупнее, его можно скопировать", "Внизу списков видны соседние страницы и последняя, а по «…» можно ввести номер", "«Плавность» проще: два режима вместо кучи настроек"]}, {"d": "2026-12-26", "cards": [{"in": "Плеер", "icon": "arrow-counterclockwise", "t": "Как было в оригинале", "d": "Отматывает на 10–60 секунд и включает оригинальную озвучку с субтитрами. Потом сам возвращает всё как было.", "how": "Крупные кнопки справа на кадре или клавиша O"}, {"in": "Плеер", "icon": "eye-slash", "t": "Скрыть время", "d": "Убирает полосу и оставшееся время, чтобы не знать, скоро ли конец.", "how": "Щёлкните по времени внизу плеера"}, {"in": "Картинка", "icon": "brush", "t": "Аниме чётче", "d": "Нейросеть чистит линии и убирает мыло в аниме и мультфильмах.", "how": "Кнопка «Аниме» внизу плеера, режим A или B"}, {"in": "Картинка", "icon": "sliders", "t": "Картинка сама под сцену", "d": "«Авто» смотрит на кадр и подбирает свет, цвет и чёткость. Характер на выбор: «Чисто», «Кино» или «Дерзко».", "how": "Кнопка ✦ в плеере → «Авто»"}, {"in": "Картинка", "icon": "film", "t": "24 киношных стиля", "d": "От «Плёнки» до «Нуара». Наведите на стиль, и он сразу виден на вашем фильме.", "how": "В настройках: «Дополнительные возможности» → «Экстра», потом кнопка ✦ в плеере", "panel": "player-picture"}, {"in": "Kinopub", "icon": "check-lg", "t": "Просмотрено в один щелчок", "d": "Отметьте фильм прямо на постере, а кнопка в каталоге уберёт всё, что вы уже видели.", "how": "Галочка на постере и «Скрыть просмотренное» вверху каталога"}, {"in": "Kinopub", "icon": "trash", "t": "Неинтересно", "d": "Фильм больше не попадается в списках. Передумали: верните его из «Кладбища».", "how": "Кнопка «⋯» на постере", "open": "#riki-graveyard", "btn": "Кладбище"}, {"in": "Kinopub", "icon": "collection", "t": "База фильмов", "beta": true, "d": "Почти 39 тысяч фильмов по темам и настроению, карта кино и карта того, что вы посмотрели.", "how": "Меню слева", "open": "#riki-base"}], "small": ["Год выхода виден прямо под постером", "«Посмотреть позже» на постере: фильм ложится в вашу папку закладок", "Под фильмом больше похожих", "Качество «Авто» быстрее доходит до 4K"]}, {"d": "2026-12-25", "cards": [{"in": "Kinopub", "icon": "palette", "t": "Свой цвет сайта", "d": "Зелёный, оранжевый, синий, красный или любой другой. Плеер красится вместе с сайтом.", "how": "Меню под аватаркой → «Настройки оформления»", "open": "#riki-settings"}, {"in": "Плеер", "icon": "pause-btn", "t": "Пауза, когда вы отвлеклись", "d": "Ушли в другое окно, фильм встал. Вернулись, и он пошёл дальше.", "how": "Включается в настройках Плеера", "panel": "player"}], "small": []}, {"d": "2026-12-24", "cards": [{"in": "Kinopub", "icon": "lightning", "t": "Фильмы открываются сразу", "d": "Без перезагрузки страницы: щёлкнули по постеру, и плеер уже готов."}, {"in": "Плеер", "icon": "badge-hd", "t": "Качество само до 4K", "d": "«Авто» включает лучшее качество, которое тянут интернет и компьютер."}], "small": ["Короче меню слева: редкие разделы убраны под аватарку", "Пять новых рисунков обложки плеера"]}];
+  const HASH = '#riki-news', NAME = 'Что нового', DAYS = [{"d": "2026-12-28", "cards": [{"in": "Kinopub", "icon": "palette", "t": "Весь сайт в новом виде", "d": "Золото на почти чёрном, днём золото на тёплом светлом. Рамок и коробок больше нет, между постерами воздух, в меню новые значки.", "how": "Уже включено, на всём сайте"}, {"in": "Плеер", "icon": "sliders", "t": "Пять кнопок вместо одиннадцати", "d": "Звук, картинка, кадр и остальное собраны в одном меню с выключателями. Озвучка и субтитры теперь в одном окне.", "how": "Справа внизу плеера: ползунки и микрофон"}, {"in": "Картинка", "icon": "stars", "t": "Аниме само становится чётче", "d": "Включили аниме, и нейросеть для чёткости запускается сама. На обычных фильмах ничего не меняется.", "how": "Выключить: ползунки в плеере → «Аниме»", "panel": "player-picture"}], "small": ["Отметили фильм просмотренным, и постер осыпается золотой пылью", "Новая озвучка включается сразу, без куска старого голоса", "Обложка до запуска с золотым узором. Рисунок меняется в настройках Плеера", "Субтитры названы словами, редкие языки убраны под «Другие языки»", "Рядом со временем видно, когда фильм закончится: «до 23:51 (22 мин)»"]}, {"d": "2026-12-27", "cards": [{"in": "Плеер", "icon": "lightning", "t": "Зажмите «15 секунд» и тяните", "d": "Крупная цифра растёт от 20 секунд до 10 минут. Отпустили, и фильм перемотан. Потянули обратно: отмена. Обычный щелчок работает как раньше.", "how": "Правую кнопку тяните вправо, левую влево"}, {"in": "Плеер", "icon": "tv", "t": "Соседние серии по названиям", "d": "Слева внизу видно предыдущую, текущую и следующую серию. Щёлкните по соседней, и она включится.", "how": "Сериал → проведите мышью по видео"}, {"in": "Плеер", "icon": "sliders", "t": "Полоса, по которой легко попасть", "d": "Под курсором она толстеет, и вести по ней ровно не нужно. Время над полосой крупное, видно с дивана.", "how": "Наведите на полосу внизу плеера"}, {"in": "Плеер", "icon": "collection-play", "t": "Все серии прямо в плеере", "d": "Список серий по сезонам: щёлкните по любой, и она включится. Просмотренные отмечены галочкой.", "how": "Сериал → кнопка «Серии» внизу плеера"}, {"in": "Kinopub", "icon": "tv", "t": "Сериалы в «Базе фильмов»", "beta": true, "d": "Больше 11 тысяч сериалов по темам, а под каждым сериалом есть похожие.", "how": "Меню слева → «База фильмов» → «Сериалы»", "open": "#riki-base"}, {"in": "Плеер", "icon": "image", "t": "Кадр, где вы остановились", "d": "Не досмотрели фильм: под кнопкой «Продолжить» виден тот самый кадр. Хранится неделю.", "how": "Сам появится на странице фильма"}, {"in": "Плеер", "icon": "mouse", "t": "Кнопки не выскакивают зря", "d": "Случайно задели мышь, и поверх фильма ничего не вылезет. Чтобы появились кнопки, проведите курсором чуть дальше.", "how": "Расстояние меняется в настройках Плеера → «Управление»", "panel": "player"}, {"in": "Плеер", "icon": "hourglass-split", "t": "Видно, что грузится", "d": "Под кружком загрузки написано, сколько скачано, какая скорость и сколько ещё ждать.", "how": "Само, когда фильм грузится дольше обычного"}, {"in": "Kinopub", "icon": "geo-alt", "t": "Где снято", "beta": true, "d": "Выберите страну или город, и база покажет, что там снимали.", "how": "«База фильмов» → «Все фильмы» → фильтр «Где снято»", "open": "#riki-base"}], "small": ["Кнопки «15 секунд» и «Как в оригинале» крупнее и без рамок", "На весь экран можно развернуть и до запуска видео", "Сведения о видео в углу крупнее. Скрыть совсем: настройки Плеера → «Управление»", "Ползунок громкости внизу плеера крупный, попасть по нему легко", "Нижняя панель проще: значки соседних серий и «Картинка в картинке» спрятаны. Вернуть: настройки Плеера → «Кнопки в плеере»", "«Следующая серия» больше не прыгает на вторую", "Если сервер не отдаёт видео, плеер пробует снова сам и показывает, когда следующая попытка", "Кнопки паузы внизу плеера больше нет: щёлкните по видео или нажмите пробел. Вернуть можно в настройках Плеера → «Кнопки в плеере»", "Название фильма в плеере крупнее, его можно скопировать", "Внизу списков видны соседние страницы и последняя, а по «…» можно ввести номер", "«Плавность» проще: два режима вместо кучи настроек"]}, {"d": "2026-12-26", "cards": [{"in": "Плеер", "icon": "arrow-counterclockwise", "t": "Как было в оригинале", "d": "Отматывает на 10–60 секунд и включает оригинальную озвучку с субтитрами. Потом сам возвращает всё как было.", "how": "Крупные кнопки справа на кадре или клавиша O"}, {"in": "Плеер", "icon": "eye-slash", "t": "Скрыть время", "d": "Убирает полосу и оставшееся время, чтобы не знать, скоро ли конец.", "how": "Щёлкните по времени внизу плеера"}, {"in": "Картинка", "icon": "brush", "t": "Аниме чётче", "d": "Нейросеть чистит линии и убирает мыло в аниме и мультфильмах.", "how": "Кнопка «Аниме» внизу плеера, режим A или B"}, {"in": "Картинка", "icon": "sliders", "t": "Картинка сама под сцену", "d": "«Авто» смотрит на кадр и подбирает свет, цвет и чёткость. Характер на выбор: «Чисто», «Кино» или «Дерзко».", "how": "«Улучшения» в плеере → «Картинка» → «Авто»"}, {"in": "Картинка", "icon": "film", "t": "24 киношных стиля", "d": "От «Плёнки» до «Нуара». Наведите на стиль, и он сразу виден на вашем фильме.", "how": "В настройках: «Дополнительные возможности» → «Экстра», потом «Улучшения» в плеере → «Экстра»", "panel": "player-picture"}, {"in": "Kinopub", "icon": "check-lg", "t": "Просмотрено в один щелчок", "d": "Отметьте фильм прямо на постере, а кнопка в каталоге уберёт всё, что вы уже видели.", "how": "Галочка на постере и «Скрыть просмотренное» вверху каталога"}, {"in": "Kinopub", "icon": "trash", "t": "Неинтересно", "d": "Фильм больше не попадается в списках. Передумали: верните его из «Кладбища».", "how": "Кнопка «⋯» на постере", "open": "#riki-graveyard", "btn": "Кладбище"}, {"in": "Kinopub", "icon": "collection", "t": "База фильмов", "beta": true, "d": "Почти 39 тысяч фильмов по темам и настроению, карта кино и карта того, что вы посмотрели.", "how": "Меню слева", "open": "#riki-base"}], "small": ["Год выхода виден прямо под постером", "«Посмотреть позже» на постере: фильм ложится в вашу папку закладок", "Под фильмом больше похожих", "Качество «Авто» быстрее доходит до 4K"]}, {"d": "2026-12-25", "cards": [{"in": "Плеер", "icon": "pause-btn", "t": "Пауза, когда вы отвлеклись", "d": "Ушли в другое окно, фильм встал. Вернулись, и он пошёл дальше.", "how": "Включается в настройках Плеера", "panel": "player"}], "small": []}, {"d": "2026-12-24", "cards": [{"in": "Kinopub", "icon": "lightning", "t": "Фильмы открываются сразу", "d": "Без перезагрузки страницы: щёлкнули по постеру, и плеер уже готов."}, {"in": "Плеер", "icon": "badge-hd", "t": "Качество само до 4K", "d": "«Авто» включает лучшее качество, которое тянут интернет и компьютер."}], "small": ["Короче меню слева: редкие разделы убраны под аватарку", "Пять новых рисунков обложки плеера"]}];
   const LATEST = DAYS[0].d + '/' + DAYS[0].cards.length;
   let host = null;
 
@@ -13479,7 +13695,7 @@ function rikiViewsMake() {
 
   R.sheets.add({ hash: HASH, title: NAME, node, draw, closed: () => R.sheets.light(''), heading: () => host.querySelector('h1') });
   // нужно на каждой странице, а не только на листе (остальное в news.css)
-  GM_addStyle('.kpr-credit{margin:0;padding:8px 16px 24px;text-align:center;font-size:12px}.kpr-credit a{color:var(--kp-text-3);text-decoration:none}.kpr-credit a:hover{color:var(--kp-text-2);text-decoration:underline}'
+  GM_addStyle('.kpr-credit{margin:0;padding:8px 16px 24px;text-align:center;font-size:var(--rk-fs-xs)}.kpr-credit a{color:var(--kp-text-3);text-decoration:none}.kpr-credit a:hover{color:var(--kp-text-2);text-decoration:underline}'
     + '@media (max-width:991.98px){.kpr-credit{padding-bottom:calc(var(--kp-tabbar-h,56px) + env(safe-area-inset-bottom) + 16px)}}'
     + 'html.kpr-news-new [data-kpr-sheet="#riki-news"] span::after{content:"";display:inline-block;width:.5em;height:.5em;margin-left:.5em;border-radius:50%;background:var(--kp-accent);vertical-align:middle}');
   dot();
@@ -13716,7 +13932,7 @@ h1{font-size:1.75em;line-height:1.2;margin:0}
 h1:focus{outline:none}
 h2{font-size:1.1em;margin:1.6em 0 .5em}
 .sub,.hint,.why{color:var(--kp-text-2,#a2a3ad);font-size:.85em;line-height:1.4}
-.box{background:var(--kp-surface,#17171c);border:1px solid var(--kp-line,#2a2a30);border-radius:var(--kp-radius,16px);padding:0 1.1em}
+.box{padding:0}
 .row{display:flex;align-items:center;justify-content:space-between;gap:1.2em;min-height:4em;padding:.6em 0;border-top:1px solid var(--kp-line,#2a2a30)}
 .row:first-child{border-top:0}
 .row.in{padding-left:1.4em}
@@ -13729,18 +13945,18 @@ h2{font-size:1.1em;margin:1.6em 0 .5em}
 label.lab{cursor:pointer}
 .lab{display:block}
 .dis .lab,.dis .seg,.dis .sw,.dis .b{opacity:.5}
-.reload::after{content:"после перезагрузки";display:inline-block;margin-left:.6em;padding:0 .5em;border:1px solid var(--kp-line,#2a2a30);border-radius:99px;color:var(--kp-text-3,#8b8c96);font-size:.7em;vertical-align:.12em;white-space:nowrap}
+.reload::after{content:"после перезагрузки";display:inline-block;margin-left:.6em;padding:0 .5em;border:1px solid var(--kp-line,#2a2a30);border-radius:var(--rk-r-full);color:var(--kp-text-3,#8b8c96);font-size:.7em;vertical-align:.12em;white-space:nowrap}
 button,input,select{font:inherit;color:inherit}
-:focus-visible{outline:3px solid var(--kp-accent,#2ac07f);outline-offset:3px}
-.b,.seg button,select,input[type=text]{min-height:2.75em;padding:0 1.1em;border:1px solid var(--kp-line,#2a2a30);border-radius:var(--kp-radius-sm,10px);background:var(--kp-surface-2,#1f1f25)}
+:focus-visible{outline:3px solid var(--kp-accent);outline-offset:3px}
+.b,.seg button,select,input[type=text]{min-height:2.75em;padding:0 1.1em;border:1px solid transparent;border-radius:var(--kp-radius-sm,var(--rk-r-sm));background:var(--kp-surface-2,#1f1f25)}
 .b,.seg button,select,.undo,.li button{cursor:pointer}
 .b:hover:not(:disabled),.seg button:hover:not(:disabled){background:var(--kp-surface-3,#2b2b33)}
 :disabled{cursor:default}
-.b.p{background:var(--kp-accent,#2ac07f);border-color:transparent;color:var(--kp-on-accent,#08140e);font-weight:700}
-.b.p:hover:not(:disabled){background:var(--kp-accent-hover,#35d28f)}
+.b.p{background:var(--kp-accent);border-color:transparent;color:var(--kp-on-accent);font-weight:var(--rk-fw-bold)}
+.b.p:hover:not(:disabled){background:var(--kp-accent-hover)}
 .seg{display:flex;flex-wrap:wrap;gap:.4em}
 .seg button{display:flex;align-items:center;gap:.5em}
-.seg button[aria-pressed=true]{border-color:var(--kp-accent,#2ac07f);box-shadow:inset 0 0 0 1px var(--kp-accent,#2ac07f);font-weight:700}
+.seg button[aria-pressed=true]{border-color:var(--kp-accent);box-shadow:inset 0 0 0 1px var(--kp-accent);font-weight:var(--rk-fw-bold)}
 .seg button:is([data-v=green],[data-v=orange],[data-v=blue],[data-v=red],[data-v=white],[data-v=gray],[data-v=own])::before{content:"";flex:none;width:1.1em;height:1.1em;border-radius:50%;box-shadow:0 0 0 1px rgba(128,128,140,.7)}
 .seg button[data-v=green]::before{background:#2ac07f}
 .seg button[data-v=orange]::before{background:#ff7a1a}
@@ -13749,16 +13965,16 @@ button,input,select{font:inherit;color:inherit}
 .seg button[data-v=white]::before{background:#fff}
 .seg button[data-v=gray]::before{background:#8b8f98}
 .seg button[data-v=own]::before{background:conic-gradient(#ef4136,#ffd23f,#2fc277,#7ab0ff,#c56cf0,#ef4136)}
-.clr{width:4.5em;height:2.75em;padding:.2em;border:1px solid var(--kp-line,#2a2a30);border-radius:var(--kp-radius-sm,10px);background:none;cursor:pointer}
+.clr{width:4.5em;height:2.75em;padding:.2em;border:1px solid var(--kp-line,#2a2a30);border-radius:var(--kp-radius-sm,var(--rk-r-sm));background:none;cursor:pointer}
 .dis .clr,.dis .rng input{opacity:.5}
 .rng{display:flex;align-items:center;gap:.8em}
-.rng input{width:14em;min-height:2.75em;accent-color:var(--kp-accent,#2ac07f)}
-.sw{appearance:none;flex:none;width:3.5em;height:2em;margin:0;border-radius:99px;background:var(--kp-surface-3,#3a3a44);position:relative;cursor:pointer}
-.sw::after{content:"";position:absolute;top:.2em;left:.2em;width:1.6em;height:1.6em;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:left .15s}
-.sw:checked{background:var(--kp-accent,#2ac07f)}
+.rng input{width:14em;min-height:2.75em;accent-color:var(--kp-accent)}
+.sw{appearance:none;flex:none;width:3.5em;height:2em;margin:0;border-radius:var(--rk-r-full);background:var(--kp-surface-3,#3a3a44);position:relative;cursor:pointer}
+.sw::after{content:"";position:absolute;top:.2em;left:.2em;width:1.6em;height:1.6em;border-radius:50%;background:#fff;box-shadow: var(--rk-shadow-1);transition:left var(--rk-t-fast)}
+.sw:checked{background:var(--kp-accent)}
 .sw:checked::after{left:1.7em}
 /* на белом и почти белом акценте белый кружок не виден: там он тёмный *∕
-.sw:checked::after{background:oklch(from var(--kp-accent,#2ac07f) clamp(.2,(.82 - l)*999,1) 0 0)}
+.sw:checked::after{background:oklch(from var(--kp-accent) clamp(.2,(.82 - l)*999,1) 0 0)}
 .undo{width:2.75em;height:2.75em;border:0;border-radius:50%;background:none;color:var(--kp-text-2,#a2a3ad)}
 .undo:hover{background:var(--kp-surface-3,#2b2b33)}
 .lst{flex:1 1 100%}
@@ -13771,7 +13987,7 @@ button,input,select{font:inherit;color:inherit}
 .lnk{border:0;background:none;padding:0;text-decoration:underline;cursor:pointer}
 a.b{display:inline-flex;align-items:center;margin-top:1.8em;color:inherit;text-decoration:none}
 .bar{position:fixed;z-index:2000;left:50%;bottom:1em;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.6em;width:max-content;max-width:calc(100vw - 2em);pointer-events:none}
-.bar>*{pointer-events:auto;background:var(--kp-surface-3,#2b2b33);border:1px solid var(--kp-line,#3a3a44);border-radius:var(--kp-radius,16px);box-shadow:var(--kp-shadow,0 8px 30px rgba(0,0,0,.4));padding:.6em 1em}
+.bar>*{pointer-events:auto;background:var(--kp-surface-3,#2b2b33);border:1px solid var(--kp-line,#3a3a44);border-radius:var(--kp-radius,var(--rk-r-md));box-shadow:var(--rk-shadow-2);padding:.6em 1em}
 .need{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:1em}
 .say:empty{display:none}
 @media (max-width:620px){.row:not(.col){flex-wrap:wrap}.row>.l{flex:1 1 14em}.row>.c{margin-left:auto}}
@@ -13900,14 +14116,6 @@ MODULES.light = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
       --kp-text-2: #5a6272;
       --kp-text-3: #7b8394;
 
-      --kp-accent: #1f9e67;
-      --kp-accent-rgb: 31, 158, 103;
-      --kp-accent-hover: #23b073;
-      --kp-accent-active: #1a8758;
-      --kp-on-accent: #ffffff;
-      --kp-accent-2: #3b5fd9;
-      --kp-accent-2-rgb: 59, 95, 217;
-      --kp-accent-2-hover: #2c4cbd;
       --kp-warn: #b97c00;
       --kp-warn-rgb: 185, 124, 0;
       --kp-danger: #d63a3a;
@@ -13933,56 +14141,44 @@ MODULES.light = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
       --bs-border-radius: var(--kp-radius-sm);
       --bs-border-radius-lg: var(--kp-radius);
       --bs-border-radius-xl: var(--kp-radius-lg);
-      --bs-link-color: var(--kp-accent-2);
-      --bs-link-color-rgb: var(--kp-accent-2-rgb);
-      --bs-link-hover-color: var(--kp-accent-2-hover);
-      --bs-link-hover-color-rgb: 44, 76, 189;
       --bs-primary: var(--kp-accent);
       --bs-primary-rgb: var(--kp-accent-rgb);
       --bs-focus-ring-color: rgba(var(--kp-accent-rgb), .25);
     }
 
     /* --- места, где у сайта цвета вписаны напрямую (под тёмный фон) --- *∕
-    html.tl-light .kp-poster,
     html.tl-light .kp-item-row {
       background: #fff; border-color: rgba(16, 24, 40, .07);
-      box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+      box-shadow: var(--rk-shadow-1);
     }
-    html.tl-light .kp-poster:hover,
-    html.tl-light .kp-poster:focus-visible {
-      background: #fff; box-shadow: 0 10px 24px rgba(16, 24, 40, .10);
-    }
-    html.tl-light .kp-poster-img,
     html.tl-light .kp-cover,
-    html.tl-light .kp-profile-avatar { box-shadow: 0 4px 14px rgba(16, 24, 40, .12); }
+    html.tl-light .kp-profile-avatar { box-shadow: var(--rk-shadow-1); }
 
     /* плашки поверх постеров и кадров остаются тёмными — текст на них светлый *∕
     html.tl-light .kp-flag:not(.kp-flag-accent):not(.kp-flag-winner),
     html.tl-light .kp-rating-pill,
     html.tl-light .kp-episode:not(.is-active) .kp-episode-num,
-    html.tl-light .kp-media-dur { color: #eef1f5; }
-    html.tl-light .kp-item-row-rating .kp-rating-link { color: #eef1f5; }
+    html.tl-light .kp-media-dur { color: var(--rk-on-over); }
+    html.tl-light .kp-item-row-rating .kp-rating-link { color: var(--rk-on-over); }
 
     html.tl-light .kp-cell .form-control { background: rgba(16, 24, 40, .035); }
     html.tl-light .kp-episode:hover { border-color: rgba(16, 24, 40, .16); }
-    html.tl-light .kp-segment .nav-link.active { box-shadow: 0 1px 4px rgba(16, 24, 40, .12); }
-    html.tl-light .kp-typeahead { box-shadow: 0 12px 32px rgba(16, 24, 40, .12); }
-    html.tl-light .kp-selection-tools .kp-iconbtn { box-shadow: 0 2px 8px rgba(16, 24, 40, .2); color: #eef1f5; }
+    html.tl-light .kp-typeahead { box-shadow: var(--rk-shadow-3); }
+    html.tl-light .kp-selection-tools .kp-iconbtn { box-shadow: var(--rk-shadow-2); color: var(--rk-on-over); }
     html.tl-light .table {
       --bs-table-striped-bg: rgba(16, 24, 40, .025);
       --bs-table-hover-bg: rgba(16, 24, 40, .045);
     }
     html.tl-light .tooltip { --bs-tooltip-bg: #1c2230; --bs-tooltip-color: #fff; }
-    html.tl-light .kp-topbar { border-bottom-color: rgba(16, 24, 40, .07); }
 
     /* --- плавный переход при переключении (только в момент клика) --- *∕
     html.tl-anim, html.tl-anim *, html.tl-anim *::before, html.tl-anim *::after {
-      transition: background-color .35s ease, border-color .35s ease, color .35s ease, box-shadow .35s ease !important;
+      transition: background-color var(--rk-t-base) ease, border-color var(--rk-t-base) ease, color var(--rk-t-base) ease, box-shadow var(--rk-t-base) ease !important;
     }
 
     /* --- кнопка в шапке --- *∕
     .tl-toggle { position: relative; }
-    .tl-toggle .bi { transition: transform .35s cubic-bezier(.2, .9, .3, 1.3); }
+    .tl-toggle .bi { transition: transform var(--rk-t-base) cubic-bezier(.2, .9, .3, 1.3); }
     .tl-toggle.tl-spin .bi { transform: rotate(-90deg) scale(.6); }
   `);
 
@@ -14106,58 +14302,37 @@ MODULES.colors = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
   GM_addStyle(`
 /* ===== ТЁМНАЯ ===== *∕
 html[data-bs-theme="dark"]:root {
-  --kp-bg: #08080a !important;         /* фон страницы *∕
-  --kp-surface: #0e0e11 !important;    /* шапка, меню слева, панели *∕
-  --kp-surface-2: #17171b !important;  /* кнопки, выпадашки *∕
-  --kp-surface-3: #232328 !important;  /* наведение *∕
-  --kp-line: rgba(255, 255, 255, .075) !important;
-  --kp-text: #dcdde1 !important;
-  --kp-text-2: #9d9ea7 !important;
-  --kp-text-3: #81828c !important;
+  --kp-bg: #090807 !important;         /* фон страницы, шапка, меню слева *∕
+  --kp-surface: #12110e !important;    /* карточки, меню, окна *∕
+  --kp-surface-2: #1b1916 !important;  /* кнопки, поля *∕
+  --kp-surface-3: #282520 !important;  /* наведение *∕
+  --kp-line: rgba(255, 238, 208, .085) !important;
+  --kp-text: #e6e2da !important;
+  --kp-text-2: #a8a297 !important;
+  --kp-text-3: #8b857a !important;
   --kp-overlay: rgba(0, 0, 0, .72) !important;
   --kp-shadow: 0 12px 32px rgba(0, 0, 0, .6) !important;
 }
-html[data-bs-theme="dark"] .kp-poster:hover,
-html[data-bs-theme="dark"] .kp-poster:focus-visible {
-  background-color: rgba(255, 255, 255, .06) !important;
-}
-
 /* ===== СВЕТЛАЯ ===== *∕
 html[data-bs-theme="light"]:root {
-  --kp-bg: #f0f0f3 !important;
+  --kp-bg: #f5f3ef !important;
   --kp-surface: #ffffff !important;
-  --kp-surface-2: #f6f6f8 !important;
-  --kp-surface-3: #e2e2e7 !important;
-  --kp-line: rgba(0, 0, 0, .1) !important;
-  --kp-text: #101013 !important;
-  --kp-text-2: #4e4f58 !important;
-  --kp-text-3: #666771 !important;
-  --kp-accent: #0c8350 !important;
-  --kp-accent-rgb: 12, 131, 80 !important;
-  --kp-accent-hover: #0a7346 !important;
-  --kp-accent-active: #08613b !important;
-  --kp-on-accent: #ffffff !important;
+  --kp-surface-2: #ebe8e2 !important;
+  --kp-surface-3: #dfdbd3 !important;
+  --kp-line: rgba(40, 30, 10, .13) !important;
+  --kp-text: #16140f !important;
+  --kp-text-2: #565046 !important;
+  --kp-text-3: #6c665b !important;
   --kp-warn: #8f5a00 !important;
   --kp-danger: #c62828 !important;
   --kp-shadow: 0 10px 28px rgba(0, 0, 0, .13) !important;
 }
-html[data-bs-theme="light"] .kp-poster {
-  border-color: rgba(0, 0, 0, .09) !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .06) !important;
-}
-html[data-bs-theme="light"] .kp-poster:hover,
-html[data-bs-theme="light"] .kp-poster:focus-visible {
-  box-shadow: 0 8px 22px rgba(0, 0, 0, .12) !important;
-}
 /* жёлтый текст на белом не читался *∕
 html[data-bs-theme="light"] .kp-topbar .text-warning { color: #8f5a00 !important; }
 
-/* ===== ОБЩЕЕ: рамка карточки под курсором цветом сайта (у победителя она золотая) ===== *∕
-html .kp-poster:not(.is-winner):is(:hover, :focus-visible) { border-color: rgba(var(--kp-accent-rgb), .8) !important; }
-
 /* ===== ОБЩЕЕ: плашки на постерах без синевы ===== *∕
 .kp-rating-pill, .kp-flag:not(.kp-flag-accent) {
-  background-color: rgba(8, 8, 10, .8) !important;
+  background-color: var(--rk-over) !important;
 }
 
 /* ===== Кнопка «Верни обратно» (переключение на старый интерфейс) ===== *∕
@@ -14217,13 +14392,13 @@ MODULES.polish = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
   'use strict';
   GM_addStyle(`
     /* --- плашки под названием: спокойный тон без рамок; важное (4K, HDR, AC3) темнее и жирнее, а не цветом --- *∕
-    html .kp-chips { gap: 6px; }
+    html .kp-chips { gap: var(--rk-s-6); }
     html .kp-chip {
       height: 26px; padding: 0 10px; border: 0; border-radius: var(--kp-radius-xs);
       background: color-mix(in srgb, var(--kp-text) 8%, transparent);
-      color: var(--kp-text-2); font-size: .8125rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+      color: var(--kp-text-2); font-size: var(--rk-fs-sm); font-weight: var(--rk-fw-medium); line-height: 1; font-variant-numeric: tabular-nums;
     }
-    html .kp-chip.kp-chip-accent { color: var(--kp-text); font-weight: 700; }
+    html .kp-chip.kp-chip-accent { color: var(--kp-text); font-weight: var(--rk-fw-bold); }
     html a.kp-chip:hover { background: color-mix(in srgb, var(--kp-text) 14%, transparent); color: var(--kp-text); }
 
     /* --- фокус с клавиатуры: одна рамка цвета сайта вместо синей браузерной --- *∕
@@ -14232,44 +14407,41 @@ MODULES.polish = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
     html .kp-sidebar .kp-nav-link:focus-visible, html .dropdown-item:focus-visible, html .nav-tabs .nav-link:focus-visible, html .kp-cats-side .nav-link:focus-visible { outline-offset: -2px; }
 
     /* --- вкладки: подчёркивание вместо «папок» --- *∕
-    html .nav-tabs { gap: 24px; border-bottom: 1px solid var(--kp-line); }
-    html .nav-tabs .nav-link { margin: 0 0 -1px; padding: 10px 0; border: 0; border-radius: 0; background: none; color: var(--kp-text-2); font-weight: 600; }
+    html .nav-tabs { gap: var(--rk-s-24); border-bottom: 1px solid var(--kp-line); }
+    html .nav-tabs .nav-link { margin: 0 0 -1px; padding: 10px 0; border: 0; border-radius: 0; background: none; color: var(--kp-text-2); font-weight: var(--rk-fw-medium); }
     html .nav-tabs .nav-link:hover { color: var(--kp-text); }
     html .nav-tabs .nav-link.active { background: none; color: var(--kp-text); box-shadow: inset 0 -2px 0 var(--kp-accent); }
 
     /* --- страница фильма: линия и заголовок как в остальных разделах, «Добавить» без яркой рамки --- *∕
     html .kp-main hr:not(.dropdown-divider) { border-top: 1px solid var(--kp-line); opacity: 1; }
     /* без :has() по странице с плеером: с ним браузер пересчитывал лишние стили при каждом изменении внутри плеера *∕
-    html .kp-main hr + .lead { font-size: 1.125rem; font-weight: 700; line-height: 1.2; }
+    html .kp-main hr + .lead { font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-bold); line-height: 1.2; }
     html .kp-dl .btn-outline-primary { --bs-btn-border-color: transparent; --bs-btn-bg: rgba(var(--kp-accent-rgb), .1); --bs-btn-hover-border-color: transparent; --bs-btn-border-radius: var(--kp-radius-xs); }
 
     /* --- выпадающие меню: пункт внутри скруглённой панели сам скруглён --- *∕
     html .dropdown-menu { --bs-dropdown-padding-x: 6px; --bs-dropdown-padding-y: 6px; --bs-dropdown-item-padding-x: 10px; --bs-dropdown-divider-margin-y: 6px; --bs-dropdown-link-active-bg: rgba(var(--kp-accent-rgb), .12); --bs-dropdown-link-active-color: var(--kp-text); }
     html .dropdown-item { border-radius: var(--kp-radius-sm); }
-    html .dropdown-item.active { font-weight: 600; }
+    html .dropdown-item.active { font-weight: var(--rk-fw-medium); }
 
     /* --- сообщение сайта: в палитре сайта, а не голубое из Bootstrap --- *∕
-    html .alert-info { --bs-alert-bg: rgba(var(--kp-accent-rgb), .1); --bs-alert-border-color: transparent; --bs-alert-color: var(--kp-text); }
+    html .alert-info { --bs-alert-bg: rgba(var(--kp-accent-rgb), .1); --bs-alert-border-color: transparent; --bs-alert-color: var(--kp-text); --bs-alert-link-color: var(--kp-accent); }
 
     /* --- одна высота и одно скругление у соседей в шапке страницы и у страниц --- *∕
-    /* включённое (вкладка, кнопка) — как выбранный пункт левого меню *∕
-    html { --kpr-on-bg: color-mix(in srgb, var(--kp-accent) 12%, var(--kp-surface)); }
-    html .kp-segment { border-radius: var(--kp-radius-sm); --bs-nav-pills-border-radius: 7px; --bs-nav-pills-link-active-bg: var(--kpr-on-bg); --bs-nav-pills-link-active-color: var(--kp-accent); }
-    html .kp-segment .nav-link.active { box-shadow: none; }
-    html .kp-filter-toggle { --bs-btn-border-radius: var(--kp-radius-sm); min-height: 46px; --bs-btn-border-color: transparent; }
+    html .kp-segment { border-radius: var(--kp-radius-sm); --bs-nav-pills-border-radius: var(--rk-r-xs); --bs-nav-pills-link-active-bg: var(--kpr-on-bg); --bs-nav-pills-link-active-color: var(--kpr-on-fg); }
+    html .kp-filter-toggle { --bs-btn-border-radius: var(--kp-radius-sm); }
     html .pagination { --bs-pagination-border-radius: var(--kp-radius-sm); }
 
     /* --- лента серий: рамка текущей не срезается, погашенная стрелка не висит поверх первой карточки --- *∕
     html .kp-strip:not(.kp-strip--posters) > .kp-strip-track { padding-block: 3px; margin-block: -3px; }
     html .kp-strip-arrow[disabled] { opacity: 0; }   /* элемент остаётся: иначе двойной клик по стрелке попадёт в карточку под ней *∕
     html .kp-episode .kp-watched { color: #fff; }   /* зелёная галочка на тёмном круге в светлой теме не читалась *∕
-    html .kp-strip-track > .kp-episode .kp-watched { display: none; }   /* в ленте сезона то же говорит галочка в углу *∕
+    html .kp-strip-track > .kp-episode .kp-watched { display: none; }   /* в ленте сезона то же говорит уголок *∕
 
     /* --- название под постером: одна строка, карточки в ряду одной высоты; целиком — в подсказке при наведении на него --- *∕
     html .kp-poster .kp-poster-title { display: block; white-space: nowrap; text-overflow: ellipsis; }
 
     /* --- поиск и папки закладок: длинное название в две строки, переключатель и корзина на его линии --- *∕
-    html .kp-item-row.tr-row .kp-item-row-title { flex-wrap: wrap; align-items: center; gap: 4px var(--kp-space-2); }
+    html .kp-item-row.tr-row .kp-item-row-title { flex-wrap: wrap; align-items: center; gap: var(--rk-s-4) var(--kp-space-2); }
     html .kp-item-row.tr-row .kp-item-row-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
     html .kp-item-row.tr-row :is(.kp-item-row-check, .kp-item-row-actions) { margin: -12px -8px 0 calc(-1 * var(--kp-space-2)); }
 
@@ -14279,9 +14451,9 @@ MODULES.polish = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
     @media (min-width: 992px) {
       /* поле сдвинуто влево на отступ значка внутри кнопки: сама лупа стоит на одной линии с названием и не двигается,
          а фон при наведении и фокусе проявляется вокруг неё *∕
-      html .kp-topbar .kp-search { left: calc((1.05rem - var(--kp-tap)) / 2); max-width: 210px; transition: max-width .18s ease; }
+      html .kp-topbar .kp-search { left: calc((1.05rem - var(--kp-tap)) / 2); max-width: 210px; transition: max-width var(--rk-t-fast) ease; }
       /* правый отступ меньше: иначе подсказка «Название или имя...» обрезается в 210px *∕
-      html .kp-topbar .kp-search .form-control { padding-right: var(--kp-space-2); background-color: transparent; transition: background-color .18s ease; }
+      html .kp-topbar .kp-search .form-control { padding-right: var(--kp-space-2); background-color: transparent; transition: background-color var(--rk-t-fast) ease; }
       html .kp-topbar .kp-search .form-control::placeholder, html .kp-topbar .kp-search .kp-search-btn { color: var(--kp-text-3); }
       html .kp-topbar .kp-search:hover .form-control { background-color: color-mix(in srgb, var(--kp-text) 5%, transparent); }
       /* развёрнуто и в обычном виде, пока фокус где-то в форме (поле, лупа, очистка, подсказка) или в поле остался текст;
@@ -14296,7 +14468,7 @@ MODULES.polish = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
     /* --- корзина в рядах списков и крестик на карточке серии: тихая круглая кнопка, красная только под курсором; на сенсорном 44px --- *∕
     /* color с !important: у кнопки сайта класс text-body-secondary, он сам с !important *∕
     html :is(.kp-item-row-actions .kp-iconbtn, .kp-iconbtn:is(.kp-episode-action, [data-kp-history-delete], [data-kp-fav-del], [data-kp-sel-del], [data-kp-notification-delete], [data-kp-wish-delete])) {
-      border-radius: 50%; font-size: 1rem; color: var(--kp-text-3) !important; transition: opacity .15s ease, color .15s ease, background-color .15s ease;
+      border-radius: 50%; font-size: var(--rk-fs-lg); color: var(--kp-text-3) !important; transition: opacity var(--rk-t-fast) ease, color var(--rk-t-fast) ease, background-color var(--rk-t-fast) ease;
     }
     html :is(.kp-item-row-actions .kp-iconbtn, .kp-iconbtn:is(.kp-episode-action, [data-kp-history-delete], [data-kp-fav-del], [data-kp-sel-del], [data-kp-notification-delete], [data-kp-wish-delete])):is(:hover, :focus-visible) {
       color: var(--kp-danger) !important; background: color-mix(in srgb, var(--kp-danger) 14%, transparent);
@@ -14313,14 +14485,12 @@ MODULES.polish = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
     }
 
     /* --- кнопки поверх обложек папок и подборок: вид как у «убрать» на постере --- *∕
-    /* в углу картинки с отступом наших плашек (4px): картинка отстоит от края карточки на рамку и поле постера (7px, на узком 5px) *∕
-    html main#content .kp-selection-tools { top: 11px; left: 11px; }
-    @media (max-width: 575.98px) { html main#content .kp-selection-tools { top: 9px; left: 9px; } }
+    html main#content .kp-selection-tools { top: 4px; left: 4px; }   /* в углу картинки, отступ как у плашек *∕
     html main#content .kp-selection-tools .kp-iconbtn {
-      position: relative; width: 30px; height: 30px; background: rgba(8, 8, 10, .8); box-shadow: none; color: #eef1f5; font-size: 15px; transition: opacity .15s ease, background-color .15s ease;
+      position: relative; width: 30px; height: 30px; background: var(--rk-over); box-shadow: none; color: var(--rk-on-over); font-size: var(--rk-fs-md); transition: opacity var(--rk-t-fast) ease, background-color var(--rk-t-fast) ease;
     }
-    html main#content .kp-selection-tools .kp-iconbtn:is(:hover, :focus-visible) { background: rgba(8, 8, 10, .95); color: #fff; }
-    html main#content .kp-selection-tools .kp-iconbtn[data-method]:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--kp-danger) 55%, rgba(8, 8, 10, .95)); }
+    html main#content .kp-selection-tools .kp-iconbtn:is(:hover, :focus-visible) { background: var(--rk-over-hi); color: #fff; }
+    html main#content .kp-selection-tools .kp-iconbtn[data-method]:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--kp-danger) 55%, var(--rk-over-hi)); }
     @media (hover: hover) {
       html main#content .kp-selection-tools .kp-iconbtn { opacity: 0; }
       html main#content .kp-selection:is(:hover, :focus-within) .kp-selection-tools .kp-iconbtn,
@@ -14328,7 +14498,7 @@ MODULES.polish = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
     }
     /* сенсорный экран: кнопки видны всегда, цель под палец 44px при том же круге 30px *∕
     @media (hover: none) {
-      html main#content .kp-selection-tools { gap: 14px; }
+      html main#content .kp-selection-tools { gap: var(--rk-s-12); }
       html main#content .kp-selection-tools .kp-iconbtn::after { content: ""; position: absolute; inset: -7px; }
     }
   `);
@@ -14405,7 +14575,7 @@ MODULES.pager = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
   'use strict';
   const NEAR = 2;
   const pageOf = (href) => { const n = parseInt(new URL(href, location.href).searchParams.get('page'), 10); return n > 0 ? n : 0; };
-  GM_addStyle(`.kpr-page-go { width: 5.5em; min-height: var(--kp-tap); padding: 0 8px; border: 1px solid var(--kp-accent); border-radius: var(--bs-pagination-border-radius); background: var(--kp-surface); color: var(--kp-text); font-weight: 600; text-align: center; }
+  GM_addStyle(`.kpr-page-go { width: 5.5em; min-height: var(--kp-tap); padding: 0 8px; border: 1px solid var(--kp-accent); border-radius: var(--bs-pagination-border-radius); background: var(--kp-surface); color: var(--kp-text); font-weight: var(--rk-fw-medium); text-align: center; }
     .pagination button.page-link { cursor: pointer; }`);
 
   function draw(list) {
@@ -14465,149 +14635,49 @@ MODULES.pager = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
 MODULES.accent = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_addValueChangeListener, GM_registerMenuCommand, GM_unregisterMenuCommand) {
 (function () {
   'use strict';
-  // у оранжевого оттенки подобраны руками
-  const ORANGE = {
-    dark: { accent: '#ff7a1a', hover: '#ff8f3d', active: '#e86a0c', on: '#1c0f05' },
-    light: { accent: '#a04400', hover: '#8f3c00', active: '#7d3400', on: '#ffffff' },
-  };
-  const BASE = { orange: '#ff7a1a', blue: '#7ab0ff', red: '#ef4136', white: '#ffffff', gray: '#9aa0a8' };
-  const GREEN = '#2ac07f';
-
-  // ---------- цвет ----------
-  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const hex = (a) => '#' + a.map((x) => Math.round(Math.min(255, Math.max(0, x))).toString(16).padStart(2, '0')).join('');
-  const lin = (x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
-  const gam = (x) => 255 * (x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
-  const lum = (h) => { const [r, g, b] = rgb(h).map(lin); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const mix = (c, bg, k) => { const a = rgb(c), b = rgb(bg); return hex(a.map((x, i) => x * k + b[i] * (1 - k))); };
-  function toLch(h) {
-    const [r, g, b] = rgb(h).map(lin);
-    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-    const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
-    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(A, B), Math.atan2(B, A)];
-  }
-  // не помещается в sRGB: убираем насыщенность, тон и светлота те же
-  function fromLch(L, C, h) {
-    for (;; C -= 0.004) {
-      const A = Math.max(0, C) * Math.cos(h), B = Math.max(0, C) * Math.sin(h);
-      const l = Math.pow(L + 0.3963377774 * A + 0.2158037573 * B, 3), m = Math.pow(L - 0.1055613458 * A - 0.0638541728 * B, 3), s = Math.pow(L - 0.0894841775 * A - 1.291485548 * B, 3);
-      const c = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
-      if (C <= 0 || c.every((x) => x >= -0.001 && x <= 1.001)) return hex(c.map((x) => gam(Math.min(1, Math.max(0, x)))));
-    }
-  }
-  // двигать светлоту от L с шагом, пока цвет не подойдёт
-  function fit(L, C, h, step, good) {
-    let c = fromLch(L, C, h);
-    while (!good(c) && L + step >= 0 && L + step <= 1) { L += step; c = fromLch(L, C, h); }
-    return c;
-  }
-  const onFor = (c) => (ratio(c, '#ffffff') >= ratio(c, '#121212') ? '#ffffff' : '#121212');
-  // наведение и нажатие: дальше от цвета текста на акценте; упёрлись в чёрное или белое — в другую сторону, не теряя читаемости
-  function states(accent) {
-    const [L, C, h] = toLch(accent), on = onFor(accent);
-    let d = on === '#ffffff' ? -0.05 : 0.05;
-    if (L + 2 * d < 0.1 || L + 2 * d > 0.98) d = -d;
-    if (L < 0.2 && d > 0) d = 0.18;   // у самого чёрного мелкий шаг на глаз не виден
-    const at = (k) => { for (let x = L + d * k; Math.abs(x - L) > 0.005; x -= d / 5) { const c = fromLch(x, C, h); if (ratio(on, c) >= 4.5) return c; } return accent; };
-    return { accent, hover: at(1), active: at(2), on };
-  }
-  // тёмная тема: не темнее 0,65 и читается на тонированной подложке самого светлого из тёмных фонов страницы
-  function dark(base) {
-    const [L, C, h] = toLch(base);
-    return states(fit(Math.max(L, 0.65), C, h, 0.005, (c) => ratio(c, mix(c, '#1c202b', 0.14)) >= 4.6));
-  }
-  // светлая: то же на светлом фоне. Белый и серый уводим в графит: средне-серый акцент не отличить от обычных подписей
-  function light(base) {
-    const [L, C, h] = toLch(base);
-    return states(fit(C < 0.04 ? Math.min(L, 0.3 + (1 - L) * 0.25) : L, C, h, -0.005, (c) => ratio(c, mix(c, '#f0f0f3', 0.14)) >= 4.6));
-  }
-  // плеер всегда на тёмном кадре: слишком тёмный цвет осветляем
-  function video(base) { const [L, C, h] = toLch(base); return fit(L, C, h, 0.005, (c) => ratio(c, '#121212') >= 4.5); }
-
-  // наведение на ссылку: в тёмной теме светлее (dir = 1), в светлой темнее (-1); у самого белого и чёрного в обратную сторону
-  function linkHover(c, dir) {
-    const [L, C, h] = toLch(c);
-    const k = dir > 0 && L > 0.93 ? -0.1 : dir < 0 && L < 0.2 ? 0.18 : dir * 0.07;
-    return fromLch(Math.min(1, Math.max(0, L + k)), C, h);
-  }
-
-  // ---------- правила сайта ----------
-  // --kp-accent-2 у сайта отвечает только за цвет ссылок
-  const vars = (s, dir) => {
-    const over = linkHover(s.accent, dir);
-    return `--kp-accent: ${s.accent} !important; --kp-accent-rgb: ${rgb(s.accent).join(', ')} !important;
-      --kp-accent-hover: ${s.hover} !important; --kp-accent-active: ${s.active} !important; --kp-on-accent: ${s.on} !important;
-      --kp-accent-2: ${s.accent} !important; --kp-accent-2-rgb: ${rgb(s.accent).join(', ')} !important; --kp-accent-2-hover: ${over} !important;
-      --bs-link-color: var(--kp-accent-2) !important; --bs-link-color-rgb: var(--kp-accent-2-rgb) !important;
-      --bs-link-hover-color: var(--kp-accent-2-hover) !important; --bs-link-hover-color-rgb: ${rgb(over).join(', ')} !important;`;
-  };
-  // белые галочки, точки и бегунки выключателей Bootstrap на почти белом акценте не видны
+  const GOLD = '#d9ae62', ON_GOLD = '#17120a';
+  const theme = (accent, rgb, hover, active, on) => `--kp-accent: ${accent} !important; --kp-accent-rgb: ${rgb} !important;
+      --kp-accent-hover: ${hover} !important; --kp-accent-active: ${active} !important; --kp-on-accent: ${on} !important;
+      --kp-accent-2: ${accent} !important; --kp-accent-2-rgb: ${rgb} !important; --kp-accent-2-hover: ${hover} !important;
+      --bs-link-color: ${accent} !important; --bs-link-color-rgb: ${rgb} !important; --bs-link-hover-color: ${hover} !important; --bs-primary: ${accent} !important; --bs-primary-rgb: ${rgb} !important;`;
+  // значки Bootstrap вшиты картинками, цвет переменной им не передать
   const icon = (body) => `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='${body}%3c/svg%3e")`;
-  const DARK_MARKS = `
-    html:root .form-check-input:checked[type=checkbox] { --bs-form-check-bg-image: ${icon("0 0 20 20'%3e%3cpath fill='none' stroke='%23121212' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e")}; }
-    html:root .form-check-input:checked[type=radio] { --bs-form-check-bg-image: ${icon("-4 -4 8 8'%3e%3ccircle r='2' fill='%23121212'/%3e")}; }
-    html:root .form-switch .form-check-input:checked { --bs-form-switch-bg: ${icon("-4 -4 8 8'%3e%3ccircle r='3' fill='%23121212'/%3e")}; }`;
-  // то, что Bootstrap и браузер красят своим синим, а сайт не перекрыл
-  const knob = (c) => icon(`-4 -4 8 8'%3e%3ccircle r='3' fill='%23${c.slice(1)}'/%3e`);
-  const rest = (d, l) => `
+  const dot = (r, c) => icon(`-4 -4 8 8'%3e%3ccircle r='${r}' fill='%23${c.slice(1)}'/%3e`);
+  GM_addStyle(`
+    html:root:root { ${theme(GOLD, '217, 174, 98', '#e8c27c', '#c4994e', ON_GOLD)} --kpr-gold: ${GOLD}; --kpr-on-gold: ${ON_GOLD}; }
+    html:root:root[data-bs-theme="light"] { ${theme('#7a5410', '122, 84, 16', '#5f400a', '#4d3408', '#ffffff')} --kpr-on-bg: color-mix(in srgb, ${GOLD} 30%, var(--kp-surface)); }
+
+    /* заливки: светлое золото и тёмные буквы в обеих темах *∕
+    html .btn-primary {
+      --bs-btn-bg: ${GOLD}; --bs-btn-border-color: ${GOLD}; --bs-btn-color: ${ON_GOLD}; --bs-btn-disabled-bg: ${GOLD}; --bs-btn-disabled-border-color: ${GOLD}; --bs-btn-disabled-color: ${ON_GOLD};
+      --bs-btn-hover-bg: #e8c27c; --bs-btn-hover-border-color: #e8c27c; --bs-btn-hover-color: ${ON_GOLD}; --bs-btn-active-bg: #c4994e; --bs-btn-active-border-color: #c4994e; --bs-btn-active-color: ${ON_GOLD};
+    }
+    html :is(.kp-badge, .kp-flag-accent) { background: ${GOLD}; color: ${ON_GOLD}; }
+    html ::selection { background: ${GOLD}; color: ${ON_GOLD}; }
+    /* поверх картинки: одинаково в обеих темах *∕
+    html:root :is(.kp-watched, .kp-rating-pill .kp-mark-kw) { color: ${GOLD}; }
+    html:root .kp-episode .kp-watched { background: ${GOLD}; color: ${ON_GOLD}; }
+
+    /* то, что Bootstrap и браузер красят своим синим, а сайт не перекрыл *∕
     html { accent-color: var(--kp-accent); }
-    html ::selection { background: var(--kp-accent); color: var(--kp-on-accent); }
     html .nav-link:focus-visible, html .btn-close:focus { box-shadow: 0 0 0 .25rem rgba(var(--kp-accent-rgb), .25); }
     html .btn-link { --bs-btn-focus-shadow-rgb: var(--kp-accent-rgb); }
     html .progress, html .progress-stacked { --bs-progress-bar-bg: var(--kp-accent); }
     html .form-check-input[type=checkbox]:indeterminate { background-color: var(--kp-accent); border-color: var(--kp-accent); }
-    html .form-switch .form-check-input:focus:not(:checked) { --bs-form-switch-bg: ${knob(d.accent)}; }
-    html[data-bs-theme="light"] .form-switch .form-check-input:focus:not(:checked) { --bs-form-switch-bg: ${knob(l.accent)}; }
-    html :is(.kp-list-card, .kp-comment, .kp-post-body, .kp-auth-card, .alert, .table, .tab-content) a:not(.btn):focus-visible { outline: 2px solid var(--kp-accent); outline-offset: 2px; }`;
-  // белая или серая ссылка похожа на обычный текст: там, где сайт не подчёркивает, подчёркиваем сами.
-  // Ссылки, которые сайт сам красит цветом текста (названия, «Информация»), не трогаем
-  const PLAIN = '.kp-dl, .kp-cell--row, .kp-media, .kp-item-row-title, .kp-section-title, .kp-post-title, .kp-page-head, .kp-typeahead, .kp-comment .btn-link';
-  const LINKS = `html :is(.kp-main, .kp-auth-main) :is(a:not([class]), a.text-primary, a.btn-link, a.alert-link):not(:is(${PLAIN}) a, .kp-comment .btn-link), html .kp-item-row-genres a`;
-  const UNDERLINE = `
-    ${LINKS} { text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
-    :is(${LINKS}):hover { text-decoration-color: currentColor; }
-    /* строка жанров в списке низкая и с overflow: hidden: черту под ней срезает. Добавляем снизу место, высота строки прежняя *∕
-    html .kp-item-row-genres { padding-bottom: 3px; margin-bottom: -3px; }`;
-  function site(d, l, mark, gray) {
-    // селекторы с запасом по весу: colors.js задаёт свой зелёный светлой темы тоже с !important
-    return `
-    html:root:root { ${vars(d, 1)} --bs-primary: var(--kp-accent) !important; --bs-primary-rgb: var(--kp-accent-rgb) !important; }
-    html:root:root[data-bs-theme="light"] { ${vars(l, -1)} }
-    /* кнопки бегунков пишут по акценту белым *∕
-    html:root .qp-chip.is-on, html:root .qp-chip.is-reset.is-on { color: var(--kp-on-accent) !important; }
-    /* значок «просмотрено» стоит на тёмном круге и в светлой теме: ему яркий оттенок *∕
-    html .kp-watched { color: ${mark}; }
-    /* у серии он на кадре, в светлой теме почти белом: заливаем круг цветом темы (polish.js задаёт здесь белый значок) *∕
-    html:root .kp-episode .kp-watched { background: var(--kp-accent); color: var(--kp-on-accent); }
-    /* уголок «просмотрено» (durations.js): почти непрозрачный, чтобы галочка читалась на любом постере; галочка белая или чёрная по контрасту *∕
-    html .rikilucy7-watched { background: radial-gradient(circle at 100% 0, rgba(var(--kp-accent-rgb), .9) 0 20px, transparent 21px); }
-    html .rikilucy7-watched .bi { color: var(--kp-on-accent); }`
-      + rest(d, l)
-      + (gray ? UNDERLINE : '')
-      + (ratio(d.accent, '#ffffff') < 2 ? DARK_MARKS.replace(/html:root /g, 'html:root[data-bs-theme="dark"] ') : '');
-  }
+    html .form-switch .form-check-input:focus:not(:checked) { --bs-form-switch-bg: ${dot(3, '#8a8478')}; }
+    html :is(.kp-list-card, .kp-comment, .kp-post-body, .kp-auth-card, .alert, .table, .tab-content) a:not(.btn):focus-visible { outline: 2px solid var(--kp-accent); outline-offset: 2px; }
+    /* белые галочка и точка на светлом золоте не видны *∕
+    html[data-bs-theme="dark"] .form-check-input:checked[type=checkbox] { --bs-form-check-bg-image: ${icon(`0 0 20 20'%3e%3cpath fill='none' stroke='%23${ON_GOLD.slice(1)}' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e`)}; }
+    html[data-bs-theme="dark"] .form-check-input:checked[type=radio] { --bs-form-check-bg-image: ${dot(2, ON_GOLD)}; }
+    html[data-bs-theme="dark"] .form-switch .form-check-input:checked { --bs-form-switch-bg: ${dot(3, ON_GOLD)}; }
+  `);
 
-  const HEX = /^#[0-9a-f]{6}$/i;
-  const st = document.createElement('style');
-  st.id = 'kpr-accent';
-  const paint = () => {
-    const name = R.val('accent'), own = String(R.val('accentOwn'));
-    const base = name === 'own' ? (HEX.test(own) ? own : '') : BASE[name] || '';   // пусто = зелёный сайта
-    const player = base ? video(base) : GREEN;
-    let css = '';
-    const gray = !!base && toLch(base)[1] < 0.05;
-    if (base) css = name === 'orange' ? site(ORANGE.dark, ORANGE.light, player) : site(dark(base), light(base), player, gray);
-    if (R.val('paintPlayer')) css += `\n    html:root { --kpr-player-accent: ${player}; --kpr-player-on-accent: #121212; }`;
-    st.textContent = css;
-    if (!css) st.remove(); else if (!st.isConnected) document.documentElement.appendChild(st);
+  const paintPlayer = () => {
+    const s = document.documentElement.style, on = R.val('paintPlayer');
+    for (const [k, v] of [['--kpr-player-accent', GOLD], ['--kpr-player-on-accent', ON_GOLD]]) if (on) s.setProperty(k, v); else s.removeProperty(k);
   };
-  R.on('accent', paint);
-  R.on('accentOwn', paint);
-  R.on('paintPlayer', paint);
-  paint();
+  R.on('paintPlayer', paintPlayer);
+  paintPlayer();
 })();
 
 };
@@ -14623,7 +14693,6 @@ MODULES.sidebar = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
   const LEAVE_DELAY = 200;  // мс — задержка перед сворачиванием (курсор чуть соскочил — не закрывается)
   const ANIM = 220;         // мс — длительность раскрытия/сворачивания
   const ROW_MIN = 420;      // px — минимальная ширина карточки в закладках/поиске (влезает 3 в ряд)
-  const RAIL_ALPHA = 62;    // % — непрозрачность свёрнутой полоски в режиме «поверх контента»
   const GUTTER = 12;        // px — зазор между полоской и текстом страницы (текст не уходит под полоску)
 
   const html = document.documentElement;
@@ -14673,8 +14742,8 @@ MODULES.sidebar = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
       html.ks-on .kp-sidebar {
         width: var(--kp-sidebar-w);
         overflow-x: hidden; overflow-y: auto;
-        background: var(--kp-surface) !important;
-        border-right: 1px solid var(--kp-line);
+        background: var(--kp-bg) !important;
+        border-right: 0;
         transition: width ${ANIM}ms cubic-bezier(.4, 0, .2, 1) ${LEAVE_DELAY}ms,
                     box-shadow ${ANIM}ms ease ${LEAVE_DELAY}ms;
       }
@@ -14733,25 +14802,23 @@ MODULES.sidebar = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
         position: sticky; bottom: 0; z-index: 1;
         margin: auto calc(-1 * var(--kp-space-2)) calc(-1 * var(--kp-space-2));
         padding: var(--kp-space-2);
-        border-top: 1px solid var(--kp-line);
-        background: var(--kp-surface);
+        background: var(--kp-bg);   /* пункты не просвечивают сквозь кнопку *∕
       }
-      .ks-pin { width: 100%; border: 0; background: none; font: inherit; font-size: .9375rem; text-align: left; }
+      .ks-pin { width: 100%; border: 0; background: none; font: inherit; font-size: var(--rk-fs-md); text-align: left; }
 
       /* --- «поверх контента»: свёрнутая полоска полупрозрачная и не занимает место (закреплённое меню — как раньше) ---
          цвета берутся из токенов сайта (--kp-surface), поэтому светлая и тёмная темы (kinopub-colors, kinopub-light-theme)
          работают сами *∕
       @supports (background: color-mix(in srgb, red 50%, transparent)) {
         html.ks-on.ks-ov:not(.ks-pinned) .kp-sidebar {
-          background: color-mix(in srgb, var(--kp-surface) ${RAIL_ALPHA}%, transparent) !important;
-          -webkit-backdrop-filter: blur(14px) saturate(1.35); backdrop-filter: blur(14px) saturate(1.35);
+          background: transparent !important;
           transition: width ${ANIM}ms cubic-bezier(.4, 0, .2, 1) ${LEAVE_DELAY}ms,
                       box-shadow ${ANIM}ms ease ${LEAVE_DELAY}ms,
                       background-color 170ms ease ${LEAVE_DELAY}ms;
         }
         /* наведение: сразу непрозрачная (без задержки), меню выдвигается как обычно *∕
         html.ks-on.ks-ov:not(.ks-pinned) .kp-sidebar:hover {
-          background: var(--kp-surface) !important;
+          background: var(--kp-bg) !important;
           transition: width ${ANIM}ms cubic-bezier(.4, 0, .2, 1) ${HOVER_DELAY}ms,
                       box-shadow ${ANIM}ms ease ${HOVER_DELAY}ms,
                       background-color 150ms ease 0ms;
@@ -14759,9 +14826,7 @@ MODULES.sidebar = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
         html.ks-on.ks-ov.ks-anim:not(.ks-pinned) .kp-sidebar {
           transition: width ${ANIM}ms ease, background-color 170ms ease;
         }
-        /* непрозрачный фон того же оттенка, что полоска: иначе пункты меню просвечивают сквозь кнопку *∕
-        html.ks-on.ks-ov:not(.ks-pinned) .kp-sidebar:not(:hover) .ks-pin-wrap { background: color-mix(in srgb, var(--kp-surface) ${RAIL_ALPHA}%, var(--kp-bg)); }
-        html.ks-on.ks-ov .kp-nav-link .bi { transition: opacity 170ms ease; }
+        html.ks-on.ks-ov .kp-nav-link .bi { transition: opacity var(--rk-t-fast) ease; }
         html.ks-on.ks-ov:not(.ks-pinned) .kp-sidebar:not(:hover) .kp-nav-link .bi { opacity: .7; }
         html.ks-on.ks-ov:not(.ks-pinned) .kp-sidebar:not(:hover) .kp-nav-link.active .bi { opacity: .85; }
 
@@ -14958,19 +15023,22 @@ const rikiClock = (min) => {
     /* --- низ: оценки в одну строку --- *∕
     .kp-poster .kp-rating, .tr-row-poster .kp-rating {
       display: flex !important; flex-wrap: nowrap !important;
-      gap: 3px !important; max-width: 100%;
+      gap: var(--rk-s-2) !important; max-width: 100%;
     }
     .kp-poster .kp-rating-pill, .tr-row-poster .kp-rating-pill {
       display: inline-flex !important; align-items: center;
-      gap: 2px !important; padding: 1px 5px !important;
-      font-size: 10.5px !important; letter-spacing: -.2px;
+      gap: var(--rk-s-2) !important; padding: 1px 5px !important;
+      font-size: var(--rk-fs-xs) !important; letter-spacing: -.2px;
       white-space: nowrap; flex-shrink: 1; min-width: 0;
     }
     .kp-poster .kp-rating-pill .kp-mark, .tr-row-poster .kp-rating-pill .kp-mark { margin: 0 2px 0 0 !important; }
-    .kp-poster .kp-rating-pill .bi, .tr-row-poster .kp-rating-pill .bi { font-size: 9px !important; }
-    .kp-poster .kp-mark-imdb, .tr-row-poster .kp-mark-imdb { font-size: 7.5px !important; padding: 0 2px !important; line-height: 1.3 !important; }
+    .kp-poster .kp-rating-pill .bi, .tr-row-poster .kp-rating-pill .bi { font-size: var(--rk-fs-xs) !important; }
+    .kp-poster .kp-mark-imdb, .tr-row-poster .kp-mark-imdb { font-size: 7.5px !important; padding: 0 2px !important; line-height: 1.3 !important; } /* design: знак IMDb внутри плашки *∕
     .kp-poster .kp-mark-kinopoisk, .tr-row-poster .kp-mark-kinopoisk { width: 10px !important; height: 10px !important; background-size: contain !important; }
     .tr-row-poster .kp-rating-pill { height: 20px !important; }
+    /* на узком постере три оценки иначе не встают в ряд *∕
+    .tr-row-poster .kp-rating-pill { padding: 1px 3px !important; font-size: 10.5px !important; } /* design: узкий постер *∕
+    @media (max-width: 991.98px) { .kp-poster .kp-rating-pill { padding: 1px 3px !important; font-size: 10.5px !important; } } /* design: узкий постер *∕
 
     /* --- «просмотрено»: свой элемент вместо круглого значка --- *∕
     .kp-poster .kp-watched,
@@ -14982,12 +15050,8 @@ const rikiClock = (min) => {
       position: absolute; top: 0; right: 0; z-index: 4;
       width: 26px; height: 26px;
       border-top-right-radius: inherit;
-      background: radial-gradient(circle at 100% 0, rgba(46, 204, 113, .5) 0 20px, transparent 21px);
+      background: radial-gradient(circle at 100% 0, var(--kpr-gold) 0 20px, transparent 21px);
       pointer-events: none;
-    }
-    .rikilucy7-watched .bi {
-      position: absolute; top: 5px; right: 5px;
-      color: rgba(255, 255, 255, 1); font-size: 10px; line-height: 1;
     }
 
     /* --- карточки-списки (закладки, поиск): постер крупнее, оценки на постере, текст мельче --- *∕
@@ -15008,15 +15072,15 @@ const rikiClock = (min) => {
     .tr-row-poster .kp-rating-link { margin: 0 !important; min-height: 0 !important; min-width: 0 !important; }
     @media (max-width: 575.98px) { .tr-row-poster { width: ${Math.round(ROW_POSTER * .75)}px; } }
 
-    .kp-item-row.tr-row .kp-item-row-title { font-size: .95rem; }
-    .kp-item-row.tr-row .kp-type { font-size: .625rem; padding: 2px 6px; }
+    .kp-item-row.tr-row .kp-item-row-title { font-size: var(--rk-fs-lg); }
+    .kp-item-row.tr-row .kp-type { font-size: var(--rk-fs-xs); padding: 2px 6px; }
     .kp-item-row.tr-row .kp-item-row-sub,
     .kp-item-row.tr-row .kp-item-row-meta,
-    .kp-item-row.tr-row .kp-item-row-genres { font-size: .8125rem; }
-    .kp-item-row.tr-row .kp-item-row-plot { font-size: .78rem; line-height: 1.4; -webkit-line-clamp: 6; }
+    .kp-item-row.tr-row .kp-item-row-genres { font-size: var(--rk-fs-sm); }
+    .kp-item-row.tr-row .kp-item-row-plot { font-size: var(--rk-fs-xs); line-height: 1.4; -webkit-line-clamp: 6; }
 
     /* --- год перед оригинальным названием (years.js) --- *∕
-    .kp-poster-sub[data-kpr-year]::before { content: attr(data-kpr-year); color: var(--kp-text); font-weight: 600; }
+    .kp-poster-sub[data-kpr-year]::before { content: attr(data-kpr-year); color: var(--kp-text); font-weight: var(--rk-fw-medium); }
 
     /* --- страница фильма --- *∕
     .rikilucy7-end { opacity: .8; }
@@ -15093,7 +15157,7 @@ const rikiClock = (min) => {
   }
 
   // ======================================================================
-  // Зелёный уголок «просмотрено»
+  // Золотой уголок «просмотрено»
   // ======================================================================
   function syncWatched(a) {
     const img = a.querySelector(IMG_SEL);
@@ -15105,9 +15169,8 @@ const rikiClock = (min) => {
         if (getComputedStyle(img).position === 'static') img.style.position = 'relative';
         w = document.createElement('span');
         w.className = 'rikilucy7-watched';
-        const i = document.createElement('i');
-        i.className = 'bi bi-check-lg';
-        w.appendChild(i);
+        w.setAttribute('role', 'img');
+        w.setAttribute('aria-label', 'Просмотрено');
         img.appendChild(w);
       }
     } else if (w) {
@@ -15374,7 +15437,7 @@ MODULES.sliders = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
 (function () {
   'use strict';
 
-  const ACCENT = 'var(--bs-primary, #ff6b35)';
+  const ACCENT = 'var(--kp-accent)';
   const THUMB = 18; // px — диаметр ползунка
 
   // свои границы бегунков вместо сайтовых (null — как на сайте)
@@ -15434,10 +15497,10 @@ MODULES.sliders = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
     .kp-cell.tr-actions {
       flex: 0 0 auto !important; width: auto !important; max-width: none !important;
       display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important;
-      align-items: center !important; gap: 8px; padding-top: 0 !important; padding-bottom: 0 !important;
+      align-items: center !important; gap: var(--rk-s-8); padding-top: 0 !important; padding-bottom: 0 !important;
     }
     .tr-actions .btn {
-      display: inline-flex !important; align-items: center; justify-content: center; gap: 6px;
+      display: inline-flex !important; align-items: center; justify-content: center; gap: var(--rk-s-6);
       width: auto !important; height: 40px; margin: 0 !important;
       padding: 0 16px !important; white-space: nowrap; line-height: 1;
     }
@@ -15449,7 +15512,7 @@ MODULES.sliders = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
     .tr-wrap { position: relative; height: 26px; margin-top: 10px; user-select: none; }
     .tr-track, .tr-fill {
       position: absolute; top: 50%; height: 4px; margin-top: -2px;
-      border-radius: 2px; pointer-events: none;
+      border-radius: var(--rk-r-full); pointer-events: none;
     }
     .tr-track { left: 0; right: 0; background: rgba(127, 127, 127, .25); }
     .tr-fill  { background: ${ACCENT}; }
@@ -15465,45 +15528,45 @@ MODULES.sliders = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
     .tr-wrap input[type=range]::-webkit-slider-thumb {
       -webkit-appearance: none; pointer-events: auto;
       width: ${THUMB}px; height: ${THUMB}px; margin-top: ${(26 - THUMB) / 2}px;
-      border-radius: 50%; background: #fff; border: 3px solid ${ACCENT};
-      box-shadow: 0 1px 4px rgba(0, 0, 0, .4); cursor: grab;
+      border-radius: 50%; background: ${ACCENT}; border: 0;
+      box-shadow: var(--rk-shadow-1); cursor: grab;
     }
     .tr-wrap input[type=range]::-moz-range-thumb {
       pointer-events: auto;
       width: ${THUMB - 6}px; height: ${THUMB - 6}px;
-      border-radius: 50%; background: #fff; border: 3px solid ${ACCENT};
-      box-shadow: 0 1px 4px rgba(0, 0, 0, .4); cursor: grab;
+      border-radius: 50%; background: ${ACCENT}; border: 0;
+      box-shadow: var(--rk-shadow-1); cursor: grab;
     }
     .tr-wrap input[type=range]:active::-webkit-slider-thumb { cursor: grabbing; transform: scale(1.1); }
 
     /* --- быстрый выбор: панель с «веером» вариантов --- *∕
     .qp {
       position: fixed; z-index: 2000;
-      display: flex; flex-wrap: wrap; gap: 6px; padding: 10px;
+      display: flex; flex-wrap: wrap; gap: var(--rk-s-6); padding: 10px;
       background: var(--bs-body-bg, #1b1e27); color: var(--bs-body-color, #e6e6e6);
-      border: 1px solid rgba(127, 127, 127, .25); border-radius: 14px;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, .5);
+      border: 1px solid rgba(127, 127, 127, .25); border-radius: var(--rk-r-md);
+      box-shadow: var(--rk-shadow-3);
       opacity: 0; pointer-events: none; transform: translateY(-4px);
-      transition: opacity .15s ease, transform .15s ease;
+      transition: opacity var(--rk-t-fast) ease, transform var(--rk-t-fast) ease;
     }
     .qp.open { opacity: 1; pointer-events: auto; transform: none; }
 
     .qp-chip {
       border: 1px solid rgba(127, 127, 127, .3); background: rgba(127, 127, 127, .12);
-      color: inherit; border-radius: 999px; padding: 7px 13px;
+      color: inherit; border-radius: var(--rk-r-full); padding: 7px 13px;
       font: 500 13px/1 system-ui, -apple-system, sans-serif; white-space: nowrap; cursor: pointer;
       opacity: 0; transform: translate(-8px, -10px) rotate(-14deg) scale(.85); transform-origin: 0 50%;
-      transition: transform .32s cubic-bezier(.2, .9, .3, 1.35), opacity .2s ease,
+      transition: transform var(--rk-t-base) cubic-bezier(.2, .9, .3, 1.35), opacity var(--rk-t-base) ease,
                   background .15s, border-color .15s;
     }
     .qp.open .qp-chip { opacity: 1; transform: none; transition-delay: calc(var(--i) * 10ms), calc(var(--i) * 10ms), 0s, 0s; }
     .qp-chip:hover { background: rgba(127, 127, 127, .26); }
-    .qp-chip.is-on { background: ${ACCENT}; border-color: ${ACCENT}; color: #fff; }
+    .qp-chip.is-on { background: ${ACCENT}; border-color: ${ACCENT}; color: var(--kp-on-accent); }
     .qp-chip.is-reset { border-style: dashed; background: transparent; }
-    .qp-chip.is-reset.is-on { border-style: solid; background: ${ACCENT}; color: #fff; }
+    .qp-chip.is-reset.is-on { border-style: solid; background: ${ACCENT}; color: var(--kp-on-accent); }
 
-    .kp-cell-hint.tr-hint { cursor: pointer; transition: color .15s; }
-    .kp-cell-hint.tr-active { color: ${ACCENT}; font-weight: 600; }
+    .kp-cell-hint.tr-hint { cursor: pointer; transition: color var(--rk-t-fast); }
+    .kp-cell-hint.tr-active { color: ${ACCENT}; font-weight: var(--rk-fw-medium); }
   `);
 
   // ======================================================================
@@ -15832,6 +15895,8 @@ try {
   h.appendChild(st); h.classList.add('kpr-boot');
   requestAnimationFrame(() => requestAnimationFrame(off));
 } catch (e) { console.error(LOG, 'не отключились переходы на старте:', e); }
+run('design', 'ds.');   // шкала раньше всех, кто ей пользуется
+run('icons');
 run('menu', 'menu.');   // первым: прячет пункты до первой отрисовки
 run('sheets', 'sh.');   // раньше каталога и настроек: они регистрируют в нём свои страницы
 run('catalog', 'cat.');   // тоже до первой отрисовки: скрытые карточки не должны мелькнуть
@@ -15854,7 +15919,7 @@ if (GM_getValue('softFilm') === false) document.documentElement.setAttribute('da
 // --- мир страницы: softnav и прыжок из поиска; один inline-<script>, у каждого модуля свой try/catch ---
 (function () {
   const pageModules = [
-    ['Списки без перезагрузки', R.val('softnav'), "// Разбор ответа со страницей фильма для мягкого перехода (вставляется перед softnav.js). Чистые функции: документ и его текст на входе,\n// данные плеера и недостающие узлы на выходе, или Error с причиной, по которой переход будет обычным. Код из ответа не выполняется.\n// Всё, чего нет в белом списке, = обычный переход. Расширять список ТОЛЬКО здесь: SCRIPT_OK и FRAMES.\nconst kpFilm = (function () {\n  'use strict';\n\n  const FILM = /^\\/item\\/view\\/\\d+(\\/[^\\/]*)?\\/?$/;\n  const address = (src, base) => { try { const u = new URL(src, base); return u.origin + u.pathname; } catch (e) { return src; } };\n  // type, при котором браузер содержимое script не выполняет: это данные\n  const DATA_TYPE = /^(application\\/(ld\\+)?json|text\\/(template|html|x-template|plain))$/i;\n\n  // ---------- белый список (снят с живых страниц фильма и сериала) ----------\n  const own = (u, base) => { try { return new URL(u, base).origin === new URL(base).origin; } catch (e) { return false; } };\n  const pathOf = (u, base) => { try { return new URL(u, base).pathname; } catch (e) { return ''; } };\n  const VIDEOJS = /^\\/libs\\/video\\.js-[\\w.]+\\/video\\.min\\.js$/;\n  const VIDEOJS_CSS = /^\\/libs\\/video\\.js-[\\w.]+\\/video-js(\\.min)?\\.css$/;\n  const CAST = /^\\/cv\\/js\\/sender\\/v1\\/cast_(sender|framework)\\.js$/;\n  // script из ответа (не из noscript) допустим, если подходит хотя бы одно правило. Ничего из этого не выполняется.\n  const src = (s) => s.getAttribute('src');\n  const SCRIPT_OK = [\n    (s, c) => !!src(s) && c.paths.has(address(src(s), c.base)),                                // такой файл в документе уже есть\n    (s, c) => !!src(s) && own(src(s), c.base) && pathOf(src(s), c.base).startsWith('/shark/'),   // родной плеер и его значки\n    (s, c) => !!src(s) && own(src(s), c.base) && VIDEOJS.test(pathOf(src(s), c.base)),           // трейлер: подключим по вкладке\n    (s, c) => !!src(s) && CAST.test(pathOf(src(s), c.base)),                                    // Chromecast родного плеера\n    (s) => !src(s) && /PLAYER_PLAYLIST/.test(s.textContent),                                   // данные плеера: читаем\n    (s, c) => !src(s) && c.inline.has(s.textContent.trim()),                                   // дословно такой же уже есть\n    (s) => !src(s) && DATA_TYPE.test(s.getAttribute('type') || ''),\n    (s) => !src(s) && /^lucide\\.createIcons\\(\\);?$/.test(s.textContent.trim()),\n    (s) => !src(s) && s.textContent.length <= 600 && /vidstack/i.test(s.textContent) && !!s.closest('main'),   // заготовка родного плеера\n  ];\n  // <video> в разобранном ответе переименован в <kpr-video> (softnav.js): иначе Chrome не освобождает весь разобранный документ\n  const TRAILER = 'kpr-video#kpTrailerVideo';   // единственный video, который может быть в ответе\n  const FRAMES = 'iframe, video, kpr-video';\n  // стили родного плеера (мы его прячем) не берём; стили video.js подключаются вместе с трейлером\n  const skipCss = (href, base) => own(href, base) && (pathOf(href, base).startsWith('/shark/') || VIDEOJS_CSS.test(pathOf(href, base)));\n\n  // в причине отказа не должно быть адресов сайта и токенов: у файла только путь, у кода только первые имена\n  const label = (s, base) => {\n    const src = s.getAttribute('src');\n    if (src) { try { return 'скрипт ' + new URL(src, base).pathname.slice(0, 60); } catch (e) { return 'скрипт'; } }\n    const names = (s.textContent.match(/\\b(?:window|document)\\.[A-Za-z_$]{1,30}|\\b[A-Za-z_$]{2,20}(?=\\s*[(=.])/g) || []).slice(0, 3);\n    return 'inline-скрипт (' + names.join(', ') + '; ' + s.textContent.length + ' зн.)';\n  };\n  const real = (list) => [...list].filter((n) => !n.closest('noscript'));   // DOMParser разбирает noscript как обычную разметку\n  const fail = (why) => { throw new Error(why); };\n\n  // PLAYER_START_INDEX и т.п.: только число, строка в кавычках или null\n  function scalar(code, name, required) {\n    const m = new RegExp(name + '\\\\s*=\\\\s*(-?\\\\d+(?:\\\\.\\\\d+)?|null|\"[^\"\\\\\\\\\\\\n]*\"|\\'[^\\'\\\\\\\\\\\\n]*\\')\\\\s*(?:;|\\\\n|$)').exec(code);\n    if (!m) { if (required || new RegExp(name + '\\\\s*=').test(code)) fail('не разобран ' + name); return null; }\n    const v = m[1];\n    if (v === 'null') return null;\n    return /^[\"']/.test(v) ? v.slice(1, -1) : Number(v);\n  }\n  function json(text, what) { try { return JSON.parse(text); } catch (e) { return fail('не разобран ' + what); } }\n\n  // те же регулярки, что в durations.js и в adapter.refresh() плеера\n  function playerData(code, id) {\n    const pl = /PLAYER_PLAYLIST\\s*=\\s*(\\[[\\s\\S]*?\\]);\\s*window\\.PLAYER_START_INDEX/.exec(code);\n    if (!pl) fail('нет данных плеера');\n    const playlist = json(pl[1], 'PLAYER_PLAYLIST');\n    if (!Array.isArray(playlist) || !playlist.length) fail('пустой список записей');\n    for (const e of playlist) if (!e || e.id == null || e.media_id == null || typeof e.manifest !== 'string' || !/^https:/i.test(e.manifest)) fail('неполная запись плеера');\n    const ss = /PLAYER_SEASONS\\s*=\\s*(\\[[\\s\\S]*?\\]);/.exec(code);\n    if (!ss && /PLAYER_SEASONS\\s*=/.test(code)) fail('не разобран PLAYER_SEASONS');\n    const itemId = scalar(code, 'PLAYER_ITEM_ID', true);\n    if (String(itemId) !== id) fail('данные не от этого фильма');\n    return { v: 1, playlist, start: scalar(code, 'PLAYER_START_INDEX', true), itemId, seasons: ss ? json(ss[1], 'PLAYER_SEASONS') : [], curSeason: scalar(code, 'PLAYER_CURRENT_SEASON', false) };\n  }\n\n  // doc: разобранный ответ; base: его адрес; cur: живой документ\n  function read(doc, base, cur) {\n    const main = doc.querySelector('main#content');\n    if (!main || !main.querySelector(':scope > .kp-page')) fail('незнакомая разметка');\n    if (!main.querySelector('.player-shell') || !main.querySelector('media-player')) fail('нет места плеера');\n    const ctx = {\n      base,\n      paths: new Set([...cur.scripts].filter((s) => s.getAttribute('src')).map((s) => address(s.src, cur.baseURI))),\n      inline: new Set([...cur.scripts].filter((s) => !s.getAttribute('src')).map((s) => s.textContent.trim())),\n    };\n    const scripts = real(doc.querySelectorAll('script'));\n    for (const s of scripts) if (!SCRIPT_OK.some((ok) => ok(s, ctx))) fail('незнакомый ' + label(s, base));\n    const frame = real(doc.querySelectorAll(FRAMES)).find((f) => !(f.matches(TRAILER) && main.contains(f)));\n    if (frame) fail('на странице есть ' + frame.tagName.toLowerCase().replace('kpr-', ''));\n    // значки lucide рисует скрипт, который мы не выполняем: вне прячущегося родного плеера их быть не должно\n    if ([...main.querySelectorAll('[data-lucide]')].some((n) => !n.closest('.player-shell, media-player'))) fail('значки lucide вне плеера');\n    let trailer = null;\n    if (main.querySelector(TRAILER)) {\n      const js = scripts.find((s) => src(s) && own(src(s), base) && VIDEOJS.test(pathOf(src(s), base)));\n      if (!js) fail('трейлер без video.js');\n      const link = [...doc.querySelectorAll('link[rel~=\"stylesheet\"][href]')].find((l) => own(l.getAttribute('href'), base) && VIDEOJS_CSS.test(pathOf(l.getAttribute('href'), base)));\n      trailer = { js: new URL(src(js), base).href, css: link ? new URL(link.getAttribute('href'), base).href : null, lang: (doc.documentElement.lang || 'ru-ru').toLowerCase() };\n    }\n    const dataScript = scripts.find((s) => !src(s) && /PLAYER_PLAYLIST/.test(s.textContent));\n    if (!dataScript) fail('нет данных плеера');\n    const id = /^\\/item\\/view\\/(\\d+)/.exec(new URL(base).pathname)[1];\n    const data = playerData(dataScript.textContent, id);\n\n    // стили, которых у нас нет\n    const links = new Set([...cur.querySelectorAll('link[rel~=\"stylesheet\"][href]')].map((l) => l.href));\n    const styles = new Set([...cur.querySelectorAll('style')].map((s) => s.textContent.trim()));\n    const css = [];\n    for (const l of real(doc.querySelectorAll('link[rel~=\"stylesheet\"][href]'))) {\n      const href = new URL(l.getAttribute('href'), base).href;\n      if (!links.has(href) && !skipCss(href, base)) css.push({ href, media: l.getAttribute('media') });\n    }\n    for (const s of real(doc.querySelectorAll('head style'))) if (!styles.has(s.textContent.trim())) css.push({ text: s.textContent });\n    // окна вне main\n    const modals = real(doc.querySelectorAll('.modal[id], .offcanvas[id]')).filter((m) => !main.contains(m) && !cur.getElementById(m.id) && !m.parentElement.closest('.modal[id], .offcanvas[id]'));\n    return { data, css, modals, trailer, source: dataScript.textContent };\n  }\n\n  return { isFilm: (p) => FILM.test(p), read };\n})();\n\n// Что мягкое: внутренние переходы по ссылкам и GET-формам на известные виды страниц (SOFT, KNOWN, фильмы), с фильма\n// тоже (и с открытого напрямую, пока родной плеер не запускался). Подменяется `main#content` и окна вне него.\n// Незнакомый адрес уходит обычным переходом сразу, без пробного запроса: он мог бы оказаться действием или файлом.\n// Списки из SOFT принимаются по разметке; страницы из KNOWN только если все их скрипты общие для сайта (STOCK и то,\n// что было на списках), а блоков ui.js с таймерами (BUSY) нет. Так же проверяется страница, открытая напрямую,\n// перед уходом с неё. Вход, выход, формы POST, чужие сайты — обычный переход. Любое сомнение — обычный переход.\n//\n// Фильм со списка: клик, fetch, проверка по белому списку (softnav-film.js), подмена `main`, плеер встаёт вызовом\n// `__uniplayer.soft.mount(data)` (Плеер 3.6+, код плеера сайта не выполняется). «Назад» возвращает список на место (`unmount` до\n// запроса), «вперёд» открывает фильм снова. Любое сомнение — обычный переход,\n// причина: `console.info` и атрибут data-kpr-soft на <html>. Выключается GM-ключом softFilm = false (атрибут data-kpr-nofilm).\n// Любая ошибка (сеть, редирект на другую страницу, незнакомая разметка, скрипты внутри `main`) — тоже обычный переход.\n//\n// Скрипт сайта `ui.js` привязывает часть обработчиков к элементам при загрузке (вкладки истории, подсказки поиска в\n// подборках, ScrollSpy наград, заглушки картинок, сегменты, блок фильтров). После подмены его код прогоняется заново\n// с `document`, у которого querySelectorAll/querySelector смотрят только в новый `main`, а addEventListener на document\n// допускается лишь из колбэков forEach (поэлементные привязки): общие, делегированные на document обработчики\n// (удаление из закладок, голоса, «просмотрен» и т.п.) второй раз не вешаются.\n//\n// Для других скриптов: после подмены на document приходит событие `kp-softnav:load` (detail: { url, kind }, kind\n// 'push' для клика/формы, 'pop' для назад/вперёд), перед подменой `kp-softnav:before`. Скрипты-обработчики карточек\n// (durations, range-sliders, colors) подхватывают новые узлы сами через MutationObserver; search-jump слушает событие.\n\n(function () {\n  'use strict';\n\n  // страницы-списки принимаются по разметке; страницы из KNOWN проходят ещё проверку скриптов (см. pageTrouble)\n  const SOFT = [\n    /^\\/(popular|new|hot|movie|3d|serial|anime|concert|documovie|docuserial|tvshow|sport|favorites|award|plugin|telegram|selection)\\/?$/,\n    /^\\/favorites\\/view\\/?$/,\n    /^\\/selection\\/(top|views|categories|subscribe)\\/?$/,\n    /^\\/selection\\/view\\/\\d+(\\/[^\\/]*)?\\/?$/,\n    /^\\/kinoblog(\\/(index|search))?\\/?$/,\n    /^\\/history(\\/search(\\/[^\\/]+)?|\\/index(\\/[^\\/]+){1,2})?\\/?$/,\n    /^\\/watchlist\\/[^\\/]+\\/?$/,\n    /^\\/media\\/new-serial-episodes\\/?$/,\n    /^\\/item\\/search\\/?$/,\n  ];\n  const isSoftPath = (p) => SOFT.some((re) => re.test(p));\n  // остальные виды страниц, известные по ui.js и меню сайта; действий среди этих адресов нет (/wish/delete, /device/remove не подходят).\n  // «Мои подборки» только точным путём: под /selection/ есть и действия\n  const KNOWN = [/^\\/selection\\/my\\/?$/, /^\\/(wish|device(\\/user)?|notification\\/list|subtitle\\/view(\\/\\d+)?)\\/?$/, /^\\/kinoblog\\/view\\/\\d+(\\/[^\\/]*)?\\/?$/];\n  const isPagePath = (p) => isSoftPath(p) || KNOWN.some((re) => re.test(p));\n  // скрипты, общие для всего сайта\n  const STOCK = /\\/(jquery|yii|bootstrap|ui)([.-][^\\/]*)?\\.js$/i;\n  // блоки, которым ui.js заводит таймеры, воркеры или обработчики на document: снять их при уходе нечем\n  const BUSY = '[data-kp-countdown],[data-kp-cryptostatus],[data-kp-reload],[data-kp-slides],[data-kp-speed],[data-kp-twofa-box]';\n\n  const style = document.createElement('style');\n  style.textContent = 'main#content.ksn-busy{opacity:.5;transition:opacity .18s ease .12s}';\n  (document.head || document.documentElement).appendChild(style);\n\n  // проявление новой страницы: только opacity и только на время анимации, после неё на main ничего не остаётся. Начинается не с нуля\n  // (пустой кадр выглядел бы вспышкой фона); из затемнения ksn-busy продолжается с той же прозрачности\n  const FADE_MS = 180, FADE_FROM = .4;\n  let fade = null;\n  const stopFade = () => { if (fade) { fade.cancel(); fade = null; } };\n  function fadeIn(main, cur) {\n    // ждущее затемнение ksn-busy после снятия класса Chrome сам не отменяет: оно доиграло бы поверх новой страницы\n    if (main.getAnimations) for (const a of main.getAnimations()) a.cancel();\n    stopFade();\n    if (!main.animate || document.fullscreenElement || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;\n    if ([...main.querySelectorAll('video')].some((v) => !v.paused)) return;\n    fade = main.animate([{ opacity: cur <= .75 ? cur : FADE_FROM }, { opacity: 1 }], { duration: FADE_MS, easing: 'ease-out' });\n  }\n  // началось видео или полный экран: анимация снимается сразу, лишней композиции над видео не остаётся\n  document.addEventListener('play', stopFade, true);\n  document.addEventListener('fullscreenchange', stopFade);\n\n  const getMain = (d) => d.querySelector('main#content');\n  const DATA = /^(application\\/(ld\\+)?json|text\\/(plain|template|html))$/i;\n  // выполняемые скрипты документа: [адрес, ключ]; вставленные расширениями не в счёт\n  function scripts(d) {\n    const out = [];\n    for (const x of d.querySelectorAll('script')) {\n      if (DATA.test(x.type)) continue;\n      const at = x.getAttribute('src');\n      if (!at) { out.push(['', x.textContent.trim()]); continue; }\n      const u = new URL(at, location.href);\n      if (/^https?:$/.test(u.protocol)) out.push([u.pathname, u.href]);\n    }\n    return out;\n  }\n  const base = new Set();   // скрипты списков и первой страницы: они общие или уже отработали своё\n  const learn = (d) => { for (const [, key] of scripts(d)) base.add(key); };\n  function ownScript(d) {\n    const x = scripts(d).find(([path, key]) => !STOCK.test(path) && !base.has(key));\n    return x ? 'у страницы свои скрипты: ' + (x[0] || 'встроенные') : '';\n  }\n  // почему эту разметку подменять нельзя ('' = можно); list: путь из SOFT, доверяем ему скрипты вне main, как раньше\n  function pageTrouble(d, list) {\n    const m = getMain(d);\n    if (!m || !m.querySelector(':scope > .kp-page') || !d.querySelector('.kp-sidebar')) return 'незнакомая разметка';\n    if ([...m.querySelectorAll('script')].some((x) => !DATA.test(x.type))) return 'скрипты внутри main';\n    if (d.querySelector(BUSY)) return 'на странице таймеры или обработчики ui.js, их не снять';\n    if (d.querySelector('meta[http-equiv=\"refresh\" i]')) return 'страница перезагружает себя';\n    return list ? '' : ownScript(d);\n  }\n  // родной плеер сайта уже играл: его код что-то запомнил и может жить дальше, остановить его наверняка нечем\n  function nativeStarted() {\n    const mp = document.querySelector('media-player');\n    if (!mp) return false;\n    if (mp.paused === false || mp.currentTime > 0) return true;\n    return [...mp.querySelectorAll('video')].some((v) => !v.paused || v.currentTime > 0);\n  }\n  const casting = () => { try { return !!window.cast.framework.CastContext.getInstance().getCurrentSession(); } catch (e) { return false; } };\n  // можно ли подменить то, что открыто сейчас\n  let dirty = false;            // открыта напрямую страница со своими скриптами: их таймеры не снять\n  let shown = '';               // путь и запрос показанной страницы\n  const here = () => location.pathname + location.search;\n  function canLeave() {\n    if (dirty) return false;\n    const m = getMain(document);\n    if (!m || !m.querySelector(':scope > .kp-page') || !document.querySelector('.kp-sidebar') || document.querySelector(BUSY)) return false;\n    if (onFilm) return true;\n    if (nativeStarted() || casting()) return false;\n    const u = window.__uniplayer;\n    return !(m.querySelector('media-player') && u && u.claimed && !player());   // наш плеер стоит, а снять его нечем\n  }\n\n  // код ui.js сайта: берём из тега script (кэш браузера), компилируем один раз\n  let uiFn = null, uiLoad = null;\n  function loadUi() {\n    if (uiLoad) return uiLoad;\n    const sc = [...document.scripts].find((x) => /\\/ui\\.js(\\?|$)/.test(x.src));\n    uiLoad = (sc ? fetch(sc.src, { credentials: 'same-origin' }).then((r) => (r.ok ? r.text() : null)) : Promise.resolve(null))\n      .then((code) => { try { uiFn = code ? new Function('document', 'window', code) : null; } catch (e) { uiFn = null; } return uiFn; })\n      .catch(() => null);\n    return uiLoad;\n  }\n  // прогон ui.js для нового main (см. шапку)\n  let winBound = [];\n  function reinitUi(main) {\n    const real = document;\n    for (const [type, fn, o] of winBound) window.removeEventListener(type, fn, o);\n    winBound = [];\n    const wp = new Proxy(window, {\n      get(t, k) {\n        if (k === 'addEventListener') return (type, fn, o) => { winBound.push([type, fn, o]); t.addEventListener(type, fn, o); };\n        // подсказки ui.js делегированы на <html> первым прогоном; повторный добавлял бы Tooltip и MutationObserver на body при каждом переходе\n        if (k === 'matchMedia') return undefined;\n        const v = Reflect.get(t, k, t);\n        return typeof v === 'function' && !/^[A-Z]/.test(String(k)) ? v.bind(t) : v;\n      },\n      set(t, k, v) { t[k] = v; return true; },\n    });\n    let depth = 0;\n    const wrap = (nl) => {\n      const arr = [...nl];\n      arr.forEach = (cb, th) => Array.prototype.forEach.call([...nl], function () { depth++; try { return cb.apply(th, arguments); } finally { depth--; } });\n      return arr;\n    };\n    const dp = new Proxy(real, {\n      get(t, k) {\n        if (k === 'querySelectorAll') return (sel) => wrap(main.querySelectorAll(sel));\n        if (k === 'querySelector') return (sel) => main.querySelector(sel) || t.querySelector(sel);\n        if (k === 'addEventListener') return (type, fn, o) => { if (depth > 0) t.addEventListener(type, fn, o); };\n        const v = Reflect.get(t, k, t);\n        return typeof v === 'function' ? v.bind(t) : v;\n      },\n      set(t, k, v) { t[k] = v; return true; },\n    });\n    uiFn(dp, wp);\n  }\n\n  // ---------- мягкий фильм ----------\n  const html = document.documentElement;\n  const FILM_LIMIT = 30;        // предохранитель: после стольких фильмов в одном документе следующий открываем обычным переходом\n  const MOUNT_WAIT = 5000, CSS_WAIT = 1500;\n  let onFilm = false;           // сейчас мягко открыт фильм\n  let films = 0;\n  let cssAdded = [];\n  const why = (text) => { html.setAttribute('data-kpr-soft', text); console.info('[kp-softnav] обычный переход:', text); };\n  const player = () => { const u = window.__uniplayer, s = u && u.soft; return s && s.v === 1 ? s : null; };\n  // можно ли открыть этот фильм без перезагрузки прямо сейчас\n  function canFilm(path, quiet) {\n    if (quiet) { const s = player(); return !html.hasAttribute('data-kpr-nofilm') && films < FILM_LIMIT && !!s && s.ready(path); }\n    if (html.hasAttribute('data-kpr-nofilm')) return false;\n    if (films >= FILM_LIMIT) { why('предохранитель: ' + films + ' фильмов в документе'); return false; }\n    const s = player();\n    if (!s) { why('нет плеера, готового к мягкому переходу'); return false; }\n    if (!s.ready(path)) { why('плеер не готов открыть этот фильм'); return false; }\n    return true;\n  }\n  // Трейлер: video.js подключается только при первом открытии его вкладки, до этого ничего не качается.\n  let trailer = null;        // игрок video.js открытого фильма\n  let videoJs = null;        // промис загрузки video.js (один раз на документ)\n  function armTrailer(main, t) {\n    const v = main.querySelector('video#kpTrailerVideo');\n    if (!v || !t) return;\n    const film = films;\n    let setup = {};\n    try { setup = JSON.parse(v.getAttribute('data-setup') || '{}'); } catch (e) { /* пустые настройки *∕ }\n    v.removeAttribute('data-setup');   // иначе video.js поднял бы его сам\n    if (!setup.language) setup.language = t.lang;\n    const open = async () => {\n      for (const b of tabs) b.removeEventListener('click', open);\n      try {\n        if (!window.videojs && !videoJs) videoJs = new Promise((done, no) => {\n          const s = document.createElement('script');\n          s.src = t.js;\n          s.onload = done;\n          s.onerror = () => { videoJs = null; s.remove(); no(new Error('video.js не загрузился')); };\n          document.head.appendChild(s);\n        });\n        if (t.css) addCss([{ href: t.css }]).catch(() => {});\n        if (!window.videojs) await videoJs;\n        if (!onFilm || film !== films || !v.isConnected) return;\n        trailer = window.videojs(v, setup);\n      } catch (e) { console.warn('[kp-softnav] трейлер:', e && e.message); }\n    };\n    const tabs = [...main.querySelectorAll('[data-bs-target=\"#kpTrailer\"], [href=\"#kpTrailer\"]')];\n    for (const b of tabs) b.addEventListener('click', open);\n  }\n  // настоящий video создаём уже в живом документе, до вставки: источник не должен качаться, пока вкладку не открыли (у сайта так же)\n  function reviveVideo(root) {\n    for (const old of root.querySelectorAll ? root.querySelectorAll('kpr-video') : []) {\n      const v = document.createElement('video');\n      for (const a of old.attributes) if (a.name !== 'autoplay') v.setAttribute(a.name, a.value);\n      v.setAttribute('preload', 'none');\n      v.append(...old.childNodes);\n      old.replaceWith(v);\n    }\n    return root;\n  }\n  // фильм, открытый без подмены (прямая ссылка, F5): на странице родной плеер сайта, он ещё не запускался\n  const directFilm = () => !onFilm && !!document.querySelector('main#content media-player');\n  function stopNative() {\n    const mp = document.querySelector('main#content media-player');\n    if (!mp) return;\n    try { if (mp.pause) mp.pause(); } catch (e) { /* не играл *∕ }\n    try { if (mp.destroy) mp.destroy(); } catch (e) { console.warn('[kp-softnav] родной плеер:', e && e.message); }\n    (mp.closest('.player-shell') || mp).remove();\n    try {   // трейлер: video.js поднял его сам по data-setup\n      const all = window.videojs && window.videojs.getPlayers && window.videojs.getPlayers();\n      for (const k of Object.keys(all || {})) if (all[k]) all[k].dispose();\n    } catch (e) { console.warn('[kp-softnav] трейлер:', e && e.message); }\n    for (const v of document.querySelectorAll('main#content video')) v.pause();\n    // данные первого фильма вне main: их читают другие модули, после ухода они ничьи\n    for (const x of document.querySelectorAll('script:not([src])')) if (x.textContent.includes('window.PLAYER_PLAYLIST')) x.remove();\n  }\n  function leaveFilm() {\n    const direct = directFilm();\n    onFilm = false;\n    if (trailer) { try { trailer.dispose(); } catch (e) { console.warn('[kp-softnav] трейлер:', e && e.message); } trailer = null; }\n    try { const s = player(); if (s) s.unmount(); } catch (e) { console.error('[kp-softnav]', e); }\n    if (direct) stopNative();\n    dropExtra();\n    dropCss(cssAdded);\n  }\n  // окна и данные прошлой страницы вне main\n  function dropExtra() {\n    const x = document.getElementById('kpr-film-extra');\n    if (x) x.remove();\n    const old = document.querySelectorAll('body > .modal[id^=\"kp\"]');\n    if (!old.length) return;\n    for (const m of old) m.remove();\n    for (const b of document.querySelectorAll('body > .modal-backdrop')) b.remove();\n    document.body.classList.remove('modal-open');\n    document.body.style.removeProperty('overflow');\n    document.body.style.removeProperty('padding-right');\n  }\n  function dropCss(nodes) {\n    for (const n of nodes) n.remove();\n    cssAdded = cssAdded.filter((n) => !nodes.includes(n));\n  }\n  // стили обычной страницы, которых нет в документе (свои добавленные не в счёт: они уходят вместе с прошлой страницей)\n  function pageCss(d) {\n    const have = new Set();\n    for (const n of document.querySelectorAll('link[rel=\"stylesheet\"], head style')) if (!cssAdded.includes(n)) have.add(n.href || n.textContent);\n    const out = [];\n    for (const n of d.querySelectorAll('link[rel=\"stylesheet\"], head style')) {\n      const at = n.getAttribute('href');\n      const key = at ? new URL(at, location.href).href : n.textContent;\n      if (!have.has(key)) out.push(at ? { href: key, media: n.media } : { text: key });\n    }\n    return out;\n  }\n  // стили страницы фильма, которых нет у списка; false в промисе = не загрузились\n  function addCss(css) {\n    return Promise.all(css.map((c) => new Promise((done) => {\n      const n = document.createElement(c.href ? 'link' : 'style');\n      cssAdded.push(n);\n      if (!c.href) { n.textContent = c.text; document.head.appendChild(n); return done(); }\n      const t = setTimeout(() => done(new Error('стиль страницы фильма не загрузился')), CSS_WAIT);\n      n.rel = 'stylesheet'; if (c.media) n.media = c.media;\n      n.onload = () => { clearTimeout(t); done(); };\n      n.onerror = () => { clearTimeout(t); done(new Error('стиль страницы фильма не загрузился')); };\n      n.href = c.href;\n      document.head.appendChild(n);\n    }))).then((r) => { const bad = r.find(Boolean); if (bad) throw bad; });\n  }\n  // то, что у фильма лежит вне main: текст скрипта с данными (его читают другие модули, он не выполняется) и окна\n  function addExtra(film) {\n    const box = document.createElement('div');\n    box.id = 'kpr-film-extra';\n    const s = document.createElement('script');\n    s.type = 'text/plain';\n    s.textContent = film.source;\n    box.appendChild(s);\n    for (const m of film.modals) box.appendChild(document.importNode(m, true));\n    document.body.appendChild(box);\n  }\n  function copyCsrf(doc) {\n    for (const n of ['csrf-param', 'csrf-token']) {\n      const from = doc.querySelector('meta[name=\"' + n + '\"]'), to = document.querySelector('meta[name=\"' + n + '\"]');\n      if (from && to) to.setAttribute('content', from.getAttribute('content'));\n    }\n  }\n\n  // ---------- страница фильма заранее ----------\n  // Курсор задержался на карточке (или нажата кнопка): один тихий запрос страницы, клик заберёт готовую. Одна страница, не дольше\n  // PRE_TTL и на один переход: в ней место просмотра. Во время игры, в скрытой вкладке и при экономии трафика запросов нет.\n  const PRE_WAIT = 250, PRE_TTL = 20000, PRE_MAX = 10, PRE_LEAVE = 150;\n  let pre = null;            // { href, at, done, ctl, promise }\n  let preTimer = 0, leaveTimer = 0, overHref = '';\n  const preTimes = [];       // запросы по наведению за последнюю минуту\n  let styled = false;        // стили фильма уже взяты заранее: они общие, страницу второй раз не разбираем\n  let prepared = false;      // библиотеки плеера разобраны\n  const tell = (id, text) => {\n    if (html.getAttribute('data-kpr-pre') === id) html.removeAttribute('data-kpr-pre');\n    document.dispatchEvent(new CustomEvent('kpr:film-html', { detail: id + '\\n' + text }));   // строка проходит между мирами: durations.js\n  };\n  function dropPre() {\n    const p = pre;\n    pre = null;\n    if (p && !p.done) { p.ctl.abort(); p.told = true; tell(p.id, ''); }\n  }\n  function takePre(href) {\n    const p = pre;\n    if (!p || p.href !== href || Date.now() - p.at >= PRE_TTL) { dropPre(); return null; }\n    pre = null;\n    return p.promise;\n  }\n  function preAllowed() {\n    if (document.visibilityState !== 'visible' || (navigator.connection && navigator.connection.saveData)) return false;\n    return ![...document.querySelectorAll('video')].some((v) => !v.paused && !v.ended);\n  }\n  // один раз на документ: разобрать Artplayer и hls.js, пока браузер свободен\n  function preparePlayer() {\n    if (prepared) return;\n    prepared = true;\n    const run = () => { const s = player(); if (s && s.prepare) s.prepare(); };\n    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 1000 }); else setTimeout(run, 50);\n  }\n  function preStyles(text, url) {\n    if (styled) return;\n    try {\n      const doc = new DOMParser().parseFromString(text.replace(/<(\\/?)video(?=[\\s/>])/gi, '<$1kpr-video'), 'text/html');\n      for (const c of kpFilm.read(doc, url, document).css) {\n        if (!c.href) continue;\n        const n = document.createElement('link');\n        n.rel = 'preload'; n.as = 'style'; n.href = c.href;\n        if (c.media) n.media = c.media;\n        document.head.appendChild(n);\n      }\n      styled = true;\n    } catch (e) { /* незнакомая страница: клик разберётся сам *∕ }\n  }\n  function preload(href, pressed) {\n    const now = Date.now();\n    if (pre && pre.href === href && now - pre.at < PRE_TTL) return;\n    dropPre();\n    const path = new URL(href).pathname;\n    const m = path.match(/^\\/item\\/view\\/(\\d+)/);\n    if (!m || !preAllowed() || !canFilm(path, true)) return;\n    while (preTimes.length && now - preTimes[0] >= 60000) preTimes.shift();\n    if (!pressed) { if (preTimes.length >= PRE_MAX) return; preTimes.push(now); }\n    preparePlayer();\n    const p = { href, id: m[1], at: now, done: false, ctl: new AbortController() };\n    pre = p;\n    html.setAttribute('data-kpr-pre', p.id);\n    p.promise = fetch(href, { credentials: 'same-origin', priority: 'low', signal: p.ctl.signal }).then(async (r) => {\n      const text = await r.text();\n      p.done = true;\n      if (!r.ok) { if (pre === p) pre = null; tell(p.id, ''); return null; }\n      tell(p.id, text);\n      if (pre === p) setTimeout(() => preStyles(text, r.url), 0);\n      return { url: r.url, ok: true, status: r.status, text: async () => text };\n    }).catch(() => {   // молча: по клику будет обычный запрос\n      if (pre === p) pre = null;\n      if (!p.told) tell(p.id, '');   // и тогда, когда запрос уже забрал клик: durations.js не должен ждать зря\n      return null;\n    });\n  }\n  // row: для наведения вся строка списка (.kp-item-row) считается карточкой, как в durations.js; нажатие только по ссылке\n  const filmHref = (e, row) => {\n    let a = e.target && e.target.closest ? e.target.closest('a[href]') : null;\n    if (!a && row && e.target && e.target.closest) {\n      const r = e.target.closest('.kp-item-row');\n      a = r && [...r.querySelectorAll('a[href]')].find((x) => kpFilm.isFilm(x.pathname));\n    }\n    if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download') || a.hasAttribute('data-method') || a.hasAttribute('data-bs-toggle')) return '';\n    let u; try { u = new URL(a.href, location.href); } catch (er) { return ''; }\n    return u.origin === location.origin && !u.hash && kpFilm.isFilm(u.pathname) && canLeave() ? u.href : '';\n  };\n  const plainMouse = (e) => e.pointerType === 'mouse' && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;\n  function over(href) {\n    if (href === overHref) return;\n    overHref = href;\n    clearTimeout(preTimer);\n    clearTimeout(leaveTimer);\n    if (pre && pre.href === href) return;\n    // между постером и названием одной карточки курсор проходит по пустому месту: начатый запрос отменяем не сразу\n    if (pre && !pre.done) leaveTimer = setTimeout(dropPre, href ? 0 : PRE_LEAVE);\n    if (href) preTimer = setTimeout(() => preload(href, false), PRE_WAIT);\n  }\n  document.addEventListener('pointerover', (e) => { if (plainMouse(e)) over(filmHref(e, true)); }, { capture: true, passive: true });\n  document.addEventListener('pointerout', (e) => { if (!e.relatedTarget) over(''); }, { capture: true, passive: true });\n  document.addEventListener('pointerdown', (e) => {\n    // ⌘-щелчок или средняя кнопка: фильм открывается в новой вкладке, ждущий запрос не нужен\n    if (e.button !== 0 || !plainMouse(e)) { clearTimeout(preTimer); return; }\n    const href = filmHref(e);\n    if (!href) return;\n    clearTimeout(preTimer);\n    clearTimeout(leaveTimer);\n    preload(href, true);\n  }, { capture: true, passive: true });\n\n  let seq = 0, ctl = null;\n  // прокрутка записей истории: ключ записи хранится в history.state.k, позиции в памяти страницы\n  let nextK = 1, curK = 0, busy = false;\n  const ys = {};\n  window.addEventListener('scroll', () => { if (!busy && curK) ys[curK] = window.scrollY; }, { passive: true });\n  const mark = () => { const k = nextK++; curK = k; return { ksn: 1, k }; };\n\n  // пункт сайдбара и нижней панели: «активный» берём из ответа сервера\n  function syncActive(doc) {\n    for (const sel of ['.kp-sidebar a.kp-nav-link[href]', 'nav.kp-tabbar a.kp-tab[href]']) {\n      const fresh = new Map();\n      for (const a of doc.querySelectorAll(sel)) fresh.set(a.getAttribute('href'), a);\n      for (const a of document.querySelectorAll(sel)) {\n        const f = fresh.get(a.getAttribute('href'));\n        if (!f) continue;\n        a.classList.toggle('active', f.classList.contains('active'));\n        if (f.hasAttribute('aria-current')) a.setAttribute('aria-current', f.getAttribute('aria-current')); else a.removeAttribute('aria-current');\n      }\n    }\n  }\n\n  function closeMobileMenu() {\n    const oc = document.getElementById('kpSidebar');\n    if (oc && oc.classList.contains('show') && window.bootstrap && window.bootstrap.Offcanvas) {\n      const inst = window.bootstrap.Offcanvas.getInstance(oc);\n      if (inst) inst.hide();\n    }\n  }\n\n  // kind: 'push' (клик, форма) | 'pop' (назад/вперёд); y — позиция прокрутки для 'pop'\n  async function go(href, kind, y) {\n    const my = ++seq;\n    busy = true;\n    if (ctl) ctl.abort();\n    ctl = new AbortController();\n    clearTimeout(preTimer);\n    clearTimeout(leaveTimer);\n    const early = takePre(href);   // взятая раз, второй раз не используется\n    overHref = '';\n    if (onFilm || directFilm()) leaveFilm();   // до запроса: звук замолкает в момент нажатия\n    html.removeAttribute('data-kpr-soft');\n    const main = getMain(document);\n    if (main) main.classList.add('ksn-busy');\n    const wantFilm = kpFilm.isFilm(new URL(href, location.href).pathname);\n    let doc = null, final = null, film = null, moved = false;\n    const oldCss = cssAdded.slice();   // стили прошлой страницы держим до самой подмены\n    // обычный переход; после смены адреса и при «назад»/«вперёд» — без новой записи в истории\n    const hard = (to, text) => {\n      busy = false;\n      why(text);\n      if (moved || kind === 'pop') location.replace(to); else location.href = to;\n    };\n    try {\n      if (wantFilm && !canFilm(new URL(href, location.href).pathname)) throw new Error(html.getAttribute('data-kpr-soft') || 'фильм без плеера');\n      const r = (early && await early) || await fetch(href, { credentials: 'same-origin', signal: ctl.signal });\n      if (my !== seq) return;\n      final = new URL(r.url);\n      if (!r.ok) throw new Error('ответ ' + r.status);\n      const list = isSoftPath(final.pathname);\n      if (final.origin !== location.origin || (wantFilm ? !kpFilm.isFilm(final.pathname) : !isPagePath(final.pathname))) throw new Error('перенаправление');\n      const type = r.headers && r.headers.get('content-type');\n      if ((type && !/html/i.test(type)) || (r.headers && /attachment/i.test(r.headers.get('content-disposition') || ''))) { ctl.abort(); throw new Error('это файл, а не страница'); }\n      const text = await r.text();\n      // с настоящим <video><source> разобранный документ остаётся в памяти навсегда (проверено замером), поэтому тег прячем до разбора\n      doc = new DOMParser().parseFromString(wantFilm ? text.replace(/<(\\/?)video(?=[\\s/>])/gi, '<$1kpr-video') : text, 'text/html');\n      if (wantFilm) film = kpFilm.read(doc, final.href, document);\n      else { const bad = pageTrouble(doc, list); if (bad) throw new Error(bad); if (list) learn(doc); }\n      if (!(await loadUi())) throw new Error('не загрузился ui.js');\n      if (my === seq) await addCss(film ? film.css : pageCss(doc));\n    } catch (e) {\n      if (my !== seq) return;   // за это время нажали другое\n      if (film) leaveFilm();\n      return hard(href, e && e.message === 'Failed to fetch' ? 'нет сети' : String(e && e.message));\n    }\n    if (my !== seq) return;\n    if (!main) return hard(href, 'нет main');\n    try {\n      const page = film ? 'film' : 'list';\n      document.dispatchEvent(new CustomEvent('kp-softnav:before', { detail: { url: final.href, kind, page } }));\n      // иначе при «назад» браузер сам прокручивает ещё старую страницу; перед перезагрузкой режим возвращается\n      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';\n      if (kind === 'push') {\n        if (final.href === location.href) history.replaceState(mark(), '', final.href);\n        else history.pushState(mark(), '', final.href);\n        moved = true;\n      }\n      shown = here();\n      // всплывашки быстрого выбора (range-sliders) привязаны к старым спискам: убираем, новые создадутся сами\n      for (const q of document.querySelectorAll('.qp')) q.remove();\n      const nm = getMain(doc);\n      for (const x of nm.querySelectorAll('script')) x.remove();\n      const dim = +window.getComputedStyle(main).opacity;\n      dropCss(oldCss);\n      dropExtra();\n      const modals = film ? [] : [...doc.querySelectorAll('body > .modal')];\n      main.className = nm.className.replace(/\\bksn-busy\\b/g, '');\n      main.replaceChildren(...[...nm.childNodes].map((n) => reviveVideo(document.importNode(n, true))));\n      main.classList.remove('ksn-busy');\n      fadeIn(main, dim);\n      copyCsrf(doc);\n      if (film) addExtra(film); else if (modals.length) addExtra({ source: '', modals });\n      syncActive(doc);\n      reinitUi(main);\n      closeMobileMenu();\n      if (doc.title) document.title = doc.title;\n      const top = kind === 'pop' ? (y || 0) : 0;   // «назад» встаёт на своё место до первого кадра\n      window.scrollTo({ top, behavior: 'instant' });\n      if (film) {\n        // клик во время плавной прокрутки: её остаток доезжает уже по новой странице\n        requestAnimationFrame(() => { if (onFilm) window.scrollTo({ top, behavior: 'instant' }); });\n        onFilm = true; films++;   // до mount: «назад» во время сборки должно снять плеер\n        armTrailer(main, film.trailer);\n        let timer = 0;\n        await Promise.race([\n          player().mount(film.data),\n          // предел только на сборку: если плеер уже на странице, а долго грузится поток (загрузка «сразу», медленная сеть), не перезагружаем\n          new Promise((done, no) => { timer = setTimeout(() => { if (!main.querySelector('.up-root')) no(new Error('плеер не ответил')); }, MOUNT_WAIT); }),\n        ]).finally(() => clearTimeout(timer));\n        if (my !== seq) return;\n      }\n      window.scrollTo({ top, behavior: 'instant' });   // плеер изменил высоту страницы\n      busy = false;\n      document.dispatchEvent(new CustomEvent('kp-softnav:load', { detail: { url: final.href, kind, page } }));\n    } catch (e) {\n      if (my !== seq) return;\n      console.error('[kp-softnav]', e);\n      if (onFilm) leaveFilm();\n      moved = true;\n      hard(location.href, String(e && e.message));\n    }\n  }\n\n  function init() {\n    if (!history.pushState) return;\n    shown = here();\n    // до первого перехода: что на открытой странице. Списки и фильм принимаются как есть, у остальных ищем свои скрипты\n    if (isSoftPath(location.pathname) || kpFilm.isFilm(location.pathname)) learn(document);\n    else dirty = !!ownScript(document);\n    // помечаем текущую запись: назад/вперёд между страницами этого документа идут без перезагрузки\n    if (canLeave()) {\n      loadUi();\n      try {\n        if (!history.state || !history.state.ksn) history.replaceState(Object.assign({}, history.state, mark()), '');\n        else { curK = history.state.k || 0; if (curK >= nextK) nextK = curK + 1; }\n      } catch (e) { /* ignore *∕ }\n    }\n  }\n  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();\n\n  // адрес, который можно открыть подменой ('' = обычный переход)\n  function softTarget(href) {\n    let u; try { u = new URL(href, location.href); } catch (er) { return ''; }\n    if (u.origin !== location.origin || u.hash || !/^https?:$/.test(u.protocol)) return '';\n    const filmLink = kpFilm.isFilm(u.pathname);\n    if (!filmLink && !isPagePath(u.pathname)) return '';\n    if (!canLeave() || (filmLink && !canFilm(u.pathname))) return '';\n    return u.href;\n  }\n  // на window и на всплытии: обработчики сайта (ui.js, yii.js, Bootstrap) отрабатывают раньше, их ссылки не трогаем\n  const onClick = (e) => {\n    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;\n    const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;\n    if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download') || a.hasAttribute('data-method') || a.hasAttribute('data-confirm') || a.hasAttribute('data-bs-toggle')) return;\n    const raw = a.getAttribute('href');\n    if (raw.startsWith('#') || raw.endsWith('#')) return;\n    const to = softTarget(a.href);\n    if (!to) return;\n    e.preventDefault();\n    go(to, 'push');\n  };\n  window.addEventListener('click', onClick);\n  // плашки на плеере (жанр, год): плеер не выпускает их щелчки наружу, поэтому они берутся на перехвате\n  document.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('.up-root')) onClick(e); }, true);\n  // Enter по выбранной подсказке поиска: ui.js уходит сам через location.href, перехватываем раньше него\n  document.addEventListener('keydown', (e) => {\n    if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || !e.target.closest) return;\n    const f = e.target.closest('form[data-kp-typeahead]');\n    const a = f && f.querySelector('[role=\"option\"].active a[href]');\n    if (!a || a.closest('[hidden]')) return;\n    const to = softTarget(a.href);\n    if (!to) return;\n    e.preventDefault();\n    e.stopPropagation();\n    go(to, 'push');\n  }, true);\n\n  // формы с GET (фильтры, поиск, история, киноблог): ui.js слушает submit позже нас и собирает диапазоны «от;до»\n  // у фильтров, поэтому адрес читаем после него\n  document.addEventListener('submit', (e) => {\n    const f = e.target;\n    if (e.defaultPrevented || !(f instanceof HTMLFormElement) || (f.method || 'get').toLowerCase() !== 'get' || (f.target && f.target !== '_self')) return;\n    const sub = e.submitter;\n    if (sub && (sub.name || sub.hasAttribute('formaction') || sub.hasAttribute('formmethod') || sub.hasAttribute('formtarget'))) return;   // «Мне повезёт» и т.п.\n    if (!canLeave()) return;\n    let act; try { act = new URL(f.getAttribute('action') || location.pathname, location.href); } catch (er) { return; }\n    if (act.origin !== location.origin || !isPagePath(act.pathname)) return;\n    e.preventDefault();\n    setTimeout(() => {\n      const u = new URL(act.href);\n      u.search = new URLSearchParams(new FormData(f)).toString();\n      go(u.href, 'push');\n    }, 0);\n  }, true);\n\n  window.addEventListener('pagehide', () => { if ('scrollRestoration' in history) history.scrollRestoration = 'auto'; });\n  window.addEventListener('popstate', (e) => {\n    // тот же фильм под другим адресом: Плеер после play сам дописывает к нему /sNeM\n    const film = (p) => (kpFilm.isFilm(p) ? (p.match(/\\/item\\/view\\/(\\d+)/) || [])[1] : '');\n    const id = film(location.pathname);\n    const samePage = here() === shown || (!!id && id === film(shown.split('?')[0]));\n    if (!e.state || !e.state.ksn) {\n      // запись без нашей отметки (якорь): браузер не меняет страницу сам, а на экране может быть уже другая\n      if (shown && !samePage) location.reload();\n      return;\n    }\n    // та же запись той же страницы (вышли из «Настроек оформления» поверх неё или вернулись в них): подменять нечего\n    if (!busy && e.state.k === curK && samePage) return;\n    if (!canLeave()) { location.reload(); return; }\n    busy = true; curK = e.state.k || 0;\n    go(location.href, 'pop', ys[curK]);\n  });\n})();"],
+    ['Списки без перезагрузки', R.val('softnav'), "// Разбор ответа со страницей фильма для мягкого перехода (вставляется перед softnav.js). Чистые функции: документ и его текст на входе,\n// данные плеера и недостающие узлы на выходе, или Error с причиной, по которой переход будет обычным. Код из ответа не выполняется.\n// Всё, чего нет в белом списке, = обычный переход. Расширять список ТОЛЬКО здесь: SCRIPT_OK и FRAMES.\nconst kpFilm = (function () {\n  'use strict';\n\n  const FILM = /^\\/item\\/view\\/\\d+(\\/[^\\/]*)?\\/?$/;\n  const address = (src, base) => { try { const u = new URL(src, base); return u.origin + u.pathname; } catch (e) { return src; } };\n  // type, при котором браузер содержимое script не выполняет: это данные\n  const DATA_TYPE = /^(application\\/(ld\\+)?json|text\\/(template|html|x-template|plain))$/i;\n\n  // ---------- белый список (снят с живых страниц фильма и сериала) ----------\n  const own = (u, base) => { try { return new URL(u, base).origin === new URL(base).origin; } catch (e) { return false; } };\n  const pathOf = (u, base) => { try { return new URL(u, base).pathname; } catch (e) { return ''; } };\n  const VIDEOJS = /^\\/libs\\/video\\.js-[\\w.]+\\/video\\.min\\.js$/;\n  const VIDEOJS_CSS = /^\\/libs\\/video\\.js-[\\w.]+\\/video-js(\\.min)?\\.css$/;\n  const CAST = /^\\/cv\\/js\\/sender\\/v1\\/cast_(sender|framework)\\.js$/;\n  // script из ответа (не из noscript) допустим, если подходит хотя бы одно правило. Ничего из этого не выполняется.\n  const src = (s) => s.getAttribute('src');\n  const SCRIPT_OK = [\n    (s, c) => !!src(s) && c.paths.has(address(src(s), c.base)),                                // такой файл в документе уже есть\n    (s, c) => !!src(s) && own(src(s), c.base) && pathOf(src(s), c.base).startsWith('/shark/'),   // родной плеер и его значки\n    (s, c) => !!src(s) && own(src(s), c.base) && VIDEOJS.test(pathOf(src(s), c.base)),           // трейлер: подключим по вкладке\n    (s, c) => !!src(s) && CAST.test(pathOf(src(s), c.base)),                                    // Chromecast родного плеера\n    (s) => !src(s) && /PLAYER_PLAYLIST/.test(s.textContent),                                   // данные плеера: читаем\n    (s, c) => !src(s) && c.inline.has(s.textContent.trim()),                                   // дословно такой же уже есть\n    (s) => !src(s) && DATA_TYPE.test(s.getAttribute('type') || ''),\n    (s) => !src(s) && /^lucide\\.createIcons\\(\\);?$/.test(s.textContent.trim()),\n    (s) => !src(s) && s.textContent.length <= 600 && /vidstack/i.test(s.textContent) && !!s.closest('main'),   // заготовка родного плеера\n  ];\n  // <video> в разобранном ответе переименован в <kpr-video> (softnav.js): иначе Chrome не освобождает весь разобранный документ\n  const TRAILER = 'kpr-video#kpTrailerVideo';   // единственный video, который может быть в ответе\n  const FRAMES = 'iframe, video, kpr-video';\n  // стили родного плеера (мы его прячем) не берём; стили video.js подключаются вместе с трейлером\n  const skipCss = (href, base) => own(href, base) && (pathOf(href, base).startsWith('/shark/') || VIDEOJS_CSS.test(pathOf(href, base)));\n\n  // в причине отказа не должно быть адресов сайта и токенов: у файла только путь, у кода только первые имена\n  const label = (s, base) => {\n    const src = s.getAttribute('src');\n    if (src) { try { return 'скрипт ' + new URL(src, base).pathname.slice(0, 60); } catch (e) { return 'скрипт'; } }\n    const names = (s.textContent.match(/\\b(?:window|document)\\.[A-Za-z_$]{1,30}|\\b[A-Za-z_$]{2,20}(?=\\s*[(=.])/g) || []).slice(0, 3);\n    return 'inline-скрипт (' + names.join(', ') + '; ' + s.textContent.length + ' зн.)';\n  };\n  const real = (list) => [...list].filter((n) => !n.closest('noscript'));   // DOMParser разбирает noscript как обычную разметку\n  const fail = (why) => { throw new Error(why); };\n\n  // PLAYER_START_INDEX и т.п.: только число, строка в кавычках или null\n  function scalar(code, name, required) {\n    const m = new RegExp(name + '\\\\s*=\\\\s*(-?\\\\d+(?:\\\\.\\\\d+)?|null|\"[^\"\\\\\\\\\\\\n]*\"|\\'[^\\'\\\\\\\\\\\\n]*\\')\\\\s*(?:;|\\\\n|$)').exec(code);\n    if (!m) { if (required || new RegExp(name + '\\\\s*=').test(code)) fail('не разобран ' + name); return null; }\n    const v = m[1];\n    if (v === 'null') return null;\n    return /^[\"']/.test(v) ? v.slice(1, -1) : Number(v);\n  }\n  function json(text, what) { try { return JSON.parse(text); } catch (e) { return fail('не разобран ' + what); } }\n\n  // те же регулярки, что в durations.js и в adapter.refresh() плеера\n  function playerData(code, id) {\n    const pl = /PLAYER_PLAYLIST\\s*=\\s*(\\[[\\s\\S]*?\\]);\\s*window\\.PLAYER_START_INDEX/.exec(code);\n    if (!pl) fail('нет данных плеера');\n    const playlist = json(pl[1], 'PLAYER_PLAYLIST');\n    if (!Array.isArray(playlist) || !playlist.length) fail('пустой список записей');\n    for (const e of playlist) if (!e || e.id == null || e.media_id == null || typeof e.manifest !== 'string' || !/^https:/i.test(e.manifest)) fail('неполная запись плеера');\n    const ss = /PLAYER_SEASONS\\s*=\\s*(\\[[\\s\\S]*?\\]);/.exec(code);\n    if (!ss && /PLAYER_SEASONS\\s*=/.test(code)) fail('не разобран PLAYER_SEASONS');\n    const itemId = scalar(code, 'PLAYER_ITEM_ID', true);\n    if (String(itemId) !== id) fail('данные не от этого фильма');\n    return { v: 1, playlist, start: scalar(code, 'PLAYER_START_INDEX', true), itemId, seasons: ss ? json(ss[1], 'PLAYER_SEASONS') : [], curSeason: scalar(code, 'PLAYER_CURRENT_SEASON', false) };\n  }\n\n  // doc: разобранный ответ; base: его адрес; cur: живой документ\n  function read(doc, base, cur) {\n    const main = doc.querySelector('main#content');\n    if (!main || !main.querySelector(':scope > .kp-page')) fail('незнакомая разметка');\n    if (!main.querySelector('.player-shell') || !main.querySelector('media-player')) fail('нет места плеера');\n    const ctx = {\n      base,\n      paths: new Set([...cur.scripts].filter((s) => s.getAttribute('src')).map((s) => address(s.src, cur.baseURI))),\n      inline: new Set([...cur.scripts].filter((s) => !s.getAttribute('src')).map((s) => s.textContent.trim())),\n    };\n    const scripts = real(doc.querySelectorAll('script'));\n    for (const s of scripts) if (!SCRIPT_OK.some((ok) => ok(s, ctx))) fail('незнакомый ' + label(s, base));\n    const frame = real(doc.querySelectorAll(FRAMES)).find((f) => !(f.matches(TRAILER) && main.contains(f)));\n    if (frame) fail('на странице есть ' + frame.tagName.toLowerCase().replace('kpr-', ''));\n    // значки lucide рисует скрипт, который мы не выполняем: вне прячущегося родного плеера их быть не должно\n    if ([...main.querySelectorAll('[data-lucide]')].some((n) => !n.closest('.player-shell, media-player'))) fail('значки lucide вне плеера');\n    let trailer = null;\n    if (main.querySelector(TRAILER)) {\n      const js = scripts.find((s) => src(s) && own(src(s), base) && VIDEOJS.test(pathOf(src(s), base)));\n      if (!js) fail('трейлер без video.js');\n      const link = [...doc.querySelectorAll('link[rel~=\"stylesheet\"][href]')].find((l) => own(l.getAttribute('href'), base) && VIDEOJS_CSS.test(pathOf(l.getAttribute('href'), base)));\n      trailer = { js: new URL(src(js), base).href, css: link ? new URL(link.getAttribute('href'), base).href : null, lang: (doc.documentElement.lang || 'ru-ru').toLowerCase() };\n    }\n    const dataScript = scripts.find((s) => !src(s) && /PLAYER_PLAYLIST/.test(s.textContent));\n    if (!dataScript) fail('нет данных плеера');\n    const id = /^\\/item\\/view\\/(\\d+)/.exec(new URL(base).pathname)[1];\n    const data = playerData(dataScript.textContent, id);\n\n    // стили, которых у нас нет\n    const links = new Set([...cur.querySelectorAll('link[rel~=\"stylesheet\"][href]')].map((l) => l.href));\n    const styles = new Set([...cur.querySelectorAll('style')].map((s) => s.textContent.trim()));\n    const css = [];\n    for (const l of real(doc.querySelectorAll('link[rel~=\"stylesheet\"][href]'))) {\n      const href = new URL(l.getAttribute('href'), base).href;\n      if (!links.has(href) && !skipCss(href, base)) css.push({ href, media: l.getAttribute('media') });\n    }\n    for (const s of real(doc.querySelectorAll('head style'))) if (!styles.has(s.textContent.trim())) css.push({ text: s.textContent });\n    // окна вне main\n    const modals = real(doc.querySelectorAll('.modal[id], .offcanvas[id]')).filter((m) => !main.contains(m) && !cur.getElementById(m.id) && !m.parentElement.closest('.modal[id], .offcanvas[id]'));\n    return { data, css, modals, trailer, source: dataScript.textContent };\n  }\n\n  return { isFilm: (p) => FILM.test(p), read };\n})();\n\n// Что мягкое: внутренние переходы по ссылкам и GET-формам на известные виды страниц (SOFT, KNOWN, фильмы), с фильма\n// тоже (и с открытого напрямую, пока родной плеер не запускался). Подменяется `main#content` и окна вне него.\n// Незнакомый адрес уходит обычным переходом сразу, без пробного запроса: он мог бы оказаться действием или файлом.\n// Списки из SOFT принимаются по разметке; страницы из KNOWN только если все их скрипты общие для сайта (STOCK и то,\n// что было на списках), а блоков ui.js с таймерами (BUSY) нет. Так же проверяется страница, открытая напрямую,\n// перед уходом с неё. Вход, выход, формы POST, чужие сайты — обычный переход. Любое сомнение — обычный переход.\n//\n// Фильм со списка: клик, fetch, проверка по белому списку (softnav-film.js), подмена `main`, плеер встаёт вызовом\n// `__uniplayer.soft.mount(data)` (Плеер 3.6+, код плеера сайта не выполняется). «Назад» возвращает список на место (`unmount` до\n// запроса), «вперёд» открывает фильм снова. Любое сомнение — обычный переход,\n// причина: `console.info` и атрибут data-kpr-soft на <html>. Выключается GM-ключом softFilm = false (атрибут data-kpr-nofilm).\n// Любая ошибка (сеть, редирект на другую страницу, незнакомая разметка, скрипты внутри `main`) — тоже обычный переход.\n//\n// Скрипт сайта `ui.js` привязывает часть обработчиков к элементам при загрузке (вкладки истории, подсказки поиска в\n// подборках, ScrollSpy наград, заглушки картинок, сегменты, блок фильтров). После подмены его код прогоняется заново\n// с `document`, у которого querySelectorAll/querySelector смотрят только в новый `main`, а addEventListener на document\n// допускается лишь из колбэков forEach (поэлементные привязки): общие, делегированные на document обработчики\n// (удаление из закладок, голоса, «просмотрен» и т.п.) второй раз не вешаются.\n//\n// Для других скриптов: после подмены на document приходит событие `kp-softnav:load` (detail: { url, kind }, kind\n// 'push' для клика/формы, 'pop' для назад/вперёд), перед подменой `kp-softnav:before`. Скрипты-обработчики карточек\n// (durations, range-sliders, colors) подхватывают новые узлы сами через MutationObserver; search-jump слушает событие.\n\n(function () {\n  'use strict';\n\n  // страницы-списки принимаются по разметке; страницы из KNOWN проходят ещё проверку скриптов (см. pageTrouble)\n  const SOFT = [\n    /^\\/(popular|new|hot|movie|3d|serial|anime|concert|documovie|docuserial|tvshow|sport|favorites|award|plugin|telegram|selection)\\/?$/,\n    /^\\/favorites\\/view\\/?$/,\n    /^\\/selection\\/(top|views|categories|subscribe)\\/?$/,\n    /^\\/selection\\/view\\/\\d+(\\/[^\\/]*)?\\/?$/,\n    /^\\/kinoblog(\\/(index|search))?\\/?$/,\n    /^\\/history(\\/search(\\/[^\\/]+)?|\\/index(\\/[^\\/]+){1,2})?\\/?$/,\n    /^\\/watchlist\\/[^\\/]+\\/?$/,\n    /^\\/media\\/new-serial-episodes\\/?$/,\n    /^\\/item\\/search\\/?$/,\n  ];\n  const isSoftPath = (p) => SOFT.some((re) => re.test(p));\n  // остальные виды страниц, известные по ui.js и меню сайта; действий среди этих адресов нет (/wish/delete, /device/remove не подходят).\n  // «Мои подборки» только точным путём: под /selection/ есть и действия\n  const KNOWN = [/^\\/selection\\/my\\/?$/, /^\\/(wish|device(\\/user)?|notification\\/list|subtitle\\/view(\\/\\d+)?)\\/?$/, /^\\/kinoblog\\/view\\/\\d+(\\/[^\\/]*)?\\/?$/];\n  const isPagePath = (p) => isSoftPath(p) || KNOWN.some((re) => re.test(p));\n  // скрипты, общие для всего сайта\n  const STOCK = /\\/(jquery|yii|bootstrap|ui)([.-][^\\/]*)?\\.js$/i;\n  // блоки, которым ui.js заводит таймеры, воркеры или обработчики на document: снять их при уходе нечем\n  const BUSY = '[data-kp-countdown],[data-kp-cryptostatus],[data-kp-reload],[data-kp-slides],[data-kp-speed],[data-kp-twofa-box]';\n\n  const style = document.createElement('style');\n  // пелена, пока открывается страница: старая бледнеет, поверх неё чуть золота; обе части начинаются вместе\n  style.textContent = 'main#content.ksn-busy{opacity:.5;transition:opacity var(--rk-t-fast) ease var(--rk-t-fast)}'\n    + 'main#content.ksn-busy::after{content:\"\";position:fixed;inset:var(--kp-topbar-h,56px) 0 0;z-index:10;pointer-events:none;background:linear-gradient(transparent,var(--kpr-gold) 160px);opacity:.17;animation:ksn-tint var(--rk-t-fast) ease var(--rk-t-fast) backwards}'\n    + '@keyframes ksn-tint{from{opacity:0}}';\n  (document.head || document.documentElement).appendChild(style);\n\n  // проявление новой страницы: только opacity и только на время анимации, после неё на main ничего не остаётся. Начинается не с нуля\n  // (пустой кадр выглядел бы вспышкой фона); из затемнения ksn-busy продолжается с той же прозрачности\n  const FADE_MS = 180, FADE_FROM = .4;\n  let fade = null;\n  const stopFade = () => { if (fade) { fade.cancel(); fade = null; } };\n  function fadeIn(main, cur) {\n    // ждущее затемнение ksn-busy после снятия класса Chrome сам не отменяет: оно доиграло бы поверх новой страницы\n    if (main.getAnimations) for (const a of main.getAnimations()) a.cancel();\n    stopFade();\n    if (!main.animate || document.fullscreenElement || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;\n    if ([...main.querySelectorAll('video')].some((v) => !v.paused)) return;\n    fade = main.animate([{ opacity: cur <= .75 ? cur : FADE_FROM }, { opacity: 1 }], { duration: FADE_MS, easing: 'ease-out' });\n  }\n  // началось видео или полный экран: анимация снимается сразу, лишней композиции над видео не остаётся\n  document.addEventListener('play', stopFade, true);\n  document.addEventListener('fullscreenchange', stopFade);\n\n  const getMain = (d) => d.querySelector('main#content');\n  const DATA = /^(application\\/(ld\\+)?json|text\\/(plain|template|html))$/i;\n  // выполняемые скрипты документа: [адрес, ключ]; вставленные расширениями не в счёт\n  function scripts(d) {\n    const out = [];\n    for (const x of d.querySelectorAll('script')) {\n      if (DATA.test(x.type)) continue;\n      const at = x.getAttribute('src');\n      if (!at) { out.push(['', x.textContent.trim()]); continue; }\n      const u = new URL(at, location.href);\n      if (/^https?:$/.test(u.protocol)) out.push([u.pathname, u.href]);\n    }\n    return out;\n  }\n  const base = new Set();   // скрипты списков и первой страницы: они общие или уже отработали своё\n  const learn = (d) => { for (const [, key] of scripts(d)) base.add(key); };\n  function ownScript(d) {\n    const x = scripts(d).find(([path, key]) => !STOCK.test(path) && !base.has(key));\n    return x ? 'у страницы свои скрипты: ' + (x[0] || 'встроенные') : '';\n  }\n  // почему эту разметку подменять нельзя ('' = можно); list: путь из SOFT, доверяем ему скрипты вне main, как раньше\n  function pageTrouble(d, list) {\n    const m = getMain(d);\n    if (!m || !m.querySelector(':scope > .kp-page') || !d.querySelector('.kp-sidebar')) return 'незнакомая разметка';\n    if ([...m.querySelectorAll('script')].some((x) => !DATA.test(x.type))) return 'скрипты внутри main';\n    if (d.querySelector(BUSY)) return 'на странице таймеры или обработчики ui.js, их не снять';\n    if (d.querySelector('meta[http-equiv=\"refresh\" i]')) return 'страница перезагружает себя';\n    return list ? '' : ownScript(d);\n  }\n  // родной плеер сайта уже играл: его код что-то запомнил и может жить дальше, остановить его наверняка нечем\n  function nativeStarted() {\n    const mp = document.querySelector('media-player');\n    if (!mp) return false;\n    if (mp.paused === false || mp.currentTime > 0) return true;\n    return [...mp.querySelectorAll('video')].some((v) => !v.paused || v.currentTime > 0);\n  }\n  const casting = () => { try { return !!window.cast.framework.CastContext.getInstance().getCurrentSession(); } catch (e) { return false; } };\n  // можно ли подменить то, что открыто сейчас\n  let dirty = false;            // открыта напрямую страница со своими скриптами: их таймеры не снять\n  let shown = '';               // путь и запрос показанной страницы\n  const here = () => location.pathname + location.search;\n  function canLeave() {\n    if (dirty) return false;\n    const m = getMain(document);\n    if (!m || !m.querySelector(':scope > .kp-page') || !document.querySelector('.kp-sidebar') || document.querySelector(BUSY)) return false;\n    if (onFilm) return true;\n    if (nativeStarted() || casting()) return false;\n    const u = window.__uniplayer;\n    return !(m.querySelector('media-player') && u && u.claimed && !player());   // наш плеер стоит, а снять его нечем\n  }\n\n  // код ui.js сайта: берём из тега script (кэш браузера), компилируем один раз\n  let uiFn = null, uiLoad = null;\n  function loadUi() {\n    if (uiLoad) return uiLoad;\n    const sc = [...document.scripts].find((x) => /\\/ui\\.js(\\?|$)/.test(x.src));\n    uiLoad = (sc ? fetch(sc.src, { credentials: 'same-origin' }).then((r) => (r.ok ? r.text() : null)) : Promise.resolve(null))\n      .then((code) => { try { uiFn = code ? new Function('document', 'window', code) : null; } catch (e) { uiFn = null; } return uiFn; })\n      .catch(() => null);\n    return uiLoad;\n  }\n  // прогон ui.js для нового main (см. шапку)\n  let winBound = [];\n  function reinitUi(main) {\n    const real = document;\n    for (const [type, fn, o] of winBound) window.removeEventListener(type, fn, o);\n    winBound = [];\n    const wp = new Proxy(window, {\n      get(t, k) {\n        if (k === 'addEventListener') return (type, fn, o) => { winBound.push([type, fn, o]); t.addEventListener(type, fn, o); };\n        // подсказки ui.js делегированы на <html> первым прогоном; повторный добавлял бы Tooltip и MutationObserver на body при каждом переходе\n        if (k === 'matchMedia') return undefined;\n        const v = Reflect.get(t, k, t);\n        return typeof v === 'function' && !/^[A-Z]/.test(String(k)) ? v.bind(t) : v;\n      },\n      set(t, k, v) { t[k] = v; return true; },\n    });\n    let depth = 0;\n    const wrap = (nl) => {\n      const arr = [...nl];\n      arr.forEach = (cb, th) => Array.prototype.forEach.call([...nl], function () { depth++; try { return cb.apply(th, arguments); } finally { depth--; } });\n      return arr;\n    };\n    const dp = new Proxy(real, {\n      get(t, k) {\n        if (k === 'querySelectorAll') return (sel) => wrap(main.querySelectorAll(sel));\n        if (k === 'querySelector') return (sel) => main.querySelector(sel) || t.querySelector(sel);\n        if (k === 'addEventListener') return (type, fn, o) => { if (depth > 0) t.addEventListener(type, fn, o); };\n        const v = Reflect.get(t, k, t);\n        return typeof v === 'function' ? v.bind(t) : v;\n      },\n      set(t, k, v) { t[k] = v; return true; },\n    });\n    uiFn(dp, wp);\n  }\n\n  // ---------- мягкий фильм ----------\n  const html = document.documentElement;\n  const FILM_LIMIT = 30;        // предохранитель: после стольких фильмов в одном документе следующий открываем обычным переходом\n  const MOUNT_WAIT = 5000, CSS_WAIT = 1500;\n  let onFilm = false;           // сейчас мягко открыт фильм\n  let films = 0;\n  let cssAdded = [];\n  const why = (text) => { html.setAttribute('data-kpr-soft', text); console.info('[kp-softnav] обычный переход:', text); };\n  const player = () => { const u = window.__uniplayer, s = u && u.soft; return s && s.v === 1 ? s : null; };\n  // можно ли открыть этот фильм без перезагрузки прямо сейчас\n  function canFilm(path, quiet) {\n    if (quiet) { const s = player(); return !html.hasAttribute('data-kpr-nofilm') && films < FILM_LIMIT && !!s && s.ready(path); }\n    if (html.hasAttribute('data-kpr-nofilm')) return false;\n    if (films >= FILM_LIMIT) { why('предохранитель: ' + films + ' фильмов в документе'); return false; }\n    const s = player();\n    if (!s) { why('нет плеера, готового к мягкому переходу'); return false; }\n    if (!s.ready(path)) { why('плеер не готов открыть этот фильм'); return false; }\n    return true;\n  }\n  // Трейлер: video.js подключается только при первом открытии его вкладки, до этого ничего не качается.\n  let trailer = null;        // игрок video.js открытого фильма\n  let videoJs = null;        // промис загрузки video.js (один раз на документ)\n  function armTrailer(main, t) {\n    const v = main.querySelector('video#kpTrailerVideo');\n    if (!v || !t) return;\n    const film = films;\n    let setup = {};\n    try { setup = JSON.parse(v.getAttribute('data-setup') || '{}'); } catch (e) { /* пустые настройки *∕ }\n    v.removeAttribute('data-setup');   // иначе video.js поднял бы его сам\n    if (!setup.language) setup.language = t.lang;\n    const open = async () => {\n      for (const b of tabs) b.removeEventListener('click', open);\n      try {\n        if (!window.videojs && !videoJs) videoJs = new Promise((done, no) => {\n          const s = document.createElement('script');\n          s.src = t.js;\n          s.onload = done;\n          s.onerror = () => { videoJs = null; s.remove(); no(new Error('video.js не загрузился')); };\n          document.head.appendChild(s);\n        });\n        if (t.css) addCss([{ href: t.css }]).catch(() => {});\n        if (!window.videojs) await videoJs;\n        if (!onFilm || film !== films || !v.isConnected) return;\n        trailer = window.videojs(v, setup);\n      } catch (e) { console.warn('[kp-softnav] трейлер:', e && e.message); }\n    };\n    const tabs = [...main.querySelectorAll('[data-bs-target=\"#kpTrailer\"], [href=\"#kpTrailer\"]')];\n    for (const b of tabs) b.addEventListener('click', open);\n  }\n  // настоящий video создаём уже в живом документе, до вставки: источник не должен качаться, пока вкладку не открыли (у сайта так же)\n  function reviveVideo(root) {\n    for (const old of root.querySelectorAll ? root.querySelectorAll('kpr-video') : []) {\n      const v = document.createElement('video');\n      for (const a of old.attributes) if (a.name !== 'autoplay') v.setAttribute(a.name, a.value);\n      v.setAttribute('preload', 'none');\n      v.append(...old.childNodes);\n      old.replaceWith(v);\n    }\n    return root;\n  }\n  // фильм, открытый без подмены (прямая ссылка, F5): на странице родной плеер сайта, он ещё не запускался\n  const directFilm = () => !onFilm && !!document.querySelector('main#content media-player');\n  function stopNative() {\n    const mp = document.querySelector('main#content media-player');\n    if (!mp) return;\n    try { if (mp.pause) mp.pause(); } catch (e) { /* не играл *∕ }\n    try { if (mp.destroy) mp.destroy(); } catch (e) { console.warn('[kp-softnav] родной плеер:', e && e.message); }\n    (mp.closest('.player-shell') || mp).remove();\n    try {   // трейлер: video.js поднял его сам по data-setup\n      const all = window.videojs && window.videojs.getPlayers && window.videojs.getPlayers();\n      for (const k of Object.keys(all || {})) if (all[k]) all[k].dispose();\n    } catch (e) { console.warn('[kp-softnav] трейлер:', e && e.message); }\n    for (const v of document.querySelectorAll('main#content video')) v.pause();\n    // данные первого фильма вне main: их читают другие модули, после ухода они ничьи\n    for (const x of document.querySelectorAll('script:not([src])')) if (x.textContent.includes('window.PLAYER_PLAYLIST')) x.remove();\n  }\n  function leaveFilm() {\n    const direct = directFilm();\n    onFilm = false;\n    if (trailer) { try { trailer.dispose(); } catch (e) { console.warn('[kp-softnav] трейлер:', e && e.message); } trailer = null; }\n    try { const s = player(); if (s) s.unmount(); } catch (e) { console.error('[kp-softnav]', e); }\n    if (direct) stopNative();\n    dropExtra();\n    dropCss(cssAdded);\n  }\n  // окна и данные прошлой страницы вне main\n  function dropExtra() {\n    const x = document.getElementById('kpr-film-extra');\n    if (x) x.remove();\n    const old = document.querySelectorAll('body > .modal[id^=\"kp\"]');\n    if (!old.length) return;\n    for (const m of old) m.remove();\n    for (const b of document.querySelectorAll('body > .modal-backdrop')) b.remove();\n    document.body.classList.remove('modal-open');\n    document.body.style.removeProperty('overflow');\n    document.body.style.removeProperty('padding-right');\n  }\n  function dropCss(nodes) {\n    for (const n of nodes) n.remove();\n    cssAdded = cssAdded.filter((n) => !nodes.includes(n));\n  }\n  // стили обычной страницы, которых нет в документе (свои добавленные не в счёт: они уходят вместе с прошлой страницей)\n  function pageCss(d) {\n    const have = new Set();\n    for (const n of document.querySelectorAll('link[rel=\"stylesheet\"], head style')) if (!cssAdded.includes(n)) have.add(n.href || n.textContent);\n    const out = [];\n    for (const n of d.querySelectorAll('link[rel=\"stylesheet\"], head style')) {\n      const at = n.getAttribute('href');\n      const key = at ? new URL(at, location.href).href : n.textContent;\n      if (!have.has(key)) out.push(at ? { href: key, media: n.media } : { text: key });\n    }\n    return out;\n  }\n  // стили страницы фильма, которых нет у списка; false в промисе = не загрузились\n  function addCss(css) {\n    return Promise.all(css.map((c) => new Promise((done) => {\n      const n = document.createElement(c.href ? 'link' : 'style');\n      cssAdded.push(n);\n      if (!c.href) { n.textContent = c.text; document.head.appendChild(n); return done(); }\n      const t = setTimeout(() => done(new Error('стиль страницы фильма не загрузился')), CSS_WAIT);\n      n.rel = 'stylesheet'; if (c.media) n.media = c.media;\n      n.onload = () => { clearTimeout(t); done(); };\n      n.onerror = () => { clearTimeout(t); done(new Error('стиль страницы фильма не загрузился')); };\n      n.href = c.href;\n      document.head.appendChild(n);\n    }))).then((r) => { const bad = r.find(Boolean); if (bad) throw bad; });\n  }\n  // то, что у фильма лежит вне main: текст скрипта с данными (его читают другие модули, он не выполняется) и окна\n  function addExtra(film) {\n    const box = document.createElement('div');\n    box.id = 'kpr-film-extra';\n    const s = document.createElement('script');\n    s.type = 'text/plain';\n    s.textContent = film.source;\n    box.appendChild(s);\n    for (const m of film.modals) box.appendChild(document.importNode(m, true));\n    document.body.appendChild(box);\n  }\n  function copyCsrf(doc) {\n    for (const n of ['csrf-param', 'csrf-token']) {\n      const from = doc.querySelector('meta[name=\"' + n + '\"]'), to = document.querySelector('meta[name=\"' + n + '\"]');\n      if (from && to) to.setAttribute('content', from.getAttribute('content'));\n    }\n  }\n\n  // ---------- страница фильма заранее ----------\n  // Курсор задержался на карточке (или нажата кнопка): один тихий запрос страницы, клик заберёт готовую. Одна страница, не дольше\n  // PRE_TTL и на один переход: в ней место просмотра. Во время игры, в скрытой вкладке и при экономии трафика запросов нет.\n  const PRE_WAIT = 250, PRE_TTL = 20000, PRE_MAX = 10, PRE_LEAVE = 150;\n  let pre = null;            // { href, at, done, ctl, promise }\n  let preTimer = 0, leaveTimer = 0, overHref = '';\n  const preTimes = [];       // запросы по наведению за последнюю минуту\n  let styled = false;        // стили фильма уже взяты заранее: они общие, страницу второй раз не разбираем\n  let prepared = false;      // библиотеки плеера разобраны\n  const tell = (id, text) => {\n    if (html.getAttribute('data-kpr-pre') === id) html.removeAttribute('data-kpr-pre');\n    document.dispatchEvent(new CustomEvent('kpr:film-html', { detail: id + '\\n' + text }));   // строка проходит между мирами: durations.js\n  };\n  function dropPre() {\n    const p = pre;\n    pre = null;\n    if (p && !p.done) { p.ctl.abort(); p.told = true; tell(p.id, ''); }\n  }\n  function takePre(href) {\n    const p = pre;\n    if (!p || p.href !== href || Date.now() - p.at >= PRE_TTL) { dropPre(); return null; }\n    pre = null;\n    return p.promise;\n  }\n  function preAllowed() {\n    if (document.visibilityState !== 'visible' || (navigator.connection && navigator.connection.saveData)) return false;\n    return ![...document.querySelectorAll('video')].some((v) => !v.paused && !v.ended);\n  }\n  // один раз на документ: разобрать Artplayer и hls.js, пока браузер свободен\n  function preparePlayer() {\n    if (prepared) return;\n    prepared = true;\n    const run = () => { const s = player(); if (s && s.prepare) s.prepare(); };\n    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 1000 }); else setTimeout(run, 50);\n  }\n  function preStyles(text, url) {\n    if (styled) return;\n    try {\n      const doc = new DOMParser().parseFromString(text.replace(/<(\\/?)video(?=[\\s/>])/gi, '<$1kpr-video'), 'text/html');\n      for (const c of kpFilm.read(doc, url, document).css) {\n        if (!c.href) continue;\n        const n = document.createElement('link');\n        n.rel = 'preload'; n.as = 'style'; n.href = c.href;\n        if (c.media) n.media = c.media;\n        document.head.appendChild(n);\n      }\n      styled = true;\n    } catch (e) { /* незнакомая страница: клик разберётся сам *∕ }\n  }\n  function preload(href, pressed) {\n    const now = Date.now();\n    if (pre && pre.href === href && now - pre.at < PRE_TTL) return;\n    dropPre();\n    const path = new URL(href).pathname;\n    const m = path.match(/^\\/item\\/view\\/(\\d+)/);\n    if (!m || !preAllowed() || !canFilm(path, true)) return;\n    while (preTimes.length && now - preTimes[0] >= 60000) preTimes.shift();\n    if (!pressed) { if (preTimes.length >= PRE_MAX) return; preTimes.push(now); }\n    preparePlayer();\n    const p = { href, id: m[1], at: now, done: false, ctl: new AbortController() };\n    pre = p;\n    html.setAttribute('data-kpr-pre', p.id);\n    p.promise = fetch(href, { credentials: 'same-origin', priority: 'low', signal: p.ctl.signal }).then(async (r) => {\n      const text = await r.text();\n      p.done = true;\n      if (!r.ok) { if (pre === p) pre = null; tell(p.id, ''); return null; }\n      tell(p.id, text);\n      if (pre === p) setTimeout(() => preStyles(text, r.url), 0);\n      return { url: r.url, ok: true, status: r.status, text: async () => text };\n    }).catch(() => {   // молча: по клику будет обычный запрос\n      if (pre === p) pre = null;\n      if (!p.told) tell(p.id, '');   // и тогда, когда запрос уже забрал клик: durations.js не должен ждать зря\n      return null;\n    });\n  }\n  // row: для наведения вся строка списка (.kp-item-row) считается карточкой, как в durations.js; нажатие только по ссылке\n  const filmHref = (e, row) => {\n    let a = e.target && e.target.closest ? e.target.closest('a[href]') : null;\n    if (!a && row && e.target && e.target.closest) {\n      const r = e.target.closest('.kp-item-row');\n      a = r && [...r.querySelectorAll('a[href]')].find((x) => kpFilm.isFilm(x.pathname));\n    }\n    if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download') || a.hasAttribute('data-method') || a.hasAttribute('data-bs-toggle')) return '';\n    let u; try { u = new URL(a.href, location.href); } catch (er) { return ''; }\n    return u.origin === location.origin && !u.hash && kpFilm.isFilm(u.pathname) && canLeave() ? u.href : '';\n  };\n  const plainMouse = (e) => e.pointerType === 'mouse' && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;\n  function over(href) {\n    if (href === overHref) return;\n    overHref = href;\n    clearTimeout(preTimer);\n    clearTimeout(leaveTimer);\n    if (pre && pre.href === href) return;\n    // между постером и названием одной карточки курсор проходит по пустому месту: начатый запрос отменяем не сразу\n    if (pre && !pre.done) leaveTimer = setTimeout(dropPre, href ? 0 : PRE_LEAVE);\n    if (href) preTimer = setTimeout(() => preload(href, false), PRE_WAIT);\n  }\n  document.addEventListener('pointerover', (e) => { if (plainMouse(e)) over(filmHref(e, true)); }, { capture: true, passive: true });\n  document.addEventListener('pointerout', (e) => { if (!e.relatedTarget) over(''); }, { capture: true, passive: true });\n  document.addEventListener('pointerdown', (e) => {\n    // ⌘-щелчок или средняя кнопка: фильм открывается в новой вкладке, ждущий запрос не нужен\n    if (e.button !== 0 || !plainMouse(e)) { clearTimeout(preTimer); return; }\n    const href = filmHref(e);\n    if (!href) return;\n    clearTimeout(preTimer);\n    clearTimeout(leaveTimer);\n    preload(href, true);\n  }, { capture: true, passive: true });\n\n  let seq = 0, ctl = null;\n  // прокрутка записей истории: ключ записи хранится в history.state.k, позиции в памяти страницы\n  let nextK = 1, curK = 0, busy = false;\n  const ys = {};\n  window.addEventListener('scroll', () => { if (!busy && curK) ys[curK] = window.scrollY; }, { passive: true });\n  const mark = () => { const k = nextK++; curK = k; return { ksn: 1, k }; };\n\n  // пункт сайдбара и нижней панели: «активный» берём из ответа сервера\n  function syncActive(doc) {\n    for (const sel of ['.kp-sidebar a.kp-nav-link[href]', 'nav.kp-tabbar a.kp-tab[href]']) {\n      const fresh = new Map();\n      for (const a of doc.querySelectorAll(sel)) fresh.set(a.getAttribute('href'), a);\n      for (const a of document.querySelectorAll(sel)) {\n        const f = fresh.get(a.getAttribute('href'));\n        if (!f) continue;\n        a.classList.toggle('active', f.classList.contains('active'));\n        if (f.hasAttribute('aria-current')) a.setAttribute('aria-current', f.getAttribute('aria-current')); else a.removeAttribute('aria-current');\n      }\n    }\n  }\n\n  function closeMobileMenu() {\n    const oc = document.getElementById('kpSidebar');\n    if (oc && oc.classList.contains('show') && window.bootstrap && window.bootstrap.Offcanvas) {\n      const inst = window.bootstrap.Offcanvas.getInstance(oc);\n      if (inst) inst.hide();\n    }\n  }\n\n  // шапка при подмене остаётся, поэтому подсказки поиска закрываем сами, родным для ui.js способом: Esc в поле.\n  // Открыли фильм: запрос больше не нужен, поле пустое, как после обычной загрузки\n  function closeSuggest(film) {\n    const q = document.querySelector('.kp-topbar form[data-kp-typeahead] input[name=\"query\"]');\n    if (!q) return;\n    q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));\n    if (film) q.value = '';\n    q.blur();\n  }\n\n  // kind: 'push' (клик, форма) | 'pop' (назад/вперёд); y — позиция прокрутки для 'pop'\n  async function go(href, kind, y) {\n    const my = ++seq;\n    busy = true;\n    if (ctl) ctl.abort();\n    ctl = new AbortController();\n    clearTimeout(preTimer);\n    clearTimeout(leaveTimer);\n    const early = takePre(href);   // взятая раз, второй раз не используется\n    overHref = '';\n    if (onFilm || directFilm()) leaveFilm();   // до запроса: звук замолкает в момент нажатия\n    html.removeAttribute('data-kpr-soft');\n    const main = getMain(document);\n    if (main) main.classList.add('ksn-busy');\n    const wantFilm = kpFilm.isFilm(new URL(href, location.href).pathname);\n    closeSuggest(wantFilm);\n    let doc = null, final = null, film = null, moved = false;\n    const oldCss = cssAdded.slice();   // стили прошлой страницы держим до самой подмены\n    // обычный переход; после смены адреса и при «назад»/«вперёд» — без новой записи в истории\n    const hard = (to, text) => {\n      busy = false;\n      why(text);\n      if (moved || kind === 'pop') location.replace(to); else location.href = to;\n    };\n    try {\n      if (wantFilm && !canFilm(new URL(href, location.href).pathname)) throw new Error(html.getAttribute('data-kpr-soft') || 'фильм без плеера');\n      const r = (early && await early) || await fetch(href, { credentials: 'same-origin', signal: ctl.signal });\n      if (my !== seq) return;\n      final = new URL(r.url);\n      if (!r.ok) throw new Error('ответ ' + r.status);\n      const list = isSoftPath(final.pathname);\n      if (final.origin !== location.origin || (wantFilm ? !kpFilm.isFilm(final.pathname) : !isPagePath(final.pathname))) throw new Error('перенаправление');\n      const type = r.headers && r.headers.get('content-type');\n      if ((type && !/html/i.test(type)) || (r.headers && /attachment/i.test(r.headers.get('content-disposition') || ''))) { ctl.abort(); throw new Error('это файл, а не страница'); }\n      const text = await r.text();\n      // с настоящим <video><source> разобранный документ остаётся в памяти навсегда (проверено замером), поэтому тег прячем до разбора\n      doc = new DOMParser().parseFromString(wantFilm ? text.replace(/<(\\/?)video(?=[\\s/>])/gi, '<$1kpr-video') : text, 'text/html');\n      if (wantFilm) film = kpFilm.read(doc, final.href, document);\n      else { const bad = pageTrouble(doc, list); if (bad) throw new Error(bad); if (list) learn(doc); }\n      if (!(await loadUi())) throw new Error('не загрузился ui.js');\n      if (my === seq) await addCss(film ? film.css : pageCss(doc));\n    } catch (e) {\n      if (my !== seq) return;   // за это время нажали другое\n      if (film) leaveFilm();\n      return hard(href, e && e.message === 'Failed to fetch' ? 'нет сети' : String(e && e.message));\n    }\n    if (my !== seq) return;\n    if (!main) return hard(href, 'нет main');\n    try {\n      const page = film ? 'film' : 'list';\n      document.dispatchEvent(new CustomEvent('kp-softnav:before', { detail: { url: final.href, kind, page } }));\n      // иначе при «назад» браузер сам прокручивает ещё старую страницу; перед перезагрузкой режим возвращается\n      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';\n      if (kind === 'push') {\n        if (final.href === location.href) history.replaceState(mark(), '', final.href);\n        else history.pushState(mark(), '', final.href);\n        moved = true;\n      }\n      shown = here();\n      // всплывашки быстрого выбора (range-sliders) привязаны к старым спискам: убираем, новые создадутся сами\n      for (const q of document.querySelectorAll('.qp')) q.remove();\n      const nm = getMain(doc);\n      for (const x of nm.querySelectorAll('script')) x.remove();\n      const dim = +window.getComputedStyle(main).opacity;\n      dropCss(oldCss);\n      dropExtra();\n      const modals = film ? [] : [...doc.querySelectorAll('body > .modal')];\n      main.className = nm.className.replace(/\\bksn-busy\\b/g, '');\n      main.replaceChildren(...[...nm.childNodes].map((n) => reviveVideo(document.importNode(n, true))));\n      main.classList.remove('ksn-busy');\n      fadeIn(main, dim);\n      copyCsrf(doc);\n      if (film) addExtra(film); else if (modals.length) addExtra({ source: '', modals });\n      syncActive(doc);\n      reinitUi(main);\n      closeMobileMenu();\n      if (doc.title) document.title = doc.title;\n      const top = kind === 'pop' ? (y || 0) : 0;   // «назад» встаёт на своё место до первого кадра\n      window.scrollTo({ top, behavior: 'instant' });\n      if (film) {\n        // клик во время плавной прокрутки: её остаток доезжает уже по новой странице\n        requestAnimationFrame(() => { if (onFilm) window.scrollTo({ top, behavior: 'instant' }); });\n        onFilm = true; films++;   // до mount: «назад» во время сборки должно снять плеер\n        armTrailer(main, film.trailer);\n        let timer = 0;\n        await Promise.race([\n          player().mount(film.data),\n          // предел только на сборку: если плеер уже на странице, а долго грузится поток (загрузка «сразу», медленная сеть), не перезагружаем\n          new Promise((done, no) => { timer = setTimeout(() => { if (!main.querySelector('.up-root')) no(new Error('плеер не ответил')); }, MOUNT_WAIT); }),\n        ]).finally(() => clearTimeout(timer));\n        if (my !== seq) return;\n      }\n      window.scrollTo({ top, behavior: 'instant' });   // плеер изменил высоту страницы\n      busy = false;\n      document.dispatchEvent(new CustomEvent('kp-softnav:load', { detail: { url: final.href, kind, page } }));\n    } catch (e) {\n      if (my !== seq) return;\n      console.error('[kp-softnav]', e);\n      if (onFilm) leaveFilm();\n      moved = true;\n      hard(location.href, String(e && e.message));\n    }\n  }\n\n  function init() {\n    if (!history.pushState) return;\n    shown = here();\n    // до первого перехода: что на открытой странице. Списки и фильм принимаются как есть, у остальных ищем свои скрипты\n    if (isSoftPath(location.pathname) || kpFilm.isFilm(location.pathname)) learn(document);\n    else dirty = !!ownScript(document);\n    // помечаем текущую запись: назад/вперёд между страницами этого документа идут без перезагрузки\n    if (canLeave()) {\n      loadUi();\n      try {\n        if (!history.state || !history.state.ksn) history.replaceState(Object.assign({}, history.state, mark()), '');\n        else { curK = history.state.k || 0; if (curK >= nextK) nextK = curK + 1; }\n      } catch (e) { /* ignore *∕ }\n    }\n  }\n  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();\n\n  // адрес, который можно открыть подменой ('' = обычный переход)\n  function softTarget(href) {\n    let u; try { u = new URL(href, location.href); } catch (er) { return ''; }\n    if (u.origin !== location.origin || u.hash || !/^https?:$/.test(u.protocol)) return '';\n    const filmLink = kpFilm.isFilm(u.pathname);\n    if (!filmLink && !isPagePath(u.pathname)) return '';\n    if (!canLeave() || (filmLink && !canFilm(u.pathname))) return '';\n    return u.href;\n  }\n  // на window и на всплытии: обработчики сайта (ui.js, yii.js, Bootstrap) отрабатывают раньше, их ссылки не трогаем\n  const onClick = (e) => {\n    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;\n    const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;\n    if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download') || a.hasAttribute('data-method') || a.hasAttribute('data-confirm') || a.hasAttribute('data-bs-toggle')) return;\n    const raw = a.getAttribute('href');\n    if (raw.startsWith('#') || raw.endsWith('#')) return;\n    const to = softTarget(a.href);\n    if (!to) return;\n    e.preventDefault();\n    go(to, 'push');\n  };\n  window.addEventListener('click', onClick);\n  // плашки на плеере (жанр, год): плеер не выпускает их щелчки наружу, поэтому они берутся на перехвате\n  document.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('.up-root')) onClick(e); }, true);\n  // Enter по выбранной подсказке поиска: ui.js уходит сам через location.href, перехватываем раньше него\n  document.addEventListener('keydown', (e) => {\n    if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || !e.target.closest) return;\n    const f = e.target.closest('form[data-kp-typeahead]');\n    const a = f && f.querySelector('[role=\"option\"].active a[href]');\n    if (!a || a.closest('[hidden]')) return;\n    const to = softTarget(a.href);\n    if (!to) return;\n    e.preventDefault();\n    e.stopPropagation();\n    go(to, 'push');\n  }, true);\n\n  // формы с GET (фильтры, поиск, история, киноблог): ui.js слушает submit позже нас и собирает диапазоны «от;до»\n  // у фильтров, поэтому адрес читаем после него\n  document.addEventListener('submit', (e) => {\n    const f = e.target;\n    if (e.defaultPrevented || !(f instanceof HTMLFormElement) || (f.method || 'get').toLowerCase() !== 'get' || (f.target && f.target !== '_self')) return;\n    const sub = e.submitter;\n    if (sub && (sub.name || sub.hasAttribute('formaction') || sub.hasAttribute('formmethod') || sub.hasAttribute('formtarget'))) return;   // «Мне повезёт» и т.п.\n    if (!canLeave()) return;\n    let act; try { act = new URL(f.getAttribute('action') || location.pathname, location.href); } catch (er) { return; }\n    if (act.origin !== location.origin || !isPagePath(act.pathname)) return;\n    e.preventDefault();\n    setTimeout(() => {\n      const u = new URL(act.href);\n      u.search = new URLSearchParams(new FormData(f)).toString();\n      go(u.href, 'push');\n    }, 0);\n  }, true);\n\n  window.addEventListener('pagehide', () => { if ('scrollRestoration' in history) history.scrollRestoration = 'auto'; });\n  window.addEventListener('popstate', (e) => {\n    // тот же фильм под другим адресом: Плеер после play сам дописывает к нему /sNeM\n    const film = (p) => (kpFilm.isFilm(p) ? (p.match(/\\/item\\/view\\/(\\d+)/) || [])[1] : '');\n    const id = film(location.pathname);\n    const samePage = here() === shown || (!!id && id === film(shown.split('?')[0]));\n    if (!e.state || !e.state.ksn) {\n      // запись без нашей отметки (якорь): браузер не меняет страницу сам, а на экране может быть уже другая\n      if (shown && !samePage) location.reload();\n      return;\n    }\n    // та же запись той же страницы (вышли из «Настроек оформления» поверх неё или вернулись в них): подменять нечего\n    if (!busy && e.state.k === curK && samePage) return;\n    if (!canLeave()) { location.reload(); return; }\n    busy = true; curK = e.state.k || 0;\n    go(location.href, 'pop', ys[curK]);\n  });\n})();"],
     ['Прыжок из поиска', R.val('jump'), "const kpFind = (() => {\n  const ROMAN = { ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9 };\n  const plain = (s) => String(s || '').normalize('NFD').replace(/\\p{M}+/gu, '').toLowerCase().replace(/ß/g, 'ss').replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/&/g, ' and ')\n    .trim().replace(/^(?:(?:the|an?|le|la|les|un|une|der|die|das|el|los|las|il|lo) |l['’])/, '')\n    .split(/[^\\p{L}\\p{N}]+/u).map((w) => ROMAN[w] || w).join('');\n  const parts = (s) => String(s || '').split(' / ').map((x) => plain(x.replace(/\\s*\\((?:19|20)\\d\\d\\)\\s*$/, ''))).filter(Boolean);\n  // «The Conjuring 2: The Enfield Poltergeist» -> «The Conjuring 2». Номер или «часть» после двоеточия — другой фильм серии: не режем\n  function short(orig) {\n    const s = String(orig || ''), i = s.indexOf(':');\n    if (i < 0 || /\\d|\\b(?:part|chapter|vol|volume|episode|book|[ivx]{2,})\\b|часть|глава/i.test(s.slice(i + 1))) return '';\n    const head = plain(s.slice(0, i));\n    return head.length >= 4 ? head : '';\n  }\n  // что набрать в поиске сайта: «русское / оригинал», как у кнопки Кинопоиска; иероглифы и прочее — только русское\n  function query(ru, orig) {\n    const latin = /^[\\x20-\\u024f\\u2018-\\u201d]+$/.test(orig || '');\n    if (ru && orig && latin && plain(ru) !== plain(orig)) return `${ru} / ${orig}`;\n    return ru || orig || '';\n  }\n  // rows: что в выдаче (сериалы и 3D вызывающий уже убрал); want: { ru, orig, year }.\n  // Ответ: { state: 'yes', row } | { state: 'no' } | { state: 'doubt' }. Совпадение: точный год и (русское или оригинал).\n  function pick(rows, want) {\n    const ru = parts(want.ru), orig = parts(want.orig), head = short(want.orig);\n    const hits = rows.map((row) => {\n      const names = new Set((row.names || []).flatMap(parts));\n      return { row, ru: ru.some((n) => names.has(n)), orig: orig.some((n) => names.has(n)), head: !!head && names.has(head) };\n    }).filter((h) => h.ru || h.orig || h.head);\n    const same = hits.filter((h) => h.row.year === want.year);\n    // короткое название без русского совпадения — только если кандидат один\n    let cand = same.filter((h) => h.ru || h.orig);\n    if (!cand.length && same.length === 1) cand = same;\n    if (hits.some((h) => !h.row.year)) return { state: 'doubt' };\n    if (cand.length > 1) cand = cand.filter((h) => h.ru && (h.orig || h.head));   // решает второе название\n    if (cand.length === 1) return { state: 'yes', row: cand[0].row };\n    return { state: same.length || hits.some((h) => Math.abs(h.row.year - want.year) <= 1) ? 'doubt' : 'no' };\n  }\n  // kind — подпись вида на карточке, href — куда она ведёт, meta — строки под названием (годы, сезоны)\n  const serial = ({ kind, href, meta }) => /сериал|шоу/i.test(kind || '') || /\\/s[1-9]\\d*e\\d+/.test(href || '')\n    || /\\d+\\s*(сезон|сери[яий]|эпизод)|(сезон|серия|эпизод)\\s*\\d/i.test(meta || '');\n  return { plain, parts, query, pick, serial };\n})();\n\n(function () {\n  'use strict';\n\n  const WAIT = 3000;   // мс — сколько ждём результатов, если они дорисовываются позже\n  const SETTLE = 300;  // мс тишины в DOM, после которой пересчитываем\n\n  const ID_RE = /\\/item\\/view\\/(\\d+)/;\n  const CARD_SEL = '.kp-item-row, a.kp-poster';\n  const MAIN_SEL = 'main#content, .kp-main';\n\n  // год и оригинальное название из Кинопоиска (kinopoisk-watch-buttons кладёт их в хеш: #kpy=2012&kpo=El+cuerpo);\n  // kpx=1 добавляет блок «Ещё похожие» (similar.js): прыгать только при точном названии\n  let hint = { year: 0, orig: '', exact: false };\n  const readHint = () => {\n    const h = new URLSearchParams(location.hash.replace(/^#/, ''));\n    const y = (h.get('kpy') || '').trim();\n    return { year: /^\\d{4}$/.test(y) ? +y : 0, name: (h.get('kpn') || '').trim(), orig: (h.get('kpo') || '').trim(), exact: h.get('kpx') === '1', serial: h.get('kps') === '1' };\n  };\n\n  // уникальные фильмы в основной части страницы: id → { href, el (карточка) }\n  function collect() {\n    const found = new Map();\n    const add = (a, card) => {\n      if (!a || a.closest('.kp-typeahead, nav, aside, header')) return;\n      const href = a.getAttribute('href') || '';\n      const m = href.match(ID_RE);\n      if (m && !found.has(m[1])) found.set(m[1], { href, el: card || a.closest('.kp-item-row, a.kp-poster, li, article') });\n    };\n\n    document.querySelectorAll(MAIN_SEL).forEach(main => {\n      const cards = main.querySelectorAll(CARD_SEL);\n      if (cards.length) {\n        // карточки: постер-ссылка (Durations прячет её в .tr-row-poster — поэтому без «>»)\n        cards.forEach(c => add(c.matches('a') ? c : (c.querySelector('.kp-item-row-poster[href]') || c.querySelector('a[href*=\"/item/view/\"]')), c));\n      } else {\n        // карточек нет — на всякий случай любые ссылки на фильмы\n        main.querySelectorAll('a[href*=\"/item/view/\"]').forEach(a => add(a));\n      }\n    });\n    return found;\n  }\n\n  // ---------- год и названия в карточке ----------\n  // «2012», «2012 г.», «2008–2013», «2011 – …»: токен-год целиком (берём первый год = старт сериала).\n  // «Blade Runner 2049» годом не считается — только отдельный токен или «(…2012…)».\n  const YEAR_TOKEN = /^(\\d{4})(?:\\s*(?:г\\.?|год))?(?:\\s*[–—-]\\s*(?:\\d{4}|\\.{2,3}|…|н\\.\\s?в\\.?)?)?$/i;\n  const okYear = (y) => (y >= 1880 && y <= new Date().getFullYear() + 5 ? y : 0);\n\n  function yearFromText(txt) {\n    for (const part of txt.split(/[·•|,;/\\n\\r\\t]+/)) {\n      const m = part.trim().match(YEAR_TOKEN);\n      if (m && okYear(+m[1])) return +m[1];\n    }\n    // «El cuerpo (2012)», «(сериал, 2008–2013)»\n    const p = txt.match(/\\([^()]*?(?<!\\d)((?:19|20)\\d\\d)(?!\\d)[^()]*\\)/);\n    return p && okYear(+p[1]) ? +p[1] : 0;\n  }\n\n  // null — год в карточке найти не удалось\n  function cardYear(el) {\n    if (!el) return null;\n    const rootText = (n) => n.textContent.replace(/\\s+/g, ' ').trim();\n    const SKIP = '.kp-item-row-plot, .kp-item-row-title, [class*=\"plot\"], [class*=\"title\"], [class*=\"rating\"], [class*=\"genre\"]';\n    // подзаголовок последним: там оригинальное название, а фильм может называться годом («1917», «2012»)\n    const sel = [\n      '.kp-item-row-meta',\n      '[itemprop=\"datePublished\"], time, [class*=\"year\" i]',\n      '.kp-item-row-sub',\n    ];\n    for (const q of sel) {\n      for (const n of el.querySelectorAll(q)) {\n        const y = yearFromText(rootText(n));\n        if (y) return y;\n      }\n    }\n    // листья карточки с текстом, равным году (вне названия, сюжета и рейтинга)\n    for (const n of el.querySelectorAll('*')) {\n      if (n.children.length || n.closest(SKIP)) continue;\n      const y = yearFromText(rootText(n));\n      if (y) return y;\n    }\n    // «Название (2012)» в заголовке\n    const t = el.querySelector('.kp-item-row-title, [class*=\"title\"]') || (el.matches('a') ? el : null);\n    const m = t && rootText(t).match(/\\(([^()]*)\\)\\s*$/);\n    const y = m && m[1].match(/(?:^|[^\\d])((?:19|20)\\d\\d)(?!\\d)/);\n    return y && okYear(+y[1]) ? +y[1] : null;\n  }\n\n  const norm = (s) => s.toLowerCase().replace(/ё/g, 'е').replace(/[^\\p{L}\\p{N}]+/gu, '');\n\n  // названия карточки: заголовок, подзаголовок и их части по « / »\n  function cardNames(el) {\n    if (!el) return [];\n    const out = new Set();\n    el.querySelectorAll('.kp-item-row-title, .kp-item-row-name, .kp-item-row-sub, [class*=\"title\"]').forEach(n => {\n      const t = n.textContent.replace(/\\s+/g, ' ').trim();\n      if (!t) return;\n      out.add(norm(t));\n      t.split(/\\s\\/\\s|\\/|\\|/).forEach(p => out.add(norm(p.replace(/\\(\\s*(?:19|20)\\d\\d[^)]*\\)/g, ''))));\n    });\n    out.delete('');\n    return [...out];\n  }\n\n  // решение по результатам: href для прыжка или null. Скрытые карточки (catalog.js) считаются наравне с видимыми: иначе из двух\n  // результатов после скрытия остался бы «единственный», и открылся бы не тот фильм. В сам похороненный фильм не прыгаем.\n  function pick(found) {\n    const f = best(found);\n    return f && !(f.el && f.el.closest('[data-riki-hide=\"grave\"]')) ? f.href : null;\n  }\n  // Фильм выбран из базы, а не набран человеком: прыгаем по общему правилу (shared/kp-find.js): точный год и русское или\n  // оригинальное название. Ищем фильм — сериалы не считаются, ищем сериал (kps=1) — считаются только они; 3D никогда. Сомнение = выдача\n  const rawNames = (el) => (el ? [...el.querySelectorAll('.kp-item-row-name, .kp-item-row-sub, [class*=\"title\"]')].map(n => n.textContent.replace(/\\s+/g, ' ').trim()) : []);\n  function exact(found) {\n    const kind = (f) => (f.el && f.el.querySelector('.kp-type')?.textContent) || '';\n    const meta = (f) => (f.el ? [...f.el.querySelectorAll('.kp-item-row-meta, .kp-poster-sub, time, [class*=\"year\"]')].map((n) => n.textContent).join(' · ') : '');\n    const rows = [...found.values()].filter(f => !/3d/i.test(kind(f)) && kpFind.serial({ kind: kind(f), href: f.href, meta: meta(f) }) === hint.serial).map(f => ({ f, names: rawNames(f.el), year: cardYear(f.el) }));\n    // в ссылке без kpn (сохранённой раньше) названием служит сам запрос\n    const r = kpFind.pick(rows, { ru: hint.name || new URLSearchParams(location.search).get('query') || '', orig:hint.orig || hint.name, year: hint.year });\n    return r.state === 'yes' ? r.row.f : null;\n  }\n  function best(found) {\n    if (hint.exact) return exact(found);\n    if (found.size === 1) return [...found.values()][0];\n    if (found.size < 2 || !hint.year) return null;\n\n    // год у всех карточек должен быть определён: иначе неизвестная может оказаться нужной\n    const rows = [...found.values()].map(f => ({ f, year: cardYear(f.el) }));\n    if (rows.some(r => r.year === null)) return null;\n\n    let hit = rows.filter(r => r.year === hint.year); // ±1 год — не совпадение\n    if (hit.length > 1 && hint.orig) {\n      const o = norm(hint.orig);\n      if (o) hit = hit.filter(r => cardNames(r.f.el).includes(o));\n    }\n    return hit.length === 1 ? hit[0].f : null;\n  }\n\n  let done = false;\n\n  // true — решение принято (прыгнули или результатов больше одного)\n  function check() {\n    if (done) return true;\n    const found = collect();\n    if (found.size === 0) return false; // пока пусто — ждём\n    done = true;\n    const href = pick(found);\n    if (href) location.replace(new URL(href, location.href));\n    return true;\n  }\n\n  let stopWatch = null;   // остановка наблюдения прошлого запуска (мягкий переход успел сменить страницу)\n\n  // soft — запуск после мягкого перехода по поиску (назад/вперёд при этом не прыгаем: событие с kind 'pop')\n  function start(soft) {\n    // только /item/search с непустым query\n    if (location.pathname.replace(/\\/+$/, '') !== '/item/search') return;\n    if (!(new URLSearchParams(location.search).get('query') || '').trim()) return;\n    // вернулись «Назад»/«Вперёд» — не прыгаем, иначе петля\n    if (!soft && performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return;\n    if (stopWatch) stopWatch();\n    hint = readHint();\n    done = false;\n    if (check()) return;\n\n    // результатов ещё нет — наблюдаем до WAIT мс, считаем после затишья\n    let timer = null;\n    const obs = new MutationObserver(() => {\n      clearTimeout(timer);\n      timer = setTimeout(() => { if (check()) stop(); }, SETTLE);\n    });\n    const stop = () => { obs.disconnect(); clearTimeout(timer); done = true; stopWatch = null; };\n    stopWatch = stop;\n    obs.observe(document.body, { childList: true, subtree: true });\n    setTimeout(() => { if (stopWatch === stop) { check(); stop(); } }, WAIT);\n  }\n\n  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => start(false));\n  else start(false);\n  document.addEventListener('kp-softnav:load', (e) => { if (e.detail && e.detail.kind === 'push') start(true); });\n})();"],
   ].filter((m) => m[1]);
   if (!pageModules.length) return;

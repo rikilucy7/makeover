@@ -51,6 +51,7 @@
  *   savePosition(media, t, d) : сохранить позицию (t секунд, d длительность)
  *   next(media, dir, auto)    : Promise<{media}|{redirect}|null>, dir 0 вперёд / 1 назад
  *   episodes(media, season)   : необязательно, Promise<{ seasons: [номера], season, items: [{ id, label, cur, seen, at }] }|null>, season null: текущий; seen: просмотрена, at: секунда, где остановились
+ *   media.film, media.anime  : необязательно: ключ, общий для всех серий, и «это аниме» (undefined, пока неизвестно); читают допы
  *   openEpisode(media, season, id) : Promise<{media}|null>, серия из этого списка (кнопка видна при media.hasList)
  *   saveAudio(media, audio)   : запомнить выбор озвучки так же, как родной плеер
  *   saveSubtitle(media, sub)  : то же для субтитров (sub = null, если выключены)
@@ -81,7 +82,7 @@
  *   События api.on(): 'ready', 'source' (новый источник загружен), 'fullscreen', 'audio', 'quality', 'subtitle', 'destroy'.
  *   То же приходит как window-события 'uniplayer:source' и т. д. (detail = данные события).
  *   Цвет плеера: CSS-переменные --up-accent и --up-on-accent (читаемый текст на этом цвете) на api.root; улучшалки берут их оттуда.
- *   Слот для кнопок: api.addButton({ name, html, tooltip, position:'right', index, click }) возвращает элемент.
+ *   Кнопки допов: api.addButton({ name, index, html, toggle }) кладёт строку в меню «Улучшения» (core/more.js) и возвращает её.
  *
  * Хоткеи без ⌥ (⌥ заняты другими скриптами): пробел/K, ←/→ ±5 с (Shift ±30), ↑/↓ громкость, F, M, </> скорость,
  * N / P следующая и предыдущая серия, A озвучка по кругу, C субтитры, 0..9 перемотка к N0 %. Колесо в правой нижней
@@ -130,6 +131,9 @@
     /*@include core/why.js*/
 
     /*@include core/menu.js*/
+
+    /*@include core/more.js*/
+    /*@include core/sound-menu.js*/
 
     /*@include core/cover-texture.js*/
 

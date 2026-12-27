@@ -154,7 +154,15 @@
       } else if (!rest) head.classList.add('up-head-off');
     }
 
+    // жанр «Аниме» в сведениях под плеером; undefined, пока страница до них не догрузилась
+    function readAnime() {
+      const dt = [...D.querySelectorAll('.kp-dl dt')].find((n) => plain(n) === 'Жанр');
+      if (dt) return [...dt.nextElementSibling.querySelectorAll('a')].some((a) => plain(a) === 'Аниме');
+      return D.readyState === 'loading' ? undefined : false;
+    }
+
     function toMedia(e, i) {
+      let anime;
       const t = e.title || '', et = e.episode_title || '';
       const prevEpisode = nearLabel(i, -1), nextEpisode = nearLabel(i, 1);
       const head = readHead();
@@ -163,7 +171,7 @@
         if (+e.season > 0) head.tags.unshift({ text: 'Сезон ' + e.season });
       }
       return {
-        head, id: String(e.media_id), title: t && et ? t + ' — ' + et : (t || et || 'Без названия'),
+        head, id: String(e.media_id), film: String(e.id), get anime() { return (anime ??= readAnime()); }, title: t && et ? t + ' — ' + et : (t || et || 'Без названия'),
         coverTitle: t || et || '', coverSub: isSerial() && (e.season != null || e.episode != null) ? 'Сезон ' + (e.season != null ? e.season : 1) + ' · Серия ' + (e.episode != null ? e.episode : 1) + (t && et ? ' — ' + et : '') : (t && et ? et : ''),
         poster: e.poster || e.thumb || '', duration: +e.duration || 0,
         sources: [{ type: 'hls', url: e.manifest }, { type: 'hls', engine: 'shaka', url: e.manifest, fallback: true }],

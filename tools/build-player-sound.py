@@ -4,7 +4,7 @@ import re
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '1.3.8'
+VERSION = '1.3.9'
 NAME = 'Плеер: звук'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player-sound.user.js')
 
@@ -61,7 +61,7 @@ schema = """{
 %s
       ] },
 %s%s      { id: 'panel', title: 'Кнопка и строки в плеере', fold: true, items: [
-        { key: 'btn', type: 'bool', def: true, live: true, needs: 'on', label: 'Кнопка в плеере' },
+        { key: 'btn', type: 'bool', def: true, live: true, needs: 'on', label: 'Строка в меню «Улучшения»' },
         { key: 'hold', type: 'view', see: true, label: 'Кнопка «Удерживать: слушать оригинал»' },
         { key: 'keys', type: 'view', see: true, label: 'Подсказка с клавишами' },
         { key: 'stat', type: 'view', see: true, label: 'Индикатор и строка состояния' },
