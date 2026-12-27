@@ -85,7 +85,7 @@ const years = (() => {
   // новая карточка на странице
   function card(a, id) {
     if (!on() || !a.matches('a.kp-poster')) return;
-    const own = +a.dataset.year;
+    const own = a.dataset.span || +a.dataset.year;   // span — годы сериала из базы
     if (own || id in known) show(a, own || known[id]);
     else if (id) see.observe(a);
   }

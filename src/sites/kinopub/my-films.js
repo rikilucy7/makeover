@@ -18,11 +18,11 @@ const rikiMyFilms = (() => {
     user: 'a[href^="/watchlist/"]',
   };
   const ID = /\/item\/view\/(\d+)/;
-  const SERIAL_URL = /\/s[1-9]\d*e\d+/;
   const PAUSE = 1200, WAIT = 20000;
 
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim().slice(0, 200) : '');
-  const yearIn = (s) => { const m = /(?:^|[^\d])((?:19|20)\d\d)(?![\d.:-])/.exec(s || ''); return m ? +m[1] : 0; };
+  // у сериала «2011-2019» и «2011-...» год — первый
+  const yearIn = (s) => { const m = /(?:^|[^\d])((?:19|20)\d\d)(?![\d.:-])/.exec(String(s || '').replace(/((?:19|20)\d\d)\s*[-–—]\s*(?:(?:19|20)\d\d(?![-.]\d)|\.{3}|…)/g, '$1')); return m ? +m[1] : 0; };
 
   // в сетке постеров года текстом нет; берём его из атрибутов, если сайт его туда положил. Голое число в подсказке не год: это может быть название
   const ATTRS = ['title', 'data-bs-title', 'data-bs-content', 'data-original-title', 'aria-label', 'alt'];
@@ -118,7 +118,7 @@ const rikiMyFilms = (() => {
     const title = text(card.querySelector(SEL.title)), sub = text(card.querySelector(SEL.sub));
     const meta = [...card.querySelectorAll(SEL.meta)].map(text).join(' · ');
     const year = yearIn(meta) || yearIn((/\((?:19|20)\d\d\)\s*$/.exec(title) || [''])[0]) || yearAttr(card);
-    const serial = SERIAL_URL.test(href) || /сериал|шоу/i.test(text(card.querySelector(SEL.kind))) || /\d+\s*(сезон|сери[яий]|эпизод)|(сезон|серия|эпизод)\s*\d/i.test(meta);
+    const serial = card.dataset.kprSerial === '1' || kpFind.serial({ kind: text(card.querySelector(SEL.kind)), href, meta });
     return { id, title, sub, year, serial };
   }
   const seenOn = (card) => card.classList.contains('is-watched') || !!card.querySelector('input[data-kp-watching]:checked');
@@ -201,8 +201,9 @@ const rikiMyFilms = (() => {
     if (stop) { if (stop.aborted) off(); else stop.addEventListener('abort', off); }
     try { return await run(ctl.signal); } finally { clearTimeout(t); if (stop) stop.removeEventListener('abort', off); }
   }
-  // один запрос поиска сайта: что в выдаче (без сериалов и 3D). card — сама карточка из ответа (чужой документ)
-  async function search(query, stop) {
+  // один запрос поиска сайта: фильмы из выдачи, а при serial — только то, что точно сериал (3D не берём никогда).
+  // card — сама карточка из ответа (чужой документ)
+  async function search(query, stop, serial) {
     const html = await timed(async (signal) => {
       const r = await fetch(new URL(/*@addr kp.search*/ + '?' + new URLSearchParams({ query }), location.origin),
         { credentials: 'same-origin', redirect: 'manual', signal });
@@ -214,8 +215,8 @@ const rikiMyFilms = (() => {
     const rows = [];
     for (const card of main.querySelectorAll(SEL.card)) {
       const c = cardInfo(card);
-      if (!c || c.serial || /3d/i.test(text(card.querySelector(SEL.kind)))) continue;
-      rows.push({ id: c.id, names: [c.title, /^[\s\d·,.-]*$/.test(c.sub) ? '' : c.sub], year: c.year, seen: seenOn(card), card });
+      if (!c || c.serial !== serial || /3d/i.test(text(card.querySelector(SEL.kind)))) continue;
+      rows.push({ id: c.id, names: [c.title, /^[\s\d·,.-]*$/.test(c.sub) ? '' : c.sub], year: c.year, seen: seenOn(card), serial, card });
     }
     return { rows, more: !!main.querySelector('.pagination') };
   }
@@ -225,7 +226,7 @@ const rikiMyFilms = (() => {
     const query = kpFind.query(film.ru, film.orig);
     if (!query || !film.year) return { state: 'doubt' };
     const ask = async (q) => {
-      const page = await search(q, stop), r = kpFind.pick(page.rows, film);
+      const page = await search(q, stop, !!film.show), r = kpFind.pick(page.rows, film);
       return r.state === 'no' && page.more ? { state: 'doubt' } : r;
     };
     const first = await ask(query);
@@ -263,7 +264,8 @@ const rikiMyFilms = (() => {
     try {
       if (r.state === 'yes') {
         noteSite(film.kp, true, r.row.id, r.row.seen);
-        if (r.row.seen && R.val('filmbase')) seenOnSite(r.row.id, { title: film.ru || film.orig, sub: film.orig, year: film.year, kp: film.kp });
+        // «Моя карта» только про фильмы: у части сериалов есть фильм с тем же названием и годом
+        if (r.row.seen && !film.show && R.val('filmbase')) seenOnSite(r.row.id, { title: film.ru || film.orig, sub: film.orig, year: film.year, kp: film.kp });
       } else if (r.state === 'no' && absent) noteSite(film.kp, false);
       else if (r.state === 'doubt') unsure.add(film.kp);
     } finally { reason = ''; }

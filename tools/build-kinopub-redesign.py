@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import rikilib as L
 from rikilib import read, body, rep, js
 
-VERSION = '1.22.0'
+VERSION = '1.23.0'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))
@@ -23,9 +23,10 @@ menu = read('sites/kinopub/menu.js')
 film = read('sites/kinopub/softnav-film.js')   # разбор страницы фильма: в одном куске с softnav
 softnav = film + '\n' + softnav
 polish = read('sites/kinopub/polish.js')
+pager = read('sites/kinopub/pager.js')
 accent = read('sites/kinopub/accent.js')
 sheets = read('sites/kinopub/sheets.js')   # свои страницы поверх сайта: общий механизм настроек и кладбища
-catalog = read('sites/kinopub/catalog.js')   # скрыть просмотренное, «Неинтересно», кладбище
+catalog = read('shared/kp-find.js') + '\n' + read('sites/kinopub/catalog.js')   # скрыть просмотренное, «Неинтересно», кладбище
 settings = read('sites/kinopub/settings-page.js')   # «Настройки оформления» на самом сайте, по той же схеме (KPSEC, KPSHARED)
 # «Ещё похожие» и «База фильмов»: база с GitHub (GM_xmlhttpRequest только на этот адрес), читалка, общее, блок и раздел
 DATA_HOST = urlsplit(L.DATA).hostname
@@ -191,6 +192,7 @@ GM_registerMenuCommand('Настройки оформления Kinopub', () => 
 run('light', 'th.');   // до цветов: цвета перекрывают его светлую палитру
 if (R.val('colors')) run('colors', 'col.');
 run('polish', 'pl.');
+run('pager', 'pg.');
 run('accent', 'ac.');   // цвет сайта и плеера, действует и без «Строгих цветов»
 if (R.val('sidebar')) run('sidebar', 'sb.');
 if (R.val('durations')) run('durations', 'dur.');
@@ -219,5 +221,9 @@ if (GM_getValue('softFilm') === false) document.documentElement.setAttribute('da
   }
 })();
 """ % (js(softnav), js(jump))
-L.write('kinopub-redesign.user.js', L.bundle(head, comment, schema, [('menu', menu), ('sheets', sheets), ('catalog', catalog), ('similar', similar), ('settings', settings), ('light', light), ('colors', colors), ('polish', polish), ('accent', accent), ('sidebar', sidebar), ('durations', durations), ('sliders', sliders)], runner,
+beta = []
+if L.BETA:
+    beta = [('beta', read('sites/kinopub/beta-mark.js'))]
+    runner += "run('beta', 'beta.');\n"
+L.write('kinopub-redesign.user.js', L.bundle(head, comment, schema, beta + [('menu', menu), ('sheets', sheets), ('catalog', catalog), ('similar', similar), ('settings', settings), ('light', light), ('colors', colors), ('polish', polish), ('pager', pager), ('accent', accent), ('sidebar', sidebar), ('durations', durations), ('sliders', sliders)], runner,
         early=L.early_exit(), prelude='if (R.page) return;\n', pre='let KPSEC, KPSHARED;\n'))

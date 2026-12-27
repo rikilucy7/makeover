@@ -19,12 +19,20 @@
   const groupOn = (id) => { const g = GROUPS[id]; return !!RAW[g.flag] && (!g.up || groupOn(g.up)); };
   // действует ли сама настройка: из спрятанной группы — нет, сколько её ни двигай
   const keyLive = (k) => Object.keys(GROUPS).every((id) => groupOn(id) || !GROUPS[id].keys.includes(k));
+  // «Плавность» без «Всех настроек»: два уровня и проверенные значения, остальное сохранено, но не действует
+  const SMOOTH_X = ['frcVec', 'frcChaos', 'frcHalf', 'frcDbg', 'rfDs', 'tlPred', 'tlPct', 'tlMode', 'tlF32'];
+  const smoothPlain = (l) => (l >= 4 ? 6 : l > 0 ? 2 : 0);
   // пересчитать действующие настройки из сохранённых
   function apply() {
     for (const k in DEFAULTS) S[k] = RAW[k];
     for (const id in GROUPS) {
       if (groupOn(id)) continue;
       for (const k of GROUPS[id].keys) S[k] = DEFAULTS[k];
+    }
+    if (!RAW.gSmoothX) {
+      for (const k of SMOOTH_X) S[k] = DEFAULTS[k];
+      S.frc = smoothPlain(S.frc); S.frcLast = smoothPlain(S.frcLast);
+      if (S.frcFps === 48) S.frcFps = 0;
     }
     // бикубическое увеличение живёт в «Тонкой настройке»: без неё действует заводское
     if (!groupOn('fine') && S.scaler === 1) S.scaler = DEFAULTS.scaler;

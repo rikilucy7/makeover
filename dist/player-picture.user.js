@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.6.0
+// @version      1.6.1
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1299,7 +1299,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.6.0" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.6.1" }, {
     id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1387,17 +1387,18 @@ const R = rikiInit(Object.assign({ name: "Плеер: картинка", version
         { key: "hdrPre", gm: 'settings3', path: "hdrPre", type: 'bool', def: false, live: true, needs: 'on', label: "Темнее перед ударом", hint: "Перед громким ударом кадр на миг темнеет. Срабатывает и там, где вспышки нет: может мигать.", see: true },
       ] },
       { id: 'smooth', title: "Плавность", fold: true, more: true, hint: "Кадры достраиваются до частоты экрана.", when: [{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность» в разделе «Дополнительные возможности»' }], items: [
-        { key: "frc", gm: 'settings3', path: "frc", type: 'choice', def: 0, live: true, needs: 'on', label: "Качество", hint: "Достраивает промежуточные кадры, движение становится плавнее. Тяжёлое. Клавиши ⌥M. «Обычная»: лучший выбор. «Тщательная»: немного точнее у краёв, нагрузка почти вдвое больше. «Только проезды»: в обычных сценах ничего не меняет.", see: true, main: true, options: [...[[0, "Выключена"], [1, "Только проезды камеры"], [2, "Обычная"], [3, "Тщательная"]], ...((() => { try { const s = GM_getValue('settings3', null) || {}; return !!GM_getValue('rife:have', 0) || s.frc >= 4 || s.frcLast >= 4; } catch (e) { return false; } })() ? [[6, "Нейросеть: кусками (эксперимент)"], [4, "Нейросеть: быстрая (эксперимент)"], [5, "Нейросеть: подробная (эксперимент)"]] : [])] },
-        { key: "frcClean", gm: 'settings3', path: "frcClean", type: 'range', def: 40, live: true, when: { on: 'frc', why: 'Сначала выберите уровень плавности' }, label: "Чистота вместо плавности", hint: "Ближе к «чище»: в сложных местах показывается настоящий кадр, меньше искажений, но движение менее плавное.", min: 0, max: 100, unit: "%", see: true, main: true, step: 5 },
-        { key: "frcFps", gm: 'settings3', path: "frcFps", type: 'choice', def: 0, live: true, when: { on: 'frc', why: 'Сначала выберите уровень плавности' }, label: "Частота", see: true, options: [[0, "Как у экрана"], [60, "60"], [48, "48"], [30, "30"]] },
-        { key: "frcChaos", gm: 'settings3', path: "frcChaos", type: 'bool', def: true, live: true, when: { on: 'frc', why: 'Сначала выберите уровень плавности' }, label: "Не достраивать хаотичные сцены", hint: "В драках и мельтешении показывает настоящие кадры вместо рваных. Оставьте включённым.", see: true },
+        { key: "frc", gm: 'settings3', path: "frc", type: 'choice', def: 0, live: true, needs: 'on', label: "Качество", hint: "Достраивает промежуточные кадры, движение становится плавнее. Тяжёлое. Клавиши ⌥M. «Обычная»: работает на большинстве компьютеров. «С нейросетью»: самые трудные места точнее, но заметно тяжелее, нейросеть скачивается один раз.", see: true, main: true, options: [[0, "Выключена"], [2, "Обычная"], [6, "С нейросетью"], [3, "Тщательная"], [1, "Только проезды камеры"], [4, "Нейросеть на весь кадр: быстрая"], [5, "Нейросеть на весь кадр: подробная"]].filter((o) => ((GM_getValue('settings3', null) || {}).gSmoothX === true) || ![1, 3, 4, 5].includes(o[0])) },
+        { key: "frcClean", gm: 'settings3', path: "frcClean", type: 'range', def: 40, live: true, when: { on: 'frc', why: 'Сначала выберите уровень плавности' }, label: "Чистота вместо плавности", hint: "Что показывать там, где расчёт не уверен. Левее: достроенный кадр, плавнее, но вокруг быстрых предметов бывает «желе». Правее: настоящий кадр, чище, но движение местами рывками. 40% подходит почти всегда.", min: 0, max: 100, unit: "%", see: true, main: true, step: 5 },
+        { key: "frcFps", gm: 'settings3', path: "frcFps", type: 'choice', def: 0, live: true, when: { on: 'frc', why: 'Сначала выберите уровень плавности' }, label: "Частота", see: true, options: [[0, "Как у экрана"], [60, "60"], [48, "48"], [30, "30"]].filter((o) => ((GM_getValue('settings3', null) || {}).gSmoothX === true) || ![48].includes(o[0])) },
         { key: "frcAdj", gm: 'settings3', path: "frcAdj", type: 'range', def: 0, live: true, when: { on: 'frc', why: 'Сначала выберите уровень плавности' }, label: "Сдвиг звука, мс", hint: "Сдвиг звука, если при включённой плавности он расходится с картинкой.", min: -60, max: 60, unit: "", see: true },
+        { key: "gSmoothX", gm: 'settings3', path: "gSmoothX", type: 'bool', def: false, live: true, needs: 'on', label: "Все настройки плавности", hint: "Ещё четыре режима, частота 48 и тонкие настройки. Разницы почти не видно, нужны для опытов. На этой странице появятся после её обновления. Выключено: действуют проверенные значения.", see: false },
       ] },
-      ...((() => { try { const s = GM_getValue('settings3', null) || {}; return !!GM_getValue('rife:have', 0) || s.frc >= 4 || s.frcLast >= 4; } catch (e) { return false; } })() ? [
-      { id: 'rife', title: "Плавность: нейросеть RIFE", fold: true, more: true, with: 'gSmooth', into: 'check', hint: "Действует на уровнях с нейросетью.", when: [{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность» в разделе «Дополнительные возможности»' }], items: [
-        { key: 'rife', type: 'view', see: true, label: 'Загрузка моделей', hint: 'Файл модели загружается в панели плеера «Плавность».' },
+      ...(((GM_getValue('settings3', null) || {}).gSmoothX === true) ? [
+      { id: 'rife', title: "Плавность: для опытов", fold: true, more: true, with: 'gSmooth', into: 'check', when: [{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность» в разделе «Дополнительные возможности»' }], items: [
+        { key: "frcChaos", gm: 'settings3', path: "frcChaos", type: 'bool', def: true, live: true, when: { on: 'frc', why: 'Сначала выберите уровень плавности' }, label: "Не достраивать хаотичные сцены", hint: "В драках и мельтешении показывает настоящие кадры вместо рваных. Оставьте включённым.", see: true },
+        { key: 'rife', type: 'view', see: true, label: 'Загрузка моделей', hint: 'Скачивается кнопкой в панели плеера «Плавность».' },
         { key: "rfDs", gm: 'settings3', path: "rfDs", type: 'choice', def: 0, live: true, when: { on: 'frc', why: 'Сначала выберите уровень с RIFE' }, label: "Разрешение сети", hint: "Насколько подробный кадр получает нейросеть. Подробнее = намного тяжелее.", see: true, options: [[0, "По уровню"], [4, "1/4"], [2, "1/2"], [1, "Полное"]] },
-        { key: "tlPct", gm: 'settings3', path: "tlPct", type: 'choice', def: 5, live: true, when: { on: 'frc', eq: 6, why: 'Сначала выберите уровень «Нейросеть: кусками»' }, label: "Куски: доля кадра", hint: "Какую часть кадра считает нейросеть. Больше = тяжелее.", see: true, options: [[2, "2%"], [5, "5%"], [10, "10%"], [20, "20%"]] },
+        { key: "tlPct", gm: 'settings3', path: "tlPct", type: 'choice', def: 5, live: true, when: { on: 'frc', eq: 6, why: 'Сначала выберите качество «С нейросетью»' }, label: "Куски: доля кадра", hint: "Какую часть кадра считает нейросеть. Больше = тяжелее.", see: true, options: [[2, "2%"], [5, "5%"], [10, "10%"], [20, "20%"]] },
       ] },
       ] : []),
       { id: 'anime', title: "Аниме", fold: true, more: true, hint: "Нейросети Anime4K для рисованного кадра.", when: [{ on: 'on' }, { on: 'gAnime', why: 'Сначала включите «Аниме» в разделе «Дополнительные возможности»' }], items: [
@@ -1450,9 +1451,9 @@ const R = rikiInit(Object.assign({ name: "Плеер: картинка", version
         { key: "nums", gm: 'settings3', path: "nums", type: 'bool', def: false, live: true, needs: 'on', label: "Показывать числа в панелях", hint: "Нагрузка на видеокарту, размеры и другие технические числа внизу панелей.", see: false },
         { key: "frcVec", gm: 'settings3', path: "frcVec", type: 'bool', def: true, live: true, when: [{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность»' }, { on: 'frc', why: 'Сначала выберите уровень плавности' }], label: "Точные векторы", hint: "Точнее следит за движением. Почти не видно, оставьте включённым.", see: true },
         { key: "frcHalf", gm: 'settings3', path: "frcHalf", type: 'bool', def: false, live: true, when: [{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность»' }, { on: 'frc', why: 'Сначала выберите уровень плавности' }], label: "Подробный расчёт", hint: "Подробнее считает движение. Разницы не нашли, нагрузка больше.", see: true },
-        { key: "tlF32", gm: 'settings3', path: "tlF32", type: 'bool', def: false, live: true, when: [{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность»' }, { on: 'frc', eq: 6, why: 'Сначала выберите уровень «Нейросеть: кусками»' }], label: "Куски: точность f32", hint: "Точнее считает. На глаз не видно, тяжелее.", see: true },
-        { key: "tlMode", gm: 'settings3', path: "tlMode", type: 'choice', def: 0, live: true, when: [{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность»' }, { on: 'frc', eq: 6, why: 'Сначала выберите уровень «Нейросеть: кусками»' }], label: "Куски: запуск сети", hint: "«Для каждого кадра» точнее и до трёх раз тяжелее.", see: true, options: [[0, "Один на пару кадров"], [1, "Для каждого кадра"]] },
-        { key: "tlPred", gm: 'settings3', path: "tlPred", type: 'bool', def: true, live: true, when: [{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность»' }, { on: 'frc', eq: 6, why: 'Сначала выберите уровень «Нейросеть: кусками»' }], label: "Куски: выбирать по прошлой паре", hint: "Выбирает места по прошлому кадру. Быстрее, но иногда ошибается.", see: true },
+        { key: "tlF32", gm: 'settings3', path: "tlF32", type: 'bool', def: false, live: true, when: [{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность»' }, { on: 'frc', eq: 6, why: 'Сначала выберите качество «С нейросетью»' }], label: "Куски: точность f32", hint: "Точнее считает. На глаз не видно, тяжелее.", see: true },
+        { key: "tlMode", gm: 'settings3', path: "tlMode", type: 'choice', def: 0, live: true, when: [{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность»' }, { on: 'frc', eq: 6, why: 'Сначала выберите качество «С нейросетью»' }], label: "Куски: запуск сети", hint: "«Для каждого кадра» точнее и до трёх раз тяжелее.", see: true, options: [[0, "Один на пару кадров"], [1, "Для каждого кадра"]] },
+        { key: "tlPred", gm: 'settings3', path: "tlPred", type: 'bool', def: true, live: true, when: [{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность»' }, { on: 'frc', eq: 6, why: 'Сначала выберите качество «С нейросетью»' }], label: "Куски: выбирать по прошлой паре", hint: "Выбирает места по прошлому кадру. Быстрее, но иногда ошибается.", see: true },
       ] },
     ],
   }));
@@ -1465,7 +1466,7 @@ function rikiXhr(o) {
   return GM_xhr0(o);
 }
 
-const MODEL_URLS = {"rife": "https://raw.githubusercontent.com/rikilucy7/makeover/main/models/rife425_wgsl_f16.bin", "depth": "https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf/resolve/main/model.safetensors"};
+const MODEL_URLS = {"rife": "https://raw.githubusercontent.com/rikilucy7/makeover/main/models/rife425_wgsl_f16.bin", "rifeFull": "https://raw.githubusercontent.com/rikilucy7/makeover/main/models/rife425_h.onnx", "depth": "https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf/resolve/main/model.safetensors"};
 const MODEL_RUN = {};
 const modelSay = (id, d) => document.dispatchEvent(new CustomEvent('riki-model', { detail: JSON.stringify(Object.assign({ id }, d)) }));
 document.addEventListener('riki-model-abort', (ev) => { const r = MODEL_RUN[String(ev.detail)]; if (r) r.abort(); });
@@ -1797,7 +1798,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     eStyle: 0, eStyleK: 70,              // стиль (0 = нет) и его сила
     eSaved: null, eOpen: false,          // что было до готового набора («Вернуть моё»); раскрыты ли «Свои ручки»
     // выключатели кнопок в плеере (что в какой группе: groups.js); «Картинка» ✦ есть всегда
-    gFine: false, gHdr: false, gHfx: false, gSmooth: false, gNets: false, gAnime: true, gExtra: false,
+    gFine: false, gHdr: false, gHfx: false, gSmooth: false, gSmoothX: false, gNets: false, gAnime: true, gExtra: false,
     gV: 1,                               // версия раскладки по группам (перенос настроек 1.3.x — один раз)
     nums: false,                         // числа в панелях (время GPU, размеры, доли кадра)
   };
@@ -1933,14 +1934,15 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     hdrMask: 'Красит места, которые HDR делает ярче. Только для проверки, смотреть фильм так нельзя.',
     hdrRing: 'Хранит последние 2 секунды, чтобы ⌥B сохранил место, где HDR ошибся. Для разбора ошибок.',
 
-    frc: 'Достраивает промежуточные кадры, движение становится плавнее. Тяжёлое. Клавиши ⌥M. «Обычная»: лучший выбор. «Тщательная»: немного точнее у краёв, нагрузка почти вдвое больше. «Только проезды»: в обычных сценах ничего не меняет.',
-    frcClean: 'Ближе к «чище»: в сложных местах показывается настоящий кадр, меньше искажений, но движение менее плавное.',
-    frcFps: 'До скольких кадров в секунду достраивать.',
+    frc: 'Достраивает промежуточные кадры, движение становится плавнее. Тяжёлое. Клавиши ⌥M. «Обычная»: работает на большинстве компьютеров. «С нейросетью»: самые трудные места точнее, но заметно тяжелее, нейросеть скачивается один раз.',
+    gSmoothX: 'Ещё четыре режима, частота 48 и тонкие настройки. Разницы почти не видно, нужны для опытов. На этой странице появятся после её обновления. Выключено: действуют проверенные значения.',
+    frcClean: 'Что показывать там, где расчёт не уверен. Левее: достроенный кадр, плавнее, но вокруг быстрых предметов бывает «желе». Правее: настоящий кадр, чище, но движение местами рывками. 40% подходит почти всегда.',
+    frcFps: 'До скольких кадров в секунду достраивать. Ровнее всего «Как у экрана»: на экране 120 Гц будет 120. Меньше: легче для компьютера.',
     frcVec: 'Точнее следит за движением. Почти не видно, оставьте включённым.',
     frcChaos: 'В драках и мельтешении показывает настоящие кадры вместо рваных. Оставьте включённым.',
     frcHalf: 'Подробнее считает движение. Разницы не нашли, нагрузка больше.',
     frcAdj: 'Сдвиг звука, если при включённой плавности он расходится с картинкой.',
-    rife: 'Файл модели для нейросети. Без него уровни с нейросетью работают как «Тщательная».',
+    rife: 'Скачивается кнопкой в панели «Плавность». Без неё режимы с нейросетью работают как «Тщательная».',
     rfDs: 'Насколько подробный кадр получает нейросеть. Подробнее = намного тяжелее.',
     tlPct: 'Какую часть кадра считает нейросеть. Больше = тяжелее.',
     tlMode: '«Для каждого кадра» точнее и до трёх раз тяжелее.',
@@ -2005,12 +2007,20 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
   const groupOn = (id) => { const g = GROUPS[id]; return !!RAW[g.flag] && (!g.up || groupOn(g.up)); };
   // действует ли сама настройка: из спрятанной группы — нет, сколько её ни двигай
   const keyLive = (k) => Object.keys(GROUPS).every((id) => groupOn(id) || !GROUPS[id].keys.includes(k));
+  // «Плавность» без «Всех настроек»: два уровня и проверенные значения, остальное сохранено, но не действует
+  const SMOOTH_X = ['frcVec', 'frcChaos', 'frcHalf', 'frcDbg', 'rfDs', 'tlPred', 'tlPct', 'tlMode', 'tlF32'];
+  const smoothPlain = (l) => (l >= 4 ? 6 : l > 0 ? 2 : 0);
   // пересчитать действующие настройки из сохранённых
   function apply() {
     for (const k in DEFAULTS) S[k] = RAW[k];
     for (const id in GROUPS) {
       if (groupOn(id)) continue;
       for (const k of GROUPS[id].keys) S[k] = DEFAULTS[k];
+    }
+    if (!RAW.gSmoothX) {
+      for (const k of SMOOTH_X) S[k] = DEFAULTS[k];
+      S.frc = smoothPlain(S.frc); S.frcLast = smoothPlain(S.frcLast);
+      if (S.frcFps === 48) S.frcFps = 0;
     }
     // бикубическое увеличение живёт в «Тонкой настройке»: без неё действует заводское
     if (!groupOn('fine') && S.scaler === 1) S.scaler = DEFAULTS.scaler;
@@ -8316,7 +8326,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     }
     if (ravu && !idlePass) pass(enc, ravu.pipe, ravu.bg, st.rv, null, cutP);
     if (!idlePass) pass(enc, finalP, bgF, st.ctx.getCurrentTexture(), tsEnd, cutO);   // к размеру экрана + зерно + шторка (в покое HDR при нулях холст не рисуется: видно само видео)
-    if (frcR) { st.frc.drawN++; st.frc.lastDraw = performance.now(); }
+    if (frcR) frcDrawn(st.frc);
     if (!idlePass && st.vis && (newFrame || frcR)) canvasFrames++;
     // кольцевой буфер пометок: маленькая копия кадра + маски в тот же кадр, чтение с GPU асинхронно (кадр пропускается, если все буферы чтения заняты)
     let snapJob = null;
@@ -9765,16 +9775,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   const FRC_GATE = 0.035;                // «Классика+»: тонкий уровень считается только там, где остаток грубого потока выше
   const FRC_MAX = 6;                     // самый высокий уровень (4 и 5 = RIFE через ORT, если загружена модель; 6 = RIFE на кусках; иначе считаются как 3)
   const FRC_THR = [0.08, 0.22];          // разница цвета, при которой доверие к потоку падает с 1 до 0
-  const FRC_NAMES = ['Выкл', 'Только проезды камеры', 'Обычная', 'Тщательная', 'Нейросеть: быстрая', 'Нейросеть: подробная', 'Нейросеть: кусками'];
-  const FRC_DESC = [
-    'Интерполяции нет, всё как раньше (стоимость 0).',
-    'Только плавные проезды камеры; остальное повтор кадра. Самый безопасный.',
-    'Поток движения на 1/4 кадра, повтор кадра там, где ему нельзя верить.',
-    'Классика + уточнение потока на 1/2 кадра в проблемных местах.',
-    'Нейросеть RIFE 4.25 на 1/4 кадра, поток и маска применяются в полном размере. Нужна модель (раздел ниже). Тяжело.',
-    'То же на 1/2 кадра (точнее при быстром движении). Очень тяжело.',
-    'Классика+ везде, а самые трудные места кадра (быстрое движение, перекрытия) считает нейросеть RIFE на WebGPU. Нужны веса (раздел «Куски RIFE» ниже). Тяжело, зависит от доли тайлов.',
-  ];
+  const FRC_NAMES = ['Выкл', 'Только проезды камеры', 'Обычная', 'Тщательная', 'Нейросеть на весь кадр: быстрая', 'Нейросеть на весь кадр: подробная', 'С нейросетью'];
 
   // секции панели плавности: другие модули (RIFE, потом «сетевая резкость по зонам») добавляют свои через frcAddSection / UW.__vxPanel.addSection
   // секция = { id, html, bind(el) (один раз), sync(el) (при обновлении панели) }
@@ -9921,7 +9922,10 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     fr.tlOn = false;
     const rifeWanted = lvl >= 4;
     const useRf = rifeWanted && rfReady(s, lvl);
-    if (useRf !== fr.rfOn) { fr.rfOn = useRf; fr.have = false; }
+    if (useRf !== fr.rfOn) {
+      fr.rfOn = useRf; fr.have = false; fr.msFlow = 0; fr.rfWin = null;
+      if (useRf) fr.easeT = performance.now() + RF_WARM;      // запуск сети сам нагружает процессор: по первым секундам не судим
+    }
     return rifeWanted && !useRf ? 3 : lvl;     // RIFE ещё не готова (нет модели, грузится, ошибка): считаем «Классикой+»
   }
 
@@ -10070,10 +10074,11 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (tm) frcTimerEnd(enc, tm);
     device.queue.submit([enc.finish()]);
     if (tm) frcTimerRead(fr, tm, 'draw');
-    fr.drawN++;
+    frcDrawn(fr);
     if (s.vis) canvasFrames++;
-    fr.lastDraw = performance.now();
   }
+  // кадр показан, на новом кадре видео или между ними: любой тратит долю ручной частоты, иначе при «48» выходило почти 60
+  function frcDrawn(fr) { fr.drawN++; fr.lastDraw = performance.now(); fr.limPh = Math.max((fr.limPh || 0) - 1, -1); }
 
   // цикл на частоте экрана: рисует варп между кадрами видео. Не крутится на паузе, в скрытой вкладке и при выключенной плавности
   function frcKick(s) {
@@ -10098,7 +10103,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (!fr.have || !fr.fin || !frcPlan(s)) return;
     // ручная частота ниже экрана: кадры rAF выбираются по накопленной фазе (без дрейфа и порога по времени: джиттер rAF ±1-2 мс раньше съедал ~10% кадров при «60» на 60 Гц);
     // равная частоте экрана или выше = как «Авто»
-    if (fr.limPh >= 1 - 1e-6) { fr.limPh -= 1; if (fr.limPh > 1) fr.limPh = 1; } else if (S.frcFps && S.frcFps < fr.hz * 0.93) return;
+    if (fr.limPh < 1 - 1e-6) return;
     if (now - fr.lastDraw < fr.rafDt * 0.5) return;
     try { frcDrawOnly(s); } catch (e) { fail(e); }
   }
@@ -10124,7 +10129,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   function frcFresh(fr) { fr.cap = 99; fr.tlStep = 0; fr.back.length = 0; fr.hold = BACK_HOLD; }
 
   // раз в секунду: скорость входа и выхода, цена, облегчение
-  const FRC_EASE_COOLDOWN = 4000;
+  const FRC_EASE_COOLDOWN = 4000, RF_WARM = 6000;
   function frcSecond() {
     const s = st;
     if (!s || s.dead || !s.frc) return;
@@ -10141,7 +10146,8 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (!fr.have) return;
     if (now - fr.easeT < FRC_EASE_COOLDOWN) return;
     const util = (fr.msFlow * fr.srcFps + fr.msDraw * fr.outFps) / 1000;
-    let heavy = util > 0.45 || fr.msFlow > s.fi * 0.6;
+    // у RIFE целым кадром время с ожиданием очереди и чтением через CPU, эти пороги для него всегда превышены: его судит доля пропущенных пар ниже
+    let heavy = !fr.rfOn && (util > 0.45 || fr.msFlow > s.fi * 0.6);
     if (fr.tlOn) {                               // куски RIFE: сеть не укладывается в интервал пары или не успевает брать пары (скользящее окно ~5 с)
       const w = fr.tlWin || (fr.tlWin = []);
       w.push([TL.jobs, TL.skipped]);
@@ -10222,7 +10228,7 @@ if (fr.rfOn) {
     if (lvl === 6) lines.push(...tlStatLines(fr));
     lines.push(`пропуски кадров экрана: ${fr.miss.length} за 5 с, ${fr.skipped} всего · задержка видео ${Math.round(frcLagPub)} мс`);
     if (lvl < Math.min(S.frc, FRC_MAX)) lines.push('облегчено до «' + FRC_NAMES[lvl] + '»');
-    if ((S.frc === 4 || S.frc === 5) && !fr.rfOn) lines.push('RIFE пока не готова (см. раздел ниже): считается «Тщательная»');
+    if ((lvl === 4 || lvl === 5) && !fr.rfOn) lines.push('RIFE пока не готова (см. раздел ниже): считается «Тщательная»');
     const f = fr.rfOn ? null : fr.stat;
     if (f && fr.have) lines.push(`пара: ${f[0] > 0.5 ? 'СКЛЕЙКА (повтор)' : 'связна'} · остаток ${(f[3] * 100).toFixed(1)}% против ${(f[4] * 100).toFixed(1)}% без потока · слабых ячеек ${(f[6] * 100).toFixed(0)}% · разброс ${(f[5] * 100).toFixed(1)}%`);
     if (f && fr.have) lines.push(`чистота ${S.frcClean}%: замаскировано ≈ ${(f[12] * 100).toFixed(0)}% по потоку (без учёта цвета) · хаос ${(f[10] * 100).toFixed(0)}%${f[11] > 0.02 ? ', повтор кадра ' + (f[11] * 100).toFixed(0) + '%' : ''}`);
@@ -10230,9 +10236,11 @@ if (fr.rfOn) {
     return lines;
   }
 
+  // какая модель нужна выбранному уровню; обычным никакая
+  const frcModel = () => { const l = S.frc || S.frcLast || 2; return l === 6 ? 'rife' : l >= 4 ? 'rifeFull' : ''; };
   // «Качество»: номера уровней не меняются, подписи короткие
-  const FRC_PICK = [['Обычные', [[2, 'Обычная'], [3, 'Тщательная'], [1, 'Только проезды камеры']]],
-    ['Нейросеть, нужен файл модели', [[6, 'Кусками'], [4, 'Быстрая'], [5, 'Подробная']]]];
+  const FRC_PICK = [[2, 'Обычная'], [6, 'С нейросетью'], [3, 'Тщательная'], [1, 'Только проезды камеры'], [4, 'Нейросеть на весь кадр: быстрая'], [5, 'Нейросеть на весь кадр: подробная']];
+  const FRC_PLAIN = [2, 6];              // эти видны всегда, остальные со «Всеми настройками плавности»
   // строки без чисел (числа — по настройке «Показывать числа в панелях»)
   function frcShortLines() {
     const lines = stateLines();
@@ -10240,6 +10248,7 @@ if (fr.rfOn) {
     const out = lines || [];
     if (S.frc <= 0) return out;
     if (!frcPlan(st)) out.push(frcEff(st) <= 0 ? 'Компьютер не успевает, плавность временно выключена' : 'Видео и так идёт с частотой экрана');
+    else if (S.frc >= 4 && MD[frcModel()].state !== 'ready') out.push('Нейросеть не скачана, кадры достраиваются без неё');
     else if (frcEff(st) < Math.min(S.frc, FRC_MAX)) out.push('Компьютер не успевает: качество временно ниже');
     return out;
   }
@@ -10252,17 +10261,17 @@ if (fr.rfOn) {
     err: () => !!frcErr(),
     build: () => `<div class="vx-head"${tip('frc')}><span>Плавность</span><label class="vx-switch"><input type="checkbox" data-frcon><i></i></label></div>
       <div class="vx-body">
-        <div class="vx-s vx-pick" ${seeAttr('frc')}${tip('frc')}><span>Качество</span><select data-frcq>${FRC_PICK.map(([g, list]) => `<optgroup label="${g}">${list.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</optgroup>`).join('')}</select></div>
-        ${mdRow('rife', 'frc')}
+        <div class="vx-s vx-pick" ${seeAttr('frc')}${tip('frc')}><span>Качество</span><select data-frcq>${FRC_PICK.map(([v, n]) => `<option value="${v}"${FRC_PLAIN.includes(v) ? '' : ' data-frcx'}>${n}</option>`).join('')}</select></div>
+        <div data-frcmd="rife">${mdRow('rife', 'frc')}</div><div data-frcmd="rifeFull">${mdRow('rifeFull', 'frc')}</div>
         ${slider('frcClean', 'Чистота вместо плавности', { step: 5 })}
-        ${sect('smooth', 'Точность', `
-          ${seg('frcFps', 'Частота', [[0, 'Как у экрана'], [60, '60'], [48, '48'], [30, '30']])}
+        ${seg('frcFps', 'Частота', [[0, 'Как у экрана'], [60, '60'], [48, '48'], [30, '30']])}
+        ${slider('frcAdj', 'Сдвиг звука, мс', { min: -60, max: 60 })}
+        <div data-frcx>${sect('smooth', 'Точность', `
           ${sw('frcVec', 'Точные векторы')}
           ${sw('frcChaos', 'Не достраивать хаотичные сцены')}
-          ${sw('frcHalf', 'Подробный расчёт')}
-          ${slider('frcAdj', 'Сдвиг звука, мс', { min: -60, max: 60 })}`)}
-        <div data-rife style="display:none">${sect('smooth', 'Настройки RIFE', '<div class="vx-secs" data-see-box></div>')}</div>
-        ${sect('smooth', 'Для проверки', seg('frcDbg', '', ['Выкл', 'Векторы', 'Доверие', 'Кандидат', 'Маска', 'Куски'].map((n, i) => [i, n])))}
+          ${sw('frcHalf', 'Подробный расчёт')}`)}
+        <div data-rife>${sect('smooth', 'Настройки RIFE', '<div class="vx-secs" data-see-box></div>')}</div>
+        ${sect('smooth', 'Для проверки', seg('frcDbg', '', ['Выкл', 'Векторы', 'Доверие', 'Кандидат', 'Маска', 'Куски'].map((n, i) => [i, n])))}</div>
       </div>
       ${footHtml()}`,
     bind(pop) {
@@ -10274,8 +10283,10 @@ if (fr.rfOn) {
     sync(pop) {
       mdSync(pop);
       pop.querySelector('[data-frcon]').checked = S.frc > 0;
-      const rife = rfShown();
-      for (const n of pop.querySelectorAll('[data-frcq] optgroup:last-child, [data-rife]')) { n.style.display = rife ? '' : 'none'; n.disabled = !rife; }
+      const need = frcModel();
+      pop.querySelectorAll('[data-frcx], [data-seg="frcFps"] [data-v="48"]').forEach((n) => { n.hidden = !S.gSmoothX; if (n.tagName === 'OPTION') n.disabled = n.hidden; });
+      pop.querySelectorAll('[data-frcmd]').forEach((n) => { n.hidden = n.dataset.frcmd !== need; });
+      pop.querySelector('[data-rife]').style.display = need ? '' : 'none';
       pop.querySelector('[data-frcq]').value = S.frc > 0 ? S.frc : (S.frcLast || 2);
       pop.querySelector('.vx-body').classList.toggle('vx-off', !S.on);
       for (const sec of FRC_SECTIONS) { const el = pop.querySelector('[data-sec="' + sec.id + '"]'); if (el && sec.sync) { try { sec.sync(el); } catch (e) { /* ок *∕ } } }
@@ -10387,9 +10398,16 @@ if (fr.rfOn) {
   const MODEL_BASE = 'https://raw.githubusercontent.com/rikilucy7/makeover/main/models/';
   const MODELS = {
     rife: {
-      name: 'Нейросеть RIFE', why: 'Practical-RIFE, MIT', hint: 'Без неё плавность тоже работает. Когда скачается, в «Качество» появится «Кусками». Хранится отдельно для каждого сайта.',
+      name: 'Нейросеть RIFE', why: 'Practical-RIFE, MIT', hint: 'Пока не скачана, кадры достраиваются без неё. Хранится отдельно для каждого сайта.',
       url: () => MODEL_BASE + 'rife425_wgsl_f16.bin', size: () => 11333728,
-      sha: () => '14d97d863cefa5183458f303dc7e2b1e07d95290b3db0ef525a2c1b6fb6b3b5e', key: () => 'wgsl:rife425_wgsl_f16',
+      sha: () => '14d97d863cefa5183458f303dc7e2b1e07d95290b3db0ef525a2c1b6fb6b3b5e', key: () => 'wgsl:rife425_wgsl_f16', own: (k) => k.startsWith('wgsl:'),
+    },
+    // та же сеть для целого кадра («Быстрая» и «Подробная»): её считает onnxruntime-web, он скачивается следом с jsdelivr (smooth/ml.js)
+    rifeFull: {
+      name: 'RIFE на весь кадр', why: 'Practical-RIFE, MIT. Считает onnxruntime-web, MIT', hint: 'Одна на «Быструю» и «Подробную». Следом сам скачается движок, ещё около 29 МБ. Пока их нет, работает «Тщательная».',
+      url: () => MODEL_BASE + 'rife425_h.onnx', size: () => 11463293,
+      sha: () => 'f868843c6adade58d293943d90653ae273b72bd1e652b783209d9cbb1e02d0e6', key: () => 'rife425_h', own: (k) => /^rife425(_h)?$/.test(k),
+      then: () => ML.loadOrt(), drop: (k) => k.startsWith('ort-wasm:'),
     },
     // общая с «Ударом»: хранится там же и в том же виде (depth/engine.js), а не в хранилище остальных моделей
     depth: {
@@ -10403,14 +10421,13 @@ if (fr.rfOn) {
   for (const id in MODELS) MD[id] = { state: 'unknown', got: 0, err: '' };
 
   const mdMb = (n) => (n / 1048576).toFixed(1).replace('.', ',') + ' МБ';
-  const mdOwn = (id, k) => (id === 'rife' ? k.startsWith('wgsl:') : k === MODELS[id].key());
 
   // что уже лежит в хранилище (один раз за страницу)
   let mdSeen = null;
   function mdCheck() {
     return mdSeen || (mdSeen = ML.store.list().catch(() => []).then(async (list) => {
       for (const id in MODELS) {
-        const m = MODELS[id], here = m.has ? await m.has().catch(() => false) : list.some((x) => mdOwn(id, x.key));
+        const m = MODELS[id], here = m.has ? await m.has().catch(() => false) : list.some((x) => m.own(x.key));
         if (MD[id].state === 'unknown') MD[id].state = here ? 'ready' : 'none';
       }
       mdUi();
@@ -10461,6 +10478,11 @@ if (fr.rfOn) {
       try { await (m.save ? m.save(buf) : ML.store.put(m.key(), buf)); } catch (e) {
         throw new Error(e && e.name === 'QuotaExceededError' ? 'нет места в хранилище браузера: освободите место на диске' : 'не удалось сохранить: ' + String((e && e.message) || e).slice(0, 80));
       }
+      if (m.then) {
+        d.engine = true;
+        mdUi();
+        try { await m.then(); } catch (e) { throw new Error('движок: ' + String((e && e.message) || e).slice(0, 120)); } finally { d.engine = false; }
+      }
       d.state = 'ready';
       await mdApply(id);
     } catch (e) {
@@ -10479,8 +10501,9 @@ if (fr.rfOn) {
 
   async function mdDel(id) {
     if (!confirm('Удалить «' + MODELS[id].name + '» с этого сайта?')) return;
-    if (MODELS[id].del) await MODELS[id].del();
-    else for (const m of await ML.store.list()) if (mdOwn(id, m.key)) await ML.store.del(m.key);
+    const { del, own, drop } = MODELS[id];
+    if (del) await del();
+    else for (const { key } of await ML.store.list()) if (own(key) || (drop && drop(key))) await ML.store.del(key);
     MD[id].state = 'none'; MD[id].err = '';
     await mdApply(id);
     mdUi();
@@ -10510,7 +10533,7 @@ if (fr.rfOn) {
 
   const mdText = (id) => {
     const d = MD[id];
-    return d.state === 'loading' ? 'скачивается ' + Math.floor((d.got / MODELS[id].size()) * 100) + '%'
+    return d.engine ? 'скачивается движок' : d.state === 'loading' ? 'скачивается ' + Math.floor((d.got / MODELS[id].size()) * 100) + '%'
       : d.state === 'ready' ? 'готова' : d.state === 'error' ? 'ошибка' : d.state === 'none' ? 'не скачана' : '…';
   };
 
@@ -10525,7 +10548,7 @@ if (fr.rfOn) {
       row.querySelector('[data-md-note]').textContent = d.err ? 'Не скачалось: ' + d.err : ask ? MODELS[id].hint : '';
       get.hidden = !ask;
       get.textContent = d.state === 'error' ? 'Повторить' : 'Скачать, ' + mdMb(MODELS[id].size());
-      cancel.hidden = d.state !== 'loading';
+      cancel.hidden = d.state !== 'loading' || d.engine;
       get.parentNode.hidden = get.hidden && cancel.hidden;
       row.querySelector('[data-md-del]').hidden = d.state !== 'ready';
       if (!row.dataset.of) return;
@@ -10560,14 +10583,9 @@ if (fr.rfOn) {
   }
   const rfDimKey = (d) => d.W + 'x' + d.H;
 
-  // Нейросеть показывается только тому, у кого она есть: модель лежит в этом браузере, уровень с ней уже выбирали или на сайте
-  // стоит localStorage vx-rife=1 (так загружают модель в новом браузере)
-  const rfWanted = () => { try { return window.localStorage.getItem('vx-rife') === '1'; } catch (e) { return false; } };
-  const rfShown = () => RF.models.length > 0 || S.frc >= 4 || S.frcLast >= 4 || rfWanted();
   async function rfRefreshModels() {
     try { RF.models = (await ML.store.list()).filter((m) => !m.key.startsWith('ort-wasm:') && !m.key.startsWith('sr:')); } catch (e) { RF.models = []; }
     TL.models = RF.models.filter((m) => m.key.startsWith('wgsl:'));
-    if (RF.models.length) { try { GM_setValue('rife:have', 1); } catch (e) { /* без хранилища страница настроек узнаёт по выбранному уровню *∕ } }
     frcSyncUi();
   }
   // подготовка сессии под размер сетки (один раз на размер); во время подготовки плавность работает как «Классика+»
@@ -10810,38 +10828,19 @@ if (fr.rfOn) {
     html: `<div data-see="rife frc"><div class="vx-lab"><span>«Быстрая» и «Подробная»</span></div>
       <div class="vx-note" data-rf-note></div></div>
       <div data-see="rfDs frc"><div class="vx-lab"><span>Разрешение сети</span></div>
-      <div class="vx-seg" data-rf-ds><button type="button" data-v="0">По уровню</button><button type="button" data-v="4">1/4</button><button type="button" data-v="2">1/2</button><button type="button" data-v="1">Полное</button></div></div>
-      <details class="vx-more" data-see="rife frc"><summary>Для опытов: свои модели .onnx</summary>
-      <div class="vx-note">Для уровней «быстрая» и «подробная»: выберите файл rife425_h.onnx или rife425.onnx.</div>
-      <div class="vx-seg"><button type="button" data-rf-load>Загрузить .onnx…</button><button type="button" data-rf-del>Удалить .onnx</button></div></details>
-      <input type="file" accept=".onnx" multiple hidden data-rf-file>`,
+      <div class="vx-seg" data-rf-ds><button type="button" data-v="0">По уровню</button><button type="button" data-v="4">1/4</button><button type="button" data-v="2">1/2</button><button type="button" data-v="1">Полное</button></div></div>`,
     bind(el) {
-      const fi = el.querySelector('[data-rf-file]');
       el.querySelectorAll('[data-rf-ds] button').forEach((b) => b.addEventListener('click', () => { frcSet('rfDs', +b.dataset.v); if (st && st.frc) st.frc.have = false; kick(); }));
-      el.querySelector('[data-rf-load]').addEventListener('click', () => fi.click());
-      fi.addEventListener('change', async () => {
-        for (const f of fi.files) {
-          try { await ML.store.put(f.name.replace(/\.onnx$/i, '').toLowerCase(), await f.arrayBuffer()); } catch (e) { RF.err = 'не удалось сохранить: ' + (e && e.message || e); RF.status = 'error'; }
-        }
-        fi.value = '';
-        await rfReload();
-      });
-      el.querySelector('[data-rf-del]').addEventListener('click', async () => {
-        if (!confirm('Удалить свои .onnx из хранилища этого сайта?')) return;
-        for (const m of RF.models) if (!m.key.startsWith('wgsl:')) await ML.store.del(m.key);
-        await rfReload();
-      });
     },
     sync(el) {
       const mb = (n) => (n / 1048576).toFixed(1) + ' МБ';
       const lines = [];
       lines.push('Модели: ' + (RF.models.length ? RF.models.map((m) => m.key + ' ' + mb(m.size)).join(', ') : 'нет'));
       if (RF.status === 'loading') lines.push('Загрузка ORT и модели…');
-      if (RF.status === 'none') lines.push('Модель не загружена: «Быстрая» и «Подробная» работают как «Тщательная».');
+      if (RF.status === 'none') lines.push('Модель не скачана: «Быстрая» и «Подробная» работают как «Тщательная».');
       if (RF.status === 'error') lines.push('Ошибка: ' + RF.err + ' (пока работает «Тщательная»)');
       if (RF.status === 'ready') lines.push(`Готово: ${RF.model}, сетка ${RF.dims}, ORT ${ML.ORT_VER} (${ML.state.how || 'не загружен'}).`);
       el.querySelector('[data-rf-note]').textContent = lines.join('\n');
-      el.querySelector('[data-rf-del]').disabled = !RF.models.length;
       el.querySelectorAll('[data-rf-ds] button').forEach((b) => b.classList.toggle('on', +b.dataset.v === (S.rfDs | 0)));
     },
   });
@@ -11741,7 +11740,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_id) wi
   // панель: выбор весов, доля тайлов, режим и точность
   frcAddSection({
     id: 'tiles',
-    html: `<div data-see="tlPct frc"><div class="vx-lab"><span>Куски RIFE (уровень «Кусками»)</span></div>
+    html: `<div data-see="tlPct frc"><div class="vx-lab"><span>Куски RIFE (качество «С нейросетью»)</span></div>
       <div class="vx-note" data-tl-note></div>
       <div class="vx-lab"><span>Куски: доля кадра</span></div>
       <div class="vx-seg" data-tl-pct>${[2, 5, 10, 20].map((p) => `<button type="button" data-v="${p}">${p}%</button>`).join('')}</div></div>

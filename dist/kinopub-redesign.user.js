@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kinopub: редизайн
 // @namespace    rikilucy7.kinopub.redesign
-// @version      1.22.0
+// @version      1.23.0
 // @description  Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, скрытие просмотренного и неинтересного, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1230,7 +1230,7 @@ main>.wide{max-width:1360px}
 
 // ---------------------------------------------------------------------- настройки этого скрипта
 let KPSEC, KPSHARED;
-const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.22.0" }, {
+const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.23.0" }, {
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: { set: 'shared/kinopub.hosts', why: 'Укажите адрес Kinopub' },
     shared: KPSHARED = [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1688,6 +1688,48 @@ MODULES.sheets = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
 
 // ---------------------------------------------------------------------- модуль: catalog
 MODULES.catalog = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_addValueChangeListener, GM_registerMenuCommand, GM_unregisterMenuCommand) {
+const kpFind = (() => {
+  const ROMAN = { ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9 };
+  const plain = (s) => String(s || '').normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/ß/g, 'ss').replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/&/g, ' and ')
+    .trim().replace(/^(?:(?:the|an?|le|la|les|un|une|der|die|das|el|los|las|il|lo) |l['’])/, '')
+    .split(/[^\p{L}\p{N}]+/u).map((w) => ROMAN[w] || w).join('');
+  const parts = (s) => String(s || '').split(' / ').map((x) => plain(x.replace(/\s*\((?:19|20)\d\d\)\s*$/, ''))).filter(Boolean);
+  // «The Conjuring 2: The Enfield Poltergeist» -> «The Conjuring 2». Номер или «часть» после двоеточия — другой фильм серии: не режем
+  function short(orig) {
+    const s = String(orig || ''), i = s.indexOf(':');
+    if (i < 0 || /\d|\b(?:part|chapter|vol|volume|episode|book|[ivx]{2,})\b|часть|глава/i.test(s.slice(i + 1))) return '';
+    const head = plain(s.slice(0, i));
+    return head.length >= 4 ? head : '';
+  }
+  // что набрать в поиске сайта: «русское / оригинал», как у кнопки Кинопоиска; иероглифы и прочее — только русское
+  function query(ru, orig) {
+    const latin = /^[\x20-\u024f\u2018-\u201d]+$/.test(orig || '');
+    if (ru && orig && latin && plain(ru) !== plain(orig)) return `${ru} / ${orig}`;
+    return ru || orig || '';
+  }
+  // rows: что в выдаче (сериалы и 3D вызывающий уже убрал); want: { ru, orig, year }.
+  // Ответ: { state: 'yes', row } | { state: 'no' } | { state: 'doubt' }. Совпадение: точный год и (русское или оригинал).
+  function pick(rows, want) {
+    const ru = parts(want.ru), orig = parts(want.orig), head = short(want.orig);
+    const hits = rows.map((row) => {
+      const names = new Set((row.names || []).flatMap(parts));
+      return { row, ru: ru.some((n) => names.has(n)), orig: orig.some((n) => names.has(n)), head: !!head && names.has(head) };
+    }).filter((h) => h.ru || h.orig || h.head);
+    const same = hits.filter((h) => h.row.year === want.year);
+    // короткое название без русского совпадения — только если кандидат один
+    let cand = same.filter((h) => h.ru || h.orig);
+    if (!cand.length && same.length === 1) cand = same;
+    if (hits.some((h) => !h.row.year)) return { state: 'doubt' };
+    if (cand.length > 1) cand = cand.filter((h) => h.ru && (h.orig || h.head));   // решает второе название
+    if (cand.length === 1) return { state: 'yes', row: cand[0].row };
+    return { state: same.length || hits.some((h) => Math.abs(h.row.year - want.year) <= 1) ? 'doubt' : 'no' };
+  }
+  // kind — подпись вида на карточке, href — куда она ведёт, meta — строки под названием (годы, сезоны)
+  const serial = ({ kind, href, meta }) => /сериал|шоу/i.test(kind || '') || /\/s[1-9]\d*e\d+/.test(href || '')
+    || /\d+\s*(сезон|сери[яий]|эпизод)|(сезон|серия|эпизод)\s*\d/i.test(meta || '');
+  return { plain, parts, query, pick, serial };
+})();
+
 (function () {
   'use strict';
 
@@ -2091,9 +2133,9 @@ MODULES.catalog = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
 
   // 'film' | 'serial' | '' (неизвестно): отметку шлём только точному фильму
   function kindOf(card) {
-    if (card.dataset.kprKp) return 'film';   // в «Базе фильмов» только фильмы, под листом может быть и каталог сериалов
+    if (card.dataset.kprKp) return card.dataset.kprSerial ? 'serial' : 'film';   // карточка базы: вид известен, страница под листом ни при чём
     const id = idOf(card), type = textOf(card.querySelector('.kp-type')).toLowerCase(), x = lengths.GM_getValue('v2:' + id);
-    if (/сериал|шоу/.test(type) || SERIAL_PAGES.test(location.pathname) || /\/s[1-9]\d*e\d+/.test(hrefOf(card))
+    if (kpFind.serial({ kind: type, href: hrefOf(card) }) || SERIAL_PAGES.test(location.pathname)
       || kinds.get(id) === 'serial' || (x && x.t === 'serial')) return 'serial';
     return type === 'фильм' || FILM_PAGES.test(location.pathname) || kinds.get(id) === 'film' || (x && x.t === 'movie') ? 'film' : '';
   }
@@ -2836,7 +2878,7 @@ MODULES.catalog = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
   const actKinds = (card) => {
     // на карточке «Базы» без номера на сайте остаётся то, что идёт по номеру Кинопоиска
     const film = kindOf(card) !== 'serial', known = !!idOf(card);
-    return [likeOn && film && 'like', card.dataset.kprKp && 'map', known && seenOn && film && 'seen', known && watchLaterOn && 'later',
+    return [likeOn && film && 'like', card.dataset.kprKp && film && 'map', known && seenOn && film && 'seen', known && watchLaterOn && 'later',
       known && buryHere() && 'bury'].filter(Boolean);
   };
 
@@ -3297,9 +3339,9 @@ MODULES.catalog = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
     .kpr-hide, .kpr-tomb { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: 46px; margin: 0; padding: 0 14px; border: 1px solid var(--kp-line); border-radius: var(--kp-radius-sm, 10px); background: var(--kp-surface-2); color: var(--kp-text-2); font-size: .875rem; font-weight: 600; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; }
     .kpr-hide:hover, .kpr-tomb:hover { color: var(--kp-text); }
     .kpr-hide:focus-visible, .kpr-tomb:focus-visible { outline: 2px solid var(--kp-accent); outline-offset: 2px; }
-    .kpr-hide[aria-pressed="true"] { border-color: var(--kp-accent); background: rgba(var(--kp-accent-rgb, 42, 192, 127), .14); color: var(--kp-accent); }
+    .kpr-hide[aria-pressed="true"] { border-color: transparent; background: var(--kpr-on-bg); color: var(--kp-accent); }
     .kpr-hide > .bi { font-size: 1.05rem; }
-    .kpr-n { min-width: 1.7em; padding: 3px 5px; border-radius: 999px; background: var(--kp-accent); color: var(--kp-on-accent, #fff); font-size: .75rem; font-variant-numeric: tabular-nums; text-align: center; }
+    .kpr-n { min-width: 1.7em; padding: 3px 5px; border-radius: 999px; background: rgba(var(--kp-accent-rgb), .14); color: var(--kp-accent); font-size: .75rem; font-variant-numeric: tabular-nums; text-align: center; }
     .kpr-n:empty { display: none; }
     :is(.kpr-hide, .kpr-tomb)[hidden] { display: none; }
     .kpr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
@@ -3370,7 +3412,7 @@ function rikiXhr(o) {
   return GM_xhr0(o);
 }
 
-  const rikiFilmCore = (filmsText, detailsText, thisYear, cutRule, ext) => {
+  const rikiFilmCore = (filmsText, detailsText, thisYear, cutRule, ext, kind = 'film') => {
     // ------------------------------------------------------------ разбор и проверка
     const need = (cond, what) => { if (!cond) throw new Error('filmdb: ' + what); };
     const int = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
@@ -3381,9 +3423,17 @@ function rikiXhr(o) {
     const d = JSON.parse(filmsText);
     need(d && d.v === 1 && names(d.genres, 64) && names(d.countries, 1000), 'нет обязательных полей в films');
     need(Array.isArray(d.f) && d.f.length >= 1000 && d.f.length <= 100000, 'подозрительное число фильмов');
-    const films = d.f.filter((r) => Array.isArray(r) && r.length >= 8 && int(r[0], 1, 2147483647) && int(r[1], 1870, 2200) && int(r[2], 1, 900)
-      && ids(r[3], d.genres.length) && ids(r[4], d.countries.length) && int(r[5], 0, 10000) && str(r[6], 300) && str(r[7], 300));
-    need(films.length >= d.f.length * 0.99, 'много негодных записей в films');
+    // длительность сериала (это одна серия) бывает неизвестна
+    const good = (r, minMin) => Array.isArray(r) && r.length >= 8 && int(r[0], 1, 2147483647) && int(r[1], 1870, 2200) && int(r[2], minMin, 900)
+      && ids(r[3], d.genres.length) && ids(r[4], d.countries.length) && int(r[5], 0, 10000) && str(r[6], 300) && str(r[7], 300);
+    const movies = d.f.filter((r) => good(r, 1));
+    need(movies.length >= d.f.length * 0.99, 'много негодных записей в films');
+    const extra = d.shows === undefined ? [] : d.shows;
+    need(Array.isArray(extra) && extra.length <= 100000, 'негодный список сериалов');
+    const shows = extra.filter((r) => good(r, 0) && int(r[9], 1, 2) && (r[10] === 0 || int(r[10], 1870, 2200)) && int(r[11], 0, 1000) && int(r[12], 0, 100000));
+    need(shows.length >= extra.length * 0.99, 'много негодных записей в сериалах');
+    const every = movies.concat(shows);
+    const films = kind === 'all' ? every : kind === 'series' ? shows : movies;   // из этого всё и отбирается
 
     const more = JSON.parse(detailsText);
     need(more && more.v === 1 && names(more.tags, 512) && names(more.why, 512) && more.why.length === more.tags.length
@@ -3407,12 +3457,15 @@ function rikiXhr(o) {
       'дети', 'семья', 'дружба', 'путешествие', 'взросление', 'отцы и дети', 'матери', 'брак и развод', 'природа и экология', 'сны и галлюцинации', 'супергерои'];
     // тяжёлые темы на виду не держим, пока у фильма есть другие; в поиске тем они остаются
     const HEAVY = ['сексуальное насилие', 'самоубийство', 'проституция'];
-    const n = films.length;
+    // темы второстепенной линии: отмечены у множества известных сериалов, которые не о них. Плиткой на стене не стоят, сериал в «Похожие» не приводят
+    const SIDE = ['предрассудки и гомофобия', 'измена', 'психика', 'болезнь'];
+    // веса всегда считаются по фильмам: от сериалов и выбранного вида ответы о фильмах не зависят
+    const n = movies.length;
     // «Похожие» отбирают по темам основной базы: у дополнений связей много и они шумнее (ext.base отдаёт темы до дополнения)
     const own0 = (kp, tags) => (ext ? ext.base(kp, tags) : tags);
     const tagCount = more.tags.map(() => 0), baseCount = more.tags.map(() => 0), genreCount = d.genres.map(() => 0), row = new Map();
-    for (const r of films) {
-      row.set(r[0], r);
+    for (const r of every) row.set(r[0], r);
+    for (const r of movies) {
       for (const g of r[3]) genreCount[g]++;
       const x = by.get(r[0]);
       if (x) { for (const i of x[0]) tagCount[i]++; for (const i of own0(r[0], x[0])) baseCount[i]++; }
@@ -3427,13 +3480,36 @@ function rikiXhr(o) {
     const POWER = [0, 0.5, 1, 1.2];
     const pw = (kp, i) => (ext && ext.power ? ext.power(kp, i) : 2);
     const calm = (list) => { const a = list.filter((i) => !HEAVY.includes(more.tags[i])); return a.length ? a : list; };
-    const brief = (r) => ({ kp: r[0], year: r[1], ru: r[6], orig: r[7], min: r[2], countries: r[4].map((i) => d.countries[i]) });
+    const isShow = (r) => r.length > 9;
+    const brief = (r) => {
+      const card = { kp: r[0], year: r[1], ru: r[6], orig: r[7], min: r[2], countries: r[4].map((i) => d.countries[i]) };
+      if (isShow(r)) card.show = { mini: r[9] === 2, end: r[10], seasons: r[11], episodes: r[12] };
+      return card;
+    };
+    // правило отсечки о длине фильма: серии сериала она не касается
+    const fits = (rule, r, countries) => rule(r[1], countries, isShow(r) ? 0 : r[2], scoreOf(r)[0], scoreOf(r)[1]);
     // «Отсечка» (films-cut.js): спрятанные ею фильмы считаются один раз на настройку; null — ничего не режется
     let gone = null, cutNo = 0;
     const shown = (r) => !gone || !gone.has(r);
 
     // ------------------------------------------------------------ похожие
-    const KEEP = 18, MAIN = 3, CLOSE = 12.5;   // CLOSE: порог очков за настоящее сходство (без года, страны и известности)
+    const KEEP = 18, MAIN = 3;
+    // О фильме и о сериале считает один расчёт, различаются только эти числа.
+    // close: порог очков за настоящее сходство (без года, страны и известности). У сериалов тем и людей в базе меньше, поэтому есть
+    // второй порог, weak: ниже close проходят только с веской уликой — те же авторы, актёр и общий жанр (actorGenre — доля),
+    // две общие темы или одна редкая (rare — очки за темы). side: темы второстепенной линии: сериал они не приводят, в подписи
+    // не идут и весят меньше (sideK). lang: прибавка за общий язык
+    // weak действует только между сериалами: к фильмам мерка прежняя.
+    // LINK — связь по переходам читателей Википедии: lift очков за удвоение веса сверх unit, не больше max. От strong она сама
+    // приводит фильм, если с ним есть общая тема, не больше most на список. safe: столько первых из списка без связей
+    // связи не выбрасывают; новое занимает только хвост
+    const rule = (o) => {
+      const side = new Set(o.side.map((t) => more.tags.indexOf(t)));
+      return { ...o, side, w: wNear.map((w, i) => (side.has(i) ? w * o.sideK : w)) };
+    };
+    const FILM = rule({ close: 12.5, weak: Infinity, side: [], sideK: 1, lang: 1, strong: 100 });
+    const SHOW = rule({ close: 12.5, weak: 7, rare: 7, actorGenre: 0.3, side: SIDE, sideK: 0.4, lang: 3, strong: 40 });
+    const LINK = { unit: 20, lift: 2.5, max: 10, most: 3, safe: 12 };
     // дополнения (filmideas.js) могут поднять фильм за хорошую оценку и опустить слабый: { add, low }
     const scoreOf = (r) => (ext && ext.score && ext.score(r[0])) || [];
     const rank = (r) => (ext && ext.rank ? ext.rank(r) : { add: 0, low: 0 });
@@ -3442,6 +3518,8 @@ function rikiXhr(o) {
       if (!a) return [];
       const [, aDirs, aCast, aSeries, aLangs] = a.map((x) => new Set(Array.isArray(x) ? x : []));
       const aTags = new Set(own0(kp, a[0]));
+      const p = isShow(base) ? SHOW : FILM;
+      const links = ext && ext.linked && ext.linked(kp);   // Map(кп -> вес) или ничего, пока связи не загружены
       const aGenres = new Set(base[3]), aCountries = new Set(base[4]);
       let own = 0;
       for (const i of aGenres) own += wGenre[i];
@@ -3454,59 +3532,90 @@ function rikiXhr(o) {
         if (!b) continue;
         const series = has(b[3], aSeries), near = r[0] === a[5] || r[0] === a[6];
         const director = has(b[1], aDirs);
-        let shared = 0, sum = own, tagScore = 0, casts = 0, actor = -1;
+        let shared = 0, sum = own, tagScore = 0, casts = 0, actor = -1, common = false;
         const told = [];
         for (const i of r[3]) { if (aGenres.has(i)) shared += wGenre[i]; else sum += wGenre[i]; }
         // причиной годится только актёр на главных ролях (первые трое в титрах) в обоих фильмах, первый из них
         for (let j = 0; j < b[2].length; j++) if (aCast.has(b[2][j])) { casts++; if (actor < 0 && j < MAIN && a[2].indexOf(b[2][j]) < MAIN) actor = b[2][j]; }
         const bTags = own0(r[0], b[0]);
-        for (const i of bTags) if (aTags.has(i)) { const p = pw(kp, i), o = pw(r[0], i); tagScore += wNear[i] * POWER[p] * POWER[o]; if (telling[i] && p > 1 && o > 1) told.push(i); }
-        if (!(series || near || director || actor >= 0 || told.length)) continue;
+        for (const i of bTags) {
+          if (!aTags.has(i)) continue;
+          const s = pw(kp, i), o = pw(r[0], i);
+          tagScore += p.w[i] * POWER[s] * POWER[o];
+          if (!telling[i] || s < 2 || o < 2) continue;
+          common = true;
+          if (!p.side.has(i)) told.push(i);
+        }
+        const linked = (links && links.get(r[0])) || 0;
+        const fits = series || near || director || actor >= 0 || told.length > 0;
+        // сильная связь приводит и то, что отбор не нашёл, но только с общей темой
+        const brought = linked >= p.strong && common;
+        if (!(fits || brought)) continue;
         tagScore /= Math.sqrt(1 + bTags.length / 6);   // у фильма с десятком тегов совпадения случайнее
         let close = (series ? 11 : 0) + (near ? 3 : 0) + (director ? 7 : 0) + 2.2 * Math.min(casts, 3) + tagScore + (shared ? 9 * shared / sum : 0);
         // мультфильм к игровому и документальный к художественному — плохая пара даже при общих темах
         const odd = !series && (r[3].includes(cartoonId) !== cartoon || r[3].includes(docuId) !== docu) ? 0.45 : 1;
         close *= odd;
-        if (close < CLOSE) continue;
-        const score = close + odd * (3 * Math.exp(-Math.abs(r[1] - base[1]) / 10) + (has(b[4], aLangs) ? 1 : 0) + (has(r[4], aCountries) ? 1 : 0)
+        const enough = fits && (close >= p.close || (close >= p.weak && isShow(r) && (series || near || director
+          || (actor >= 0 && shared >= p.actorGenre * sum) || told.length > 1 || tagScore >= p.rare)));
+        if (!enough) { if (!brought) continue; close = Math.max(close, p.close); }
+        const score = close + odd * (3 * Math.exp(-Math.abs(r[1] - base[1]) / 10) + (has(b[4], aLangs) ? p.lang : 0) + (has(r[4], aCountries) ? 1 : 0)
           + 0.3 * Math.log(1 + r[5])) + (ext ? ext.close(base, r) : 0);   // известность только разводит близкие по очкам; дополнения — тоже
-        told.sort((x, y) => wNear[y] - wNear[x]);
+        const lift = linked ? Math.min(LINK.max, LINK.lift * Math.log2(1 + linked / LINK.unit)) : 0;
+        told.sort((x, y) => p.w[y] - p.w[x]);
         const q = rank(r);
-        found.push({ score: score + q.add - 6 * q.low, low: q.low, r, series: series || near, director, actor, told, sers: b[3], dirs: b[1] });
+        found.push({ score: score + q.add - 6 * q.low, low: q.low, r, series: series || near, director, actor, told, linked, lift, added: !enough, sers: b[3], dirs: b[1] });
       }
-      found.sort((x, y) => y.score - x.score || y.r[5] - x.r[5]);
       // разнообразие: чтобы один режиссёр или один тег не занял весь список, повторы дешевеют
-      const pool = found.slice(0, 200), chosen = [], said = new Map();
-      let directed = 0;
-      // не больше восьми из одной серии и трёх одного режиссёра, пока есть чем заменить
-      const bySer = new Map(), byDir = new Map(), bump = (m, list) => { for (const x of list) m.set(x, (m.get(x) || 0) + 1); };
-      const excess = (c) => (c.sers.some((x) => bySer.get(x) >= 8) ? 1 : 0) + (c.dirs.some((x) => byDir.get(x) >= 3) ? 1 : 0);
-      while (chosen.length < KEEP && pool.length) {
-        let at = 0, top = -Infinity;
-        pool.forEach((c, i) => {
-          const s = c.score - 1000 * excess(c) - (c.director && !c.series ? 2.5 * Math.max(0, directed - 1) : 0) - (c.told.length && !c.series ? 0.8 * (said.get(c.told[0]) || 0) : 0);
-          if (s > top) { top = s; at = i; }
-        });
-        const c = pool.splice(at, 1)[0];
-        chosen.push(c);
-        bump(bySer, c.sers);
-        bump(byDir, c.dirs);
-        if (c.director && !c.series) directed++;
-        if (c.told.length) said.set(c.told[0], (said.get(c.told[0]) || 0) + 1);
-      }
+      const select = (list) => {
+        list.sort((x, y) => y.score - x.score || y.r[5] - x.r[5]);
+        const pool = list.slice(0, 200), chosen = [], said = new Map();
+        let directed = 0, added = 0;
+        // не больше восьми из одной серии и трёх одного режиссёра, пока есть чем заменить
+        const bySer = new Map(), byDir = new Map(), bump = (m, list) => { for (const x of list) m.set(x, (m.get(x) || 0) + 1); };
+        const excess = (c) => (c.sers.some((x) => bySer.get(x) >= 8) ? 1 : 0) + (c.dirs.some((x) => byDir.get(x) >= 3) ? 1 : 0) + (c.added && added >= LINK.most ? 1 : 0);
+        while (chosen.length < KEEP && pool.length) {
+          let at = 0, top = -Infinity;
+          pool.forEach((c, i) => {
+            const s = c.score - 1000 * excess(c) - (c.director && !c.series ? 2.5 * Math.max(0, directed - 1) : 0) - (c.told.length && !c.series ? 0.8 * (said.get(c.told[0]) || 0) : 0);
+            if (s > top) { top = s; at = i; }
+          });
+          const c = pool.splice(at, 1)[0];
+          chosen.push(c);
+          bump(bySer, c.sers);
+          bump(byDir, c.dirs);
+          if (c.director && !c.series) directed++;
+          if (c.added) added++;
+          if (c.told.length) said.set(c.told[0], (said.get(c.told[0]) || 0) + 1);
+        }
+        return chosen;
+      };
+      // сначала отбор по сходству, внутри него самые новые первыми; слабые — в конце, как бы новы ни были
+      const order = (x, y) => x.low - y.low || y.r[1] - x.r[1];
       // плашки под карточкой: [подпись, тема | null]
       const chips = (c) => {
         const out = [];
         if (c.series) out.push(['из той же серии', null]);
-        else if (c.director) out.push(['тот же режиссёр', null]);
+        else if (c.director) out.push([isShow(base) ? 'те же авторы' : 'тот же режиссёр', null]);
         else if (c.actor >= 0 && !c.told.length) out.push(['играет ' + more.people[c.actor], null]);
         for (const i of calm(c.told)) { if (out.length >= 2) break; out.push([more.tags[i], more.tags[i]]); }
         if (ext && out.length === 1) out.push(...ext.why(base, c.r, out[0][0]));
         return out;
       };
-      // сначала отбор по сходству, внутри него самые новые первыми
-      // слабые — в конце, как бы новы ни были
-      return chosen.sort((x, y) => x.low - y.low || y.r[1] - x.r[1]).map((c) => ({ ...brief(c.r), chips: chips(c) })).filter((x) => x.chips.length);
+      let chosen = select(found.filter((c) => !c.added));
+      if (links) {
+        // первые из списка без связей (и по сходству, и на экране) остаются на месте
+        const seen = [...chosen].sort(order).filter((c) => chips(c).length);
+        const safe = new Set([...chosen.slice(0, LINK.safe), ...seen.slice(0, LINK.safe)].map((c) => c.r));
+        const had = new Set(chosen.map((c) => c.r)), keep = chosen.filter((c) => safe.has(c.r));
+        const lifted = (c) => c.score + c.lift;
+        const fresh = select(found.map((c) => ({ ...c, score: lifted(c) }))).filter((c) => c.linked && !had.has(c.r));
+        const rest = chosen.filter((c) => !safe.has(c.r)).sort((x, y) => lifted(y) - lifted(x));
+        chosen = [...keep, ...fresh.slice(0, KEEP - keep.length), ...rest].slice(0, KEEP);
+      }
+      // linked — вес связи по читателям Википедии: раздел подписывает «Читатели Википедии переходят отсюда»
+      return chosen.sort(order)
+        .map((c) => ({ ...brief(c.r), chips: chips(c), ...(c.linked ? { linked: c.linked } : {}) })).filter((x) => x.chips.length || x.linked);
     };
 
     // ------------------------------------------------------------ раздел «База фильмов»
@@ -3518,7 +3627,7 @@ function rikiXhr(o) {
       ['Фантастика', 'космос|пришельцы|роботы и ИИ|путешествия во времени|антиутопия|постапокалипсис|киберпанк|супергерои|динозавры|сказка|эксперименты и наука|эпидемия|драконы и чудовища'],
       ['Ужасы и мистика', 'зомби|вампиры|оборотни|привидения|демоны и одержимость|ведьмы и магия|слэшер|сны и галлюцинации'],
       ['Война и история', 'Первая мировая|Вторая мировая|Вьетнамская война|гражданская война|Античность и древний мир|гладиаторы и Античность|Средневековье|ниндзя и самураи|дикий Запад|XVI–XVIII века|XIX век|1900–1910-е|1920-е|1930-е|1940-е|1950-е|1960-е|1970-е|1980-е|1990-е'],
-      ['Семья и отношения', 'семья|братья и сёстры|дружба|брак и развод|взросление|дети|подростки и школа|старость|ЛГБТ|Рождество и Новый год|каникулы и лето'],
+      ['Семья и отношения', 'семья|братья и сёстры|дружба|брак и развод|взросление|дети|подростки и школа|старость|Рождество и Новый год|каникулы и лето'],
       ['Внутренний мир', 'одиночество|смерть и горе|болезнь|психика|потеря памяти|самоубийство|алкоголь|сексуальное насилие'],
       ['Приключения и выживание', 'путешествие|выживание|катастрофы|море и корабли|пираты|авиация|гонки и машины|животные|лошади|природа и экология|остров|Арктика и Антарктика'],
       ['Общество', 'бедность|деньги и бизнес|работа|расизм|рабство|иммиграция|проституция|религия|политика|революция|нацизм и Холокост|холодная война|диктатура'],
@@ -3615,7 +3724,7 @@ function rikiXhr(o) {
       for (const [t, list] of [...themes].sort((x, y) => x[1].length - y[1].length)) tiles.set(t, { kind: 'theme', t, n: list.length, fame: renown(list), kps: covers(list) });
       const grouped = new Set(GROUPS.flatMap((g) => g[1]));
       const sections = [...GROUPS, ['Прочее', more.tags.filter((t) => !grouped.has(t))]].map(([name, tags]) => {
-        const own = tags.map((t) => tiles.get(t)).filter(Boolean).sort((x, y) => y.fame - x.fame);
+        const own = tags.map((t) => tiles.get(t)).filter(Boolean).sort((x, y) => SIDE.includes(x.t) - SIDE.includes(y.t) || y.fame - x.fame);
         // крупные — четверть самых известных тем группы
         own.forEach((x, i) => { x.big = i < Math.ceil(own.length / 4); });
         return { name, tiles: own };
@@ -3736,14 +3845,14 @@ function rikiXhr(o) {
       const q = words(text), tokens = q.split(' ').filter(Boolean);
       const ix = index();
       if (q.length < 3) return { films: [], groups: [] };
-      const fits = (w) => tokens.every((t) => w.includes(' ' + t));
-      const first = (l, n) => { const out = []; for (const x of l) { if (fits(x.w)) { out.push(x); if (out.length === n) break; } } return out; };
+      const has = (w) => tokens.every((t) => w.includes(' ' + t));
+      const first = (l, n) => { const out = []; for (const x of l) { if (has(x.w)) { out.push(x); if (out.length === n) break; } } return out; };
       // точное название вперёд известности
       const exact = ix.films.filter((x) => x.ru === q || x.orig === q).slice(0, 4);
       const others = [];
       for (const x of ix.films) {
         if (others.length === 4) break;
-        if (fits(x.w) && shown(x.r) && !exact.includes(x)) others.push(x);
+        if (has(x.w) && shown(x.r) && !exact.includes(x)) others.push(x);
       }
       // набранное точное название находит и спрятанный отсечкой фильм, с пометкой
       const found = [...exact, ...others].slice(0, 4);
@@ -3785,7 +3894,7 @@ function rikiXhr(o) {
       // настройка отсечки (films-cut.js) или null
       cut: (s) => {
         const rule = s && s.on && cutRule ? cutRule(s) : null;
-        gone = rule ? new Set(live.filter((r) => !rule(r[1], countryOf(r), r[2], scoreOf(r)[0], scoreOf(r)[1]))) : null;
+        gone = rule ? new Set(live.filter((r) => !fits(rule, r, countryOf(r)))) : null;
         if (gone && !gone.size) gone = null;
         cutNo++;
         return true;
@@ -3795,29 +3904,29 @@ function rikiXhr(o) {
         const rule = s && cutRule ? cutRule({ ...s, on: true }) : null, counts = d.countries.map(() => 0);
         let rest = 0;
         for (const r of live) {
-          if (!rule || rule(r[1], countryOf(r), r[2], scoreOf(r)[0], scoreOf(r)[1])) rest++;
+          if (!rule || fits(rule, r, countryOf(r))) rest++;
           for (const i of r[4]) counts[i]++;
         }
         return { left: rest, total: live.length, countries: d.countries.map((c, i) => [c, counts[i]]).filter((x) => x[1]) };
       },
     };
     if (ext) ext.hook({ ops: api, d, more, films, by, row, live, thisYear, wTag, wGenre, calm, shown, brief, full, famous, renown, table, cutTable, info,
-      cutNo: () => cutNo, plain: words, sift, KINDS, FILTERS, SORTS, GROUPS, HEAVY });
+      cutNo: () => cutNo, plain: words, sift, isShow, KINDS, FILTERS, SORTS, GROUPS, HEAVY, SIDE });
     return api;
   };
 
   const rikiFilmDb = (opt) => {
     const o = opt || {};
     const BASE = o.base || "https://raw.githubusercontent.com/rikilucy7/makeover/main/data/";
-    const DAY = 864e5, WEEK = 7 * DAY, HOUR = 36e5, KEEP = 400, RESULT = 'r1:';   // RESULT: поменять, если поменялся расчёт
+    const DAY = 864e5, WEEK = 7 * DAY, HOUR = 36e5, KEEP = 400, RESULT = 'r2:';   // RESULT: поменять, если поменялся расчёт
     const now = o.now || (() => Date.now());
     const xhr = o.xhr || (typeof rikiXhr === 'function' ? rikiXhr : GM_xmlhttpRequest);
     const calm = o.calm || (() => {});   // ждём его перед скачиванием: вызывающий откладывает, пока идёт фильм
 
-    const idbStore = () => {
+    const rikiIdb = (name) => {
       let open = null;
       const db = () => open || (open = new Promise((ok, fail) => {
-        const r = indexedDB.open('riki-filmdb', 1);
+        const r = indexedDB.open(name, 1);
         r.onupgradeneeded = () => r.result.createObjectStore('files');
         r.onsuccess = () => ok(r.result);
         r.onerror = () => { open = null; fail(r.error); };
@@ -3829,7 +3938,7 @@ function rikiXhr(o) {
       }));
       return { get: (k) => run('readonly', (s) => s.get(k)), set: (k, v) => run('readwrite', (s) => s.put(v, k)), del: (k) => run('readwrite', (s) => s.delete(k)) };
     };
-    const store = o.store || idbStore();
+    const store = o.store || rikiIdb('riki-filmdb');
     // кэш не обязателен: запрещён или переполнен — просто скачаем ещё раз
     const read = async (k) => { try { return await store.get(k); } catch (e) { return undefined; } };
     const write = async (k, v) => { try { await store.set(k, v); return true; } catch (e) { console.warn('[filmdb] кэш не записан:', e); return false; } };
@@ -3856,14 +3965,17 @@ function rikiXhr(o) {
       });
     });
 
-    const fetchBoth = async (old) => {
+    // mark: что ещё записать в meta
+    const fetchBoth = async (old, mark) => {
       await calm();
       const films = await download('films.json', 8e6);
       const details = await download('details.json', 12e6);
-      const made = films.made + '|' + details.made;
-      if (old && made < old) throw new Error('filmdb: на сервере версия старше, чем в кэше');
+      // метка базы: две даты и размеры, чтобы другая сборка той же даты не сошла за прежнюю
+      const made = [films.made, details.made, films.text.length, details.text.length].join('|');
+      const dates = (m) => m.slice(0, 21);
+      if (old && dates(made) < dates(old)) throw new Error('filmdb: на сервере версия старше, чем в кэше');
       // не записалось (переполнено, запрещено) — ставим метку, записалось — снимаем
-      const kept = (await write('films.json', films.text)) && (await write('details.json', details.text)) && (await write('meta', { made, checked: now() }));
+      const kept = (await write('films.json', films.text)) && (await write('details.json', details.text)) && (await write('meta', { made, checked: now(), ...mark }));
       guard.set('filmdb.try', kept ? 0 : now());
       return { films: films.text, details: details.text, made };
     };
@@ -3875,13 +3987,28 @@ function rikiXhr(o) {
       fetchBoth(meta.made).catch((e) => console.warn('[filmdb] не обновлено:', e));
     };
 
+    // обновить базу, не дожидаясь недели: кэш от прежнего скрипта или на сервере дополнения новее. Не чаще раза в час
+    let catching = null;
+    const catchUp = () => catching || (catching = (async () => {
+      const meta = await read('meta');
+      if (!meta || !meta.made || now() - (meta.tried || 0) < HOUR) return null;
+      await write('meta', { ...meta, tried: now() });
+      try { return await fetchBoth(meta.made, { tried: now() }); } catch (e) { console.warn('[filmdb] не обновлено:', e); return null; }
+    })().finally(() => { catching = null; }));
+    // читалка дополнений (filmdb-plus.js) увидела на сервере сборку новее нашей
+    rikiFilmDb.newer = async (date) => { const meta = await read('meta'); if (meta && meta.made && meta.made.slice(0, 10) < date) await catchUp(); };
+
     // тексты обоих файлов: из кэша или из сети
     let loading = null;
     const texts = () => loading || (loading = (async () => {
       const meta = await read('meta');
       if (meta && meta.made) {
         const films = await read('films.json'), details = await read('details.json');
-        if (films && details) { refresh(meta); return { films, details, made: meta.made }; }
+        if (films && details) {
+          // база без сериалов осталась от прежнего скрипта
+          if (!films.includes('"shows":')) { const got = await catchUp(); if (got) return got; } else refresh(meta);
+          return { films, details, made: meta.made };
+        }
       }
       if (meta && meta.failed && now() - meta.failed < HOUR) throw new Error('filmdb: недавно не скачалось, повтор позже. ' + (meta.why || ''));
       const last = guard.get('filmdb.try'), blocked = Math.abs(now() - last) < DAY;
@@ -3928,10 +4055,10 @@ function rikiXhr(o) {
     const xhr = o.xhr || (typeof rikiXhr === 'function' ? rikiXhr : GM_xmlhttpRequest);
     const LIMIT = 16e6;
 
-    const idbStore = () => {
+    const rikiIdb = (name) => {
       let open = null;
       const db = () => open || (open = new Promise((ok, fail) => {
-        const r = indexedDB.open('riki-filmdb-plus', 1);
+        const r = indexedDB.open(name, 1);
         r.onupgradeneeded = () => r.result.createObjectStore('files');
         r.onsuccess = () => ok(r.result);
         r.onerror = () => { open = null; fail(r.error); };
@@ -3941,9 +4068,9 @@ function rikiXhr(o) {
         t.oncomplete = () => ok(r.result);
         t.onerror = t.onabort = () => fail(t.error);
       }));
-      return { get: (k) => run('readonly', (s) => s.get(k)), set: (k, v) => run('readwrite', (s) => s.put(v, k)) };
+      return { get: (k) => run('readonly', (s) => s.get(k)), set: (k, v) => run('readwrite', (s) => s.put(v, k)), del: (k) => run('readwrite', (s) => s.delete(k)) };
     };
-    const store = o.store || idbStore();
+    const store = o.store || rikiIdb('riki-filmdb-plus');
     const read = async (k) => { try { return await store.get(k); } catch (e) { return undefined; } };
     const write = async (k, v) => { try { await store.set(k, v); return true; } catch (e) { console.warn('[filmdb+] кэш не записан:', e); return false; } };
 
@@ -3975,19 +4102,66 @@ function rikiXhr(o) {
       const ids = (x, max) => x === 0 || (Array.isArray(x) && x.length <= 300 && x.every((i) => int(i, 0, max - 1)));
       const mask = (1 << j.awards.length) - 1;
       const num = (x, max) => x === undefined || int(x, 0, max);
+      const by = new Map(), power = new Map(), shows = new Set();
+      const extra = j.shows === undefined ? [] : j.shows;
+      need(Array.isArray(extra) && extra.length <= 100000, 'негодный список сериалов');
       // s: по строке цифр 1–3 на фильм, в порядке его тем (сколько источников подтвердили связь)
-      const s = Array.isArray(j.s) && j.s.length === j.f.length ? j.s : null;
-      const by = new Map(), power = new Map();
-      j.f.forEach((r, n) => {
-        if (Array.isArray(r) && int(r[0], 1, 2147483647) && ids(r[1] || 0, j.topics.length) && num(r[2], mask) && num(r[3], mask) && num(r[4], 999999999)
-          && ids(r[5] || 0, j.people.length) && ids(r[6] || 0, j.people.length) && ids(r[7] || 0, j.people.length)
-          && num(r[8], 255) && num(r[9], 1e8) && num(r[10], 1e8) && str(r[11] || '', 300)) {
-          by.set(r[0], r);
-          if (s && typeof s[n] === 'string' && s[n].length === (r[1] || []).length && /^[1-3]*$/.test(s[n])) power.set(r[0], s[n]);
+      for (const [rows, strong, isShow] of [[j.f, j.s, false], [extra, j.showsStrength, true]]) {
+        const s = Array.isArray(strong) && strong.length === rows.length ? strong : null;
+        let good = 0;
+        rows.forEach((r, n) => {
+          if (Array.isArray(r) && int(r[0], 1, 2147483647) && ids(r[1] || 0, j.topics.length) && num(r[2], mask) && num(r[3], mask) && num(r[4], 999999999)
+            && ids(r[5] || 0, j.people.length) && ids(r[6] || 0, j.people.length) && ids(r[7] || 0, j.people.length)
+            && num(r[8], 255) && num(r[9], 1e8) && num(r[10], 1e8) && str(r[11] || '', 300)) {
+            good++;
+            by.set(r[0], r);
+            if (isShow) shows.add(r[0]);
+            if (s && typeof s[n] === 'string' && s[n].length === (r[1] || []).length && /^[1-3]*$/.test(s[n])) power.set(r[0], s[n]);
+          }
+        });
+        need(good >= rows.length * 0.99, 'много негодных записей');
+      }
+      return { made: j.made, src: j.src, kinds: j.kinds, topics: j.topics, awards: j.awards, people: j.people, by, power, shows };
+    };
+
+    // places.json: { countries, places: [[название, номер страны | -1, широта, долгота]], f: { кп: [номера мест] } }
+    const parsePlaces = (text) => {
+      const j = JSON.parse(text);
+      need(j && j.v === 1, 'незнакомая версия');
+      need(str(j.made, 10) && names(j.countries, 1000) && Array.isArray(j.places) && j.places.length <= 100000 && j.f && typeof j.f === 'object', 'нет обязательных полей');
+      const coord = (x, max) => x === undefined || (typeof x === 'number' && Math.abs(x) <= max);
+      need(j.places.every((p) => Array.isArray(p) && str(p[0], 200) && int(p[1], -1, j.countries.length - 1) && coord(p[2], 90) && coord(p[3], 180)), 'негодные места');
+      const by = new Map();
+      let all = 0;
+      for (const k of Object.keys(j.f)) {
+        const a = j.f[k];
+        all++;
+        if (+k > 0 && Array.isArray(a) && a.length <= 64 && a.every((i) => int(i, 0, j.places.length - 1))) by.set(+k, a);
+      }
+      need(all >= 500 && all <= 200000 && by.size >= all * 0.99, 'много негодных записей');
+      return { made: j.made, src: j.src, countries: j.countries, places: j.places, by };
+    };
+
+    // links.json: { f: { кп: [кп, вес, кп, вес, …] }, s: { кп: [кп той же серии] } }
+    const parseLinks = (text) => {
+      const j = JSON.parse(text);
+      need(j && j.v === 1, 'незнакомая версия');
+      need(str(j.made, 10) && j.f && typeof j.f === 'object' && j.s && typeof j.s === 'object', 'нет обязательных полей');
+      const id = (x) => int(x, 1, 2147483647);
+      const table = (from, check) => {
+        const by = new Map();
+        let all = 0;
+        for (const k of Object.keys(from)) {
+          const a = from[k];
+          all++;
+          if (+k > 0 && Array.isArray(a) && a.length <= 64 && check(a)) by.set(+k, a);
         }
-      });
-      need(by.size >= j.f.length * 0.99, 'много негодных записей');
-      return { made: j.made, src: j.src, kinds: j.kinds, topics: j.topics, awards: j.awards, people: j.people, by, power };
+        need(all <= 200000 && by.size >= all * 0.99, 'много негодных записей');
+        return by;
+      };
+      const f = table(j.f, (a) => a.length % 2 === 0 && a.every((x, i) => (i % 2 ? int(x, 1, 1e6) : id(x))));
+      need(f.size >= 500, 'связей подозрительно мало');
+      return { made: j.made, src: j.src, f, s: table(j.s, (a) => a.every(id)) };
     };
 
     // строка feel.json: [кп, [тег, сила 1–3, тег, сила, …]]
@@ -4005,8 +4179,9 @@ function rikiXhr(o) {
     };
 
     // ------------------------------------------------------------ загрузка
-    let data = null, feel = null, facetCache = null, topicIndex = null;
-    const pending = {}, states = { 'plus.json': 'idle', 'feel.json': 'idle' };
+    let data = null, feel = null, spots = null, web = null, topicIndex = null;
+    const facetCache = new Map();
+    const pending = {}, states = { 'plus.json': 'idle', 'feel.json': 'idle', 'places.json': 'idle', 'links.json': 'idle' };
 
     const fetchNew = async (file, check, old) => {
       const raw = await download(file);
@@ -4020,18 +4195,23 @@ function rikiXhr(o) {
       const rec = await read(file);
       let value = null;
       if (rec && rec.data) { try { value = check(rec.data); } catch (e) { console.warn('[filmdb+] кэш негоден:', e); } }
-      // в кэше та же сборка, что у основной базы: раз в неделю проверить в фоне
-      if (value && (!baseMade || value.made === baseMade)) {
+      // в кэше та же сборка, что у основной базы, или новее (тогда отстала база): раз в неделю проверить в фоне
+      if (value && (!baseMade || value.made >= baseMade)) {
         if (now() - rec.checked > WEEK) {
           await write(file, { data: rec.data, made: rec.made, checked: now() - WEEK + DAY });
           fetchNew(file, check, value).catch((e) => console.warn('[filmdb+] не обновлено:', e));
         }
         return value;
       }
-      // другая сборка или пусто: качаем, но не чаще раза в час
+      // прежняя сборка или пусто: качаем, но не чаще раза в час
       if (rec && rec.tried && now() - rec.tried < HOUR) return value;
-      // метка часа ставится только после ошибки: закрытая посреди загрузки вкладка ошибкой не считается
-      try { return await fetchNew(file, check, value); } catch (e) {
+      // метка часа ставится только после неудачи: закрытая посреди загрузки вкладка ею не считается
+      try {
+        const got = await fetchNew(file, check, value);
+        // на сервере всё ещё прежняя сборка
+        if (baseMade && got.made < baseMade) await write(file, Object.assign({}, await read(file), { tried: now() }));
+        return got;
+      } catch (e) {
         await write(file, Object.assign({}, rec, { tried: now() }));
         if (value) return value;
         throw e;
@@ -4043,8 +4223,13 @@ function rikiXhr(o) {
       if (pending[file]) return pending[file].then(() => loadFile(file, check, have, keep, baseMade));
       states[file] = 'loading';
       pending[file] = open(file, check, baseMade).then((v) => {
-        if (!v || (baseMade && v.made !== baseMade)) { states[file] = 'mismatch'; return false; }
-        keep(v); facetCache = topicIndex = null; states[file] = 'ready'; return true;
+        if (!v || (baseMade && v.made !== baseMade)) {
+          // обновить основную базу (filmdb.js); ответа не ждём
+          if (v && v.made > baseMade && typeof rikiFilmDb === 'function' && rikiFilmDb.newer) rikiFilmDb.newer(v.made).catch((e) => console.warn('[filmdb+]', e));
+          states[file] = 'mismatch';
+          return false;
+        }
+        keep(v); facetCache.clear(); topicIndex = null; states[file] = 'ready'; return true;
       }, (e) => { console.warn('[filmdb+]', e); states[file] = 'error'; return false; }).finally(() => { pending[file] = null; });
       return pending[file];
     };
@@ -4053,6 +4238,8 @@ function rikiXhr(o) {
     const load = (baseMade) => loadFile('plus.json', parse, () => data, (v) => { data = v; }, baseMade);
     /** «Ощущения» грузятся отдельно: у них своя, некоммерческая лицензия. Нужен и load(). *∕
     const loadFeel = (baseMade) => loadFile('feel.json', parseFeel, () => feel, (v) => { feel = v; }, baseMade);
+    const loadPlaces = (baseMade) => loadFile('places.json', parsePlaces, () => spots, (v) => { spots = v; }, baseMade);
+    const loadLinks = (baseMade) => loadFile('links.json', parseLinks, () => web, (v) => { web = v; }, baseMade);
 
     // ------------------------------------------------------------ ответы
     const bits = (mask) => data.awards.filter((_, i) => mask & (1 << i));
@@ -4090,13 +4277,31 @@ function rikiXhr(o) {
       };
     };
 
-    /** [{ type: 'topic' | 'award' | 'flag' | 'feel', kind, name, n }] по убыванию числа фильмов внутри вида. *∕
-    const facets = () => {
+    /** Где снимали: [{ name, country, lat, lon }], координат может не быть (null). Пусто, пока не было loadPlaces(). *∕
+    const places = (kp) => ((spots && spots.by.get(+kp)) || []).map((i) => {
+      const [name, c, lat, lon] = spots.places[i];
+      return { name, country: c < 0 ? '' : spots.countries[c], lat: lat === undefined ? null : lat, lon: lon === undefined ? null : lon };
+    });
+
+    /** Куда переходят читатели статьи о фильме: [{ kp, weight }] по убыванию веса. Пусто, пока не было loadLinks(). *∕
+    const linked = (kp) => {
+      const a = (web && web.f.get(+kp)) || [], out = [];
+      for (let i = 0; i < a.length; i += 2) out.push({ kp: a[i], weight: a[i + 1] });
+      return out.sort((x, y) => y.weight - x.weight);
+    };
+    /** Очевидные соседи из тех же переходов: та же серия, франшиза, продолжение, экранизация того же. *∕
+    const sequels = (kp) => ((web && web.s.get(+kp)) || []).slice();
+
+    /** [{ type: 'topic' | 'award' | 'flag' | 'feel', kind, name, n }] по убыванию числа фильмов внутри вида.
+     * of: 'film' (по умолчанию), 'series' или 'all' — что считать. *∕
+    const facets = (of = 'film') => {
       if (!data) return [];
-      if (facetCache) return facetCache.map((x) => Object.assign({}, x));
+      const copy = () => facetCache.get(of).map((x) => Object.assign({}, x));
+      if (facetCache.has(of)) return copy();
       const topic = data.topics.map(() => 0), won = data.awards.map(() => 0), any = data.awards.map(() => 0);
       let bw = 0, silent = 0;
       for (const r of data.by.values()) {
+        if (of !== 'all' && data.shows.has(r[0]) !== (of === 'series')) continue;
         for (const i of r[1] || []) topic[i]++;
         const w = r[2] || 0, a = w | (r[3] || 0);
         for (let i = 0; i < data.awards.length; i++) { if (w & (1 << i)) won[i]++; if (a & (1 << i)) any[i]++; }
@@ -4109,11 +4314,12 @@ function rikiXhr(o) {
       out.push({ type: 'flag', kind: 'особенность', name: 'bw', n: bw }, { type: 'flag', kind: 'особенность', name: 'silent', n: silent });
       if (feel) {
         const n = feel.tags.map(() => 0);
-        for (const a of feel.by.values()) for (let i = 0; i < a.length; i += 2) n[a[i]]++;
+        // «ощущения» есть только у фильмов
+        if (of !== 'series') for (const a of feel.by.values()) for (let i = 0; i < a.length; i += 2) n[a[i]]++;
         out.push(...feel.tags.map((name, i) => ({ type: 'feel', kind: 'ощущение', name, n: n[i] })).filter((x) => x.n).sort((a, b) => b.n - a.n));
       }
-      facetCache = out;
-      return facets();
+      facetCache.set(of, out);
+      return copy();
     };
 
     const topicId = (name) => {
@@ -4130,6 +4336,7 @@ function rikiXhr(o) {
      *  award: название или [названия] — любая из них; won: true — только победы;
      *  person: имя сценариста, оператора или композитора; bw, silent: true/false;
      *  box, budget: [от, до] в долларах (фильм без суммы не проходит);
+     *  place: название места или страны съёмок (после loadPlaces());
      *  feel: название или [названия] — все из них (после loadFeel()); power: 1–3 — не слабее этой силы.
      *∕
     const match = (kp, q) => {
@@ -4148,6 +4355,7 @@ function rikiXhr(o) {
       if (c.person && ![r[5], r[6], r[7]].some((a) => a && a.some((i) => data.people[i] === c.person))) return false;
       if (c.bw !== undefined && !!(r[8] & 1) !== c.bw) return false;
       if (c.silent !== undefined && !!(r[8] & 2) !== c.silent) return false;
+      if (c.place && !places(r[0]).some((p) => p.name === c.place || p.country === c.place)) return false;
       if (c.feel && c.feel.length) {
         const have = feelOf(r[0]);
         if (![].concat(c.feel).every((name) => have.some((x) => x.name === name && x.power >= (c.power || 1)))) return false;
@@ -4158,12 +4366,18 @@ function rikiXhr(o) {
     /** [[номер КП, номер IMDb числом]] для imdb-layer.js. *∕
     const imdbIds = () => (data ? [...data.by.values()].filter((r) => r[4]).map((r) => [r[0], r[4]]) : []);
 
-    const release = () => { data = feel = facetCache = topicIndex = null; states['plus.json'] = states['feel.json'] = 'idle'; };
+    const release = () => {
+      data = feel = spots = web = topicIndex = null;
+      facetCache.clear();
+      for (const k of Object.keys(states)) states[k] = 'idle';
+    };
 
     return {
-      load, loadFeel, of, facets, match, strength, imdbIds, release,
+      load, loadFeel, loadPlaces, loadLinks, of, places, linked, sequels, facets, match, strength, imdbIds, release,
       get state() { return states['plus.json']; },
       get feelState() { return states['feel.json']; },
+      get placesState() { return states['places.json']; },
+      get linksState() { return states['links.json']; },
       get feelSrc() { return feel ? feel.src : null; },
       get made() { return data ? data.made : null; },
       get src() { return data ? data.src : null; },
@@ -4181,10 +4395,10 @@ function rikiXhr(o) {
     const xhr = o.xhr || (typeof rikiXhr === 'function' ? rikiXhr : GM_xmlhttpRequest);
     const limits = Object.assign({ packed: 40e6, unpacked: 200e6, line: 100, rows: 500000 }, o.limits);
 
-    const idbStore = () => {
+    const rikiIdb = (name) => {
       let open = null;
       const db = () => open || (open = new Promise((ok, fail) => {
-        const r = indexedDB.open('riki-imdb', 1);
+        const r = indexedDB.open(name, 1);
         r.onupgradeneeded = () => r.result.createObjectStore('files');
         r.onsuccess = () => ok(r.result);
         r.onerror = () => { open = null; fail(r.error); };
@@ -4194,12 +4408,9 @@ function rikiXhr(o) {
         t.oncomplete = () => ok(r.result);
         t.onerror = t.onabort = () => fail(t.error);
       }));
-      return {
-        get: (k) => run('readonly', (s) => s.get(k)), set: (k, v) => run('readwrite', (s) => s.put(v, k)),
-        del: (k) => run('readwrite', (s) => s.delete(k)),
-      };
+      return { get: (k) => run('readonly', (s) => s.get(k)), set: (k, v) => run('readwrite', (s) => s.put(v, k)), del: (k) => run('readwrite', (s) => s.delete(k)) };
     };
-    const store = o.store || idbStore();
+    const store = o.store || rikiIdb('riki-imdb');
 
     // Разбор: выполняется в Worker (функция переносится туда текстом), поэтому ни на что снаружи не ссылается.
     // ids: Uint32Array [кп, imdb, кп, imdb, ...]; ответ: три массива по найденным фильмам.
@@ -4281,12 +4492,20 @@ function rikiXhr(o) {
     const valid = (rec) => rec && rec.kp instanceof Uint32Array && rec.rate instanceof Uint8Array && rec.votes instanceof Uint32Array
       && rec.kp.length === rec.rate.length && rec.kp.length === rec.votes.length && Number.isFinite(rec.at);
 
+    // отпечаток списка номеров: в базу добавились фильмы или сериалы — оценки качаются заново, не дожидаясь двух недель
+    const mark = (list) => list.length + ':' + list.reduce((h, [k, t]) => (h + Math.imul(k ^ Math.imul(t, 31), 2654435761)) >>> 0, 0);
+
     const run = async () => {
       let rec;
       try { rec = await store.get('ratings'); } catch (e) { rec = undefined; }
+      let list = null;
       if (valid(rec)) {
         use(rec);
-        if (now() - rec.at < FRESH) return true;
+        if (now() - rec.at < FRESH) {
+          // номера взять неоткуда — годятся те оценки, что есть
+          list = await Promise.resolve(o.ids()).catch(() => null);
+          if (!list || !list.length || mark(list) === rec.ids) return true;
+        }
       }
       // неудачная попытка не повторяется чаще раза в час; без рабочего кэша не качаем вовсе
       let tried;
@@ -4297,13 +4516,13 @@ function rikiXhr(o) {
       if (tried && now() - tried < HOUR) return !!by;
       let fresh;
       try {
-        const list = (await o.ids()) || [];
+        list = list || (await o.ids()) || [];
         if (!list.length) throw new Error('нет номеров IMDb: сначала plus.load()');
         const ids = new Uint32Array(list.length * 2);
         list.forEach(([k, t], i) => { ids[2 * i] = k; ids[2 * i + 1] = t; });
         const res = await parse(await download(), ids);
         if (res.kp.length < list.length / 2) throw new Error('совпадений слишком мало: ' + res.kp.length);
-        fresh = { at: now(), kp: res.kp, rate: res.rate, votes: res.votes };
+        fresh = { at: now(), ids: mark(list), kp: res.kp, rate: res.rate, votes: res.votes };
       } catch (e) {
         // метка часа — только после ошибки: закрытая посреди загрузки вкладка ею не считается
         try { await store.set('tried', now()); } catch (x) { /* кэш переполнен *∕ }
@@ -4345,15 +4564,21 @@ function rikiXhr(o) {
   };
 
   // extra: тексты дополнений той же сборки, что films.json; чего нет или что не подошло — просто не берётся
-  const rikiIdeasRead = async (lib, plusText, feelText, made, films) => {
-    const out = { plus: null, feel: null, plusMade: '' };
-    if (!plusText) return out;
-    const texts = { 'plus.json': plusText, 'feel.json': feelText || '' };
+  const rikiIdeasRead = async (lib, plusText, feelText, made, films, linksText, placesText) => {
+    const out = { plus: null, feel: null, places: null, links: null, plusMade: '' };
+    const texts = { 'plus.json': plusText || '', 'feel.json': feelText || '', 'links.json': linksText || '', 'places.json': placesText || '' };
     const plus = lib({
       store: { get: async (k) => (texts[k] ? { data: texts[k], made, checked: Date.now() } : undefined), set: async () => {} },
       xhr: () => { throw new Error('без сети'); },
     });
-    if (!(await plus.load(made))) return out;
+    // связям Википедии и местам съёмок темы не нужны
+    if (linksText && (await plus.loadLinks(made))) out.links = films.map((kp) => [kp, plus.linked(kp)]).filter((x) => x[1].length);
+    if (placesText && (await plus.loadPlaces(made))) {
+      const spots = new Map();
+      for (const kp of films) { const list = plus.places(kp); if (list.length) spots.set(kp, list.map((p) => [p.country, p.name])); }
+      out.places = spots.size ? spots : null;
+    }
+    if (!plusText || !(await plus.load(made))) { plus.release(); return out; }
     if (feelText) await plus.loadFeel(made);
     const rows = [], feels = new Map();
     for (const kp of films) {
@@ -4406,9 +4631,13 @@ const kpFind = (() => {
     if (cand.length === 1) return { state: 'yes', row: cand[0].row };
     return { state: same.length || hits.some((h) => Math.abs(h.row.year - want.year) <= 1) ? 'doubt' : 'no' };
   }
-  return { plain, parts, query, pick };
+  // kind — подпись вида на карточке, href — куда она ведёт, meta — строки под названием (годы, сезоны)
+  const serial = ({ kind, href, meta }) => /сериал|шоу/i.test(kind || '') || /\/s[1-9]\d*e\d+/.test(href || '')
+    || /\d+\s*(сезон|сери[яий]|эпизод)|(сезон|серия|эпизод)\s*\d/i.test(meta || '');
+  return { plain, parts, query, pick, serial };
 })();
-    const EXTRA = extra || { plus: null, feel: null, plusMade: '' };
+    const EXTRA = extra || { plus: null, feel: null, places: null, links: null, plusMade: '' };
+    const links = new Map(EXTRA.links || []);
     // как сильно тема вида говорит о сходстве; ниже 0.5 причиной не бывает
     const KIND_WEIGHT = { 'тема': 1, 'поджанр': 1, 'место': 0.4, 'время': 0.2, 'по мотивам': 0.2, 'настроение': 0.3, 'особенность': 0.2 };
     // новые темы: общие слова и пустые ярлыки причиной не бывают
@@ -4498,7 +4727,7 @@ const kpFind = (() => {
 
     function hook(e) {
       env = e;
-      const { d, more, films, by, live, thisYear, ops, KINDS, FILTERS, SORTS, GROUPS, HEAVY } = e;
+      const { d, more, films, by, live, thisYear, ops, KINDS, FILTERS, SORTS, GROUPS, HEAVY, SIDE, isShow } = e;
       HEAVY.push(...GRIM);
       const feels = EXTRA.feel;
       const strong = (r) => {
@@ -4510,6 +4739,17 @@ const kpFind = (() => {
         KINDS.feel = { group: 'Ощущения', of: strong };
         FILTERS.splice(1, 0, { id: 'mood', title: 'Ощущение', multi: true, of: strong, options: () => names.map((n) => [n, n]),
           test: (picked, known) => (picked.every((v) => known.includes(v)) ? (r) => { const l = strong(r); return picked.some((v) => l.includes(v)); } : null) });
+      }
+      // «Где снято»: страна, затем место в ней (значение «страна|место»). Список мест раздел показывает, когда выбрана страна
+      const spots = EXTRA.places;
+      if (spots) {
+        const lands = (r) => [...new Set((spots.get(r[0]) || []).map((p) => p[0]).filter(Boolean))];
+        const places = (r) => (spots.get(r[0]) || []).filter((p) => p[0] && p[0] !== p[1]).map((p) => p.join('|'));
+        const values = (of) => () => [...new Set([...spots.keys()].flatMap((kp) => of([kp])))];
+        FILTERS.push({ id: 'land', title: 'Где снято', any: 'Снято где угодно', byCount: true, of: lands, options: () => values(lands)().map((c) => [c, c]),
+          test: (picked, known) => (picked.every((v) => known.includes(v)) ? (r) => lands(r).some((c) => picked.includes(c)) : null) });
+        FILTERS.push({ id: 'spot', title: 'Место съёмок', any: 'Любое место', byCount: true, of: places, options: () => values(places)().map((v) => [v, v.slice(v.indexOf('|') + 1)]),
+          test: (picked, known) => (picked.every((v) => known.includes(v)) ? (r) => places(r).some((v) => picked.includes(v)) : null) });
       }
       SORTS.splice(1, 0, { id: 'best', title: 'Лучшие', when: () => !!ratings, by: () => (x, y) => weighted(y[0]) - weighted(x[0]) || y[5] - x[5] });
 
@@ -4546,7 +4786,7 @@ const kpFind = (() => {
         const sections = [];
         for (const [kind, name, shown, allLabel] of SECTIONS) {
           const own = (byKind.get(kind) || []).sort((x, y) => y.fame - x.fame || y.n - x.n);
-          const main = own.filter((x) => x.sure.length >= 4 && !WEAK.includes(x.t)).slice(0, shown);
+          const main = own.filter((x) => x.sure.length >= 4 && !WEAK.includes(x.t) && !SIDE.includes(x.t)).slice(0, shown);
           if (!main.length) continue;
           sections.push({ name, tiles: big(main.map((x) => ({ kind: 'theme', t: x.t, n: x.n, kps: covers(x.sure) }))),
             allLabel, all: own.length > main.length ? own.map((x) => ['theme', x.t, x.n]).sort((x, y) => x[1].localeCompare(y[1], 'ru')) : undefined });
@@ -4816,7 +5056,7 @@ const kpFind = (() => {
       };
       // два известных и непохожих фильма, у смеси которых есть что показать
       ops.mixRandom = (seed) => {
-        const pool = e.famous().filter((r) => open(r) && r[5] >= 30 && (!feels || feels.has(r[0])) && !r[3].includes(docuId));
+        const pool = e.famous().filter((r) => open(r) && r[5] >= 30 && (!feels || isShow(r) || feels.has(r[0])) && !r[3].includes(docuId));
         if (pool.length < 10) return null;
         let n = seed >>> 0 || 1;
         const next = () => (n = (Math.imul(n, 1103515245) + 12345) >>> 0);
@@ -5085,7 +5325,7 @@ const kpFind = (() => {
         return 5 * Math.max(0, dot / (x.n * y.n) - 0.15);
       };
       reason = (a, b, said) => {
-        const tags = new Set(tagsOf(a));
+        const tags = new Set(tagsOf(a).filter((t) => !isShow(a) || !SIDE.includes(more.tags[t])));
         const i = e.calm(tagsOf(b).filter((t) => added.has(more.tags[t]) && tags.has(t) && power(a[0], t) > 1 && power(b[0], t) > 1 && more.weights[t] >= 0.5).sort((x, y) => e.wTag[y] - e.wTag[x]))[0];
         if (i !== undefined && more.tags[i] !== said) return [[more.tags[i], more.tags[i]]];
         const x = vec(a), y = x && vec(b);
@@ -5105,12 +5345,15 @@ const kpFind = (() => {
       // «Похожие»: темы основной базы и из дополнений только подтверждённые (сила 2+)
       base: (kp, tags) => { const o = orig.get(kp), m = o && strong.get(kp); return o ? [...new Set([...o, ...tags.filter((i) => m.get(i) > 1)])] : tags; },
       close: (a, b) => near(a, b),
+      linked: (kp) => { const l = links.get(kp); return l && new Map(l.map((x) => [x.kp, x.weight])); },
       why: (a, b, said) => reason(a, b, said),
       power,
       card: (x, r) => {
         const y = ratings && ratings.get(r[0]);
         // меньше 100 голосов оценке не верим и не показываем (отсечка её тоже не режет)
         if (y) { if (y[1] >= 100) x.rate = y[0]; else x.few = true; }
+        const at = EXTRA.places && EXTRA.places.get(r[0]);
+        if (at) x.spots = at.slice(0, 3).map((p) => p[1]);
       },
     };
   };
@@ -5261,7 +5504,10 @@ const kpFind = (() => {
     if (cand.length === 1) return { state: 'yes', row: cand[0].row };
     return { state: same.length || hits.some((h) => Math.abs(h.row.year - want.year) <= 1) ? 'doubt' : 'no' };
   }
-  return { plain, parts, query, pick };
+  // kind — подпись вида на карточке, href — куда она ведёт, meta — строки под названием (годы, сезоны)
+  const serial = ({ kind, href, meta }) => /сериал|шоу/i.test(kind || '') || /\/s[1-9]\d*e\d+/.test(href || '')
+    || /\d+\s*(сезон|сери[яий]|эпизод)|(сезон|серия|эпизод)\s*\d/i.test(meta || '');
+  return { plain, parts, query, pick, serial };
 })();
 
 const extras = (() => {
@@ -5288,8 +5534,7 @@ const extras = (() => {
   const gm = () => R.gm('sm.');
   const plusLib = () => rikiFilmPlus({ store: files });
   const madeOf = (made) => String(made).split('|')[0];
-  const cached = async (file, made) => { const r = await read(files, file); return r && r.made === made && typeof r.data === 'string' ? r.data : null; };
-
+  const cached = async (file, made) => { const r = await read(files, file); return r && (!made || r.made === made) && typeof r.data === 'string' ? r.data : null; };
   let lastMade = '';
   return {
     // made: метка основной базы; more — можно качать
@@ -5298,13 +5543,18 @@ const extras = (() => {
       if (more) {
         const plus = plusLib();
         try {
-          await within(WAIT, (async () => { if (await plus.load(day)) await plus.loadFeel(day); })());
+          await within(WAIT, Promise.all([
+            (async () => { if (await plus.load(day)) await plus.loadFeel(day); })(),
+            plus.loadPlaces(day),
+            plus.loadLinks(day),
+          ]));
         } catch (e) { console.info('[Kinopub: база] дополнения:', e.message || e); }
         plus.release();
       }
       const p = await cached('plus.json', day), f = p ? await cached('feel.json', day) : null;
-      if (p) { try { await files.set('stamp', 'p' + day + (f ? 'f' : '')); } catch (e) { /* без метки *∕ } }
-      return { plus: p, feel: f, made: day };
+      const places = await cached('places.json', day), links = await cached('links.json', day);
+      if (p || places || links) { try { await files.set('stamp', 'p' + day + (f ? 'f' : '') + (places ? 's' : '') + (links ? 'l' : '')); } catch (e) { /* без метки *∕ } }
+      return { plus: p, feel: f, places, links, made: day };
     },
     // метка готовых ответов: какие дополнения взяты и участвуют ли оценки (они меняют порядок и отсечку)
     async stamp() { return ((await read(files, 'stamp')) || '') + (this.rated ? 'r' : ''); },
@@ -5329,7 +5579,7 @@ const extras = (() => {
     },
     // человек нажал «Повторить»: прошлые неудачи не держат загрузку час
     async retry() {
-      for (const [store, key] of [[files, 'plus.json'], [files, 'feel.json']]) {
+      for (const [store, key] of ['plus.json', 'feel.json', 'places.json', 'links.json'].map((name) => [files, name])) {
         const rec = await read(store, key);
         if (rec && rec.tried) { try { await store.set(key, Object.assign({}, rec, { tried: 0 })); } catch (e) { /* без кэша метки и нет *∕ } }
       }
@@ -5380,6 +5630,7 @@ const CSS = `
 .kp-poster-img:has(> .kpr-sim-miss) > .kp-rating { bottom: 30px !important; }
 /* durations.js дописал свою длительность — наша уходит *∕
 .kp-poster .kp-flags:has(> .rikilucy7-flag) > .kpr-card-len { display: none !important; }
+.kpr-sim-chip--wrap { white-space: normal !important; border-radius: 10px !important; }
 .kpr-sim-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 4px 0; }
 .kpr-sim-chip { max-width: 100%; overflow: hidden; padding: 2px 8px; border: 1px solid var(--kp-line); border-radius: 999px; background: var(--kp-surface-2); color: var(--kp-text-2); font-size: .6875rem; font-weight: 600; line-height: 1.4; white-space: nowrap; text-overflow: ellipsis; }
 a.kpr-sim-chip { text-decoration: none; }
@@ -5413,6 +5664,10 @@ a.kpr-sim-chip:hover, a.kpr-sim-chip:focus-visible { color: var(--kp-text); bord
 .kpr-base .kp-page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .kpr-base-home { color: inherit; text-decoration: none; }
 .kpr-base-name { display: flex; align-items: center; gap: 10px; }
+.kpr-base-kinds { flex: none; margin: 0; }
+.kpr-base-kinds[hidden] { display: none; }
+.kpr-base-kinds .nav-link { cursor: pointer; }
+.kpr-base-spots { margin: 0; padding: 0 4px; color: var(--kp-text-2); font-size: .75rem; line-height: 1.4; overflow-wrap: anywhere; }
 .kpr-base-beta { padding: 2px 8px; border: 1px solid var(--kp-line); border-radius: var(--kp-radius-xs); background: var(--kp-surface-2); color: var(--kp-text-2); font-size: .75rem; font-weight: 600; cursor: help; }
 .kpr-base h1:focus, .kpr-base h2:focus { outline: none; }
 .kpr-base h2.kp-section-title, .kpr-base-title { scroll-margin-top: 72px; }
@@ -5471,6 +5726,7 @@ a.kpr-sim-chip:hover, a.kpr-sim-chip:focus-visible { color: var(--kp-text); bord
 .kpr-base-sorts { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
 .kpr-base-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; min-height: 2rem; }
 .kpr-base-found { margin-left: auto; color: var(--kp-text-2); font-weight: 600; }
+.kpr-base-dropped { margin: 0 0 .5rem; color: var(--kp-text-2); }
 .kpr-base-tail { display: flex; justify-content: center; margin-top: 16px; }
 
 .kpr-cut { position: relative; margin-left: auto; max-width: 100%; }
@@ -6016,6 +6272,8 @@ const rikiClock = (min) => {
   const m = Math.round(min);
   return `${Math.floor(m / 60)}ч:${String(m % 60).padStart(2, '0')}м`;
 };
+// «1 сезон, 2 сезона, 5 сезонов»
+const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c);
 let styled = false;
 const style = () => { if (!styled) { styled = true; GM_addStyle(CSS); } };
 
@@ -6064,6 +6322,16 @@ function noteSite(kp, found, id, seen) {
   siteStore.GM_setValue('onsite', all);
 }
 const cutKey = () => filmsCutKey(cut.get());
+// всё ниже до workerCode нужно и в Worker, и на странице: функции ни на что снаружи не ссылаются, в Worker идёт их текст
+const summary = (filmsText) => { const d = JSON.parse(filmsText), shows = d.shows || []; return { kps: d.f.concat(shows).map((r) => r[0]), shows: shows.length }; };
+// «Моя карта» только про фильмы, а в internals() базы лежат и сериалы (у их строк больше полей)
+const attach = (core, graph, views) => {
+  let own = null;
+  const films = () => own || (own = (() => { const it = core.internals(); return { ...it, row: new Map([...it.row].filter((x) => x[1].length <= 9)) }; })());
+  core.graph = (q) => graph(films(), q);
+  core.views = (q) => views(films(), q, graph);
+  return core;
+};
 // метка готового ответа: отсечка и какие дополнения взяты (ideas-data.js)
 const markKey = async () => cutKey() + (await extras.stamp());
 
@@ -6075,22 +6343,25 @@ const rule = ${filmsCutRule};
 const plusLib = ${rikiFilmPlus};
 const read = ${rikiIdeasRead};
 const ideas = ${rikiFilmIdeas};
+const summary = ${summary};
+const attach = ${attach};
 let db = null;
 onmessage = async (e) => {
 const m = e.data;
 try {
+  let shows = 0;
   if (m.films) {
-    const extra = await read(plusLib, m.plus, m.feel, m.made, JSON.parse(m.films).f.map((r) => r[0])).catch((x) => { console.warn(x); return null; });
-    db = core(m.films, m.details, m.year, rule, ideas(extra));
-    db.graph = (q) => graph(db.internals(), q);
-    db.views = (q) => views(db.internals(), q, graph);
+    const all = summary(m.films);
+    shows = all.shows;
+    const extra = await read(plusLib, m.plus, m.feel, m.made, all.kps, m.links, m.places).catch((x) => { console.warn(x); return null; });
+    db = attach(core(m.films, m.details, m.year, rule, ideas(extra), m.kind), graph, views);
   }
-  postMessage({ id: m.id, r: m.op ? db[m.op](m.arg) : true });
+  postMessage({ id: m.id, r: m.op ? db[m.op](m.arg) : shows });
 } catch (err) { postMessage({ id: m.id, error: String((err && err.message) || err) }); }
 };`;
 const year = () => new Date().getFullYear();
 // ошибка самой базы (bad) отличается от ошибки Worker: первую повторять в основном потоке незачем
-function inWorker(t, x) {
+function inWorker(t, x, kind) {
   return new Promise((ok, fail) => {
     const url = URL.createObjectURL(new Blob([workerCode()], { type: 'text/javascript' }));
     const wait = new Map();
@@ -6107,42 +6378,43 @@ function inWorker(t, x) {
       if (e.data.error) w[1](Object.assign(new Error(e.data.error), { bad: true })); else w[0](e.data.r);
     };
     timer = setTimeout(() => broken('Worker молчит'), 20000);
-    ask(null, null, { films: t.films, details: t.details, year: year(), plus: x.plus, feel: x.feel, made: x.made }).then(
-      () => { clearTimeout(timer); ok({ ask, close, made: t.made }); },
+    ask(null, null, { films: t.films, details: t.details, year: year(), kind, plus: x.plus, feel: x.feel, links: x.links, places: x.places, made: x.made }).then(
+      (shows) => { clearTimeout(timer); ok({ ask, close, made: t.made, shows }); },
       (e) => { close(); fail(e); });
   });
 }
-async function inPage(t, x) {
+async function inPage(t, x, kind) {
   await idle();
-  let core;
+  let core, shows;
   try {
-    const extra = await rikiIdeasRead(rikiFilmPlus, x.plus, x.feel, x.made, JSON.parse(t.films).f.map((r) => r[0])).catch((e) => { console.warn(e); return null; });
-    core = rikiFilmCore(t.films, t.details, year(), filmsCutRule, rikiFilmIdeas(extra));
+    const all = summary(t.films);
+    shows = all.shows;
+    const extra = await rikiIdeasRead(rikiFilmPlus, x.plus, x.feel, x.made, all.kps, x.links, x.places).catch((e) => { console.warn(e); return null; });
+    core = attach(rikiFilmCore(t.films, t.details, year(), filmsCutRule, rikiFilmIdeas(extra), kind), rikiMyGraph, rikiMyViews);
   } catch (e) { throw Object.assign(e, { bad: true }); }
-  core.graph = (q) => rikiMyGraph(core.internals(), q);
-  core.views = (q) => rikiMyViews(core.internals(), q, rikiMyGraph);
-  return { ask: async (op, arg) => { await idle(); return core[op](arg); }, close: () => { core = null; }, made: t.made };
+  return { ask: async (op, arg) => { await idle(); return core[op](arg); }, close: () => { core = null; }, made: t.made, shows };
 }
-// разобранная база: спрашивать ask(), после себя звать close(). more — можно качать дополнения (только раздел)
-async function engine(more) {
-  const base = await parsed(more);
+// разобранная база: спрашивать ask(), после себя звать close(). more — можно качать дополнения (только раздел).
+// kind — 'film' | 'series' | 'all'; shows — сколько в базе сериалов всего
+async function engine(more, kind = 'film') {
+  const base = await parsed(more, kind);
   // сначала оценки: отсечка может резать по ним
   const marks = more ? await extras.ratings() : await extras.cached();
   if (marks) await base.ask('ratings', marks);
   if (cutKey()) await base.ask('cut', cut.get());
   return base;
 }
-async function parsed(more) {
+async function parsed(more, kind) {
   const t = await db.texts();
   await calm();
   const x = await extras.texts(t.made, more);
   await calm();
   try {
-    try { return await inWorker(t, x); } catch (e) {
+    try { return await inWorker(t, x, kind); } catch (e) {
       if (e.bad) throw e;
       console.info('[Kinopub: похожие] считаю на странице:', e.message);
       await calm();
-      return await inPage(t, x);
+      return await inPage(t, x, kind);
     }
   } catch (e) { if (e.bad) await db.drop(); throw e; }
 }
@@ -6150,13 +6422,13 @@ async function parsed(more) {
 const fresh = (hit, key) => !!hit && (hit.cut || '') === key;
 // ответ по фильму: из кэша или расчётом (по одному за раз)
 let chain = Promise.resolve();
-function compute(kp) {
+function compute(kp, kind) {
   const next = chain.then(async () => {
     const hit = await db.result(kp);
     let key = await markKey();
     if (fresh(hit, key)) return hit;
     await calm();
-    const base = await engine();
+    const base = await engine(false, kind);
     try {
       key = await markKey();   // пока разбирали, дополнения могли появиться
       const r = Object.assign(await base.ask('film', kp), { cut: key });
@@ -6177,6 +6449,7 @@ function searchHref(f) {
   if (known && !known[1]) return kpPage(f.kp);   // на сайте его нет: поиск показал бы пустоту
   const hint = new URLSearchParams({ kpy: f.year });
   if (f.orig && f.orig !== f.ru) hint.set('kpo', f.orig);
+  if (f.show) hint.set('kps', '1');   // ищем сериал, а не фильм
   hint.set('kpx', '1');   // прыгать только при точном годе и названии
   // для search-jump.js и absent.js: о каком фильме базы спрашивали
   hint.set('kpid', f.kp);
@@ -6208,6 +6481,21 @@ const posterSrc = (kp) => 'https://st.kp.yandex.net/images/' + 'film_iphone/ipho
 const BASE_HASH = '#riki-base';
 const MY_HASH = BASE_HASH + '/my-map';   // «Моя карта»: свой лист, стоит в списке раньше раздела
 const baseHash = (params) => { const s = String(new URLSearchParams(params)); return s ? BASE_HASH + '/' + s : BASE_HASH; };
+// что показывать в разделе: '' — фильмы, 'series', 'all'. Живёт в адресе, keepKind не даёт потерять по пути
+const baseParams = () => new URLSearchParams(location.hash.startsWith(BASE_HASH + '/') ? location.hash.slice(BASE_HASH.length + 1) : '');
+const baseKind = () => { const k = baseParams().get('kind'); return k === 'series' || k === 'all' ? k : ''; };
+function keepKind(hash) {
+  const kind = baseKind();
+  if (!kind || hash === MY_HASH || hash.startsWith(MY_HASH + '/') || !(hash === BASE_HASH || hash.startsWith(BASE_HASH + '/')) || /[/&]kind=/.test(hash)) return hash;
+  return hash + (hash === BASE_HASH ? '/' : '&') + 'kind=' + kind;
+}
+// как называть то, что выбрано («фильм» и «сериал» склоняются одинаково)
+const WORDS = {
+  '': { one: 'фильм', few: 'фильма', many: 'фильмов', title: 'Фильмы', all: 'Все фильмы' },
+  series: { one: 'сериал', few: 'сериала', many: 'сериалов', title: 'Сериалы', all: 'Все сериалы' },
+  all: { one: 'фильм', few: 'фильма', many: 'фильмов', title: 'Фильмы и сериалы', all: 'Фильмы и сериалы' },
+};
+const kindWords = () => WORDS[baseKind()];
 
 const rikiSiteCards = (() => {
   const DAY = 864e5, TTL = { found: 30 * DAY, no: 7 * DAY, doubt: DAY }, LIMIT = 300;   // около 100 КБ
@@ -6288,7 +6576,7 @@ const rikiSiteCards = (() => {
   function keepLength(row, kp) {
     const m = /(?:^|[^\d:])(\d{1,2}):([0-5]\d):([0-5]\d)(?![\d:])/.exec(text(row.card, '.kp-item-row-meta'));
     const lengths = R.gm('dur.');
-    if (!m || lengths.GM_getValue('v2:' + row.id)) return;
+    if (!m || row.serial || lengths.GM_getValue('v2:' + row.id)) return;
     lengths.GM_setValue('v2:' + row.id, { t: 'movie', d: m[1] * 3600 + m[2] * 60 + +m[3], kp, imdb: null });
   }
   // ответ lookup()
@@ -6389,8 +6677,8 @@ const rikiSiteCards = (() => {
     newTab(a).href = kpPage(f.kp);
     a.title = 'Открыть на Кинопоиске';
   }
-  // длительность известна из базы: на постере она сразу. Когда свою допишет durations.js, эта уйдёт (card.css)
-  function putLength(a, min) {
+  // плашка на постере. Длительность из базы: видна сразу, а когда свою допишет durations.js, эта уйдёт (card.css)
+  function putFlag(a, cls, text) {
     let flags = a.querySelector('.kp-flags');
     if (!flags) {
       const top = el('span', 'kp-poster-top');
@@ -6398,14 +6686,21 @@ const rikiSiteCards = (() => {
       top.append(flags);
       a.querySelector('.kp-poster-img').append(top);
     }
-    flags.append(el('span', 'kp-rating-pill kpr-card-len', rikiClock(min)));
+    flags.append(el('span', 'kp-rating-pill ' + cls, text));
   }
+  const seasons = (s) => (s.mini ? 'мини-сериал' : s.seasons ? s.seasons + ' ' + plural(s.seasons, 'сезон', 'сезона', 'сезонов') : 'сериал');
   // o: menu — меню «⋯» знает номер Кинопоиска; href — ссылка вместо фильма; ready(a) — на каждую собранную карточку
   function dress(a, f, o) {
-    const min = minutes(f);
-    if (min) putLength(a, min);
+    // у сериала вместо длительности — число сезонов
+    if (f.show) putFlag(a, 'kpr-card-seasons', seasons(f.show));
+    else { const min = minutes(f); if (min) putFlag(a, 'kpr-card-len', rikiClock(min)); }
     // показывает его years.js; нужен и «Моим фильмам», и меню
     a.dataset.year = f.year;
+    // годы сериала «2011–2019» (years.js) и пометка: это не фильм (меню, «Мои фильмы», кнопка «Просмотрено»)
+    if (f.show) {
+      a.dataset.kprSerial = '1';
+      if (f.show.end > f.year) a.dataset.span = f.year + '–' + f.show.end;
+    }
     if (o.menu) a.dataset.kprKp = f.kp;
     if (o.href) a.setAttribute('href', o.href);
     if (o.ready) o.ready(a, f);
@@ -6413,17 +6708,20 @@ const rikiSiteCards = (() => {
   }
   // плашки под карточкой: [[подпись, тема | null]]. Плашка темы ведёт на её страницу и лежит рядом с карточкой:
   // ссылку в ссылку не кладут. link(подпись, адрес) — своя ссылка экрана
-  function chips(list, link) {
+  function chips(list, link, kind) {
     const row = el('div', 'kpr-sim-chips');
     for (const [text, theme] of list) {
       let chip;
+      const hash = () => baseHash(kind ? { theme, kind } : { theme });
       if (!theme || !R.val('filmbase')) chip = el('span', 'kpr-sim-chip', String(text));
-      else if (link) chip = link(String(text), baseHash({ theme }));
+      else if (link) chip = link(String(text), hash());
       else {
         chip = el('a', 'kpr-sim-chip', String(text));
-        chip.href = baseHash({ theme });
+        chip.href = hash();
         R.sheets.link(chip, chip.getAttribute('href'));
       }
+      // длинная причина переносится, а не обрезается
+      if (String(text).length > 28) chip.classList.add('kpr-sim-chip--wrap');
       row.append(chip);
     }
     return row;
@@ -6540,12 +6838,12 @@ const rikiSiteCards = (() => {
   // ---------- страница фильма ----------
   // только по номеру: по названию ответ базы неуверенный. Ссылка в комментарии может вести на любой фильм — не берём
   function pageKp(main) {
-    const links = [...main.querySelectorAll('a[href*="kinopoisk.ru/film/"]')];
+    const links = [...main.querySelectorAll('a[href*="kinopoisk.ru/film/"], a[href*="kinopoisk.ru/series/"]')];
     const link = links.find((a) => a.closest('.kp-dl')) || links.find((a) => !a.closest('[class*="comment" i], [id*="comment" i]'));
-    const num = link && link.getAttribute('href').match(/kinopoisk\.ru\/film\/(\d+)/);
+    const num = link && link.getAttribute('href').match(/kinopoisk\.ru\/(?:film|series)\/(\d+)/);
     return num ? +num[1] : 0;
   }
-  // сериалу база фильмов не нужна: сезоны видны на странице или в списке серий плеера
+  // сериалу — похожие сериалы. Его узнаём по сезонам на странице или в списке серий плеера
   const serial = (main) => !!main.querySelector('.kp-seasons, .kp-episode, .kp-episode-grid')
     || [...main.querySelectorAll('script')].some((s) => /PLAYER_(PLAYLIST|SEASONS)\b[\s\S]*?"season"\s*:\s*"?[1-9]/.test(s.textContent));
   // родной блок похожих: заголовок «Похожие» и первая за ним лента или сетка постеров
@@ -6595,6 +6893,7 @@ const rikiSiteCards = (() => {
 
   const STEP = 3, EXTRA = 2 * STEP;   // STEP: сколько карточек за раз в ленте; EXTRA: сколько за страницу добираем вместо скрытых и повторных
   let on = R.val('similar'), job = null;
+  const LINK_WHY = ['Читатели Википедии переходят отсюда', null];
 
   function stop() {
     if (!job) return;
@@ -6607,7 +6906,8 @@ const rikiSiteCards = (() => {
   // карточка и очередь к сайту — site-cards.js; здесь только плашки под ней. null — такая уже стоит
   function item(j, f) {
     const box = j.deck.add(f);
-    if (box) box.append(rikiSiteCards.chips(f.chips));
+    // f.linked — связь по читателям Википедии: своя подпись вместо второй причины (или единственная)
+    if (box) box.append(rikiSiteCards.chips(f.linked ? [...f.chips.slice(0, 1), LINK_WHY] : f.chips, undefined, j.kind));
     return box;
   }
 
@@ -6635,7 +6935,9 @@ const rikiSiteCards = (() => {
     let tools = null;
     if (R.val('filmbase')) {
       tools = el('div', 'kpr-sim-tools');
-      for (const [text, hash] of [['На карте', baseHash([['map', ''], ['film', j.kp]])], ['Как этот, но…', baseHash({ tool: 'like', kp: j.kp })]]) {
+      const like = ['Как этот, но…', baseHash(j.kind ? { tool: 'like', kp: j.kp, kind: j.kind } : { tool: 'like', kp: j.kp })];
+      // карта кино только про фильмы
+      for (const [text, hash] of j.kind ? [like] : [['На карте', baseHash([['map', ''], ['film', j.kp]])], like]) {
         const but = el('a', 'kpr-sim-but', text);
         but.href = hash;
         R.sheets.link(but, but.getAttribute('href'));
@@ -6729,11 +7031,12 @@ const rikiSiteCards = (() => {
     const main = D.querySelector('main#content');
     if (!on || job || !main || !FILM_PAGE.test(location.pathname)) return;
     const kp = pageKp(main);
-    if (!kp || serial(main)) return;
+    if (!kp) return;
+    const kind = serial(main) ? 'series' : '';
     const block = nativeBlock(main);
     // ids: номера на сайте, которые повторять незачем — открытый фильм и родные похожие
     const ids = new Set([location.pathname, ...[...(block ? block.list.querySelectorAll('a.kp-poster') : [])].map((a) => a.getAttribute('href'))].map(rikiSiteCards.siteId));
-    const j = job = { main, kp, block, added: [], ids };
+    const j = job = { main, kp, kind, block, added: [], ids };
     // это сам открытый фильм или уже стоит рядом: коробку, что уже на странице, убираем и берём следующую
     j.deck = rikiSiteCards.deck({
       taken(id, box) {
@@ -6749,7 +7052,7 @@ const rikiSiteCards = (() => {
         await calm();
         await idle();
         if (job !== j) return;
-        data = await compute(kp);
+        data = await compute(kp, kind || 'film');
       }
       if (job === j) render(j, data);
     } catch (e) { console.info('[Kinopub: похожие]', e.message || e); }   // нет сети или базы: страница остаётся как была
@@ -7480,6 +7783,7 @@ void main() {
     img.src = posterSrc(f.kp);
     text_.append(el('span', 'kpr-map-tip-name', f.ru || f.orig), el('span', 'kpr-map-tip-sub', [f.year, f.ru && f.orig !== f.ru ? f.orig : ''].filter(Boolean).join(' · ')));
     if (f.genres.length) text_.append(el('span', 'kpr-map-tip-sub', f.genres.join(', ')));
+    if (f.spots) text_.append(el('span', 'kpr-map-tip-sub', 'Снимали: ' + f.spots.join(', ')));
     const chips = el('span', 'kpr-map-tip-chips');
     for (const t of f.tags) chips.append(el('span', 'kpr-sim-chip', t));
     text_.append(chips);
@@ -7781,8 +8085,8 @@ const rikiIdeasUI = (ui) => {
     { tool: 'wild', icon: 'shuffle', title: 'Дикая смесь', sub: 'редкие сочетания тем' },
     { tool: 'gems', icon: 'star', title: 'Спрятанное золото', sub: 'высокая оценка, мало кто знает' },
   ];
-  const to = (tool, params = {}) => baseHash({ tool, ...params });
-  const years = (n) => num(n) + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'фильм' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'фильма' : 'фильмов');
+  const to = (tool, params = {}) => keepKind(baseHash({ tool, ...params }));
+  const count = (n) => num(n) + ' ' + plural(n, kindWords().one, kindWords().few, kindWords().many);
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const rnd = () => 1 + Math.floor(Math.random() * 1e6);
   // число из адреса: целое и не меньше нуля, иначе 0
@@ -7874,13 +8178,13 @@ const rikiIdeasUI = (ui) => {
 
   // ---------- как этот, но… ----------
   const PAIRS = [['slow', 'fast']];
-  const OWN = ['tool', 'kp', 'k', 't', 'o', 'y'];   // всё остальное в адресе — фильтры стены
+  const OWN = ['tool', 'kp', 'k', 't', 'o', 'y', 'kind'];   // всё остальное в адресе — фильтры стены
   let opened = false;   // панель фильтров раскрыта
   // название из адреса: он приходит извне, поэтому только короткий текст
   const said = (q, key) => (q.get(key) || '').slice(0, 200).trim();
   function lost(name) {
-    const box = picker('Название фильма', (f) => go(to('like', { kp: f.kp })), name);
-    return [head('Как этот, но…'), note(name ? 'Этого фильма в нашей базе пока нет' : 'Этого фильма нет в базе', '', box)];
+    const box = picker(`Название ${kindWords().few}`, (f) => go(to('like', { kp: f.kp })), name);
+    return [head('Как этот, но…'), note(name ? `Этого ${kindWords().few} в нашей базе пока нет` : `Этого ${kindWords().few} нет в базе`, '', box)];
   }
   // пришли с постера сайта: ищем фильм в базе по названию и году, к сайту не ходим
   async function arrive(q, on) {
@@ -7894,19 +8198,28 @@ const rikiIdeasUI = (ui) => {
       const href = to('like', { kp: f.kp });
       return withText(f, [rikiSiteCards.chips([[f.year, null]])], [], { href, ready: (a) => ui.follow(a, href) });
     });
-    return [head(items.length > 1 ? 'Какой из них?' : 'Это он?', `«${t || o}»: выберите фильм, от которого отталкиваться.`), grid(items)];
+    return [head(items.length > 1 ? 'Какой из них?' : 'Это он?', `«${t || o}»: выберите ${kindWords().one}, от которого отталкиваться.`), grid(items)];
+  }
+  // случайная пара из базы; подходящей нет — кнопка говорит об этом
+  function randomButton(text, on, use) {
+    const b = button('btn btn-secondary', text, async () => {
+      b.disabled = true;
+      const pair = await ask('mixRandom', rnd()).catch(() => null);
+      if (!on()) return;
+      if (!pair) { b.textContent = 'Подходящих не нашлось'; return; }
+      b.disabled = false;
+      use(pair);
+    });
+    b.dataset.key = 'random';
+    return b;
   }
   async function like(q, on) {
     const kp = +q.get('kp') || 0;
     if (!kp && (said(q, 't') || said(q, 'o'))) return arrive(q, on);
     if (!kp) {
-      const random = button('btn btn-secondary', 'Случайный фильм', async () => {
-        const pair = await ask('mixRandom', rnd()).catch(() => null);
-        if (pair && on()) go(to('like', { kp: pair.a }));
-      });
-      random.dataset.key = 'random';
-      return [head('Как этот, но…', 'Выберите фильм, а потом, чем должно отличаться: мрачнее, смешнее, медленнее, новее.'),
-        picker('Название фильма', (f) => go(to('like', { kp: f.kp }))), random];
+      const random = randomButton(`Случайный ${kindWords().one}`, on, (pair) => go(to('like', { kp: pair.a })));
+      return [head('Как этот, но…', `Выберите ${kindWords().one}, а потом, чем должно отличаться: мрачнее, смешнее, медленнее, новее.`),
+        picker(`Название ${kindWords().few}`, (f) => go(to('like', { kp: f.kp }))), random];
     }
     const k = (q.get('k') || '').split(',').filter(Boolean);
     const pick = [...q].filter((x) => !OWN.includes(x[0])).slice(0, 60).map(([key, v]) => [key, v.slice(0, 100)]);
@@ -7947,16 +8260,17 @@ const rikiIdeasUI = (ui) => {
     // длительность здесь та же, что в углу карточки: с сайта, как только он о фильме ответил
     const facts = () => {
       const min = rikiSiteCards.minutes(seed);
-      meta.textContent = [min ? rikiClock(min) : '', seed.genres.join(', '), seed.dir && 'режиссёр ' + seed.dir].filter(Boolean).join(' · ');
+      meta.textContent = [min && !seed.show ? rikiClock(min) : '', seed.genres.join(', '), seed.dir && 'режиссёр ' + seed.dir].filter(Boolean).join(' · ');
     };
     info.append(el('h2', 'kpr-idea-title', `${name} (${seed.year})`));
     if (seed.ru && seed.orig && seed.ru !== seed.orig) info.append(el('p', 'kpr-idea-orig', seed.orig));
     facts();
     info.append(meta);
+    if (seed.spots) info.append(el('p', 'kpr-idea-meta', 'Где снимали: ' + seed.spots.join(', ')));
     if (seed.tags.length) info.append(words(seed.tags, new Set(seed.tags), `Темы «${name}»`));
     info.append(el('p', 'kpr-idea-label', 'Похожее, но…'), bar, panel, found);
-    if (r.approx) info.append(el('p', 'kpr-idea-sub', 'Про настроение этого фильма данных нет, подбираю по жанрам и темам.'));
-    info.append(link('kpr-base-back', 'Выбрать другой фильм', to('like')));
+    if (r.approx) info.append(el('p', 'kpr-idea-sub', 'Про настроение этого названия данных нет, подбираю по жанрам и темам.'));
+    info.append(link('kpr-base-back', `Выбрать другой ${kindWords().one}`, to('like')));
     top.append(ui.filmCard(seed, { ready: facts }), info);
     const item = (themes) => (f) => {
       const lines = f.why.map((w) => ['kpr-idea-shift', w]);
@@ -7966,7 +8280,7 @@ const rikiIdeasUI = (ui) => {
     const out = [head(), top];
     if (!r.items.length) {
       out.push(sieve.count
-        ? note('Ничего не нашлось', 'Среди похожих под выбранные фильтры не подходит ни один фильм.', button('btn btn-primary', 'Сбросить фильтры', sieve.reset))
+        ? note('Ничего не нашлось', `Среди похожих под выбранные фильтры не подходит ни один ${kindWords().one}.`, button('btn btn-primary', 'Сбросить фильтры', sieve.reset))
         : note('Ничего не нашлось', 'С такими «но» похожих нет. Уберите одно из условий.', button('btn btn-primary', 'Сбросить', () => go(to('like', { kp }), true))));
       return out;
     }
@@ -8010,16 +8324,10 @@ const rikiIdeasUI = (ui) => {
     swap.title = 'Поменять местами';
     swap.dataset.key = 'swap';
     swap.disabled = !a && !b;
-    slots.append(slot('a', fa, 'Первый фильм', (kp) => at(kp, b)), swap, slot('b', fb, 'Второй фильм', (kp) => at(a, kp)));
-    const random = button('btn btn-secondary', 'Случайная пара', async () => {
-      random.disabled = true;
-      const pair = await ask('mixRandom', rnd()).catch(() => null);
-      random.disabled = false;
-      if (pair && on()) go(to('mix', pair), true);
-    });
-    random.dataset.key = 'random';
-    const out = [head('Смешать два фильма', 'Не «похожие на один», а то, что стоит между ними.'), slots, random];
-    if (fa && a === b) out.push(note('Выберите два разных фильма', 'Сейчас на обоих местах один и тот же фильм.'));
+    slots.append(slot('a', fa, `Первый ${kindWords().one}`, (kp) => at(kp, b)), swap, slot('b', fb, `Второй ${kindWords().one}`, (kp) => at(a, kp)));
+    const random = randomButton('Случайная пара', on, (pair) => go(to('mix', pair), true));
+    const out = [head(`Смешать два ${kindWords().few}`, 'Не «похожие на один», а то, что стоит между ними.'), slots, random];
+    if (fa && a === b) out.push(note(`Выберите два разных ${kindWords().few}`, `Сейчас на обоих местах один и тот же ${kindWords().one}.`));
     if (!r) return out;
     const names = [r.a, r.b].map((x) => x.ru || x.orig);
     if (!r.items.length) out.push(note('Между ними ничего не нашлось', 'У этих двух нет общих тропинок. Попробуйте другую пару.'));
@@ -8051,7 +8359,7 @@ const rikiIdeasUI = (ui) => {
     const title = head('Дикая смесь');
     const big = el('p', 'kpr-idea-wild');
     big.setAttribute('role', 'status');
-    big.textContent = `${cap(r.keys.join(' × '))}: ${years(r.n)}`;
+    big.textContent = `${cap(r.keys.join(' × '))}: ${count(r.n)}`;
     title.append(big, el('p', 'kpr-idea-sub', `Всего редких сочетаний: ${num(r.total)}. Метки из открытых источников, изредка промахиваются.`), next);
     return [title, grid(r.items.map((f) => ui.filmCard(f)))];
   }
@@ -8061,7 +8369,7 @@ const rikiIdeasUI = (ui) => {
     const genre = q.get('g') || '', page = +q.get('p') || 0;
     const r = extras.rated ? await ask('gems', { genre, page }) : null;
     if (!r || !r.ready) {
-      const title = head('Спрятанное золото', 'Фильмы с высокой оценкой, о которых мало кто знает.');
+      const title = head('Спрятанное золото', `${kindWords().title} с высокой оценкой, о которых мало кто знает.`);
       const box = el('div', 'kpr-idea-offer');
       box.append(el('p', '', 'Для этого нужны оценки IMDb. Ваш браузер сам скачает их с datasets.imdbws.com (около 9 МБ) и будет держать у себя; раз в две недели обновит. Без них показывать нечего: выдумывать «золото» мы не станем.'),
         el('p', 'kpr-idea-sub', 'Только для личного использования. ' + IMDB_CREDIT));
@@ -8108,7 +8416,7 @@ const rikiIdeasUI = (ui) => {
 
   // ---------- о базе ----------
   const SOURCES = [
-    ['Wikidata', 'https://www.wikidata.org/', 'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', 'Фильмы, жанры, люди, серии, часть тем.',
+    ['Wikidata', 'https://www.wikidata.org/', 'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', 'Фильмы и сериалы, жанры, люди, серии, места съёмок, часть тем.',
       'Отдана в общественное достояние: можно всё, без условий.'],
     ['Википедия, английская и русская', 'https://ru.wikipedia.org/', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 'Темы из категорий статей о фильмах. Авторы — участники Википедии.',
       'Можно брать, если назвать источник и отдать результат на той же лицензии.'],
@@ -8117,6 +8425,9 @@ const rikiIdeasUI = (ui) => {
     ['Tag Genome 2021, MovieLens (GroupLens)', 'https://grouplens.org/datasets/movielens/tag-genome-2021/', 'CC BY-NC 3.0', 'https://creativecommons.org/licenses/by-nc/3.0/',
       '«Ощущения» фильмов. Dmitrii Kotkov, Alexandr Maslov, Mats Neovius (2021); Jesse Vig, Shilad Sen, John Riedl (2012).',
       'Только некоммерческое использование: эта база бесплатна, и на ней никто не зарабатывает.'],
+    ['Wikipedia Clickstream', 'https://dumps.wikimedia.org/other/clickstream/', 'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/',
+      'Обезличенные переходы читателей между статьями Википедии: из них «Читатели Википедии переходят отсюда».',
+      'Отдана в общественное достояние: можно всё, без условий.'],
   ];
   function outer(text, url) {
     const a = el('a', '', text);
@@ -8130,7 +8441,7 @@ const rikiIdeasUI = (ui) => {
     const roll = el('div', 'kpr-about'), date = String(r.made).slice(0, 10).split('-').reverse().join('.');
     const figures = el('dl', 'kpr-about-figures');
     const figure = (n, label) => { const d = el('div'); d.append(el('dt', '', label), el('dd', '', num(n))); figures.append(d); };
-    figure(r.films, 'фильмов');
+    figure(r.films, baseKind() === 'all' ? 'фильмов и сериалов' : kindWords().many);
     figure(r.topics, 'тем');
     if (r.feels) figure(r.feels, 'ощущений');
     figure(r.people, 'людей');
@@ -8147,7 +8458,7 @@ const rikiIdeasUI = (ui) => {
     const imdb = el('section', 'kpr-about-source'), t = el('h4'), line = el('p', 'kpr-about-lic');
     t.append(outer('IMDb, отдельно', 'https://developer.imdb.com/non-commercial-datasets/'));
     line.append(IMDB_CREDIT);
-    imdb.append(t, el('p', '', 'Оценки — только после кнопки в «Спрятанном золоте».' + (r.rated ? ` Сейчас включены: ${years(r.rated)} с оценкой.` : '')), line,
+    imdb.append(t, el('p', '', 'Оценки — только после кнопки в «Спрятанном золоте».' + (r.rated ? ` Сейчас включены: ${count(r.rated)} с оценкой.` : '')), line,
       el('p', 'kpr-about-why', 'Для личного некоммерческого использования: файл ваш браузер берёт у самого IMDb и хранит только у себя.'));
     const map = el('section', 'kpr-about-source'), mt = el('h4'), ml = el('p', 'kpr-about-lic');
     mt.textContent = 'Карта кино';
@@ -8561,11 +8872,11 @@ const rikiMyFilms = (() => {
     user: 'a[href^="/watchlist/"]',
   };
   const ID = /\/item\/view\/(\d+)/;
-  const SERIAL_URL = /\/s[1-9]\d*e\d+/;
   const PAUSE = 1200, WAIT = 20000;
 
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim().slice(0, 200) : '');
-  const yearIn = (s) => { const m = /(?:^|[^\d])((?:19|20)\d\d)(?![\d.:-])/.exec(s || ''); return m ? +m[1] : 0; };
+  // у сериала «2011-2019» и «2011-...» год — первый
+  const yearIn = (s) => { const m = /(?:^|[^\d])((?:19|20)\d\d)(?![\d.:-])/.exec(String(s || '').replace(/((?:19|20)\d\d)\s*[-–—]\s*(?:(?:19|20)\d\d(?![-.]\d)|\.{3}|…)/g, '$1')); return m ? +m[1] : 0; };
 
   // в сетке постеров года текстом нет; берём его из атрибутов, если сайт его туда положил. Голое число в подсказке не год: это может быть название
   const ATTRS = ['title', 'data-bs-title', 'data-bs-content', 'data-original-title', 'aria-label', 'alt'];
@@ -8661,7 +8972,7 @@ const rikiMyFilms = (() => {
     const title = text(card.querySelector(SEL.title)), sub = text(card.querySelector(SEL.sub));
     const meta = [...card.querySelectorAll(SEL.meta)].map(text).join(' · ');
     const year = yearIn(meta) || yearIn((/\((?:19|20)\d\d\)\s*$/.exec(title) || [''])[0]) || yearAttr(card);
-    const serial = SERIAL_URL.test(href) || /сериал|шоу/i.test(text(card.querySelector(SEL.kind))) || /\d+\s*(сезон|сери[яий]|эпизод)|(сезон|серия|эпизод)\s*\d/i.test(meta);
+    const serial = card.dataset.kprSerial === '1' || kpFind.serial({ kind: text(card.querySelector(SEL.kind)), href, meta });
     return { id, title, sub, year, serial };
   }
   const seenOn = (card) => card.classList.contains('is-watched') || !!card.querySelector('input[data-kp-watching]:checked');
@@ -8744,8 +9055,9 @@ const rikiMyFilms = (() => {
     if (stop) { if (stop.aborted) off(); else stop.addEventListener('abort', off); }
     try { return await run(ctl.signal); } finally { clearTimeout(t); if (stop) stop.removeEventListener('abort', off); }
   }
-  // один запрос поиска сайта: что в выдаче (без сериалов и 3D). card — сама карточка из ответа (чужой документ)
-  async function search(query, stop) {
+  // один запрос поиска сайта: фильмы из выдачи, а при serial — только то, что точно сериал (3D не берём никогда).
+  // card — сама карточка из ответа (чужой документ)
+  async function search(query, stop, serial) {
     const html = await timed(async (signal) => {
       const r = await fetch(new URL('/item/search' + '?' + new URLSearchParams({ query }), location.origin),
         { credentials: 'same-origin', redirect: 'manual', signal });
@@ -8757,8 +9069,8 @@ const rikiMyFilms = (() => {
     const rows = [];
     for (const card of main.querySelectorAll(SEL.card)) {
       const c = cardInfo(card);
-      if (!c || c.serial || /3d/i.test(text(card.querySelector(SEL.kind)))) continue;
-      rows.push({ id: c.id, names: [c.title, /^[\s\d·,.-]*$/.test(c.sub) ? '' : c.sub], year: c.year, seen: seenOn(card), card });
+      if (!c || c.serial !== serial || /3d/i.test(text(card.querySelector(SEL.kind)))) continue;
+      rows.push({ id: c.id, names: [c.title, /^[\s\d·,.-]*$/.test(c.sub) ? '' : c.sub], year: c.year, seen: seenOn(card), serial, card });
     }
     return { rows, more: !!main.querySelector('.pagination') };
   }
@@ -8768,7 +9080,7 @@ const rikiMyFilms = (() => {
     const query = kpFind.query(film.ru, film.orig);
     if (!query || !film.year) return { state: 'doubt' };
     const ask = async (q) => {
-      const page = await search(q, stop), r = kpFind.pick(page.rows, film);
+      const page = await search(q, stop, !!film.show), r = kpFind.pick(page.rows, film);
       return r.state === 'no' && page.more ? { state: 'doubt' } : r;
     };
     const first = await ask(query);
@@ -8806,7 +9118,8 @@ const rikiMyFilms = (() => {
     try {
       if (r.state === 'yes') {
         noteSite(film.kp, true, r.row.id, r.row.seen);
-        if (r.row.seen && R.val('filmbase')) seenOnSite(r.row.id, { title: film.ru || film.orig, sub: film.orig, year: film.year, kp: film.kp });
+        // «Моя карта» только про фильмы: у части сериалов есть фильм с тем же названием и годом
+        if (r.row.seen && !film.show && R.val('filmbase')) seenOnSite(r.row.id, { title: film.ru || film.orig, sub: film.orig, year: film.year, kp: film.kp });
       } else if (r.state === 'no' && absent) noteSite(film.kp, false);
       else if (r.state === 'doubt') unsure.add(film.kp);
     } finally { reason = ''; }
@@ -9059,7 +9372,7 @@ const rikiMyFilms = (() => {
     const rows = [];
     for (const card of cards) {
       const c = rikiMyFilms.cardInfo(card);
-      if (!c || c.serial || /3d/i.test((card.querySelector('.kp-type') || {}).textContent || '')) continue;
+      if (!c || c.serial !== (h.get('kps') === '1') || /3d/i.test((card.querySelector('.kp-type') || {}).textContent || '')) continue;
       rows.push({ id: c.id, names: [c.title, c.sub], year: c.year, seen: rikiMyFilms.seenOn(card) });
     }
     const found = kpFind.pick(rows, { ru: name, orig: h.get('kpo') || name, year });
@@ -11189,9 +11502,10 @@ function rikiMyLayout(nodes, o) {
   const BETA = 'Экспериментальный раздел: пользоваться уже можно, но что-то ещё доделывается. Если страница сбилась, обновите её.';
   // источники базы в подписи внизу: [до ссылки, ссылка, её адрес, после]
   const SOURCES = [['База собрана из ', 'Wikidata', 'https://www.wikidata.org/', ' (открытые данные, CC0)']];
+  const KINDS = [['', 'Фильмы'], ['series', 'Сериалы'], ['all', 'Всё']];
   let on = R.val('filmbase');
-  let host = null, box = null, body = null, foot = null, input = null, hints = null, sieve = null;
-  let open = false, drawn = 0, asked = 0, base = null, wall = null, lazy = null, openMulti = '';
+  let host = null, box = null, body = null, foot = null, input = null, hints = null, sieve = null, home = null, kinds = null;
+  let open = false, drawn = 0, asked = 0, base = null, held = '', shows = 0, wall = null, lazy = null, openMulti = '';
 
   const num = (n) => Number(n).toLocaleString('ru-RU');
 
@@ -11202,8 +11516,8 @@ function rikiMyLayout(nodes, o) {
     if (!h.startsWith(BASE_HASH + '/')) return null;
     const all = [...new URLSearchParams(h.slice(BASE_HASH.length + 1))];
     const one = (k) => (all.find((x) => x[0] === k) || [0, ''])[1];
-    if (!all.length) return null;
-    return { pick: all.filter((x) => !['sort', 'seed', 'all', 'map', 'at', 'film', 'span'].includes(x[0])), sort: one('sort'), seed: +one('seed') || 0,
+    if (all.every((x) => x[0] === 'kind')) return null;
+    return { pick: all.filter((x) => !['sort', 'seed', 'all', 'map', 'at', 'film', 'span', 'kind'].includes(x[0])), sort: one('sort'), seed: +one('seed') || 0,
       map: all.some((x) => x[0] === 'map'), at: one('at'), film: +one('film') || 0, span: one('span') };
   };
   const hashOf = (s) => {
@@ -11214,12 +11528,14 @@ function rikiMyLayout(nodes, o) {
     if (s.span) p.push(['span', s.span]);
     if (s.at) p.push(['at', s.at]);
     if (s.film) p.push(['film', s.film]);
-    return baseHash(p.length ? p : [['all', '1']]);
+    return keepKind(baseHash(p.length ? p : [['all', '1']]));
   };
   const toMap = (pick = [], more) => hashOf({ map: true, pick, ...more });
   const to = (...pick) => hashOf({ pick });
   // то же состояние, где у ключа другие значения
-  const having = (s, key, values) => hashOf({ ...s, pick: [...s.pick.filter((x) => x[0] !== key), ...values.map((v) => [key, v])] });
+  // место съёмок живёт внутри страны: сменили страну — оно сбрасывается
+  const others = (pick, key) => pick.filter((x) => x[0] !== key && !(key === 'land' && x[0] === 'spot'));
+  const having = (s, key, values) => hashOf({ ...s, pick: [...others(s.pick, key), ...values.map((v) => [key, v])] });
   const values = (s, key) => s.pick.filter((x) => x[0] === key).map((x) => x[1]);
 
   // место на странице и сколько карточек открыто — в записи истории: «Назад» и перезагрузка возвращают то же
@@ -11231,7 +11547,7 @@ function rikiMyLayout(nodes, o) {
   const go = (hash, replace) => {
     // replace — фильтры и сортировка: остаёмся там, где стоим, а открытые «Показать ещё» не переносятся на новый список
     save(replace ? { n: 0 } : undefined);
-    R.sheets.open(hash, replace);
+    R.sheets.open(keepKind(hash), replace);
   };
   // ссылка внутри раздела: щелчок без перезагрузки, ⌘ и средняя кнопка — как у любой ссылки
   function follow(a, hash) {
@@ -11243,7 +11559,7 @@ function rikiMyLayout(nodes, o) {
   }
   function link(cls, text, hash) {
     const a = el('a', cls, text);
-    a.href = hash;
+    a.href = keepKind(hash);
     follow(a, hash);
     return a;
   }
@@ -11254,22 +11570,71 @@ function rikiMyLayout(nodes, o) {
     return b;
   };
 
+  // ---------- фильмы, сериалы или всё ----------
+  // тот же экран с другим видом
+  function ofKind(kind) {
+    const q = baseParams();
+    q.delete('kind');
+    if (kind) q.set('kind', kind);
+    return baseHash(q);
+  }
+  function kindSwitch() {
+    const row = el('div', 'nav nav-pills kp-segment kpr-base-kinds');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'Что показывать');
+    row.hidden = true;
+    for (const [kind, title] of KINDS) {
+      const a = el('a', 'nav-link', title);
+      a.dataset.kind = kind;
+      a.addEventListener('click', (e) => {
+        if (!e.isTrusted || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        save();
+        R.sheets.open(ofKind(kind));
+      });
+      row.append(a);
+    }
+    return row;
+  }
+  // переключатель и ссылка заголовка — по нынешнему адресу. Пока в базе нет сериалов, переключать нечего; карта — только фильмы
+  function mark() {
+    home.href = keepKind(BASE_HASH);
+    kinds.hidden = (!shows && !baseKind()) || baseParams().has('map');
+    for (const a of kinds.children) {
+      const yes = a.dataset.kind === baseKind();
+      a.href = ofKind(a.dataset.kind);
+      a.classList.toggle('active', yes);
+      if (yes) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    }
+  }
+
   // ---------- база ----------
-  const ORDER = 2;
-  // один разобранный экземпляр на всё время, пока раздел открыт
-  const hold = () => base || (base = engine(true).catch((e) => { base = null; throw e; }));
+  const ORDER = 4;
+  // карта — всегда про фильмы
+  const wanted = () => (baseParams().has('map') ? 'film' : baseKind() || 'film');
+  // один разобранный экземпляр на всё время, пока раздел открыт и вид тот же
+  const hold = (kind = wanted()) => {
+    if (base && held !== kind) drop();
+    if (!base) {
+      held = kind;
+      base = engine(true, kind).then((b) => { shows = b.shows; if (open) mark(); return b; }, (e) => { if (held === kind) base = null; throw e; });
+    }
+    return base;
+  };
   const drop = () => { const b = base; base = null; if (b) b.then((x) => x.close(), () => {}); };
   async function ask(op, arg) { return (await hold()).ask(op, arg); }
   async function loadWall() {
+    const kind = wanted();   // вид берётся один раз: пока ждём кэш, его могли сменить
     let key = await markKey();
-    if (wall && fresh(wall, key)) return wall;   // ORDER — порядок плиток: стена из кэша с прежним пересчитывается
-    const cached = await db.result('wall');
+    const name = kind === 'film' ? 'wall' : 'wall:' + kind;
+    if (wall && wall.kind === kind && fresh(wall, key)) return wall;   // ORDER — порядок плиток: стена из кэша с прежним пересчитывается
+    const cached = await db.result(name);
     // без дополнений стену считаем заново: раз открыли раздел, их пора скачать
-    if (fresh(cached, key) && cached.order === ORDER && (await extras.stamp()) && Array.isArray(cached.sections)) return (wall = cached);
-    const b = await hold();
+    if (fresh(cached, key) && cached.order === ORDER && (await extras.stamp()) && Array.isArray(cached.sections)) { shows = cached.shows; mark(); return (wall = cached); }
+    const b = await hold(kind);
     key = await markKey();
-    wall = Object.assign(await b.ask('wall'), { cut: key, order: ORDER });
-    await db.put('wall', b.made, wall);
+    wall = Object.assign(await b.ask('wall'), { cut: key, order: ORDER, kind, shows: b.shows });
+    await db.put(name, b.made, wall);
     return wall;
   }
 
@@ -11280,13 +11645,15 @@ function rikiMyLayout(nodes, o) {
     box = el('div', 'kp-page kp-page--wide kpr-base');
     const head = el('div', 'kp-page-head'), group = el('div', 'kp-title-group'), h1 = el('h1');
     h1.tabIndex = -1;
-    h1.append(link('kpr-base-home', NAME, BASE_HASH));
+    home = link('kpr-base-home', NAME, BASE_HASH);
+    h1.append(home);
     const beta = el('span', 'kpr-base-beta', 'Бета');
     beta.title = BETA;
     group.append(h1, beta);
     group.classList.add('kpr-base-name');
     sieve = cutPanel();
-    head.append(group, sieve.node, searchBox());
+    kinds = kindSwitch();
+    head.append(group, kinds, sieve.node, searchBox());
     body = el('div', 'kpr-base-body');
     foot = el('p', 'kpr-base-foot');
     box.append(head, body, foot);
@@ -11311,7 +11678,8 @@ function rikiMyLayout(nodes, o) {
       a.rel = 'noopener noreferrer';
       foot.append(before, a, after);
     }
-    foot.append(`, обновлена ${date}. Фильмов: ${num(total)}. Подробные темы и «ощущения»: Википедия (CC BY-SA 4.0), OMDb.org (CC BY 2.0 DE), Tag Genome (CC BY-NC 3.0). Постеры: Кинопоиск. Не все фильмы есть на Kinopub. `);
+    const what = { film: 'Фильмов', series: 'Сериалов', all: 'Фильмов и сериалов' }[wanted()];   // на карте только фильмы
+    foot.append(`, обновлена ${date}. ${what}: ${num(total)}. Подробные темы и «ощущения»: Википедия (CC BY-SA 4.0), OMDb.org (CC BY 2.0 DE), Tag Genome (CC BY-NC 3.0). Места съёмок: Wikidata (CC0). Переходы читателей: Wikipedia Clickstream (CC0). Постеры: Кинопоиск. Не все фильмы есть на Kinopub. `);
     foot.append(link('kpr-base-about', 'О базе', ideas.to('about')));
     if (extras.rated) foot.append(el('br'), IMDB_CREDIT);
   }
@@ -11340,7 +11708,7 @@ function rikiMyLayout(nodes, o) {
     watch();
     const nav = el('nav', 'kpr-base-nav'), main = el('div', 'kpr-base-groups');
     nav.setAttribute('aria-label', 'Разделы');
-    nav.append(link('kpr-base-all btn btn-primary', 'Все фильмы', to()));
+    nav.append(link('kpr-base-all btn btn-primary', kindWords().all, to()));
     for (const x of w.sections) {
       const s = el('section', 'kpr-base-group'), h = el('h2', 'kp-section-title', x.name), grid = el('div', 'kpr-tiles');
       h.tabIndex = -1;
@@ -11405,6 +11773,13 @@ function rikiMyLayout(nodes, o) {
     const row = el('div', 'kpr-base-filters');
     for (const f of r.filters) {
       const picked = values(s, f.id);
+      let choice = f.options;
+      if (f.id === 'spot') {   // места — только выбранной страны
+        const land = values(s, 'land')[0];
+        if (!land && !picked.length) continue;
+        if (land) choice = choice.filter((o) => o[0].startsWith(land + '|'));
+      }
+      if (!picked.length && !choice.some((o) => o[2] !== 0)) continue;
       if (f.multi) {
         const box_ = el('details', 'kpr-base-multi'), list = el('div', 'kpr-base-drop');
         box_.open = openMulti === f.id;
@@ -11424,7 +11799,7 @@ function rikiMyLayout(nodes, o) {
         continue;
       }
       const value = picked[0] || '', own = f.custom === 'years' && value.includes('-');
-      const options = [['', f.any], ...f.options];
+      const options = [['', f.any], ...choice];
       if (f.custom === 'years') options.push(['own', 'Свои…']);
       row.append(select(f.title, own ? 'own' : value, options, (v) => set(f.id, v === 'own' ? ['1990-'] : v ? [v] : [])));
       if (!own) continue;
@@ -11483,7 +11858,8 @@ function rikiMyLayout(nodes, o) {
   }
   function listHead(s, r) {
     const head = el('div', 'kpr-base-listhead');
-    head.append(link('kpr-base-back', '← Все темы', BASE_HASH), ' · ', link('kpr-base-back', 'Показать на карте', toMap(s.pick)));
+    head.append(link('kpr-base-back', '← Все темы', BASE_HASH));
+    if (baseKind() !== 'series') head.append(' · ', link('kpr-base-back', 'Показать на карте', toMap(s.pick)));
     const title = el('h2', 'kpr-base-title');
     const without = (kind, v) => hashOf({ ...s, pick: s.pick.filter((x) => x[0] !== kind || x[1] !== v) });
     for (const [kind, v] of r.subjects) {
@@ -11495,7 +11871,7 @@ function rikiMyLayout(nodes, o) {
       }
       title.append(part);
     }
-    if (!r.subjects.length) title.textContent = 'Все фильмы';
+    if (!r.subjects.length) title.textContent = kindWords().all;
     head.append(title);
     const with_ = (kind, v) => hashOf({ ...s, pick: [...s.pick, [kind, v]] });
     if (r.near.length || r.add.length) {
@@ -11518,9 +11894,15 @@ function rikiMyLayout(nodes, o) {
     }
     return head;
   }
-  function listView(s, r) {
+  function listView(s, r, dropped) {
     const grid = el('div', 'kp-grid kpr-base-grid'), tail = el('div', 'kpr-base-tail');
-    grid.append(...r.items.map(filmCard));
+    // отобрали по месту съёмок — под карточкой видно, где именно снимали
+    const card = (f) => {
+      const box = filmCard(f);
+      if (f.spots && values(s, 'land').length) box.lastChild.append(el('p', 'kpr-base-spots', 'Снимали: ' + f.spots.join(', ')));
+      return box;
+    };
+    grid.append(...r.items.map(card));
     // подпись под списком «Ещё»
     const more = button('btn btn-secondary', 'Показать ещё', async () => {
       more.disabled = true;
@@ -11529,25 +11911,26 @@ function rikiMyLayout(nodes, o) {
       if (turn !== drawn || !open) return;
       more.disabled = false;
       if (!next) return;
-      const items = next.items.slice(grid.childElementCount).map(filmCard);
+      const items = next.items.slice(grid.childElementCount).map(card);
       grid.append(...items);
       save({ n: grid.childElementCount });
       if (grid.childElementCount >= next.found) more.remove();
     });
     if (r.found > r.items.length) tail.append(more);
     const narrowed = filtered(s, r);
-    const empty = !r.found && (r.hidden ? cutNote('«Скрыть лишнее» убрало все подходящие фильмы: ' + num(r.hidden) + '.') : note('Ничего не нашлось', narrowed ? 'Под выбранные фильтры не подходит ни один фильм.' : 'В этом списке пока нет фильмов.',
+    const empty = !r.found && (r.hidden ? cutNote(`«Скрыть лишнее» убрало все подходящие ${kindWords().title.toLowerCase()}: ` + num(r.hidden) + '.') : note('Ничего не нашлось', narrowed ? `Под выбранные фильтры не подходит ни один ${kindWords().one}.` : `В этом списке пока нет ${kindWords().many}.`,
       narrowed ? button('btn btn-primary', 'Сбросить', () => go(unfiltered(s, r), true)) : link('btn btn-primary', 'К темам', BASE_HASH)));
     // перерисовка не должна ронять фокус с того, чем только что пользовались
     const focus = body.contains(D.activeElement) ? D.activeElement.dataset.key : '';
-    body.replaceChildren(listHead(s, r), filters(s, r), chosen(s, r), empty || grid, tail);
+    const lost = dropped.length ? [el('p', 'kpr-base-dropped', 'Не получилось применить и убрано из отбора: ' + dropped.map((x) => x[1].slice(x[1].indexOf('|') + 1)).join(', ') + '.')] : [];
+    body.replaceChildren(listHead(s, r), ...lost, filters(s, r), chosen(s, r), empty || grid, tail);
     if (focus) { const again = [...body.querySelectorAll('[data-key]')].find((x) => x.dataset.key === focus); if (again) again.focus({ preventScroll: true }); }
   }
 
   // те же фильтры для других экранов («Как этот, но…»). pick — пары из адреса, put(новые пары) — перейти с ними
   function filterBar(pick, r, put) {
     const s = { pick }, ids = r.filters.map((f) => f.id);
-    const set = (key, list) => put([...pick.filter((x) => x[0] !== key), ...list.map((v) => [key, v])]);
+    const set = (key, list) => put([...others(pick, key), ...list.map((v) => [key, v])]);
     const reset = () => put(pick.filter((x) => !ids.includes(x[0])));
     const picked = chosen(s, r, set, reset);
     picked.querySelector('.kpr-base-found').remove();   // своё число у экрана уже есть
@@ -11842,13 +12225,25 @@ function rikiMyLayout(nodes, o) {
   const loadError = (e) => /^(films|details|map|map-labels|plus|feel)\.(json|bin): |^filmdb: (недавно|кэш не|в прошлый|на сервере)/.test((e && e.message) || '');
   const again = () => button('btn btn-primary', 'Повторить', () => { body.textContent = ''; Promise.all([db.retry(), extras.retry()]).then(draw); });
   const broken = () => note('Что-то пошло не так', 'Это не связь: сломалось при открытии этой страницы раздела.',
-    location.hash === BASE_HASH ? again() : button('btn btn-primary', 'К началу раздела', () => go(BASE_HASH, true)));
+    location.hash === keepKind(BASE_HASH) ? again() : button('btn btn-primary', 'К началу раздела', () => go(BASE_HASH, true)));
 
   // ---------- рисование ----------
+  // в этом виде такого нет или фильтр не загрузился: убираем только непригодное и говорим об этом.
+  // Адрес не трогаем: в другом виде выбор вернётся
+  async function usable(s, limit) {
+    const pick = [], dropped = [];
+    for (const x of s.pick) (await ask('list', { pick: [x], limit: 1 }) ? pick : dropped).push(x);
+    for (const sort of [s.sort, '']) {   // сортировка могла держаться на убранном
+      const list = { ...s, pick, sort }, r = await ask('list', { ...list, limit });
+      if (r) return { list, r, dropped };
+    }
+    return { list: s, r: null, dropped: [] };
+  }
   async function draw() {
     open = true;
     R.sheets.light(BASE_HASH);
     hideHints();
+    mark();
     const turn = ++drawn, at = place();
     const tool = hashTool();
     if (tool && ideas.complete(tool)) { history.replaceState(history.state, '', location.pathname + location.search + ideas.complete(tool)); return draw(); }
@@ -11885,10 +12280,12 @@ function rikiMyLayout(nodes, o) {
           return;
         }
       }
-      let r = s && await ask('list', { ...s, limit: Math.min(Math.max(at.n || 0, PAGE), 480) });
+      const limit = Math.min(Math.max(at.n || 0, PAGE), 480);
+      let list = s, dropped = [], r = s && await ask('list', { ...s, limit });
+      if (s && !r) ({ list, r, dropped } = await usable(s, limit));
       const w = s && r ? null : await loadWall();
       if (turn !== drawn || !open) return;
-      if (r) { listView(s, r); source(r.made, r.total); }
+      if (r) { listView(list, r, dropped); source(r.made, r.total); }
       else { wallView(w); source(w.made, w.total); }
       // место на странице: при «Назад» и перезагрузке — прежнее, на новой странице раздела — начало
       window.scrollTo({ top: at.y || 0, behavior: 'instant' });
@@ -11955,7 +12352,7 @@ function rikiMyLayout(nodes, o) {
       s.append(el('span', 'kpr-base-label', title), ...items);
       hints.append(s);
     };
-    group('Фильмы', r.films.map((f) => {
+    group(kindWords().title, r.films.map((f) => {
       const a = el('a', '', `${f.ru || f.orig} · ${f.year}`);
       filmLink(a, f);
       if (f.cut) a.append(el('span', 'kpr-base-cutmark', 'скрыт настройкой'));
@@ -12157,7 +12554,6 @@ function rikiViewsMake() {
   const REST = ['Разное', 'Остальное'];
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
   const num = (n) => Number(n).toLocaleString('ru-RU');
-  const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c);
   const films = (n) => num(n) + ' ' + plural(n, 'фильм', 'фильма', 'фильмов');
   const day = (t) => (t ? new Date(t).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '');
   const flat = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е');
@@ -13024,7 +13420,7 @@ function rikiViewsMake() {
 (function () {
   'use strict';
 
-  const HASH = '#riki-news', NAME = 'Что нового', DAYS = [{"d": "2026-12-26", "cards": [{"in": "Плеер", "icon": "arrow-counterclockwise", "t": "Как было в оригинале", "d": "Отматывает на 10–60 секунд и включает оригинальную озвучку с субтитрами. Потом сам возвращает всё как было.", "how": "Крупные кнопки справа на кадре или клавиша O"}, {"in": "Плеер", "icon": "eye-slash", "t": "Скрыть время", "d": "Убирает полосу и оставшееся время, чтобы не знать, скоро ли конец.", "how": "Щёлкните по времени внизу плеера"}, {"in": "Картинка", "icon": "brush", "t": "Аниме чётче", "d": "Нейросеть чистит линии и убирает мыло в аниме и мультфильмах.", "how": "Кнопка «Аниме» внизу плеера, режим A или B"}, {"in": "Картинка", "icon": "sliders", "t": "Картинка сама под сцену", "d": "«Авто» смотрит на кадр и подбирает свет, цвет и чёткость. Характер на выбор: «Чисто», «Кино» или «Дерзко».", "how": "Кнопка ✦ в плеере → «Авто»"}, {"in": "Картинка", "icon": "film", "t": "24 киношных стиля", "d": "От «Плёнки» до «Нуара». Наведите на стиль, и он сразу виден на вашем фильме.", "how": "В настройках: «Дополнительные возможности» → «Экстра», потом кнопка ✦ в плеере", "panel": "player-picture"}, {"in": "Kinopub", "icon": "check-lg", "t": "Просмотрено в один щелчок", "d": "Отметьте фильм прямо на постере, а кнопка в каталоге уберёт всё, что вы уже видели.", "how": "Галочка на постере и «Скрыть просмотренное» вверху каталога"}, {"in": "Kinopub", "icon": "trash", "t": "Неинтересно", "d": "Фильм больше не попадается в списках. Передумали: верните его из «Кладбища».", "how": "Кнопка «⋯» на постере", "open": "#riki-graveyard", "btn": "Кладбище"}, {"in": "Kinopub", "icon": "collection", "t": "База фильмов", "beta": true, "d": "Почти 39 тысяч фильмов по темам и настроению, карта кино и карта того, что вы посмотрели.", "how": "Меню слева", "open": "#riki-base"}], "small": ["Год выхода виден прямо под постером", "«Посмотреть позже» на постере: фильм ложится в вашу папку закладок", "Под фильмом больше похожих", "Качество «Авто» быстрее доходит до 4K"]}, {"d": "2026-12-25", "cards": [{"in": "Kinopub", "icon": "palette", "t": "Свой цвет сайта", "d": "Зелёный, оранжевый, синий, красный или любой другой. Плеер красится вместе с сайтом.", "how": "Меню под аватаркой → «Настройки оформления»", "open": "#riki-settings"}, {"in": "Плеер", "icon": "pause-btn", "t": "Пауза, когда вы отвлеклись", "d": "Ушли в другое окно, фильм встал. Вернулись, и он пошёл дальше.", "how": "Включается в настройках Плеера", "panel": "player"}], "small": []}, {"d": "2026-12-24", "cards": [{"in": "Kinopub", "icon": "lightning", "t": "Фильмы открываются сразу", "d": "Без перезагрузки страницы: щёлкнули по постеру, и плеер уже готов."}, {"in": "Плеер", "icon": "badge-hd", "t": "Качество само до 4K", "d": "«Авто» включает лучшее качество, которое тянут интернет и компьютер."}], "small": ["Короче меню слева: редкие разделы убраны под аватарку", "Пять новых рисунков обложки плеера"]}];
+  const HASH = '#riki-news', NAME = 'Что нового', DAYS = [{"d": "2026-12-27", "cards": [{"in": "Kinopub", "icon": "tv", "t": "Сериалы в «Базе фильмов»", "beta": true, "d": "Больше 11 тысяч сериалов по темам, а под каждым сериалом есть похожие.", "how": "Меню слева → «База фильмов» → «Сериалы»", "open": "#riki-base"}, {"in": "Плеер", "icon": "image", "t": "Кадр, где вы остановились", "d": "Не досмотрели фильм: под кнопкой «Продолжить» виден тот самый кадр. Хранится неделю.", "how": "Сам появится на странице фильма"}, {"in": "Плеер", "icon": "mouse", "t": "Кнопки не выскакивают зря", "d": "Случайно задели мышь, и поверх фильма ничего не вылезет. Чтобы появились кнопки, проведите курсором чуть дальше.", "how": "Расстояние меняется в настройках Плеера → «Управление»", "panel": "player"}, {"in": "Плеер", "icon": "hourglass-split", "t": "Видно, что грузится", "d": "Под кружком загрузки написано, сколько скачано, какая скорость и сколько ещё ждать.", "how": "Само, когда фильм грузится дольше обычного"}, {"in": "Kinopub", "icon": "geo-alt", "t": "Где снято", "beta": true, "d": "Выберите страну или город, и база покажет, что там снимали.", "how": "«База фильмов» → «Все фильмы» → фильтр «Где снято»", "open": "#riki-base"}], "small": ["Кнопки паузы внизу плеера больше нет: щёлкните по видео или нажмите пробел. Вернуть можно в настройках Плеера → «Кнопки в плеере»", "Название фильма в плеере крупнее, его можно скопировать", "Внизу списков видны соседние страницы и последняя, а по «…» можно ввести номер", "«Плавность» проще: два режима вместо кучи настроек"]}, {"d": "2026-12-26", "cards": [{"in": "Плеер", "icon": "arrow-counterclockwise", "t": "Как было в оригинале", "d": "Отматывает на 10–60 секунд и включает оригинальную озвучку с субтитрами. Потом сам возвращает всё как было.", "how": "Крупные кнопки справа на кадре или клавиша O"}, {"in": "Плеер", "icon": "eye-slash", "t": "Скрыть время", "d": "Убирает полосу и оставшееся время, чтобы не знать, скоро ли конец.", "how": "Щёлкните по времени внизу плеера"}, {"in": "Картинка", "icon": "brush", "t": "Аниме чётче", "d": "Нейросеть чистит линии и убирает мыло в аниме и мультфильмах.", "how": "Кнопка «Аниме» внизу плеера, режим A или B"}, {"in": "Картинка", "icon": "sliders", "t": "Картинка сама под сцену", "d": "«Авто» смотрит на кадр и подбирает свет, цвет и чёткость. Характер на выбор: «Чисто», «Кино» или «Дерзко».", "how": "Кнопка ✦ в плеере → «Авто»"}, {"in": "Картинка", "icon": "film", "t": "24 киношных стиля", "d": "От «Плёнки» до «Нуара». Наведите на стиль, и он сразу виден на вашем фильме.", "how": "В настройках: «Дополнительные возможности» → «Экстра», потом кнопка ✦ в плеере", "panel": "player-picture"}, {"in": "Kinopub", "icon": "check-lg", "t": "Просмотрено в один щелчок", "d": "Отметьте фильм прямо на постере, а кнопка в каталоге уберёт всё, что вы уже видели.", "how": "Галочка на постере и «Скрыть просмотренное» вверху каталога"}, {"in": "Kinopub", "icon": "trash", "t": "Неинтересно", "d": "Фильм больше не попадается в списках. Передумали: верните его из «Кладбища».", "how": "Кнопка «⋯» на постере", "open": "#riki-graveyard", "btn": "Кладбище"}, {"in": "Kinopub", "icon": "collection", "t": "База фильмов", "beta": true, "d": "Почти 39 тысяч фильмов по темам и настроению, карта кино и карта того, что вы посмотрели.", "how": "Меню слева", "open": "#riki-base"}], "small": ["Год выхода виден прямо под постером", "«Посмотреть позже» на постере: фильм ложится в вашу папку закладок", "Под фильмом больше похожих", "Качество «Авто» быстрее доходит до 4K"]}, {"d": "2026-12-25", "cards": [{"in": "Kinopub", "icon": "palette", "t": "Свой цвет сайта", "d": "Зелёный, оранжевый, синий, красный или любой другой. Плеер красится вместе с сайтом.", "how": "Меню под аватаркой → «Настройки оформления»", "open": "#riki-settings"}, {"in": "Плеер", "icon": "pause-btn", "t": "Пауза, когда вы отвлеклись", "d": "Ушли в другое окно, фильм встал. Вернулись, и он пошёл дальше.", "how": "Включается в настройках Плеера", "panel": "player"}], "small": []}, {"d": "2026-12-24", "cards": [{"in": "Kinopub", "icon": "lightning", "t": "Фильмы открываются сразу", "d": "Без перезагрузки страницы: щёлкнули по постеру, и плеер уже готов."}, {"in": "Плеер", "icon": "badge-hd", "t": "Качество само до 4K", "d": "«Авто» включает лучшее качество, которое тянут интернет и компьютер."}], "small": ["Короче меню слева: редкие разделы убраны под аватарку", "Пять новых рисунков обложки плеера"]}];
   const LATEST = DAYS[0].d + '/' + DAYS[0].cards.length;
   let host = null;
 
@@ -13724,7 +14120,6 @@ html[data-bs-theme="dark"]:root {
 html[data-bs-theme="dark"] .kp-poster:hover,
 html[data-bs-theme="dark"] .kp-poster:focus-visible {
   background-color: rgba(255, 255, 255, .06) !important;
-  border-color: rgba(255, 255, 255, .18) !important;
 }
 
 /* ===== СВЕТЛАЯ ===== *∕
@@ -13752,11 +14147,13 @@ html[data-bs-theme="light"] .kp-poster {
 }
 html[data-bs-theme="light"] .kp-poster:hover,
 html[data-bs-theme="light"] .kp-poster:focus-visible {
-  border-color: rgba(0, 0, 0, .22) !important;
   box-shadow: 0 8px 22px rgba(0, 0, 0, .12) !important;
 }
 /* жёлтый текст на белом не читался *∕
 html[data-bs-theme="light"] .kp-topbar .text-warning { color: #8f5a00 !important; }
+
+/* ===== ОБЩЕЕ: рамка карточки под курсором цветом сайта (у победителя она золотая) ===== *∕
+html .kp-poster:not(.is-winner):is(:hover, :focus-visible) { border-color: rgba(var(--kp-accent-rgb), .8) !important; }
 
 /* ===== ОБЩЕЕ: плашки на постерах без синевы ===== *∕
 .kp-rating-pill, .kp-flag:not(.kp-flag-accent) {
@@ -13855,7 +14252,9 @@ MODULES.polish = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
     html .alert-info { --bs-alert-bg: rgba(var(--kp-accent-rgb), .1); --bs-alert-border-color: transparent; --bs-alert-color: var(--kp-text); }
 
     /* --- одна высота и одно скругление у соседей в шапке страницы и у страниц --- *∕
-    html .kp-segment { border-radius: var(--kp-radius-sm); --bs-nav-pills-border-radius: 7px; }
+    /* включённое (вкладка, кнопка) — как выбранный пункт левого меню *∕
+    html { --kpr-on-bg: color-mix(in srgb, var(--kp-accent) 12%, var(--kp-surface)); }
+    html .kp-segment { border-radius: var(--kp-radius-sm); --bs-nav-pills-border-radius: 7px; --bs-nav-pills-link-active-bg: var(--kpr-on-bg); --bs-nav-pills-link-active-color: var(--kp-accent); }
     html .kp-segment .nav-link.active { box-shadow: none; }
     html .kp-filter-toggle { --bs-btn-border-radius: var(--kp-radius-sm); min-height: 46px; --bs-btn-border-color: transparent; }
     html .pagination { --bs-pagination-border-radius: var(--kp-radius-sm); }
@@ -13996,6 +14395,68 @@ MODULES.polish = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
     const el = e.target.closest(':is(.kp-sidebar, .kp-tabbar) :is(a, button), .tl-toggle');
     if (el && el === document.activeElement) el.blur();
   });
+})();
+
+};
+
+// ---------------------------------------------------------------------- модуль: pager
+MODULES.pager = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_addValueChangeListener, GM_registerMenuCommand, GM_unregisterMenuCommand) {
+(function () {
+  'use strict';
+  const NEAR = 2;
+  const pageOf = (href) => { const n = parseInt(new URL(href, location.href).searchParams.get('page'), 10); return n > 0 ? n : 0; };
+  GM_addStyle(`.kpr-page-go { width: 5.5em; min-height: var(--kp-tap); padding: 0 8px; border: 1px solid var(--kp-accent); border-radius: var(--bs-pagination-border-radius); background: var(--kp-surface); color: var(--kp-text); font-weight: 600; text-align: center; }
+    .pagination button.page-link { cursor: pointer; }`);
+
+  function draw(list) {
+    const items = [...list.children], arrow = (li) => li.matches('.first, .prev, .next, .last');
+    const sample = list.querySelector('a[href*="page="]');
+    if (!sample || list.dataset.kprPager) return;
+    const numbers = items.filter((li) => !arrow(li));
+    const active = numbers.find((li) => li.classList.contains('active'));
+    const cur = pageOf(location.href) || (active && parseInt(active.textContent, 10)) || 1;
+    const total = Math.max(cur, ...[...list.querySelectorAll('.page-item:not(.disabled) > a[href*="page="]')].map((a) => pageOf(a.href)), ...numbers.map((li) => parseInt(li.textContent, 10) || 0));
+    const href = (n) => { const u = new URL(sample.href); u.searchParams.set('page', n); return u.pathname + u.search; };
+
+    const item = (child, on) => { const li = document.createElement('li'); li.className = 'page-item' + (on ? ' active' : ''); if (on) li.setAttribute('aria-current', 'page'); li.append(child); return li; };
+    const link = (n) => { const a = document.createElement('a'); a.className = 'page-link'; a.href = href(n); a.textContent = n; return a; };
+    const gap = () => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'page-link'; b.textContent = '…'; b.title = 'Перейти на страницу…'; b.setAttribute('aria-label', b.title);
+      b.addEventListener('click', () => {
+        const f = document.createElement('input');
+        f.className = 'kpr-page-go'; f.inputMode = 'numeric'; f.placeholder = '1–' + total; f.setAttribute('aria-label', 'Номер страницы');
+        // снятие поля само вызывает blur, поэтому сначала отписываемся
+        const swap = (node) => { f.removeEventListener('blur', back); f.replaceWith(node); };
+        const back = () => swap(b);
+        f.addEventListener('blur', back);
+        f.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') { back(); return; }
+          const n = Math.min(total, parseInt(f.value, 10));
+          if (e.key !== 'Enter' || !(n > 0)) return;
+          e.preventDefault();
+          const a = link(n);
+          swap(a);
+          a.click();
+        });
+        b.replaceWith(f);
+        f.focus();
+      });
+      return b;
+    };
+
+    const show = [];
+    for (let n = 1; n <= total; n++) if (n === 1 || n === total || Math.abs(n - cur) <= NEAR) show.push(n);
+    const out = [];
+    show.forEach((n, i) => { if (i && n - show[i - 1] > 1) out.push(item(gap())); out.push(item(link(n), n === cur)); });
+    const end = items.find((li) => li.matches('.next, .last')) || null;
+    for (const li of numbers) li.remove();
+    for (const li of out) list.insertBefore(li, end);
+    list.dataset.kprPager = '1';
+  }
+  const all = () => { for (const list of document.querySelectorAll('main#content .pagination')) draw(list); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', all, { once: true }); else all();
+  document.addEventListener('kp-softnav:load', all);
 })();
 
 };
@@ -14787,7 +15248,7 @@ const years = (() => {
   // новая карточка на странице
   function card(a, id) {
     if (!on() || !a.matches('a.kp-poster')) return;
-    const own = +a.dataset.year;
+    const own = a.dataset.span || +a.dataset.year;   // span — годы сериала из базы
     if (own || id in known) show(a, own || known[id]);
     else if (id) see.observe(a);
   }
@@ -15382,6 +15843,7 @@ GM_registerMenuCommand('Настройки оформления Kinopub', () => 
 run('light', 'th.');   // до цветов: цвета перекрывают его светлую палитру
 if (R.val('colors')) run('colors', 'col.');
 run('polish', 'pl.');
+run('pager', 'pg.');
 run('accent', 'ac.');   // цвет сайта и плеера, действует и без «Строгих цветов»
 if (R.val('sidebar')) run('sidebar', 'sb.');
 if (R.val('durations')) run('durations', 'dur.');
@@ -15393,7 +15855,7 @@ if (GM_getValue('softFilm') === false) document.documentElement.setAttribute('da
 (function () {
   const pageModules = [
     ['Списки без перезагрузки', R.val('softnav'), "// Разбор ответа со страницей фильма для мягкого перехода (вставляется перед softnav.js). Чистые функции: документ и его текст на входе,\n// данные плеера и недостающие узлы на выходе, или Error с причиной, по которой переход будет обычным. Код из ответа не выполняется.\n// Всё, чего нет в белом списке, = обычный переход. Расширять список ТОЛЬКО здесь: SCRIPT_OK и FRAMES.\nconst kpFilm = (function () {\n  'use strict';\n\n  const FILM = /^\\/item\\/view\\/\\d+(\\/[^\\/]*)?\\/?$/;\n  const address = (src, base) => { try { const u = new URL(src, base); return u.origin + u.pathname; } catch (e) { return src; } };\n  // type, при котором браузер содержимое script не выполняет: это данные\n  const DATA_TYPE = /^(application\\/(ld\\+)?json|text\\/(template|html|x-template|plain))$/i;\n\n  // ---------- белый список (снят с живых страниц фильма и сериала) ----------\n  const own = (u, base) => { try { return new URL(u, base).origin === new URL(base).origin; } catch (e) { return false; } };\n  const pathOf = (u, base) => { try { return new URL(u, base).pathname; } catch (e) { return ''; } };\n  const VIDEOJS = /^\\/libs\\/video\\.js-[\\w.]+\\/video\\.min\\.js$/;\n  const VIDEOJS_CSS = /^\\/libs\\/video\\.js-[\\w.]+\\/video-js(\\.min)?\\.css$/;\n  const CAST = /^\\/cv\\/js\\/sender\\/v1\\/cast_(sender|framework)\\.js$/;\n  // script из ответа (не из noscript) допустим, если подходит хотя бы одно правило. Ничего из этого не выполняется.\n  const src = (s) => s.getAttribute('src');\n  const SCRIPT_OK = [\n    (s, c) => !!src(s) && c.paths.has(address(src(s), c.base)),                                // такой файл в документе уже есть\n    (s, c) => !!src(s) && own(src(s), c.base) && pathOf(src(s), c.base).startsWith('/shark/'),   // родной плеер и его значки\n    (s, c) => !!src(s) && own(src(s), c.base) && VIDEOJS.test(pathOf(src(s), c.base)),           // трейлер: подключим по вкладке\n    (s, c) => !!src(s) && CAST.test(pathOf(src(s), c.base)),                                    // Chromecast родного плеера\n    (s) => !src(s) && /PLAYER_PLAYLIST/.test(s.textContent),                                   // данные плеера: читаем\n    (s, c) => !src(s) && c.inline.has(s.textContent.trim()),                                   // дословно такой же уже есть\n    (s) => !src(s) && DATA_TYPE.test(s.getAttribute('type') || ''),\n    (s) => !src(s) && /^lucide\\.createIcons\\(\\);?$/.test(s.textContent.trim()),\n    (s) => !src(s) && s.textContent.length <= 600 && /vidstack/i.test(s.textContent) && !!s.closest('main'),   // заготовка родного плеера\n  ];\n  // <video> в разобранном ответе переименован в <kpr-video> (softnav.js): иначе Chrome не освобождает весь разобранный документ\n  const TRAILER = 'kpr-video#kpTrailerVideo';   // единственный video, который может быть в ответе\n  const FRAMES = 'iframe, video, kpr-video';\n  // стили родного плеера (мы его прячем) не берём; стили video.js подключаются вместе с трейлером\n  const skipCss = (href, base) => own(href, base) && (pathOf(href, base).startsWith('/shark/') || VIDEOJS_CSS.test(pathOf(href, base)));\n\n  // в причине отказа не должно быть адресов сайта и токенов: у файла только путь, у кода только первые имена\n  const label = (s, base) => {\n    const src = s.getAttribute('src');\n    if (src) { try { return 'скрипт ' + new URL(src, base).pathname.slice(0, 60); } catch (e) { return 'скрипт'; } }\n    const names = (s.textContent.match(/\\b(?:window|document)\\.[A-Za-z_$]{1,30}|\\b[A-Za-z_$]{2,20}(?=\\s*[(=.])/g) || []).slice(0, 3);\n    return 'inline-скрипт (' + names.join(', ') + '; ' + s.textContent.length + ' зн.)';\n  };\n  const real = (list) => [...list].filter((n) => !n.closest('noscript'));   // DOMParser разбирает noscript как обычную разметку\n  const fail = (why) => { throw new Error(why); };\n\n  // PLAYER_START_INDEX и т.п.: только число, строка в кавычках или null\n  function scalar(code, name, required) {\n    const m = new RegExp(name + '\\\\s*=\\\\s*(-?\\\\d+(?:\\\\.\\\\d+)?|null|\"[^\"\\\\\\\\\\\\n]*\"|\\'[^\\'\\\\\\\\\\\\n]*\\')\\\\s*(?:;|\\\\n|$)').exec(code);\n    if (!m) { if (required || new RegExp(name + '\\\\s*=').test(code)) fail('не разобран ' + name); return null; }\n    const v = m[1];\n    if (v === 'null') return null;\n    return /^[\"']/.test(v) ? v.slice(1, -1) : Number(v);\n  }\n  function json(text, what) { try { return JSON.parse(text); } catch (e) { return fail('не разобран ' + what); } }\n\n  // те же регулярки, что в durations.js и в adapter.refresh() плеера\n  function playerData(code, id) {\n    const pl = /PLAYER_PLAYLIST\\s*=\\s*(\\[[\\s\\S]*?\\]);\\s*window\\.PLAYER_START_INDEX/.exec(code);\n    if (!pl) fail('нет данных плеера');\n    const playlist = json(pl[1], 'PLAYER_PLAYLIST');\n    if (!Array.isArray(playlist) || !playlist.length) fail('пустой список записей');\n    for (const e of playlist) if (!e || e.id == null || e.media_id == null || typeof e.manifest !== 'string' || !/^https:/i.test(e.manifest)) fail('неполная запись плеера');\n    const ss = /PLAYER_SEASONS\\s*=\\s*(\\[[\\s\\S]*?\\]);/.exec(code);\n    if (!ss && /PLAYER_SEASONS\\s*=/.test(code)) fail('не разобран PLAYER_SEASONS');\n    const itemId = scalar(code, 'PLAYER_ITEM_ID', true);\n    if (String(itemId) !== id) fail('данные не от этого фильма');\n    return { v: 1, playlist, start: scalar(code, 'PLAYER_START_INDEX', true), itemId, seasons: ss ? json(ss[1], 'PLAYER_SEASONS') : [], curSeason: scalar(code, 'PLAYER_CURRENT_SEASON', false) };\n  }\n\n  // doc: разобранный ответ; base: его адрес; cur: живой документ\n  function read(doc, base, cur) {\n    const main = doc.querySelector('main#content');\n    if (!main || !main.querySelector(':scope > .kp-page')) fail('незнакомая разметка');\n    if (!main.querySelector('.player-shell') || !main.querySelector('media-player')) fail('нет места плеера');\n    const ctx = {\n      base,\n      paths: new Set([...cur.scripts].filter((s) => s.getAttribute('src')).map((s) => address(s.src, cur.baseURI))),\n      inline: new Set([...cur.scripts].filter((s) => !s.getAttribute('src')).map((s) => s.textContent.trim())),\n    };\n    const scripts = real(doc.querySelectorAll('script'));\n    for (const s of scripts) if (!SCRIPT_OK.some((ok) => ok(s, ctx))) fail('незнакомый ' + label(s, base));\n    const frame = real(doc.querySelectorAll(FRAMES)).find((f) => !(f.matches(TRAILER) && main.contains(f)));\n    if (frame) fail('на странице есть ' + frame.tagName.toLowerCase().replace('kpr-', ''));\n    // значки lucide рисует скрипт, который мы не выполняем: вне прячущегося родного плеера их быть не должно\n    if ([...main.querySelectorAll('[data-lucide]')].some((n) => !n.closest('.player-shell, media-player'))) fail('значки lucide вне плеера');\n    let trailer = null;\n    if (main.querySelector(TRAILER)) {\n      const js = scripts.find((s) => src(s) && own(src(s), base) && VIDEOJS.test(pathOf(src(s), base)));\n      if (!js) fail('трейлер без video.js');\n      const link = [...doc.querySelectorAll('link[rel~=\"stylesheet\"][href]')].find((l) => own(l.getAttribute('href'), base) && VIDEOJS_CSS.test(pathOf(l.getAttribute('href'), base)));\n      trailer = { js: new URL(src(js), base).href, css: link ? new URL(link.getAttribute('href'), base).href : null, lang: (doc.documentElement.lang || 'ru-ru').toLowerCase() };\n    }\n    const dataScript = scripts.find((s) => !src(s) && /PLAYER_PLAYLIST/.test(s.textContent));\n    if (!dataScript) fail('нет данных плеера');\n    const id = /^\\/item\\/view\\/(\\d+)/.exec(new URL(base).pathname)[1];\n    const data = playerData(dataScript.textContent, id);\n\n    // стили, которых у нас нет\n    const links = new Set([...cur.querySelectorAll('link[rel~=\"stylesheet\"][href]')].map((l) => l.href));\n    const styles = new Set([...cur.querySelectorAll('style')].map((s) => s.textContent.trim()));\n    const css = [];\n    for (const l of real(doc.querySelectorAll('link[rel~=\"stylesheet\"][href]'))) {\n      const href = new URL(l.getAttribute('href'), base).href;\n      if (!links.has(href) && !skipCss(href, base)) css.push({ href, media: l.getAttribute('media') });\n    }\n    for (const s of real(doc.querySelectorAll('head style'))) if (!styles.has(s.textContent.trim())) css.push({ text: s.textContent });\n    // окна вне main\n    const modals = real(doc.querySelectorAll('.modal[id], .offcanvas[id]')).filter((m) => !main.contains(m) && !cur.getElementById(m.id) && !m.parentElement.closest('.modal[id], .offcanvas[id]'));\n    return { data, css, modals, trailer, source: dataScript.textContent };\n  }\n\n  return { isFilm: (p) => FILM.test(p), read };\n})();\n\n// Что мягкое: внутренние переходы по ссылкам и GET-формам на известные виды страниц (SOFT, KNOWN, фильмы), с фильма\n// тоже (и с открытого напрямую, пока родной плеер не запускался). Подменяется `main#content` и окна вне него.\n// Незнакомый адрес уходит обычным переходом сразу, без пробного запроса: он мог бы оказаться действием или файлом.\n// Списки из SOFT принимаются по разметке; страницы из KNOWN только если все их скрипты общие для сайта (STOCK и то,\n// что было на списках), а блоков ui.js с таймерами (BUSY) нет. Так же проверяется страница, открытая напрямую,\n// перед уходом с неё. Вход, выход, формы POST, чужие сайты — обычный переход. Любое сомнение — обычный переход.\n//\n// Фильм со списка: клик, fetch, проверка по белому списку (softnav-film.js), подмена `main`, плеер встаёт вызовом\n// `__uniplayer.soft.mount(data)` (Плеер 3.6+, код плеера сайта не выполняется). «Назад» возвращает список на место (`unmount` до\n// запроса), «вперёд» открывает фильм снова. Любое сомнение — обычный переход,\n// причина: `console.info` и атрибут data-kpr-soft на <html>. Выключается GM-ключом softFilm = false (атрибут data-kpr-nofilm).\n// Любая ошибка (сеть, редирект на другую страницу, незнакомая разметка, скрипты внутри `main`) — тоже обычный переход.\n//\n// Скрипт сайта `ui.js` привязывает часть обработчиков к элементам при загрузке (вкладки истории, подсказки поиска в\n// подборках, ScrollSpy наград, заглушки картинок, сегменты, блок фильтров). После подмены его код прогоняется заново\n// с `document`, у которого querySelectorAll/querySelector смотрят только в новый `main`, а addEventListener на document\n// допускается лишь из колбэков forEach (поэлементные привязки): общие, делегированные на document обработчики\n// (удаление из закладок, голоса, «просмотрен» и т.п.) второй раз не вешаются.\n//\n// Для других скриптов: после подмены на document приходит событие `kp-softnav:load` (detail: { url, kind }, kind\n// 'push' для клика/формы, 'pop' для назад/вперёд), перед подменой `kp-softnav:before`. Скрипты-обработчики карточек\n// (durations, range-sliders, colors) подхватывают новые узлы сами через MutationObserver; search-jump слушает событие.\n\n(function () {\n  'use strict';\n\n  // страницы-списки принимаются по разметке; страницы из KNOWN проходят ещё проверку скриптов (см. pageTrouble)\n  const SOFT = [\n    /^\\/(popular|new|hot|movie|3d|serial|anime|concert|documovie|docuserial|tvshow|sport|favorites|award|plugin|telegram|selection)\\/?$/,\n    /^\\/favorites\\/view\\/?$/,\n    /^\\/selection\\/(top|views|categories|subscribe)\\/?$/,\n    /^\\/selection\\/view\\/\\d+(\\/[^\\/]*)?\\/?$/,\n    /^\\/kinoblog(\\/(index|search))?\\/?$/,\n    /^\\/history(\\/search(\\/[^\\/]+)?|\\/index(\\/[^\\/]+){1,2})?\\/?$/,\n    /^\\/watchlist\\/[^\\/]+\\/?$/,\n    /^\\/media\\/new-serial-episodes\\/?$/,\n    /^\\/item\\/search\\/?$/,\n  ];\n  const isSoftPath = (p) => SOFT.some((re) => re.test(p));\n  // остальные виды страниц, известные по ui.js и меню сайта; действий среди этих адресов нет (/wish/delete, /device/remove не подходят).\n  // «Мои подборки» только точным путём: под /selection/ есть и действия\n  const KNOWN = [/^\\/selection\\/my\\/?$/, /^\\/(wish|device(\\/user)?|notification\\/list|subtitle\\/view(\\/\\d+)?)\\/?$/, /^\\/kinoblog\\/view\\/\\d+(\\/[^\\/]*)?\\/?$/];\n  const isPagePath = (p) => isSoftPath(p) || KNOWN.some((re) => re.test(p));\n  // скрипты, общие для всего сайта\n  const STOCK = /\\/(jquery|yii|bootstrap|ui)([.-][^\\/]*)?\\.js$/i;\n  // блоки, которым ui.js заводит таймеры, воркеры или обработчики на document: снять их при уходе нечем\n  const BUSY = '[data-kp-countdown],[data-kp-cryptostatus],[data-kp-reload],[data-kp-slides],[data-kp-speed],[data-kp-twofa-box]';\n\n  const style = document.createElement('style');\n  style.textContent = 'main#content.ksn-busy{opacity:.5;transition:opacity .18s ease .12s}';\n  (document.head || document.documentElement).appendChild(style);\n\n  // проявление новой страницы: только opacity и только на время анимации, после неё на main ничего не остаётся. Начинается не с нуля\n  // (пустой кадр выглядел бы вспышкой фона); из затемнения ksn-busy продолжается с той же прозрачности\n  const FADE_MS = 180, FADE_FROM = .4;\n  let fade = null;\n  const stopFade = () => { if (fade) { fade.cancel(); fade = null; } };\n  function fadeIn(main, cur) {\n    // ждущее затемнение ksn-busy после снятия класса Chrome сам не отменяет: оно доиграло бы поверх новой страницы\n    if (main.getAnimations) for (const a of main.getAnimations()) a.cancel();\n    stopFade();\n    if (!main.animate || document.fullscreenElement || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;\n    if ([...main.querySelectorAll('video')].some((v) => !v.paused)) return;\n    fade = main.animate([{ opacity: cur <= .75 ? cur : FADE_FROM }, { opacity: 1 }], { duration: FADE_MS, easing: 'ease-out' });\n  }\n  // началось видео или полный экран: анимация снимается сразу, лишней композиции над видео не остаётся\n  document.addEventListener('play', stopFade, true);\n  document.addEventListener('fullscreenchange', stopFade);\n\n  const getMain = (d) => d.querySelector('main#content');\n  const DATA = /^(application\\/(ld\\+)?json|text\\/(plain|template|html))$/i;\n  // выполняемые скрипты документа: [адрес, ключ]; вставленные расширениями не в счёт\n  function scripts(d) {\n    const out = [];\n    for (const x of d.querySelectorAll('script')) {\n      if (DATA.test(x.type)) continue;\n      const at = x.getAttribute('src');\n      if (!at) { out.push(['', x.textContent.trim()]); continue; }\n      const u = new URL(at, location.href);\n      if (/^https?:$/.test(u.protocol)) out.push([u.pathname, u.href]);\n    }\n    return out;\n  }\n  const base = new Set();   // скрипты списков и первой страницы: они общие или уже отработали своё\n  const learn = (d) => { for (const [, key] of scripts(d)) base.add(key); };\n  function ownScript(d) {\n    const x = scripts(d).find(([path, key]) => !STOCK.test(path) && !base.has(key));\n    return x ? 'у страницы свои скрипты: ' + (x[0] || 'встроенные') : '';\n  }\n  // почему эту разметку подменять нельзя ('' = можно); list: путь из SOFT, доверяем ему скрипты вне main, как раньше\n  function pageTrouble(d, list) {\n    const m = getMain(d);\n    if (!m || !m.querySelector(':scope > .kp-page') || !d.querySelector('.kp-sidebar')) return 'незнакомая разметка';\n    if ([...m.querySelectorAll('script')].some((x) => !DATA.test(x.type))) return 'скрипты внутри main';\n    if (d.querySelector(BUSY)) return 'на странице таймеры или обработчики ui.js, их не снять';\n    if (d.querySelector('meta[http-equiv=\"refresh\" i]')) return 'страница перезагружает себя';\n    return list ? '' : ownScript(d);\n  }\n  // родной плеер сайта уже играл: его код что-то запомнил и может жить дальше, остановить его наверняка нечем\n  function nativeStarted() {\n    const mp = document.querySelector('media-player');\n    if (!mp) return false;\n    if (mp.paused === false || mp.currentTime > 0) return true;\n    return [...mp.querySelectorAll('video')].some((v) => !v.paused || v.currentTime > 0);\n  }\n  const casting = () => { try { return !!window.cast.framework.CastContext.getInstance().getCurrentSession(); } catch (e) { return false; } };\n  // можно ли подменить то, что открыто сейчас\n  let dirty = false;            // открыта напрямую страница со своими скриптами: их таймеры не снять\n  let shown = '';               // путь и запрос показанной страницы\n  const here = () => location.pathname + location.search;\n  function canLeave() {\n    if (dirty) return false;\n    const m = getMain(document);\n    if (!m || !m.querySelector(':scope > .kp-page') || !document.querySelector('.kp-sidebar') || document.querySelector(BUSY)) return false;\n    if (onFilm) return true;\n    if (nativeStarted() || casting()) return false;\n    const u = window.__uniplayer;\n    return !(m.querySelector('media-player') && u && u.claimed && !player());   // наш плеер стоит, а снять его нечем\n  }\n\n  // код ui.js сайта: берём из тега script (кэш браузера), компилируем один раз\n  let uiFn = null, uiLoad = null;\n  function loadUi() {\n    if (uiLoad) return uiLoad;\n    const sc = [...document.scripts].find((x) => /\\/ui\\.js(\\?|$)/.test(x.src));\n    uiLoad = (sc ? fetch(sc.src, { credentials: 'same-origin' }).then((r) => (r.ok ? r.text() : null)) : Promise.resolve(null))\n      .then((code) => { try { uiFn = code ? new Function('document', 'window', code) : null; } catch (e) { uiFn = null; } return uiFn; })\n      .catch(() => null);\n    return uiLoad;\n  }\n  // прогон ui.js для нового main (см. шапку)\n  let winBound = [];\n  function reinitUi(main) {\n    const real = document;\n    for (const [type, fn, o] of winBound) window.removeEventListener(type, fn, o);\n    winBound = [];\n    const wp = new Proxy(window, {\n      get(t, k) {\n        if (k === 'addEventListener') return (type, fn, o) => { winBound.push([type, fn, o]); t.addEventListener(type, fn, o); };\n        // подсказки ui.js делегированы на <html> первым прогоном; повторный добавлял бы Tooltip и MutationObserver на body при каждом переходе\n        if (k === 'matchMedia') return undefined;\n        const v = Reflect.get(t, k, t);\n        return typeof v === 'function' && !/^[A-Z]/.test(String(k)) ? v.bind(t) : v;\n      },\n      set(t, k, v) { t[k] = v; return true; },\n    });\n    let depth = 0;\n    const wrap = (nl) => {\n      const arr = [...nl];\n      arr.forEach = (cb, th) => Array.prototype.forEach.call([...nl], function () { depth++; try { return cb.apply(th, arguments); } finally { depth--; } });\n      return arr;\n    };\n    const dp = new Proxy(real, {\n      get(t, k) {\n        if (k === 'querySelectorAll') return (sel) => wrap(main.querySelectorAll(sel));\n        if (k === 'querySelector') return (sel) => main.querySelector(sel) || t.querySelector(sel);\n        if (k === 'addEventListener') return (type, fn, o) => { if (depth > 0) t.addEventListener(type, fn, o); };\n        const v = Reflect.get(t, k, t);\n        return typeof v === 'function' ? v.bind(t) : v;\n      },\n      set(t, k, v) { t[k] = v; return true; },\n    });\n    uiFn(dp, wp);\n  }\n\n  // ---------- мягкий фильм ----------\n  const html = document.documentElement;\n  const FILM_LIMIT = 30;        // предохранитель: после стольких фильмов в одном документе следующий открываем обычным переходом\n  const MOUNT_WAIT = 5000, CSS_WAIT = 1500;\n  let onFilm = false;           // сейчас мягко открыт фильм\n  let films = 0;\n  let cssAdded = [];\n  const why = (text) => { html.setAttribute('data-kpr-soft', text); console.info('[kp-softnav] обычный переход:', text); };\n  const player = () => { const u = window.__uniplayer, s = u && u.soft; return s && s.v === 1 ? s : null; };\n  // можно ли открыть этот фильм без перезагрузки прямо сейчас\n  function canFilm(path, quiet) {\n    if (quiet) { const s = player(); return !html.hasAttribute('data-kpr-nofilm') && films < FILM_LIMIT && !!s && s.ready(path); }\n    if (html.hasAttribute('data-kpr-nofilm')) return false;\n    if (films >= FILM_LIMIT) { why('предохранитель: ' + films + ' фильмов в документе'); return false; }\n    const s = player();\n    if (!s) { why('нет плеера, готового к мягкому переходу'); return false; }\n    if (!s.ready(path)) { why('плеер не готов открыть этот фильм'); return false; }\n    return true;\n  }\n  // Трейлер: video.js подключается только при первом открытии его вкладки, до этого ничего не качается.\n  let trailer = null;        // игрок video.js открытого фильма\n  let videoJs = null;        // промис загрузки video.js (один раз на документ)\n  function armTrailer(main, t) {\n    const v = main.querySelector('video#kpTrailerVideo');\n    if (!v || !t) return;\n    const film = films;\n    let setup = {};\n    try { setup = JSON.parse(v.getAttribute('data-setup') || '{}'); } catch (e) { /* пустые настройки *∕ }\n    v.removeAttribute('data-setup');   // иначе video.js поднял бы его сам\n    if (!setup.language) setup.language = t.lang;\n    const open = async () => {\n      for (const b of tabs) b.removeEventListener('click', open);\n      try {\n        if (!window.videojs && !videoJs) videoJs = new Promise((done, no) => {\n          const s = document.createElement('script');\n          s.src = t.js;\n          s.onload = done;\n          s.onerror = () => { videoJs = null; s.remove(); no(new Error('video.js не загрузился')); };\n          document.head.appendChild(s);\n        });\n        if (t.css) addCss([{ href: t.css }]).catch(() => {});\n        if (!window.videojs) await videoJs;\n        if (!onFilm || film !== films || !v.isConnected) return;\n        trailer = window.videojs(v, setup);\n      } catch (e) { console.warn('[kp-softnav] трейлер:', e && e.message); }\n    };\n    const tabs = [...main.querySelectorAll('[data-bs-target=\"#kpTrailer\"], [href=\"#kpTrailer\"]')];\n    for (const b of tabs) b.addEventListener('click', open);\n  }\n  // настоящий video создаём уже в живом документе, до вставки: источник не должен качаться, пока вкладку не открыли (у сайта так же)\n  function reviveVideo(root) {\n    for (const old of root.querySelectorAll ? root.querySelectorAll('kpr-video') : []) {\n      const v = document.createElement('video');\n      for (const a of old.attributes) if (a.name !== 'autoplay') v.setAttribute(a.name, a.value);\n      v.setAttribute('preload', 'none');\n      v.append(...old.childNodes);\n      old.replaceWith(v);\n    }\n    return root;\n  }\n  // фильм, открытый без подмены (прямая ссылка, F5): на странице родной плеер сайта, он ещё не запускался\n  const directFilm = () => !onFilm && !!document.querySelector('main#content media-player');\n  function stopNative() {\n    const mp = document.querySelector('main#content media-player');\n    if (!mp) return;\n    try { if (mp.pause) mp.pause(); } catch (e) { /* не играл *∕ }\n    try { if (mp.destroy) mp.destroy(); } catch (e) { console.warn('[kp-softnav] родной плеер:', e && e.message); }\n    (mp.closest('.player-shell') || mp).remove();\n    try {   // трейлер: video.js поднял его сам по data-setup\n      const all = window.videojs && window.videojs.getPlayers && window.videojs.getPlayers();\n      for (const k of Object.keys(all || {})) if (all[k]) all[k].dispose();\n    } catch (e) { console.warn('[kp-softnav] трейлер:', e && e.message); }\n    for (const v of document.querySelectorAll('main#content video')) v.pause();\n    // данные первого фильма вне main: их читают другие модули, после ухода они ничьи\n    for (const x of document.querySelectorAll('script:not([src])')) if (x.textContent.includes('window.PLAYER_PLAYLIST')) x.remove();\n  }\n  function leaveFilm() {\n    const direct = directFilm();\n    onFilm = false;\n    if (trailer) { try { trailer.dispose(); } catch (e) { console.warn('[kp-softnav] трейлер:', e && e.message); } trailer = null; }\n    try { const s = player(); if (s) s.unmount(); } catch (e) { console.error('[kp-softnav]', e); }\n    if (direct) stopNative();\n    dropExtra();\n    dropCss(cssAdded);\n  }\n  // окна и данные прошлой страницы вне main\n  function dropExtra() {\n    const x = document.getElementById('kpr-film-extra');\n    if (x) x.remove();\n    const old = document.querySelectorAll('body > .modal[id^=\"kp\"]');\n    if (!old.length) return;\n    for (const m of old) m.remove();\n    for (const b of document.querySelectorAll('body > .modal-backdrop')) b.remove();\n    document.body.classList.remove('modal-open');\n    document.body.style.removeProperty('overflow');\n    document.body.style.removeProperty('padding-right');\n  }\n  function dropCss(nodes) {\n    for (const n of nodes) n.remove();\n    cssAdded = cssAdded.filter((n) => !nodes.includes(n));\n  }\n  // стили обычной страницы, которых нет в документе (свои добавленные не в счёт: они уходят вместе с прошлой страницей)\n  function pageCss(d) {\n    const have = new Set();\n    for (const n of document.querySelectorAll('link[rel=\"stylesheet\"], head style')) if (!cssAdded.includes(n)) have.add(n.href || n.textContent);\n    const out = [];\n    for (const n of d.querySelectorAll('link[rel=\"stylesheet\"], head style')) {\n      const at = n.getAttribute('href');\n      const key = at ? new URL(at, location.href).href : n.textContent;\n      if (!have.has(key)) out.push(at ? { href: key, media: n.media } : { text: key });\n    }\n    return out;\n  }\n  // стили страницы фильма, которых нет у списка; false в промисе = не загрузились\n  function addCss(css) {\n    return Promise.all(css.map((c) => new Promise((done) => {\n      const n = document.createElement(c.href ? 'link' : 'style');\n      cssAdded.push(n);\n      if (!c.href) { n.textContent = c.text; document.head.appendChild(n); return done(); }\n      const t = setTimeout(() => done(new Error('стиль страницы фильма не загрузился')), CSS_WAIT);\n      n.rel = 'stylesheet'; if (c.media) n.media = c.media;\n      n.onload = () => { clearTimeout(t); done(); };\n      n.onerror = () => { clearTimeout(t); done(new Error('стиль страницы фильма не загрузился')); };\n      n.href = c.href;\n      document.head.appendChild(n);\n    }))).then((r) => { const bad = r.find(Boolean); if (bad) throw bad; });\n  }\n  // то, что у фильма лежит вне main: текст скрипта с данными (его читают другие модули, он не выполняется) и окна\n  function addExtra(film) {\n    const box = document.createElement('div');\n    box.id = 'kpr-film-extra';\n    const s = document.createElement('script');\n    s.type = 'text/plain';\n    s.textContent = film.source;\n    box.appendChild(s);\n    for (const m of film.modals) box.appendChild(document.importNode(m, true));\n    document.body.appendChild(box);\n  }\n  function copyCsrf(doc) {\n    for (const n of ['csrf-param', 'csrf-token']) {\n      const from = doc.querySelector('meta[name=\"' + n + '\"]'), to = document.querySelector('meta[name=\"' + n + '\"]');\n      if (from && to) to.setAttribute('content', from.getAttribute('content'));\n    }\n  }\n\n  // ---------- страница фильма заранее ----------\n  // Курсор задержался на карточке (или нажата кнопка): один тихий запрос страницы, клик заберёт готовую. Одна страница, не дольше\n  // PRE_TTL и на один переход: в ней место просмотра. Во время игры, в скрытой вкладке и при экономии трафика запросов нет.\n  const PRE_WAIT = 250, PRE_TTL = 20000, PRE_MAX = 10, PRE_LEAVE = 150;\n  let pre = null;            // { href, at, done, ctl, promise }\n  let preTimer = 0, leaveTimer = 0, overHref = '';\n  const preTimes = [];       // запросы по наведению за последнюю минуту\n  let styled = false;        // стили фильма уже взяты заранее: они общие, страницу второй раз не разбираем\n  let prepared = false;      // библиотеки плеера разобраны\n  const tell = (id, text) => {\n    if (html.getAttribute('data-kpr-pre') === id) html.removeAttribute('data-kpr-pre');\n    document.dispatchEvent(new CustomEvent('kpr:film-html', { detail: id + '\\n' + text }));   // строка проходит между мирами: durations.js\n  };\n  function dropPre() {\n    const p = pre;\n    pre = null;\n    if (p && !p.done) { p.ctl.abort(); p.told = true; tell(p.id, ''); }\n  }\n  function takePre(href) {\n    const p = pre;\n    if (!p || p.href !== href || Date.now() - p.at >= PRE_TTL) { dropPre(); return null; }\n    pre = null;\n    return p.promise;\n  }\n  function preAllowed() {\n    if (document.visibilityState !== 'visible' || (navigator.connection && navigator.connection.saveData)) return false;\n    return ![...document.querySelectorAll('video')].some((v) => !v.paused && !v.ended);\n  }\n  // один раз на документ: разобрать Artplayer и hls.js, пока браузер свободен\n  function preparePlayer() {\n    if (prepared) return;\n    prepared = true;\n    const run = () => { const s = player(); if (s && s.prepare) s.prepare(); };\n    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 1000 }); else setTimeout(run, 50);\n  }\n  function preStyles(text, url) {\n    if (styled) return;\n    try {\n      const doc = new DOMParser().parseFromString(text.replace(/<(\\/?)video(?=[\\s/>])/gi, '<$1kpr-video'), 'text/html');\n      for (const c of kpFilm.read(doc, url, document).css) {\n        if (!c.href) continue;\n        const n = document.createElement('link');\n        n.rel = 'preload'; n.as = 'style'; n.href = c.href;\n        if (c.media) n.media = c.media;\n        document.head.appendChild(n);\n      }\n      styled = true;\n    } catch (e) { /* незнакомая страница: клик разберётся сам *∕ }\n  }\n  function preload(href, pressed) {\n    const now = Date.now();\n    if (pre && pre.href === href && now - pre.at < PRE_TTL) return;\n    dropPre();\n    const path = new URL(href).pathname;\n    const m = path.match(/^\\/item\\/view\\/(\\d+)/);\n    if (!m || !preAllowed() || !canFilm(path, true)) return;\n    while (preTimes.length && now - preTimes[0] >= 60000) preTimes.shift();\n    if (!pressed) { if (preTimes.length >= PRE_MAX) return; preTimes.push(now); }\n    preparePlayer();\n    const p = { href, id: m[1], at: now, done: false, ctl: new AbortController() };\n    pre = p;\n    html.setAttribute('data-kpr-pre', p.id);\n    p.promise = fetch(href, { credentials: 'same-origin', priority: 'low', signal: p.ctl.signal }).then(async (r) => {\n      const text = await r.text();\n      p.done = true;\n      if (!r.ok) { if (pre === p) pre = null; tell(p.id, ''); return null; }\n      tell(p.id, text);\n      if (pre === p) setTimeout(() => preStyles(text, r.url), 0);\n      return { url: r.url, ok: true, status: r.status, text: async () => text };\n    }).catch(() => {   // молча: по клику будет обычный запрос\n      if (pre === p) pre = null;\n      if (!p.told) tell(p.id, '');   // и тогда, когда запрос уже забрал клик: durations.js не должен ждать зря\n      return null;\n    });\n  }\n  // row: для наведения вся строка списка (.kp-item-row) считается карточкой, как в durations.js; нажатие только по ссылке\n  const filmHref = (e, row) => {\n    let a = e.target && e.target.closest ? e.target.closest('a[href]') : null;\n    if (!a && row && e.target && e.target.closest) {\n      const r = e.target.closest('.kp-item-row');\n      a = r && [...r.querySelectorAll('a[href]')].find((x) => kpFilm.isFilm(x.pathname));\n    }\n    if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download') || a.hasAttribute('data-method') || a.hasAttribute('data-bs-toggle')) return '';\n    let u; try { u = new URL(a.href, location.href); } catch (er) { return ''; }\n    return u.origin === location.origin && !u.hash && kpFilm.isFilm(u.pathname) && canLeave() ? u.href : '';\n  };\n  const plainMouse = (e) => e.pointerType === 'mouse' && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;\n  function over(href) {\n    if (href === overHref) return;\n    overHref = href;\n    clearTimeout(preTimer);\n    clearTimeout(leaveTimer);\n    if (pre && pre.href === href) return;\n    // между постером и названием одной карточки курсор проходит по пустому месту: начатый запрос отменяем не сразу\n    if (pre && !pre.done) leaveTimer = setTimeout(dropPre, href ? 0 : PRE_LEAVE);\n    if (href) preTimer = setTimeout(() => preload(href, false), PRE_WAIT);\n  }\n  document.addEventListener('pointerover', (e) => { if (plainMouse(e)) over(filmHref(e, true)); }, { capture: true, passive: true });\n  document.addEventListener('pointerout', (e) => { if (!e.relatedTarget) over(''); }, { capture: true, passive: true });\n  document.addEventListener('pointerdown', (e) => {\n    // ⌘-щелчок или средняя кнопка: фильм открывается в новой вкладке, ждущий запрос не нужен\n    if (e.button !== 0 || !plainMouse(e)) { clearTimeout(preTimer); return; }\n    const href = filmHref(e);\n    if (!href) return;\n    clearTimeout(preTimer);\n    clearTimeout(leaveTimer);\n    preload(href, true);\n  }, { capture: true, passive: true });\n\n  let seq = 0, ctl = null;\n  // прокрутка записей истории: ключ записи хранится в history.state.k, позиции в памяти страницы\n  let nextK = 1, curK = 0, busy = false;\n  const ys = {};\n  window.addEventListener('scroll', () => { if (!busy && curK) ys[curK] = window.scrollY; }, { passive: true });\n  const mark = () => { const k = nextK++; curK = k; return { ksn: 1, k }; };\n\n  // пункт сайдбара и нижней панели: «активный» берём из ответа сервера\n  function syncActive(doc) {\n    for (const sel of ['.kp-sidebar a.kp-nav-link[href]', 'nav.kp-tabbar a.kp-tab[href]']) {\n      const fresh = new Map();\n      for (const a of doc.querySelectorAll(sel)) fresh.set(a.getAttribute('href'), a);\n      for (const a of document.querySelectorAll(sel)) {\n        const f = fresh.get(a.getAttribute('href'));\n        if (!f) continue;\n        a.classList.toggle('active', f.classList.contains('active'));\n        if (f.hasAttribute('aria-current')) a.setAttribute('aria-current', f.getAttribute('aria-current')); else a.removeAttribute('aria-current');\n      }\n    }\n  }\n\n  function closeMobileMenu() {\n    const oc = document.getElementById('kpSidebar');\n    if (oc && oc.classList.contains('show') && window.bootstrap && window.bootstrap.Offcanvas) {\n      const inst = window.bootstrap.Offcanvas.getInstance(oc);\n      if (inst) inst.hide();\n    }\n  }\n\n  // kind: 'push' (клик, форма) | 'pop' (назад/вперёд); y — позиция прокрутки для 'pop'\n  async function go(href, kind, y) {\n    const my = ++seq;\n    busy = true;\n    if (ctl) ctl.abort();\n    ctl = new AbortController();\n    clearTimeout(preTimer);\n    clearTimeout(leaveTimer);\n    const early = takePre(href);   // взятая раз, второй раз не используется\n    overHref = '';\n    if (onFilm || directFilm()) leaveFilm();   // до запроса: звук замолкает в момент нажатия\n    html.removeAttribute('data-kpr-soft');\n    const main = getMain(document);\n    if (main) main.classList.add('ksn-busy');\n    const wantFilm = kpFilm.isFilm(new URL(href, location.href).pathname);\n    let doc = null, final = null, film = null, moved = false;\n    const oldCss = cssAdded.slice();   // стили прошлой страницы держим до самой подмены\n    // обычный переход; после смены адреса и при «назад»/«вперёд» — без новой записи в истории\n    const hard = (to, text) => {\n      busy = false;\n      why(text);\n      if (moved || kind === 'pop') location.replace(to); else location.href = to;\n    };\n    try {\n      if (wantFilm && !canFilm(new URL(href, location.href).pathname)) throw new Error(html.getAttribute('data-kpr-soft') || 'фильм без плеера');\n      const r = (early && await early) || await fetch(href, { credentials: 'same-origin', signal: ctl.signal });\n      if (my !== seq) return;\n      final = new URL(r.url);\n      if (!r.ok) throw new Error('ответ ' + r.status);\n      const list = isSoftPath(final.pathname);\n      if (final.origin !== location.origin || (wantFilm ? !kpFilm.isFilm(final.pathname) : !isPagePath(final.pathname))) throw new Error('перенаправление');\n      const type = r.headers && r.headers.get('content-type');\n      if ((type && !/html/i.test(type)) || (r.headers && /attachment/i.test(r.headers.get('content-disposition') || ''))) { ctl.abort(); throw new Error('это файл, а не страница'); }\n      const text = await r.text();\n      // с настоящим <video><source> разобранный документ остаётся в памяти навсегда (проверено замером), поэтому тег прячем до разбора\n      doc = new DOMParser().parseFromString(wantFilm ? text.replace(/<(\\/?)video(?=[\\s/>])/gi, '<$1kpr-video') : text, 'text/html');\n      if (wantFilm) film = kpFilm.read(doc, final.href, document);\n      else { const bad = pageTrouble(doc, list); if (bad) throw new Error(bad); if (list) learn(doc); }\n      if (!(await loadUi())) throw new Error('не загрузился ui.js');\n      if (my === seq) await addCss(film ? film.css : pageCss(doc));\n    } catch (e) {\n      if (my !== seq) return;   // за это время нажали другое\n      if (film) leaveFilm();\n      return hard(href, e && e.message === 'Failed to fetch' ? 'нет сети' : String(e && e.message));\n    }\n    if (my !== seq) return;\n    if (!main) return hard(href, 'нет main');\n    try {\n      const page = film ? 'film' : 'list';\n      document.dispatchEvent(new CustomEvent('kp-softnav:before', { detail: { url: final.href, kind, page } }));\n      // иначе при «назад» браузер сам прокручивает ещё старую страницу; перед перезагрузкой режим возвращается\n      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';\n      if (kind === 'push') {\n        if (final.href === location.href) history.replaceState(mark(), '', final.href);\n        else history.pushState(mark(), '', final.href);\n        moved = true;\n      }\n      shown = here();\n      // всплывашки быстрого выбора (range-sliders) привязаны к старым спискам: убираем, новые создадутся сами\n      for (const q of document.querySelectorAll('.qp')) q.remove();\n      const nm = getMain(doc);\n      for (const x of nm.querySelectorAll('script')) x.remove();\n      const dim = +window.getComputedStyle(main).opacity;\n      dropCss(oldCss);\n      dropExtra();\n      const modals = film ? [] : [...doc.querySelectorAll('body > .modal')];\n      main.className = nm.className.replace(/\\bksn-busy\\b/g, '');\n      main.replaceChildren(...[...nm.childNodes].map((n) => reviveVideo(document.importNode(n, true))));\n      main.classList.remove('ksn-busy');\n      fadeIn(main, dim);\n      copyCsrf(doc);\n      if (film) addExtra(film); else if (modals.length) addExtra({ source: '', modals });\n      syncActive(doc);\n      reinitUi(main);\n      closeMobileMenu();\n      if (doc.title) document.title = doc.title;\n      const top = kind === 'pop' ? (y || 0) : 0;   // «назад» встаёт на своё место до первого кадра\n      window.scrollTo({ top, behavior: 'instant' });\n      if (film) {\n        // клик во время плавной прокрутки: её остаток доезжает уже по новой странице\n        requestAnimationFrame(() => { if (onFilm) window.scrollTo({ top, behavior: 'instant' }); });\n        onFilm = true; films++;   // до mount: «назад» во время сборки должно снять плеер\n        armTrailer(main, film.trailer);\n        let timer = 0;\n        await Promise.race([\n          player().mount(film.data),\n          // предел только на сборку: если плеер уже на странице, а долго грузится поток (загрузка «сразу», медленная сеть), не перезагружаем\n          new Promise((done, no) => { timer = setTimeout(() => { if (!main.querySelector('.up-root')) no(new Error('плеер не ответил')); }, MOUNT_WAIT); }),\n        ]).finally(() => clearTimeout(timer));\n        if (my !== seq) return;\n      }\n      window.scrollTo({ top, behavior: 'instant' });   // плеер изменил высоту страницы\n      busy = false;\n      document.dispatchEvent(new CustomEvent('kp-softnav:load', { detail: { url: final.href, kind, page } }));\n    } catch (e) {\n      if (my !== seq) return;\n      console.error('[kp-softnav]', e);\n      if (onFilm) leaveFilm();\n      moved = true;\n      hard(location.href, String(e && e.message));\n    }\n  }\n\n  function init() {\n    if (!history.pushState) return;\n    shown = here();\n    // до первого перехода: что на открытой странице. Списки и фильм принимаются как есть, у остальных ищем свои скрипты\n    if (isSoftPath(location.pathname) || kpFilm.isFilm(location.pathname)) learn(document);\n    else dirty = !!ownScript(document);\n    // помечаем текущую запись: назад/вперёд между страницами этого документа идут без перезагрузки\n    if (canLeave()) {\n      loadUi();\n      try {\n        if (!history.state || !history.state.ksn) history.replaceState(Object.assign({}, history.state, mark()), '');\n        else { curK = history.state.k || 0; if (curK >= nextK) nextK = curK + 1; }\n      } catch (e) { /* ignore *∕ }\n    }\n  }\n  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();\n\n  // адрес, который можно открыть подменой ('' = обычный переход)\n  function softTarget(href) {\n    let u; try { u = new URL(href, location.href); } catch (er) { return ''; }\n    if (u.origin !== location.origin || u.hash || !/^https?:$/.test(u.protocol)) return '';\n    const filmLink = kpFilm.isFilm(u.pathname);\n    if (!filmLink && !isPagePath(u.pathname)) return '';\n    if (!canLeave() || (filmLink && !canFilm(u.pathname))) return '';\n    return u.href;\n  }\n  // на window и на всплытии: обработчики сайта (ui.js, yii.js, Bootstrap) отрабатывают раньше, их ссылки не трогаем\n  const onClick = (e) => {\n    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;\n    const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;\n    if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download') || a.hasAttribute('data-method') || a.hasAttribute('data-confirm') || a.hasAttribute('data-bs-toggle')) return;\n    const raw = a.getAttribute('href');\n    if (raw.startsWith('#') || raw.endsWith('#')) return;\n    const to = softTarget(a.href);\n    if (!to) return;\n    e.preventDefault();\n    go(to, 'push');\n  };\n  window.addEventListener('click', onClick);\n  // плашки на плеере (жанр, год): плеер не выпускает их щелчки наружу, поэтому они берутся на перехвате\n  document.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('.up-root')) onClick(e); }, true);\n  // Enter по выбранной подсказке поиска: ui.js уходит сам через location.href, перехватываем раньше него\n  document.addEventListener('keydown', (e) => {\n    if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || !e.target.closest) return;\n    const f = e.target.closest('form[data-kp-typeahead]');\n    const a = f && f.querySelector('[role=\"option\"].active a[href]');\n    if (!a || a.closest('[hidden]')) return;\n    const to = softTarget(a.href);\n    if (!to) return;\n    e.preventDefault();\n    e.stopPropagation();\n    go(to, 'push');\n  }, true);\n\n  // формы с GET (фильтры, поиск, история, киноблог): ui.js слушает submit позже нас и собирает диапазоны «от;до»\n  // у фильтров, поэтому адрес читаем после него\n  document.addEventListener('submit', (e) => {\n    const f = e.target;\n    if (e.defaultPrevented || !(f instanceof HTMLFormElement) || (f.method || 'get').toLowerCase() !== 'get' || (f.target && f.target !== '_self')) return;\n    const sub = e.submitter;\n    if (sub && (sub.name || sub.hasAttribute('formaction') || sub.hasAttribute('formmethod') || sub.hasAttribute('formtarget'))) return;   // «Мне повезёт» и т.п.\n    if (!canLeave()) return;\n    let act; try { act = new URL(f.getAttribute('action') || location.pathname, location.href); } catch (er) { return; }\n    if (act.origin !== location.origin || !isPagePath(act.pathname)) return;\n    e.preventDefault();\n    setTimeout(() => {\n      const u = new URL(act.href);\n      u.search = new URLSearchParams(new FormData(f)).toString();\n      go(u.href, 'push');\n    }, 0);\n  }, true);\n\n  window.addEventListener('pagehide', () => { if ('scrollRestoration' in history) history.scrollRestoration = 'auto'; });\n  window.addEventListener('popstate', (e) => {\n    // тот же фильм под другим адресом: Плеер после play сам дописывает к нему /sNeM\n    const film = (p) => (kpFilm.isFilm(p) ? (p.match(/\\/item\\/view\\/(\\d+)/) || [])[1] : '');\n    const id = film(location.pathname);\n    const samePage = here() === shown || (!!id && id === film(shown.split('?')[0]));\n    if (!e.state || !e.state.ksn) {\n      // запись без нашей отметки (якорь): браузер не меняет страницу сам, а на экране может быть уже другая\n      if (shown && !samePage) location.reload();\n      return;\n    }\n    // та же запись той же страницы (вышли из «Настроек оформления» поверх неё или вернулись в них): подменять нечего\n    if (!busy && e.state.k === curK && samePage) return;\n    if (!canLeave()) { location.reload(); return; }\n    busy = true; curK = e.state.k || 0;\n    go(location.href, 'pop', ys[curK]);\n  });\n})();"],
-    ['Прыжок из поиска', R.val('jump'), "const kpFind = (() => {\n  const ROMAN = { ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9 };\n  const plain = (s) => String(s || '').normalize('NFD').replace(/\\p{M}+/gu, '').toLowerCase().replace(/ß/g, 'ss').replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/&/g, ' and ')\n    .trim().replace(/^(?:(?:the|an?|le|la|les|un|une|der|die|das|el|los|las|il|lo) |l['’])/, '')\n    .split(/[^\\p{L}\\p{N}]+/u).map((w) => ROMAN[w] || w).join('');\n  const parts = (s) => String(s || '').split(' / ').map((x) => plain(x.replace(/\\s*\\((?:19|20)\\d\\d\\)\\s*$/, ''))).filter(Boolean);\n  // «The Conjuring 2: The Enfield Poltergeist» -> «The Conjuring 2». Номер или «часть» после двоеточия — другой фильм серии: не режем\n  function short(orig) {\n    const s = String(orig || ''), i = s.indexOf(':');\n    if (i < 0 || /\\d|\\b(?:part|chapter|vol|volume|episode|book|[ivx]{2,})\\b|часть|глава/i.test(s.slice(i + 1))) return '';\n    const head = plain(s.slice(0, i));\n    return head.length >= 4 ? head : '';\n  }\n  // что набрать в поиске сайта: «русское / оригинал», как у кнопки Кинопоиска; иероглифы и прочее — только русское\n  function query(ru, orig) {\n    const latin = /^[\\x20-\\u024f\\u2018-\\u201d]+$/.test(orig || '');\n    if (ru && orig && latin && plain(ru) !== plain(orig)) return `${ru} / ${orig}`;\n    return ru || orig || '';\n  }\n  // rows: что в выдаче (сериалы и 3D вызывающий уже убрал); want: { ru, orig, year }.\n  // Ответ: { state: 'yes', row } | { state: 'no' } | { state: 'doubt' }. Совпадение: точный год и (русское или оригинал).\n  function pick(rows, want) {\n    const ru = parts(want.ru), orig = parts(want.orig), head = short(want.orig);\n    const hits = rows.map((row) => {\n      const names = new Set((row.names || []).flatMap(parts));\n      return { row, ru: ru.some((n) => names.has(n)), orig: orig.some((n) => names.has(n)), head: !!head && names.has(head) };\n    }).filter((h) => h.ru || h.orig || h.head);\n    const same = hits.filter((h) => h.row.year === want.year);\n    // короткое название без русского совпадения — только если кандидат один\n    let cand = same.filter((h) => h.ru || h.orig);\n    if (!cand.length && same.length === 1) cand = same;\n    if (hits.some((h) => !h.row.year)) return { state: 'doubt' };\n    if (cand.length > 1) cand = cand.filter((h) => h.ru && (h.orig || h.head));   // решает второе название\n    if (cand.length === 1) return { state: 'yes', row: cand[0].row };\n    return { state: same.length || hits.some((h) => Math.abs(h.row.year - want.year) <= 1) ? 'doubt' : 'no' };\n  }\n  return { plain, parts, query, pick };\n})();\n\n(function () {\n  'use strict';\n\n  const WAIT = 3000;   // мс — сколько ждём результатов, если они дорисовываются позже\n  const SETTLE = 300;  // мс тишины в DOM, после которой пересчитываем\n\n  const ID_RE = /\\/item\\/view\\/(\\d+)/;\n  const CARD_SEL = '.kp-item-row, a.kp-poster';\n  const MAIN_SEL = 'main#content, .kp-main';\n\n  // год и оригинальное название из Кинопоиска (kinopoisk-watch-buttons кладёт их в хеш: #kpy=2012&kpo=El+cuerpo);\n  // kpx=1 добавляет блок «Ещё похожие» (similar.js): прыгать только при точном названии\n  let hint = { year: 0, orig: '', exact: false };\n  const readHint = () => {\n    const h = new URLSearchParams(location.hash.replace(/^#/, ''));\n    const y = (h.get('kpy') || '').trim();\n    return { year: /^\\d{4}$/.test(y) ? +y : 0, name: (h.get('kpn') || '').trim(), orig: (h.get('kpo') || '').trim(), exact: h.get('kpx') === '1' };\n  };\n\n  // уникальные фильмы в основной части страницы: id → { href, el (карточка) }\n  function collect() {\n    const found = new Map();\n    const add = (a, card) => {\n      if (!a || a.closest('.kp-typeahead, nav, aside, header')) return;\n      const href = a.getAttribute('href') || '';\n      const m = href.match(ID_RE);\n      if (m && !found.has(m[1])) found.set(m[1], { href, el: card || a.closest('.kp-item-row, a.kp-poster, li, article') });\n    };\n\n    document.querySelectorAll(MAIN_SEL).forEach(main => {\n      const cards = main.querySelectorAll(CARD_SEL);\n      if (cards.length) {\n        // карточки: постер-ссылка (Durations прячет её в .tr-row-poster — поэтому без «>»)\n        cards.forEach(c => add(c.matches('a') ? c : (c.querySelector('.kp-item-row-poster[href]') || c.querySelector('a[href*=\"/item/view/\"]')), c));\n      } else {\n        // карточек нет — на всякий случай любые ссылки на фильмы\n        main.querySelectorAll('a[href*=\"/item/view/\"]').forEach(a => add(a));\n      }\n    });\n    return found;\n  }\n\n  // ---------- год и названия в карточке ----------\n  // «2012», «2012 г.», «2008–2013», «2011 – …»: токен-год целиком (берём первый год = старт сериала).\n  // «Blade Runner 2049» годом не считается — только отдельный токен или «(…2012…)».\n  const YEAR_TOKEN = /^(\\d{4})(?:\\s*(?:г\\.?|год))?(?:\\s*[–—-]\\s*(?:\\d{4}|\\.{2,3}|…|н\\.\\s?в\\.?)?)?$/i;\n  const okYear = (y) => (y >= 1880 && y <= new Date().getFullYear() + 5 ? y : 0);\n\n  function yearFromText(txt) {\n    for (const part of txt.split(/[·•|,;/\\n\\r\\t]+/)) {\n      const m = part.trim().match(YEAR_TOKEN);\n      if (m && okYear(+m[1])) return +m[1];\n    }\n    // «El cuerpo (2012)», «(сериал, 2008–2013)»\n    const p = txt.match(/\\([^()]*?(?<!\\d)((?:19|20)\\d\\d)(?!\\d)[^()]*\\)/);\n    return p && okYear(+p[1]) ? +p[1] : 0;\n  }\n\n  // null — год в карточке найти не удалось\n  function cardYear(el) {\n    if (!el) return null;\n    const rootText = (n) => n.textContent.replace(/\\s+/g, ' ').trim();\n    const SKIP = '.kp-item-row-plot, .kp-item-row-title, [class*=\"plot\"], [class*=\"title\"], [class*=\"rating\"], [class*=\"genre\"]';\n    // подзаголовок последним: там оригинальное название, а фильм может называться годом («1917», «2012»)\n    const sel = [\n      '.kp-item-row-meta',\n      '[itemprop=\"datePublished\"], time, [class*=\"year\" i]',\n      '.kp-item-row-sub',\n    ];\n    for (const q of sel) {\n      for (const n of el.querySelectorAll(q)) {\n        const y = yearFromText(rootText(n));\n        if (y) return y;\n      }\n    }\n    // листья карточки с текстом, равным году (вне названия, сюжета и рейтинга)\n    for (const n of el.querySelectorAll('*')) {\n      if (n.children.length || n.closest(SKIP)) continue;\n      const y = yearFromText(rootText(n));\n      if (y) return y;\n    }\n    // «Название (2012)» в заголовке\n    const t = el.querySelector('.kp-item-row-title, [class*=\"title\"]') || (el.matches('a') ? el : null);\n    const m = t && rootText(t).match(/\\(([^()]*)\\)\\s*$/);\n    const y = m && m[1].match(/(?:^|[^\\d])((?:19|20)\\d\\d)(?!\\d)/);\n    return y && okYear(+y[1]) ? +y[1] : null;\n  }\n\n  const norm = (s) => s.toLowerCase().replace(/ё/g, 'е').replace(/[^\\p{L}\\p{N}]+/gu, '');\n\n  // названия карточки: заголовок, подзаголовок и их части по « / »\n  function cardNames(el) {\n    if (!el) return [];\n    const out = new Set();\n    el.querySelectorAll('.kp-item-row-title, .kp-item-row-name, .kp-item-row-sub, [class*=\"title\"]').forEach(n => {\n      const t = n.textContent.replace(/\\s+/g, ' ').trim();\n      if (!t) return;\n      out.add(norm(t));\n      t.split(/\\s\\/\\s|\\/|\\|/).forEach(p => out.add(norm(p.replace(/\\(\\s*(?:19|20)\\d\\d[^)]*\\)/g, ''))));\n    });\n    out.delete('');\n    return [...out];\n  }\n\n  // решение по результатам: href для прыжка или null. Скрытые карточки (catalog.js) считаются наравне с видимыми: иначе из двух\n  // результатов после скрытия остался бы «единственный», и открылся бы не тот фильм. В сам похороненный фильм не прыгаем.\n  function pick(found) {\n    const f = best(found);\n    return f && !(f.el && f.el.closest('[data-riki-hide=\"grave\"]')) ? f.href : null;\n  }\n  // Фильм выбран из базы, а не набран человеком: прыгаем по общему правилу (shared/kp-find.js): точный год и русское или\n  // оригинальное название. Сериалы и 3D-копии не считаются. Сомнение = выдача\n  const rawNames = (el) => (el ? [...el.querySelectorAll('.kp-item-row-name, .kp-item-row-sub, [class*=\"title\"]')].map(n => n.textContent.replace(/\\s+/g, ' ').trim()) : []);\n  function exact(found) {\n    const kind = (f) => (f.el && f.el.querySelector('.kp-type')?.textContent) || '';\n    const rows = [...found.values()].filter(f => !/сериал|шоу|3d/i.test(kind(f))).map(f => ({ f, names: rawNames(f.el), year: cardYear(f.el) }));\n    // в ссылке без kpn (сохранённой раньше) названием служит сам запрос\n    const r = kpFind.pick(rows, { ru: hint.name || new URLSearchParams(location.search).get('query') || '', orig:hint.orig || hint.name, year: hint.year });\n    return r.state === 'yes' ? r.row.f : null;\n  }\n  function best(found) {\n    if (hint.exact) return exact(found);\n    if (found.size === 1) return [...found.values()][0];\n    if (found.size < 2 || !hint.year) return null;\n\n    // год у всех карточек должен быть определён: иначе неизвестная может оказаться нужной\n    const rows = [...found.values()].map(f => ({ f, year: cardYear(f.el) }));\n    if (rows.some(r => r.year === null)) return null;\n\n    let hit = rows.filter(r => r.year === hint.year); // ±1 год — не совпадение\n    if (hit.length > 1 && hint.orig) {\n      const o = norm(hint.orig);\n      if (o) hit = hit.filter(r => cardNames(r.f.el).includes(o));\n    }\n    return hit.length === 1 ? hit[0].f : null;\n  }\n\n  let done = false;\n\n  // true — решение принято (прыгнули или результатов больше одного)\n  function check() {\n    if (done) return true;\n    const found = collect();\n    if (found.size === 0) return false; // пока пусто — ждём\n    done = true;\n    const href = pick(found);\n    if (href) location.replace(new URL(href, location.href));\n    return true;\n  }\n\n  let stopWatch = null;   // остановка наблюдения прошлого запуска (мягкий переход успел сменить страницу)\n\n  // soft — запуск после мягкого перехода по поиску (назад/вперёд при этом не прыгаем: событие с kind 'pop')\n  function start(soft) {\n    // только /item/search с непустым query\n    if (location.pathname.replace(/\\/+$/, '') !== '/item/search') return;\n    if (!(new URLSearchParams(location.search).get('query') || '').trim()) return;\n    // вернулись «Назад»/«Вперёд» — не прыгаем, иначе петля\n    if (!soft && performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return;\n    if (stopWatch) stopWatch();\n    hint = readHint();\n    done = false;\n    if (check()) return;\n\n    // результатов ещё нет — наблюдаем до WAIT мс, считаем после затишья\n    let timer = null;\n    const obs = new MutationObserver(() => {\n      clearTimeout(timer);\n      timer = setTimeout(() => { if (check()) stop(); }, SETTLE);\n    });\n    const stop = () => { obs.disconnect(); clearTimeout(timer); done = true; stopWatch = null; };\n    stopWatch = stop;\n    obs.observe(document.body, { childList: true, subtree: true });\n    setTimeout(() => { if (stopWatch === stop) { check(); stop(); } }, WAIT);\n  }\n\n  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => start(false));\n  else start(false);\n  document.addEventListener('kp-softnav:load', (e) => { if (e.detail && e.detail.kind === 'push') start(true); });\n})();"],
+    ['Прыжок из поиска', R.val('jump'), "const kpFind = (() => {\n  const ROMAN = { ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9 };\n  const plain = (s) => String(s || '').normalize('NFD').replace(/\\p{M}+/gu, '').toLowerCase().replace(/ß/g, 'ss').replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/&/g, ' and ')\n    .trim().replace(/^(?:(?:the|an?|le|la|les|un|une|der|die|das|el|los|las|il|lo) |l['’])/, '')\n    .split(/[^\\p{L}\\p{N}]+/u).map((w) => ROMAN[w] || w).join('');\n  const parts = (s) => String(s || '').split(' / ').map((x) => plain(x.replace(/\\s*\\((?:19|20)\\d\\d\\)\\s*$/, ''))).filter(Boolean);\n  // «The Conjuring 2: The Enfield Poltergeist» -> «The Conjuring 2». Номер или «часть» после двоеточия — другой фильм серии: не режем\n  function short(orig) {\n    const s = String(orig || ''), i = s.indexOf(':');\n    if (i < 0 || /\\d|\\b(?:part|chapter|vol|volume|episode|book|[ivx]{2,})\\b|часть|глава/i.test(s.slice(i + 1))) return '';\n    const head = plain(s.slice(0, i));\n    return head.length >= 4 ? head : '';\n  }\n  // что набрать в поиске сайта: «русское / оригинал», как у кнопки Кинопоиска; иероглифы и прочее — только русское\n  function query(ru, orig) {\n    const latin = /^[\\x20-\\u024f\\u2018-\\u201d]+$/.test(orig || '');\n    if (ru && orig && latin && plain(ru) !== plain(orig)) return `${ru} / ${orig}`;\n    return ru || orig || '';\n  }\n  // rows: что в выдаче (сериалы и 3D вызывающий уже убрал); want: { ru, orig, year }.\n  // Ответ: { state: 'yes', row } | { state: 'no' } | { state: 'doubt' }. Совпадение: точный год и (русское или оригинал).\n  function pick(rows, want) {\n    const ru = parts(want.ru), orig = parts(want.orig), head = short(want.orig);\n    const hits = rows.map((row) => {\n      const names = new Set((row.names || []).flatMap(parts));\n      return { row, ru: ru.some((n) => names.has(n)), orig: orig.some((n) => names.has(n)), head: !!head && names.has(head) };\n    }).filter((h) => h.ru || h.orig || h.head);\n    const same = hits.filter((h) => h.row.year === want.year);\n    // короткое название без русского совпадения — только если кандидат один\n    let cand = same.filter((h) => h.ru || h.orig);\n    if (!cand.length && same.length === 1) cand = same;\n    if (hits.some((h) => !h.row.year)) return { state: 'doubt' };\n    if (cand.length > 1) cand = cand.filter((h) => h.ru && (h.orig || h.head));   // решает второе название\n    if (cand.length === 1) return { state: 'yes', row: cand[0].row };\n    return { state: same.length || hits.some((h) => Math.abs(h.row.year - want.year) <= 1) ? 'doubt' : 'no' };\n  }\n  // kind — подпись вида на карточке, href — куда она ведёт, meta — строки под названием (годы, сезоны)\n  const serial = ({ kind, href, meta }) => /сериал|шоу/i.test(kind || '') || /\\/s[1-9]\\d*e\\d+/.test(href || '')\n    || /\\d+\\s*(сезон|сери[яий]|эпизод)|(сезон|серия|эпизод)\\s*\\d/i.test(meta || '');\n  return { plain, parts, query, pick, serial };\n})();\n\n(function () {\n  'use strict';\n\n  const WAIT = 3000;   // мс — сколько ждём результатов, если они дорисовываются позже\n  const SETTLE = 300;  // мс тишины в DOM, после которой пересчитываем\n\n  const ID_RE = /\\/item\\/view\\/(\\d+)/;\n  const CARD_SEL = '.kp-item-row, a.kp-poster';\n  const MAIN_SEL = 'main#content, .kp-main';\n\n  // год и оригинальное название из Кинопоиска (kinopoisk-watch-buttons кладёт их в хеш: #kpy=2012&kpo=El+cuerpo);\n  // kpx=1 добавляет блок «Ещё похожие» (similar.js): прыгать только при точном названии\n  let hint = { year: 0, orig: '', exact: false };\n  const readHint = () => {\n    const h = new URLSearchParams(location.hash.replace(/^#/, ''));\n    const y = (h.get('kpy') || '').trim();\n    return { year: /^\\d{4}$/.test(y) ? +y : 0, name: (h.get('kpn') || '').trim(), orig: (h.get('kpo') || '').trim(), exact: h.get('kpx') === '1', serial: h.get('kps') === '1' };\n  };\n\n  // уникальные фильмы в основной части страницы: id → { href, el (карточка) }\n  function collect() {\n    const found = new Map();\n    const add = (a, card) => {\n      if (!a || a.closest('.kp-typeahead, nav, aside, header')) return;\n      const href = a.getAttribute('href') || '';\n      const m = href.match(ID_RE);\n      if (m && !found.has(m[1])) found.set(m[1], { href, el: card || a.closest('.kp-item-row, a.kp-poster, li, article') });\n    };\n\n    document.querySelectorAll(MAIN_SEL).forEach(main => {\n      const cards = main.querySelectorAll(CARD_SEL);\n      if (cards.length) {\n        // карточки: постер-ссылка (Durations прячет её в .tr-row-poster — поэтому без «>»)\n        cards.forEach(c => add(c.matches('a') ? c : (c.querySelector('.kp-item-row-poster[href]') || c.querySelector('a[href*=\"/item/view/\"]')), c));\n      } else {\n        // карточек нет — на всякий случай любые ссылки на фильмы\n        main.querySelectorAll('a[href*=\"/item/view/\"]').forEach(a => add(a));\n      }\n    });\n    return found;\n  }\n\n  // ---------- год и названия в карточке ----------\n  // «2012», «2012 г.», «2008–2013», «2011 – …»: токен-год целиком (берём первый год = старт сериала).\n  // «Blade Runner 2049» годом не считается — только отдельный токен или «(…2012…)».\n  const YEAR_TOKEN = /^(\\d{4})(?:\\s*(?:г\\.?|год))?(?:\\s*[–—-]\\s*(?:\\d{4}|\\.{2,3}|…|н\\.\\s?в\\.?)?)?$/i;\n  const okYear = (y) => (y >= 1880 && y <= new Date().getFullYear() + 5 ? y : 0);\n\n  function yearFromText(txt) {\n    for (const part of txt.split(/[·•|,;/\\n\\r\\t]+/)) {\n      const m = part.trim().match(YEAR_TOKEN);\n      if (m && okYear(+m[1])) return +m[1];\n    }\n    // «El cuerpo (2012)», «(сериал, 2008–2013)»\n    const p = txt.match(/\\([^()]*?(?<!\\d)((?:19|20)\\d\\d)(?!\\d)[^()]*\\)/);\n    return p && okYear(+p[1]) ? +p[1] : 0;\n  }\n\n  // null — год в карточке найти не удалось\n  function cardYear(el) {\n    if (!el) return null;\n    const rootText = (n) => n.textContent.replace(/\\s+/g, ' ').trim();\n    const SKIP = '.kp-item-row-plot, .kp-item-row-title, [class*=\"plot\"], [class*=\"title\"], [class*=\"rating\"], [class*=\"genre\"]';\n    // подзаголовок последним: там оригинальное название, а фильм может называться годом («1917», «2012»)\n    const sel = [\n      '.kp-item-row-meta',\n      '[itemprop=\"datePublished\"], time, [class*=\"year\" i]',\n      '.kp-item-row-sub',\n    ];\n    for (const q of sel) {\n      for (const n of el.querySelectorAll(q)) {\n        const y = yearFromText(rootText(n));\n        if (y) return y;\n      }\n    }\n    // листья карточки с текстом, равным году (вне названия, сюжета и рейтинга)\n    for (const n of el.querySelectorAll('*')) {\n      if (n.children.length || n.closest(SKIP)) continue;\n      const y = yearFromText(rootText(n));\n      if (y) return y;\n    }\n    // «Название (2012)» в заголовке\n    const t = el.querySelector('.kp-item-row-title, [class*=\"title\"]') || (el.matches('a') ? el : null);\n    const m = t && rootText(t).match(/\\(([^()]*)\\)\\s*$/);\n    const y = m && m[1].match(/(?:^|[^\\d])((?:19|20)\\d\\d)(?!\\d)/);\n    return y && okYear(+y[1]) ? +y[1] : null;\n  }\n\n  const norm = (s) => s.toLowerCase().replace(/ё/g, 'е').replace(/[^\\p{L}\\p{N}]+/gu, '');\n\n  // названия карточки: заголовок, подзаголовок и их части по « / »\n  function cardNames(el) {\n    if (!el) return [];\n    const out = new Set();\n    el.querySelectorAll('.kp-item-row-title, .kp-item-row-name, .kp-item-row-sub, [class*=\"title\"]').forEach(n => {\n      const t = n.textContent.replace(/\\s+/g, ' ').trim();\n      if (!t) return;\n      out.add(norm(t));\n      t.split(/\\s\\/\\s|\\/|\\|/).forEach(p => out.add(norm(p.replace(/\\(\\s*(?:19|20)\\d\\d[^)]*\\)/g, ''))));\n    });\n    out.delete('');\n    return [...out];\n  }\n\n  // решение по результатам: href для прыжка или null. Скрытые карточки (catalog.js) считаются наравне с видимыми: иначе из двух\n  // результатов после скрытия остался бы «единственный», и открылся бы не тот фильм. В сам похороненный фильм не прыгаем.\n  function pick(found) {\n    const f = best(found);\n    return f && !(f.el && f.el.closest('[data-riki-hide=\"grave\"]')) ? f.href : null;\n  }\n  // Фильм выбран из базы, а не набран человеком: прыгаем по общему правилу (shared/kp-find.js): точный год и русское или\n  // оригинальное название. Ищем фильм — сериалы не считаются, ищем сериал (kps=1) — считаются только они; 3D никогда. Сомнение = выдача\n  const rawNames = (el) => (el ? [...el.querySelectorAll('.kp-item-row-name, .kp-item-row-sub, [class*=\"title\"]')].map(n => n.textContent.replace(/\\s+/g, ' ').trim()) : []);\n  function exact(found) {\n    const kind = (f) => (f.el && f.el.querySelector('.kp-type')?.textContent) || '';\n    const meta = (f) => (f.el ? [...f.el.querySelectorAll('.kp-item-row-meta, .kp-poster-sub, time, [class*=\"year\"]')].map((n) => n.textContent).join(' · ') : '');\n    const rows = [...found.values()].filter(f => !/3d/i.test(kind(f)) && kpFind.serial({ kind: kind(f), href: f.href, meta: meta(f) }) === hint.serial).map(f => ({ f, names: rawNames(f.el), year: cardYear(f.el) }));\n    // в ссылке без kpn (сохранённой раньше) названием служит сам запрос\n    const r = kpFind.pick(rows, { ru: hint.name || new URLSearchParams(location.search).get('query') || '', orig:hint.orig || hint.name, year: hint.year });\n    return r.state === 'yes' ? r.row.f : null;\n  }\n  function best(found) {\n    if (hint.exact) return exact(found);\n    if (found.size === 1) return [...found.values()][0];\n    if (found.size < 2 || !hint.year) return null;\n\n    // год у всех карточек должен быть определён: иначе неизвестная может оказаться нужной\n    const rows = [...found.values()].map(f => ({ f, year: cardYear(f.el) }));\n    if (rows.some(r => r.year === null)) return null;\n\n    let hit = rows.filter(r => r.year === hint.year); // ±1 год — не совпадение\n    if (hit.length > 1 && hint.orig) {\n      const o = norm(hint.orig);\n      if (o) hit = hit.filter(r => cardNames(r.f.el).includes(o));\n    }\n    return hit.length === 1 ? hit[0].f : null;\n  }\n\n  let done = false;\n\n  // true — решение принято (прыгнули или результатов больше одного)\n  function check() {\n    if (done) return true;\n    const found = collect();\n    if (found.size === 0) return false; // пока пусто — ждём\n    done = true;\n    const href = pick(found);\n    if (href) location.replace(new URL(href, location.href));\n    return true;\n  }\n\n  let stopWatch = null;   // остановка наблюдения прошлого запуска (мягкий переход успел сменить страницу)\n\n  // soft — запуск после мягкого перехода по поиску (назад/вперёд при этом не прыгаем: событие с kind 'pop')\n  function start(soft) {\n    // только /item/search с непустым query\n    if (location.pathname.replace(/\\/+$/, '') !== '/item/search') return;\n    if (!(new URLSearchParams(location.search).get('query') || '').trim()) return;\n    // вернулись «Назад»/«Вперёд» — не прыгаем, иначе петля\n    if (!soft && performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return;\n    if (stopWatch) stopWatch();\n    hint = readHint();\n    done = false;\n    if (check()) return;\n\n    // результатов ещё нет — наблюдаем до WAIT мс, считаем после затишья\n    let timer = null;\n    const obs = new MutationObserver(() => {\n      clearTimeout(timer);\n      timer = setTimeout(() => { if (check()) stop(); }, SETTLE);\n    });\n    const stop = () => { obs.disconnect(); clearTimeout(timer); done = true; stopWatch = null; };\n    stopWatch = stop;\n    obs.observe(document.body, { childList: true, subtree: true });\n    setTimeout(() => { if (stopWatch === stop) { check(); stop(); } }, WAIT);\n  }\n\n  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => start(false));\n  else start(false);\n  document.addEventListener('kp-softnav:load', (e) => { if (e.detail && e.detail.kind === 'push') start(true); });\n})();"],
   ].filter((m) => m[1]);
   if (!pageModules.length) return;
   const code = '(function(){var L="[Kinopub: редизайн]";\n' + pageModules.map((m) =>

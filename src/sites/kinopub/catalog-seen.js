@@ -28,9 +28,9 @@
 
   // 'film' | 'serial' | '' (неизвестно): отметку шлём только точному фильму
   function kindOf(card) {
-    if (card.dataset.kprKp) return 'film';   // в «Базе фильмов» только фильмы, под листом может быть и каталог сериалов
+    if (card.dataset.kprKp) return card.dataset.kprSerial ? 'serial' : 'film';   // карточка базы: вид известен, страница под листом ни при чём
     const id = idOf(card), type = textOf(card.querySelector('.kp-type')).toLowerCase(), x = lengths.GM_getValue('v2:' + id);
-    if (/сериал|шоу/.test(type) || SERIAL_PAGES.test(location.pathname) || /\/s[1-9]\d*e\d+/.test(hrefOf(card))
+    if (kpFind.serial({ kind: type, href: hrefOf(card) }) || SERIAL_PAGES.test(location.pathname)
       || kinds.get(id) === 'serial' || (x && x.t === 'serial')) return 'serial';
     return type === 'фильм' || FILM_PAGES.test(location.pathname) || kinds.get(id) === 'film' || (x && x.t === 'movie') ? 'film' : '';
   }

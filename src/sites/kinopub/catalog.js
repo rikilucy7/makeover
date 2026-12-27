@@ -96,9 +96,9 @@
     .kpr-hide, .kpr-tomb { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: 46px; margin: 0; padding: 0 14px; border: 1px solid var(--kp-line); border-radius: var(--kp-radius-sm, 10px); background: var(--kp-surface-2); color: var(--kp-text-2); font-size: .875rem; font-weight: 600; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; }
     .kpr-hide:hover, .kpr-tomb:hover { color: var(--kp-text); }
     .kpr-hide:focus-visible, .kpr-tomb:focus-visible { outline: 2px solid var(--kp-accent); outline-offset: 2px; }
-    .kpr-hide[aria-pressed="true"] { border-color: var(--kp-accent); background: rgba(var(--kp-accent-rgb, 42, 192, 127), .14); color: var(--kp-accent); }
+    .kpr-hide[aria-pressed="true"] { border-color: transparent; background: var(--kpr-on-bg); color: var(--kp-accent); }
     .kpr-hide > .bi { font-size: 1.05rem; }
-    .kpr-n { min-width: 1.7em; padding: 3px 5px; border-radius: 999px; background: var(--kp-accent); color: var(--kp-on-accent, #fff); font-size: .75rem; font-variant-numeric: tabular-nums; text-align: center; }
+    .kpr-n { min-width: 1.7em; padding: 3px 5px; border-radius: 999px; background: rgba(var(--kp-accent-rgb), .14); color: var(--kp-accent); font-size: .75rem; font-variant-numeric: tabular-nums; text-align: center; }
     .kpr-n:empty { display: none; }
     :is(.kpr-hide, .kpr-tomb)[hidden] { display: none; }
     .kpr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }

@@ -5,15 +5,21 @@
 //! merge (темы до подсчёта весов), tile (кому плитка на стене), card (что дописать в карточку), hook (новые вопросы).
 //! Без дополнений (extra пустой) раздел считает как раньше, а новые вопросы работают по жанрам и темам «приблизительно».
   // extra: тексты дополнений той же сборки, что films.json; чего нет или что не подошло — просто не берётся
-  const rikiIdeasRead = async (lib, plusText, feelText, made, films) => {
-    const out = { plus: null, feel: null, plusMade: '' };
-    if (!plusText) return out;
-    const texts = { 'plus.json': plusText, 'feel.json': feelText || '' };
+  const rikiIdeasRead = async (lib, plusText, feelText, made, films, linksText, placesText) => {
+    const out = { plus: null, feel: null, places: null, links: null, plusMade: '' };
+    const texts = { 'plus.json': plusText || '', 'feel.json': feelText || '', 'links.json': linksText || '', 'places.json': placesText || '' };
     const plus = lib({
       store: { get: async (k) => (texts[k] ? { data: texts[k], made, checked: Date.now() } : undefined), set: async () => {} },
       xhr: () => { throw new Error('без сети'); },
     });
-    if (!(await plus.load(made))) return out;
+    // связям Википедии и местам съёмок темы не нужны
+    if (linksText && (await plus.loadLinks(made))) out.links = films.map((kp) => [kp, plus.linked(kp)]).filter((x) => x[1].length);
+    if (placesText && (await plus.loadPlaces(made))) {
+      const spots = new Map();
+      for (const kp of films) { const list = plus.places(kp); if (list.length) spots.set(kp, list.map((p) => [p.country, p.name])); }
+      out.places = spots.size ? spots : null;
+    }
+    if (!plusText || !(await plus.load(made))) { plus.release(); return out; }
     if (feelText) await plus.loadFeel(made);
     const rows = [], feels = new Map();
     for (const kp of films) {
@@ -31,7 +37,8 @@
 
   const rikiFilmIdeas = (extra) => {
 /*@include kp-find.js*/
-    const EXTRA = extra || { plus: null, feel: null, plusMade: '' };
+    const EXTRA = extra || { plus: null, feel: null, places: null, links: null, plusMade: '' };
+    const links = new Map(EXTRA.links || []);
     // как сильно тема вида говорит о сходстве; ниже 0.5 причиной не бывает
     const KIND_WEIGHT = { 'тема': 1, 'поджанр': 1, 'место': 0.4, 'время': 0.2, 'по мотивам': 0.2, 'настроение': 0.3, 'особенность': 0.2 };
     // новые темы: общие слова и пустые ярлыки причиной не бывают
@@ -121,7 +128,7 @@
 
     function hook(e) {
       env = e;
-      const { d, more, films, by, live, thisYear, ops, KINDS, FILTERS, SORTS, GROUPS, HEAVY } = e;
+      const { d, more, films, by, live, thisYear, ops, KINDS, FILTERS, SORTS, GROUPS, HEAVY, SIDE, isShow } = e;
       HEAVY.push(...GRIM);
       const feels = EXTRA.feel;
       const strong = (r) => {
@@ -133,6 +140,17 @@
         KINDS.feel = { group: 'Ощущения', of: strong };
         FILTERS.splice(1, 0, { id: 'mood', title: 'Ощущение', multi: true, of: strong, options: () => names.map((n) => [n, n]),
           test: (picked, known) => (picked.every((v) => known.includes(v)) ? (r) => { const l = strong(r); return picked.some((v) => l.includes(v)); } : null) });
+      }
+      // «Где снято»: страна, затем место в ней (значение «страна|место»). Список мест раздел показывает, когда выбрана страна
+      const spots = EXTRA.places;
+      if (spots) {
+        const lands = (r) => [...new Set((spots.get(r[0]) || []).map((p) => p[0]).filter(Boolean))];
+        const places = (r) => (spots.get(r[0]) || []).filter((p) => p[0] && p[0] !== p[1]).map((p) => p.join('|'));
+        const values = (of) => () => [...new Set([...spots.keys()].flatMap((kp) => of([kp])))];
+        FILTERS.push({ id: 'land', title: 'Где снято', any: 'Снято где угодно', byCount: true, of: lands, options: () => values(lands)().map((c) => [c, c]),
+          test: (picked, known) => (picked.every((v) => known.includes(v)) ? (r) => lands(r).some((c) => picked.includes(c)) : null) });
+        FILTERS.push({ id: 'spot', title: 'Место съёмок', any: 'Любое место', byCount: true, of: places, options: () => values(places)().map((v) => [v, v.slice(v.indexOf('|') + 1)]),
+          test: (picked, known) => (picked.every((v) => known.includes(v)) ? (r) => places(r).some((v) => picked.includes(v)) : null) });
       }
       SORTS.splice(1, 0, { id: 'best', title: 'Лучшие', when: () => !!ratings, by: () => (x, y) => weighted(y[0]) - weighted(x[0]) || y[5] - x[5] });
 
@@ -169,7 +187,7 @@
         const sections = [];
         for (const [kind, name, shown, allLabel] of SECTIONS) {
           const own = (byKind.get(kind) || []).sort((x, y) => y.fame - x.fame || y.n - x.n);
-          const main = own.filter((x) => x.sure.length >= 4 && !WEAK.includes(x.t)).slice(0, shown);
+          const main = own.filter((x) => x.sure.length >= 4 && !WEAK.includes(x.t) && !SIDE.includes(x.t)).slice(0, shown);
           if (!main.length) continue;
           sections.push({ name, tiles: big(main.map((x) => ({ kind: 'theme', t: x.t, n: x.n, kps: covers(x.sure) }))),
             allLabel, all: own.length > main.length ? own.map((x) => ['theme', x.t, x.n]).sort((x, y) => x[1].localeCompare(y[1], 'ru')) : undefined });
@@ -439,7 +457,7 @@
       };
       // два известных и непохожих фильма, у смеси которых есть что показать
       ops.mixRandom = (seed) => {
-        const pool = e.famous().filter((r) => open(r) && r[5] >= 30 && (!feels || feels.has(r[0])) && !r[3].includes(docuId));
+        const pool = e.famous().filter((r) => open(r) && r[5] >= 30 && (!feels || isShow(r) || feels.has(r[0])) && !r[3].includes(docuId));
         if (pool.length < 10) return null;
         let n = seed >>> 0 || 1;
         const next = () => (n = (Math.imul(n, 1103515245) + 12345) >>> 0);
@@ -708,7 +726,7 @@
         return 5 * Math.max(0, dot / (x.n * y.n) - 0.15);
       };
       reason = (a, b, said) => {
-        const tags = new Set(tagsOf(a));
+        const tags = new Set(tagsOf(a).filter((t) => !isShow(a) || !SIDE.includes(more.tags[t])));
         const i = e.calm(tagsOf(b).filter((t) => added.has(more.tags[t]) && tags.has(t) && power(a[0], t) > 1 && power(b[0], t) > 1 && more.weights[t] >= 0.5).sort((x, y) => e.wTag[y] - e.wTag[x]))[0];
         if (i !== undefined && more.tags[i] !== said) return [[more.tags[i], more.tags[i]]];
         const x = vec(a), y = x && vec(b);
@@ -728,12 +746,15 @@
       // «Похожие»: темы основной базы и из дополнений только подтверждённые (сила 2+)
       base: (kp, tags) => { const o = orig.get(kp), m = o && strong.get(kp); return o ? [...new Set([...o, ...tags.filter((i) => m.get(i) > 1)])] : tags; },
       close: (a, b) => near(a, b),
+      linked: (kp) => { const l = links.get(kp); return l && new Map(l.map((x) => [x.kp, x.weight])); },
       why: (a, b, said) => reason(a, b, said),
       power,
       card: (x, r) => {
         const y = ratings && ratings.get(r[0]);
         // меньше 100 голосов оценке не верим и не показываем (отсечка её тоже не режет)
         if (y) { if (y[1] >= 100) x.rate = y[0]; else x.few = true; }
+        const at = EXTRA.places && EXTRA.places.get(r[0]);
+        if (at) x.spots = at.slice(0, 3).map((p) => p[1]);
       },
     };
   };

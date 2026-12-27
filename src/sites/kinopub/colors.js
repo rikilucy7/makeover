@@ -31,7 +31,6 @@ html[data-bs-theme="dark"]:root {
 html[data-bs-theme="dark"] .kp-poster:hover,
 html[data-bs-theme="dark"] .kp-poster:focus-visible {
   background-color: rgba(255, 255, 255, .06) !important;
-  border-color: rgba(255, 255, 255, .18) !important;
 }
 
 /* ===== СВЕТЛАЯ ===== */
@@ -59,11 +58,13 @@ html[data-bs-theme="light"] .kp-poster {
 }
 html[data-bs-theme="light"] .kp-poster:hover,
 html[data-bs-theme="light"] .kp-poster:focus-visible {
-  border-color: rgba(0, 0, 0, .22) !important;
   box-shadow: 0 8px 22px rgba(0, 0, 0, .12) !important;
 }
 /* жёлтый текст на белом не читался */
 html[data-bs-theme="light"] .kp-topbar .text-warning { color: #8f5a00 !important; }
+
+/* ===== ОБЩЕЕ: рамка карточки под курсором цветом сайта (у победителя она золотая) ===== */
+html .kp-poster:not(.is-winner):is(:hover, :focus-visible) { border-color: rgba(var(--kp-accent-rgb), .8) !important; }
 
 /* ===== ОБЩЕЕ: плашки на постерах без синевы ===== */
 .kp-rating-pill, .kp-flag:not(.kp-flag-accent) {

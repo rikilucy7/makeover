@@ -6,7 +6,7 @@ import subprocess
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '1.6.0'
+VERSION = '1.6.1'
 NAME = 'Плеер: картинка'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player-picture.user.js')
 
@@ -50,12 +50,13 @@ def it(k, label, needs='on', hint='', key=None, **kw):
 sec = lambda sid, title, hint, rows, when='', fold=False, quiet=False, more=None, move='': "      { id: '%s', title: %s,%s%s%s items: [\n%s\n      ] },\n" % (sid, js(title), (' fold: true,' if fold else '') + (' quiet: true,' if quiet else '') + (' more: true,' if (sid not in ('main', 'panel')) else '') + move, ' hint: %s,' % js(hint) if hint else '', ' when: %s,' % when if when else '', '\n'.join(rows))
 ON = "{ on: 'on' }"
 SIGNED = dict(min=-100, max=100, unit='')
-FRC = [[0, 'Выключена'], [1, 'Только проезды камеры'], [2, 'Обычная'], [3, 'Тщательная']]
-FRC_NET = [[6, 'Нейросеть: кусками (эксперимент)'], [4, 'Нейросеть: быстрая (эксперимент)'], [5, 'Нейросеть: подробная (эксперимент)']]
-# нейросеть на странице настроек есть только у того, у кого есть модель или кто уже выбирал уровень с ней
-HAS_RIFE = "(() => { try { const s = GM_getValue('settings3', null) || {}; return !!GM_getValue('rife:have', 0) || s.frc >= 4 || s.frcLast >= 4; } catch (e) { return false; } })()"
+FRC = [[0, 'Выключена'], [2, 'Обычная'], [6, 'С нейросетью'], [3, 'Тщательная'], [1, 'Только проезды камеры'], [4, 'Нейросеть на весь кадр: быстрая'], [5, 'Нейросеть на весь кадр: подробная']]
+FPS = [[0, 'Как у экрана'], [60, '60'], [48, '48'], [30, '30']]
+# опытные режимы и настройки «Плавности» есть на странице только со «Всеми настройками плавности»
+ALL_SMOOTH = "((GM_getValue('settings3', null) || {}).gSmoothX === true)"
+plain = lambda row, options, extra: row.replace(js(options), '%s.filter((o) => %s || !%s.includes(o[0]))' % (js(options), ALL_SMOOTH, js(extra)))
 RIFE = "{ on: 'frc', why: 'Сначала выберите уровень с RIFE' }"
-TILES = "{ on: 'frc', eq: 6, why: 'Сначала выберите уровень «Нейросеть: кусками»' }"
+TILES = "{ on: 'frc', eq: 6, why: 'Сначала выберите качество «С нейросетью»' }"
 SMOOTH = "{ on: 'frc', why: 'Сначала выберите уровень плавности' }"
 both = lambda *a: '[%s]' % ', '.join(["{ on: 'on' }", *a])
 HFX = both("{ on: 'gHfx', why: 'Сначала включите «Эффекты HDR»' }", "{ on: 'hdr', why: 'Сначала включите «HDR для бликов и огня»' }")
@@ -99,12 +100,11 @@ sections = ''.join([
     it('xAfter', 'След искр'), it('xAfterL', 'След: длина', 'xAfter'), it('xHeat', 'Жар огня'), it('xHeatV', 'Жар: сила', 'xHeat'), it('xDirt', 'Грязная линза'), it('xDirtV', 'Линза: сила', 'xDirt'),
     it('hdrPre', 'Темнее перед ударом')],
     "[{ on: 'on' }, { on: 'gHfx', why: 'Сначала включите «Эффекты HDR» в разделе «Дополнительные возможности»' }, { on: 'hdr', why: 'Сначала включите «HDR для бликов и огня»' }]", True),
-  sec('smooth', 'Плавность', 'Кадры достраиваются до частоты экрана.', [it('frc', 'Качество', type='choice', options=FRC + FRC_NET).replace(js(FRC + FRC_NET), '[...%s, ...(%s ? %s : [])]' % (js(FRC), HAS_RIFE, js(FRC_NET))),
-    it('frcClean', 'Чистота вместо плавности', SMOOTH, step=5), it('frcFps', 'Частота', SMOOTH, type='choice', options=[[0, 'Как у экрана'], [60, '60'], [48, '48'], [30, '30']]),
-    it('frcChaos', 'Не достраивать хаотичные сцены', SMOOTH),
-    it('frcAdj', 'Сдвиг звука, мс', SMOOTH, min=-60, max=60, unit='')],
+  sec('smooth', 'Плавность', 'Кадры достраиваются до частоты экрана.', [plain(it('frc', 'Качество', type='choice', options=FRC), FRC, [1, 3, 4, 5]),
+    it('frcClean', 'Чистота вместо плавности', SMOOTH, step=5), plain(it('frcFps', 'Частота', SMOOTH, type='choice', options=FPS), FPS, [48]),
+    it('frcAdj', 'Сдвиг звука, мс', SMOOTH, min=-60, max=60, unit=''), it('gSmoothX', 'Все настройки плавности', see=False)],
     "[{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность» в разделе «Дополнительные возможности»' }]", True),
-  '      ...(%s ? [\n' % HAS_RIFE + sec('rife', 'Плавность: нейросеть RIFE', 'Действует на уровнях с нейросетью.', ["        { key: 'rife', type: 'view', see: true, label: 'Загрузка моделей', hint: 'Файл модели загружается в панели плеера «Плавность».' },", it('rfDs', 'Разрешение сети', RIFE, type='choice', options=[[0, 'По уровню'], [4, '1/4'], [2, '1/2'], [1, 'Полное']]),
+  '      ...(%s ? [\n' % ALL_SMOOTH + sec('rife', 'Плавность: для опытов', '', [it('frcChaos', 'Не достраивать хаотичные сцены', SMOOTH), "        { key: 'rife', type: 'view', see: true, label: 'Загрузка моделей', hint: 'Скачивается кнопкой в панели плеера «Плавность».' },", it('rfDs', 'Разрешение сети', RIFE, type='choice', options=[[0, 'По уровню'], [4, '1/4'], [2, '1/2'], [1, 'Полное']]),
     it('tlPct', 'Куски: доля кадра', TILES, type='choice', options=[[2, '2%'], [5, '5%'], [10, '10%'], [20, '20%']])], "[{ on: 'on' }, { on: 'gSmooth', why: 'Сначала включите «Плавность» в разделе «Дополнительные возможности»' }]", True, move=" with: 'gSmooth', into: 'check',") + '      ] : []),\n',
   sec('anime', 'Аниме', 'Нейросети Anime4K для рисованного кадра.', [
     it('amode', 'Режим', type='choice', options=[[0, 'Выкл'], [1, 'A: мыльное и старое, большинство 1080p'], [2, 'B: почти чистое, большинство 720p']]),
@@ -144,9 +144,10 @@ schema = """{
 HOSTS = ['raw.githubusercontent.com', 'huggingface.co']
 _models = read('addons/picture/models.js')
 MODEL_URLS = {
-    'rife': re.search(r"MODEL_BASE = '([^']+)'", _models).group(1) + re.search(r"MODEL_BASE \+ '([^']+)'", _models).group(1),
+    **{i: L.MODEL_BASE + name for i, (name, _) in L.MODELS.items()},
     'depth': re.search(r"url: \(\) => '(https://huggingface[^']+)'", _models).group(1),
 }
+assert L.MODEL_BASE in _models and all(name in _models and sha in _models for name, sha in L.MODELS.values()), 'models.js и rikilib.MODELS разошлись'
 fetcher = L.limit_xhr(HOSTS) + '\nconst MODEL_URLS = %s;\n' % js(MODEL_URLS) + read('addons/picture/models-bridge.js')
 head = L.header(NAME, 'riki.player.picture', VERSION,
   'Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: ' + L.PAGE,

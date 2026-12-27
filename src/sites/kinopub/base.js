@@ -10,9 +10,10 @@
   const BETA = 'Экспериментальный раздел: пользоваться уже можно, но что-то ещё доделывается. Если страница сбилась, обновите её.';
   // источники базы в подписи внизу: [до ссылки, ссылка, её адрес, после]
   const SOURCES = [['База собрана из ', 'Wikidata', 'https://www.wikidata.org/', ' (открытые данные, CC0)']];
+  const KINDS = [['', 'Фильмы'], ['series', 'Сериалы'], ['all', 'Всё']];
   let on = R.val('filmbase');
-  let host = null, box = null, body = null, foot = null, input = null, hints = null, sieve = null;
-  let open = false, drawn = 0, asked = 0, base = null, wall = null, lazy = null, openMulti = '';
+  let host = null, box = null, body = null, foot = null, input = null, hints = null, sieve = null, home = null, kinds = null;
+  let open = false, drawn = 0, asked = 0, base = null, held = '', shows = 0, wall = null, lazy = null, openMulti = '';
 
   const num = (n) => Number(n).toLocaleString('ru-RU');
 
@@ -23,8 +24,8 @@
     if (!h.startsWith(BASE_HASH + '/')) return null;
     const all = [...new URLSearchParams(h.slice(BASE_HASH.length + 1))];
     const one = (k) => (all.find((x) => x[0] === k) || [0, ''])[1];
-    if (!all.length) return null;
-    return { pick: all.filter((x) => !['sort', 'seed', 'all', 'map', 'at', 'film', 'span'].includes(x[0])), sort: one('sort'), seed: +one('seed') || 0,
+    if (all.every((x) => x[0] === 'kind')) return null;
+    return { pick: all.filter((x) => !['sort', 'seed', 'all', 'map', 'at', 'film', 'span', 'kind'].includes(x[0])), sort: one('sort'), seed: +one('seed') || 0,
       map: all.some((x) => x[0] === 'map'), at: one('at'), film: +one('film') || 0, span: one('span') };
   };
   const hashOf = (s) => {
@@ -35,12 +36,14 @@
     if (s.span) p.push(['span', s.span]);
     if (s.at) p.push(['at', s.at]);
     if (s.film) p.push(['film', s.film]);
-    return baseHash(p.length ? p : [['all', '1']]);
+    return keepKind(baseHash(p.length ? p : [['all', '1']]));
   };
   const toMap = (pick = [], more) => hashOf({ map: true, pick, ...more });
   const to = (...pick) => hashOf({ pick });
   // то же состояние, где у ключа другие значения
-  const having = (s, key, values) => hashOf({ ...s, pick: [...s.pick.filter((x) => x[0] !== key), ...values.map((v) => [key, v])] });
+  // место съёмок живёт внутри страны: сменили страну — оно сбрасывается
+  const others = (pick, key) => pick.filter((x) => x[0] !== key && !(key === 'land' && x[0] === 'spot'));
+  const having = (s, key, values) => hashOf({ ...s, pick: [...others(s.pick, key), ...values.map((v) => [key, v])] });
   const values = (s, key) => s.pick.filter((x) => x[0] === key).map((x) => x[1]);
 
   // место на странице и сколько карточек открыто — в записи истории: «Назад» и перезагрузка возвращают то же
@@ -52,7 +55,7 @@
   const go = (hash, replace) => {
     // replace — фильтры и сортировка: остаёмся там, где стоим, а открытые «Показать ещё» не переносятся на новый список
     save(replace ? { n: 0 } : undefined);
-    R.sheets.open(hash, replace);
+    R.sheets.open(keepKind(hash), replace);
   };
   // ссылка внутри раздела: щелчок без перезагрузки, ⌘ и средняя кнопка — как у любой ссылки
   function follow(a, hash) {
@@ -64,7 +67,7 @@
   }
   function link(cls, text, hash) {
     const a = el('a', cls, text);
-    a.href = hash;
+    a.href = keepKind(hash);
     follow(a, hash);
     return a;
   }
@@ -75,22 +78,71 @@
     return b;
   };
 
+  // ---------- фильмы, сериалы или всё ----------
+  // тот же экран с другим видом
+  function ofKind(kind) {
+    const q = baseParams();
+    q.delete('kind');
+    if (kind) q.set('kind', kind);
+    return baseHash(q);
+  }
+  function kindSwitch() {
+    const row = el('div', 'nav nav-pills kp-segment kpr-base-kinds');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'Что показывать');
+    row.hidden = true;
+    for (const [kind, title] of KINDS) {
+      const a = el('a', 'nav-link', title);
+      a.dataset.kind = kind;
+      a.addEventListener('click', (e) => {
+        if (!e.isTrusted || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        save();
+        R.sheets.open(ofKind(kind));
+      });
+      row.append(a);
+    }
+    return row;
+  }
+  // переключатель и ссылка заголовка — по нынешнему адресу. Пока в базе нет сериалов, переключать нечего; карта — только фильмы
+  function mark() {
+    home.href = keepKind(BASE_HASH);
+    kinds.hidden = (!shows && !baseKind()) || baseParams().has('map');
+    for (const a of kinds.children) {
+      const yes = a.dataset.kind === baseKind();
+      a.href = ofKind(a.dataset.kind);
+      a.classList.toggle('active', yes);
+      if (yes) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    }
+  }
+
   // ---------- база ----------
-  const ORDER = 2;
-  // один разобранный экземпляр на всё время, пока раздел открыт
-  const hold = () => base || (base = engine(true).catch((e) => { base = null; throw e; }));
+  const ORDER = 4;
+  // карта — всегда про фильмы
+  const wanted = () => (baseParams().has('map') ? 'film' : baseKind() || 'film');
+  // один разобранный экземпляр на всё время, пока раздел открыт и вид тот же
+  const hold = (kind = wanted()) => {
+    if (base && held !== kind) drop();
+    if (!base) {
+      held = kind;
+      base = engine(true, kind).then((b) => { shows = b.shows; if (open) mark(); return b; }, (e) => { if (held === kind) base = null; throw e; });
+    }
+    return base;
+  };
   const drop = () => { const b = base; base = null; if (b) b.then((x) => x.close(), () => {}); };
   async function ask(op, arg) { return (await hold()).ask(op, arg); }
   async function loadWall() {
+    const kind = wanted();   // вид берётся один раз: пока ждём кэш, его могли сменить
     let key = await markKey();
-    if (wall && fresh(wall, key)) return wall;   // ORDER — порядок плиток: стена из кэша с прежним пересчитывается
-    const cached = await db.result('wall');
+    const name = kind === 'film' ? 'wall' : 'wall:' + kind;
+    if (wall && wall.kind === kind && fresh(wall, key)) return wall;   // ORDER — порядок плиток: стена из кэша с прежним пересчитывается
+    const cached = await db.result(name);
     // без дополнений стену считаем заново: раз открыли раздел, их пора скачать
-    if (fresh(cached, key) && cached.order === ORDER && (await extras.stamp()) && Array.isArray(cached.sections)) return (wall = cached);
-    const b = await hold();
+    if (fresh(cached, key) && cached.order === ORDER && (await extras.stamp()) && Array.isArray(cached.sections)) { shows = cached.shows; mark(); return (wall = cached); }
+    const b = await hold(kind);
     key = await markKey();
-    wall = Object.assign(await b.ask('wall'), { cut: key, order: ORDER });
-    await db.put('wall', b.made, wall);
+    wall = Object.assign(await b.ask('wall'), { cut: key, order: ORDER, kind, shows: b.shows });
+    await db.put(name, b.made, wall);
     return wall;
   }
 
@@ -101,13 +153,15 @@
     box = el('div', 'kp-page kp-page--wide kpr-base');
     const head = el('div', 'kp-page-head'), group = el('div', 'kp-title-group'), h1 = el('h1');
     h1.tabIndex = -1;
-    h1.append(link('kpr-base-home', NAME, BASE_HASH));
+    home = link('kpr-base-home', NAME, BASE_HASH);
+    h1.append(home);
     const beta = el('span', 'kpr-base-beta', 'Бета');
     beta.title = BETA;
     group.append(h1, beta);
     group.classList.add('kpr-base-name');
     sieve = cutPanel();
-    head.append(group, sieve.node, searchBox());
+    kinds = kindSwitch();
+    head.append(group, kinds, sieve.node, searchBox());
     body = el('div', 'kpr-base-body');
     foot = el('p', 'kpr-base-foot');
     box.append(head, body, foot);
@@ -132,7 +186,8 @@
       a.rel = 'noopener noreferrer';
       foot.append(before, a, after);
     }
-    foot.append(`, обновлена ${date}. Фильмов: ${num(total)}. Подробные темы и «ощущения»: Википедия (CC BY-SA 4.0), OMDb.org (CC BY 2.0 DE), Tag Genome (CC BY-NC 3.0). Постеры: Кинопоиск. Не все фильмы есть на Kinopub. `);
+    const what = { film: 'Фильмов', series: 'Сериалов', all: 'Фильмов и сериалов' }[wanted()];   // на карте только фильмы
+    foot.append(`, обновлена ${date}. ${what}: ${num(total)}. Подробные темы и «ощущения»: Википедия (CC BY-SA 4.0), OMDb.org (CC BY 2.0 DE), Tag Genome (CC BY-NC 3.0). Места съёмок: Wikidata (CC0). Переходы читателей: Wikipedia Clickstream (CC0). Постеры: Кинопоиск. Не все фильмы есть на Kinopub. `);
     foot.append(link('kpr-base-about', 'О базе', ideas.to('about')));
     if (extras.rated) foot.append(el('br'), IMDB_CREDIT);
   }
@@ -161,7 +216,7 @@
     watch();
     const nav = el('nav', 'kpr-base-nav'), main = el('div', 'kpr-base-groups');
     nav.setAttribute('aria-label', 'Разделы');
-    nav.append(link('kpr-base-all btn btn-primary', 'Все фильмы', to()));
+    nav.append(link('kpr-base-all btn btn-primary', kindWords().all, to()));
     for (const x of w.sections) {
       const s = el('section', 'kpr-base-group'), h = el('h2', 'kp-section-title', x.name), grid = el('div', 'kpr-tiles');
       h.tabIndex = -1;
@@ -226,6 +281,13 @@
     const row = el('div', 'kpr-base-filters');
     for (const f of r.filters) {
       const picked = values(s, f.id);
+      let choice = f.options;
+      if (f.id === 'spot') {   // места — только выбранной страны
+        const land = values(s, 'land')[0];
+        if (!land && !picked.length) continue;
+        if (land) choice = choice.filter((o) => o[0].startsWith(land + '|'));
+      }
+      if (!picked.length && !choice.some((o) => o[2] !== 0)) continue;
       if (f.multi) {
         const box_ = el('details', 'kpr-base-multi'), list = el('div', 'kpr-base-drop');
         box_.open = openMulti === f.id;
@@ -245,7 +307,7 @@
         continue;
       }
       const value = picked[0] || '', own = f.custom === 'years' && value.includes('-');
-      const options = [['', f.any], ...f.options];
+      const options = [['', f.any], ...choice];
       if (f.custom === 'years') options.push(['own', 'Свои…']);
       row.append(select(f.title, own ? 'own' : value, options, (v) => set(f.id, v === 'own' ? ['1990-'] : v ? [v] : [])));
       if (!own) continue;
@@ -304,7 +366,8 @@
   }
   function listHead(s, r) {
     const head = el('div', 'kpr-base-listhead');
-    head.append(link('kpr-base-back', '← Все темы', BASE_HASH), ' · ', link('kpr-base-back', 'Показать на карте', toMap(s.pick)));
+    head.append(link('kpr-base-back', '← Все темы', BASE_HASH));
+    if (baseKind() !== 'series') head.append(' · ', link('kpr-base-back', 'Показать на карте', toMap(s.pick)));
     const title = el('h2', 'kpr-base-title');
     const without = (kind, v) => hashOf({ ...s, pick: s.pick.filter((x) => x[0] !== kind || x[1] !== v) });
     for (const [kind, v] of r.subjects) {
@@ -316,7 +379,7 @@
       }
       title.append(part);
     }
-    if (!r.subjects.length) title.textContent = 'Все фильмы';
+    if (!r.subjects.length) title.textContent = kindWords().all;
     head.append(title);
     const with_ = (kind, v) => hashOf({ ...s, pick: [...s.pick, [kind, v]] });
     if (r.near.length || r.add.length) {
@@ -339,9 +402,15 @@
     }
     return head;
   }
-  function listView(s, r) {
+  function listView(s, r, dropped) {
     const grid = el('div', 'kp-grid kpr-base-grid'), tail = el('div', 'kpr-base-tail');
-    grid.append(...r.items.map(filmCard));
+    // отобрали по месту съёмок — под карточкой видно, где именно снимали
+    const card = (f) => {
+      const box = filmCard(f);
+      if (f.spots && values(s, 'land').length) box.lastChild.append(el('p', 'kpr-base-spots', 'Снимали: ' + f.spots.join(', ')));
+      return box;
+    };
+    grid.append(...r.items.map(card));
     // подпись под списком «Ещё»
     const more = button('btn btn-secondary', 'Показать ещё', async () => {
       more.disabled = true;
@@ -350,25 +419,26 @@
       if (turn !== drawn || !open) return;
       more.disabled = false;
       if (!next) return;
-      const items = next.items.slice(grid.childElementCount).map(filmCard);
+      const items = next.items.slice(grid.childElementCount).map(card);
       grid.append(...items);
       save({ n: grid.childElementCount });
       if (grid.childElementCount >= next.found) more.remove();
     });
     if (r.found > r.items.length) tail.append(more);
     const narrowed = filtered(s, r);
-    const empty = !r.found && (r.hidden ? cutNote('«Скрыть лишнее» убрало все подходящие фильмы: ' + num(r.hidden) + '.') : note('Ничего не нашлось', narrowed ? 'Под выбранные фильтры не подходит ни один фильм.' : 'В этом списке пока нет фильмов.',
+    const empty = !r.found && (r.hidden ? cutNote(`«Скрыть лишнее» убрало все подходящие ${kindWords().title.toLowerCase()}: ` + num(r.hidden) + '.') : note('Ничего не нашлось', narrowed ? `Под выбранные фильтры не подходит ни один ${kindWords().one}.` : `В этом списке пока нет ${kindWords().many}.`,
       narrowed ? button('btn btn-primary', 'Сбросить', () => go(unfiltered(s, r), true)) : link('btn btn-primary', 'К темам', BASE_HASH)));
     // перерисовка не должна ронять фокус с того, чем только что пользовались
     const focus = body.contains(D.activeElement) ? D.activeElement.dataset.key : '';
-    body.replaceChildren(listHead(s, r), filters(s, r), chosen(s, r), empty || grid, tail);
+    const lost = dropped.length ? [el('p', 'kpr-base-dropped', 'Не получилось применить и убрано из отбора: ' + dropped.map((x) => x[1].slice(x[1].indexOf('|') + 1)).join(', ') + '.')] : [];
+    body.replaceChildren(listHead(s, r), ...lost, filters(s, r), chosen(s, r), empty || grid, tail);
     if (focus) { const again = [...body.querySelectorAll('[data-key]')].find((x) => x.dataset.key === focus); if (again) again.focus({ preventScroll: true }); }
   }
 
   // те же фильтры для других экранов («Как этот, но…»). pick — пары из адреса, put(новые пары) — перейти с ними
   function filterBar(pick, r, put) {
     const s = { pick }, ids = r.filters.map((f) => f.id);
-    const set = (key, list) => put([...pick.filter((x) => x[0] !== key), ...list.map((v) => [key, v])]);
+    const set = (key, list) => put([...others(pick, key), ...list.map((v) => [key, v])]);
     const reset = () => put(pick.filter((x) => !ids.includes(x[0])));
     const picked = chosen(s, r, set, reset);
     picked.querySelector('.kpr-base-found').remove();   // своё число у экрана уже есть
@@ -480,13 +550,25 @@
   const loadError = (e) => /^(films|details|map|map-labels|plus|feel)\.(json|bin): |^filmdb: (недавно|кэш не|в прошлый|на сервере)/.test((e && e.message) || '');
   const again = () => button('btn btn-primary', 'Повторить', () => { body.textContent = ''; Promise.all([db.retry(), extras.retry()]).then(draw); });
   const broken = () => note('Что-то пошло не так', 'Это не связь: сломалось при открытии этой страницы раздела.',
-    location.hash === BASE_HASH ? again() : button('btn btn-primary', 'К началу раздела', () => go(BASE_HASH, true)));
+    location.hash === keepKind(BASE_HASH) ? again() : button('btn btn-primary', 'К началу раздела', () => go(BASE_HASH, true)));
 
   // ---------- рисование ----------
+  // в этом виде такого нет или фильтр не загрузился: убираем только непригодное и говорим об этом.
+  // Адрес не трогаем: в другом виде выбор вернётся
+  async function usable(s, limit) {
+    const pick = [], dropped = [];
+    for (const x of s.pick) (await ask('list', { pick: [x], limit: 1 }) ? pick : dropped).push(x);
+    for (const sort of [s.sort, '']) {   // сортировка могла держаться на убранном
+      const list = { ...s, pick, sort }, r = await ask('list', { ...list, limit });
+      if (r) return { list, r, dropped };
+    }
+    return { list: s, r: null, dropped: [] };
+  }
   async function draw() {
     open = true;
     R.sheets.light(BASE_HASH);
     hideHints();
+    mark();
     const turn = ++drawn, at = place();
     const tool = hashTool();
     if (tool && ideas.complete(tool)) { history.replaceState(history.state, '', location.pathname + location.search + ideas.complete(tool)); return draw(); }
@@ -523,10 +605,12 @@
           return;
         }
       }
-      let r = s && await ask('list', { ...s, limit: Math.min(Math.max(at.n || 0, PAGE), 480) });
+      const limit = Math.min(Math.max(at.n || 0, PAGE), 480);
+      let list = s, dropped = [], r = s && await ask('list', { ...s, limit });
+      if (s && !r) ({ list, r, dropped } = await usable(s, limit));
       const w = s && r ? null : await loadWall();
       if (turn !== drawn || !open) return;
-      if (r) { listView(s, r); source(r.made, r.total); }
+      if (r) { listView(list, r, dropped); source(r.made, r.total); }
       else { wallView(w); source(w.made, w.total); }
       // место на странице: при «Назад» и перезагрузке — прежнее, на новой странице раздела — начало
       window.scrollTo({ top: at.y || 0, behavior: 'instant' });
@@ -593,7 +677,7 @@
       s.append(el('span', 'kpr-base-label', title), ...items);
       hints.append(s);
     };
-    group('Фильмы', r.films.map((f) => {
+    group(kindWords().title, r.films.map((f) => {
       const a = el('a', '', `${f.ru || f.orig} · ${f.year}`);
       filmLink(a, f);
       if (f.cut) a.append(el('span', 'kpr-base-cutmark', 'скрыт настройкой'));

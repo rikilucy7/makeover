@@ -720,6 +720,7 @@ void main() {
     img.src = posterSrc(f.kp);
     text_.append(el('span', 'kpr-map-tip-name', f.ru || f.orig), el('span', 'kpr-map-tip-sub', [f.year, f.ru && f.orig !== f.ru ? f.orig : ''].filter(Boolean).join(' · ')));
     if (f.genres.length) text_.append(el('span', 'kpr-map-tip-sub', f.genres.join(', ')));
+    if (f.spots) text_.append(el('span', 'kpr-map-tip-sub', 'Снимали: ' + f.spots.join(', ')));
     const chips = el('span', 'kpr-map-tip-chips');
     for (const t of f.tags) chips.append(el('span', 'kpr-sim-chip', t));
     text_.append(chips);

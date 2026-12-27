@@ -21,14 +21,9 @@
   }
   const rfDimKey = (d) => d.W + 'x' + d.H;
 
-  // Нейросеть показывается только тому, у кого она есть: модель лежит в этом браузере, уровень с ней уже выбирали или на сайте
-  // стоит localStorage vx-rife=1 (так загружают модель в новом браузере)
-  const rfWanted = () => { try { return window.localStorage.getItem('vx-rife') === '1'; } catch (e) { return false; } };
-  const rfShown = () => RF.models.length > 0 || S.frc >= 4 || S.frcLast >= 4 || rfWanted();
   async function rfRefreshModels() {
     try { RF.models = (await ML.store.list()).filter((m) => !m.key.startsWith('ort-wasm:') && !m.key.startsWith('sr:')); } catch (e) { RF.models = []; }
     TL.models = RF.models.filter((m) => m.key.startsWith('wgsl:'));
-    if (RF.models.length) { try { GM_setValue('rife:have', 1); } catch (e) { /* без хранилища страница настроек узнаёт по выбранному уровню */ } }
     frcSyncUi();
   }
   // подготовка сессии под размер сетки (один раз на размер); во время подготовки плавность работает как «Классика+»
@@ -271,38 +266,19 @@
     html: `<div data-see="rife frc"><div class="vx-lab"><span>«Быстрая» и «Подробная»</span></div>
       <div class="vx-note" data-rf-note></div></div>
       <div data-see="rfDs frc"><div class="vx-lab"><span>Разрешение сети</span></div>
-      <div class="vx-seg" data-rf-ds><button type="button" data-v="0">По уровню</button><button type="button" data-v="4">1/4</button><button type="button" data-v="2">1/2</button><button type="button" data-v="1">Полное</button></div></div>
-      <details class="vx-more" data-see="rife frc"><summary>Для опытов: свои модели .onnx</summary>
-      <div class="vx-note">Для уровней «быстрая» и «подробная»: выберите файл rife425_h.onnx или rife425.onnx.</div>
-      <div class="vx-seg"><button type="button" data-rf-load>Загрузить .onnx…</button><button type="button" data-rf-del>Удалить .onnx</button></div></details>
-      <input type="file" accept=".onnx" multiple hidden data-rf-file>`,
+      <div class="vx-seg" data-rf-ds><button type="button" data-v="0">По уровню</button><button type="button" data-v="4">1/4</button><button type="button" data-v="2">1/2</button><button type="button" data-v="1">Полное</button></div></div>`,
     bind(el) {
-      const fi = el.querySelector('[data-rf-file]');
       el.querySelectorAll('[data-rf-ds] button').forEach((b) => b.addEventListener('click', () => { frcSet('rfDs', +b.dataset.v); if (st && st.frc) st.frc.have = false; kick(); }));
-      el.querySelector('[data-rf-load]').addEventListener('click', () => fi.click());
-      fi.addEventListener('change', async () => {
-        for (const f of fi.files) {
-          try { await ML.store.put(f.name.replace(/\.onnx$/i, '').toLowerCase(), await f.arrayBuffer()); } catch (e) { RF.err = 'не удалось сохранить: ' + (e && e.message || e); RF.status = 'error'; }
-        }
-        fi.value = '';
-        await rfReload();
-      });
-      el.querySelector('[data-rf-del]').addEventListener('click', async () => {
-        if (!confirm('Удалить свои .onnx из хранилища этого сайта?')) return;
-        for (const m of RF.models) if (!m.key.startsWith('wgsl:')) await ML.store.del(m.key);
-        await rfReload();
-      });
     },
     sync(el) {
       const mb = (n) => (n / 1048576).toFixed(1) + ' МБ';
       const lines = [];
       lines.push('Модели: ' + (RF.models.length ? RF.models.map((m) => m.key + ' ' + mb(m.size)).join(', ') : 'нет'));
       if (RF.status === 'loading') lines.push('Загрузка ORT и модели…');
-      if (RF.status === 'none') lines.push('Модель не загружена: «Быстрая» и «Подробная» работают как «Тщательная».');
+      if (RF.status === 'none') lines.push('Модель не скачана: «Быстрая» и «Подробная» работают как «Тщательная».');
       if (RF.status === 'error') lines.push('Ошибка: ' + RF.err + ' (пока работает «Тщательная»)');
       if (RF.status === 'ready') lines.push(`Готово: ${RF.model}, сетка ${RF.dims}, ORT ${ML.ORT_VER} (${ML.state.how || 'не загружен'}).`);
       el.querySelector('[data-rf-note]').textContent = lines.join('\n');
-      el.querySelector('[data-rf-del]').disabled = !RF.models.length;
       el.querySelectorAll('[data-rf-ds] button').forEach((b) => b.classList.toggle('on', +b.dataset.v === (S.rfDs | 0)));
     },
   });

@@ -14,7 +14,7 @@
     const rows = [];
     for (const card of cards) {
       const c = rikiMyFilms.cardInfo(card);
-      if (!c || c.serial || /3d/i.test((card.querySelector('.kp-type') || {}).textContent || '')) continue;
+      if (!c || c.serial !== (h.get('kps') === '1') || /3d/i.test((card.querySelector('.kp-type') || {}).textContent || '')) continue;
       rows.push({ id: c.id, names: [c.title, c.sub], year: c.year, seen: rikiMyFilms.seenOn(card) });
     }
     const found = kpFind.pick(rows, { ru: name, orig: h.get('kpo') || name, year });

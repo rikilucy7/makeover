@@ -80,7 +80,7 @@
     eStyle: 0, eStyleK: 70,              // стиль (0 = нет) и его сила
     eSaved: null, eOpen: false,          // что было до готового набора («Вернуть моё»); раскрыты ли «Свои ручки»
     // выключатели кнопок в плеере (что в какой группе: groups.js); «Картинка» ✦ есть всегда
-    gFine: false, gHdr: false, gHfx: false, gSmooth: false, gNets: false, gAnime: true, gExtra: false,
+    gFine: false, gHdr: false, gHfx: false, gSmooth: false, gSmoothX: false, gNets: false, gAnime: true, gExtra: false,
     gV: 1,                               // версия раскладки по группам (перенос настроек 1.3.x — один раз)
     nums: false,                         // числа в панелях (время GPU, размеры, доли кадра)
   };

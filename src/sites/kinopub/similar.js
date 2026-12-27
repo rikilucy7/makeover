@@ -9,12 +9,12 @@
   // ---------- страница фильма ----------
   // только по номеру: по названию ответ базы неуверенный. Ссылка в комментарии может вести на любой фильм — не берём
   function pageKp(main) {
-    const links = [...main.querySelectorAll('a[href*="kinopoisk.ru/film/"]')];
+    const links = [...main.querySelectorAll('a[href*="kinopoisk.ru/film/"], a[href*="kinopoisk.ru/series/"]')];
     const link = links.find((a) => a.closest('.kp-dl')) || links.find((a) => !a.closest('[class*="comment" i], [id*="comment" i]'));
-    const num = link && link.getAttribute('href').match(/kinopoisk\.ru\/film\/(\d+)/);
+    const num = link && link.getAttribute('href').match(/kinopoisk\.ru\/(?:film|series)\/(\d+)/);
     return num ? +num[1] : 0;
   }
-  // сериалу база фильмов не нужна: сезоны видны на странице или в списке серий плеера
+  // сериалу — похожие сериалы. Его узнаём по сезонам на странице или в списке серий плеера
   const serial = (main) => !!main.querySelector('.kp-seasons, .kp-episode, .kp-episode-grid')
     || [...main.querySelectorAll('script')].some((s) => /PLAYER_(PLAYLIST|SEASONS)\b[\s\S]*?"season"\s*:\s*"?[1-9]/.test(s.textContent));
   // родной блок похожих: заголовок «Похожие» и первая за ним лента или сетка постеров
@@ -64,6 +64,7 @@
 
   const STEP = 3, EXTRA = 2 * STEP;   // STEP: сколько карточек за раз в ленте; EXTRA: сколько за страницу добираем вместо скрытых и повторных
   let on = R.val('similar'), job = null;
+  const LINK_WHY = ['Читатели Википедии переходят отсюда', null];
 
   function stop() {
     if (!job) return;
@@ -76,7 +77,8 @@
   // карточка и очередь к сайту — site-cards.js; здесь только плашки под ней. null — такая уже стоит
   function item(j, f) {
     const box = j.deck.add(f);
-    if (box) box.append(rikiSiteCards.chips(f.chips));
+    // f.linked — связь по читателям Википедии: своя подпись вместо второй причины (или единственная)
+    if (box) box.append(rikiSiteCards.chips(f.linked ? [...f.chips.slice(0, 1), LINK_WHY] : f.chips, undefined, j.kind));
     return box;
   }
 
@@ -104,7 +106,9 @@
     let tools = null;
     if (R.val('filmbase')) {
       tools = el('div', 'kpr-sim-tools');
-      for (const [text, hash] of [['На карте', baseHash([['map', ''], ['film', j.kp]])], ['Как этот, но…', baseHash({ tool: 'like', kp: j.kp })]]) {
+      const like = ['Как этот, но…', baseHash(j.kind ? { tool: 'like', kp: j.kp, kind: j.kind } : { tool: 'like', kp: j.kp })];
+      // карта кино только про фильмы
+      for (const [text, hash] of j.kind ? [like] : [['На карте', baseHash([['map', ''], ['film', j.kp]])], like]) {
         const but = el('a', 'kpr-sim-but', text);
         but.href = hash;
         R.sheets.link(but, but.getAttribute('href'));
@@ -198,11 +202,12 @@
     const main = D.querySelector('main#content');
     if (!on || job || !main || !FILM_PAGE.test(location.pathname)) return;
     const kp = pageKp(main);
-    if (!kp || serial(main)) return;
+    if (!kp) return;
+    const kind = serial(main) ? 'series' : '';
     const block = nativeBlock(main);
     // ids: номера на сайте, которые повторять незачем — открытый фильм и родные похожие
     const ids = new Set([location.pathname, ...[...(block ? block.list.querySelectorAll('a.kp-poster') : [])].map((a) => a.getAttribute('href'))].map(rikiSiteCards.siteId));
-    const j = job = { main, kp, block, added: [], ids };
+    const j = job = { main, kp, kind, block, added: [], ids };
     // это сам открытый фильм или уже стоит рядом: коробку, что уже на странице, убираем и берём следующую
     j.deck = rikiSiteCards.deck({
       taken(id, box) {
@@ -218,7 +223,7 @@
         await calm();
         await idle();
         if (job !== j) return;
-        data = await compute(kp);
+        data = await compute(kp, kind || 'film');
       }
       if (job === j) render(j, data);
     } catch (e) { console.info('[Kinopub: похожие]', e.message || e); }   // нет сети или базы: страница остаётся как была

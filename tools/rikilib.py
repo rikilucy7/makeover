@@ -29,6 +29,14 @@ CATALOG = 'catalog.json'
 DATA = LOCAL + 'data/' if LOCAL else 'https://raw.githubusercontent.com/%s/main/data/' % REPO
 
 
+# модели, которые скачиваются кнопкой: id из src/addons/picture/models.js → файл и SHA-256. Бета берёт их из gist, открытая версия из makeover
+MODEL_BASE = 'https://raw.githubusercontent.com/rikilucy7/makeover/main/models/'
+MODELS = {
+    'rife': ('rife425_wgsl_f16.bin', '14d97d863cefa5183458f303dc7e2b1e07d95290b3db0ef525a2c1b6fb6b3b5e'),
+    'rifeFull': ('rife425_h.onnx', 'f868843c6adade58d293943d90653ae273b72bd1e652b783209d9cbb1e02d0e6'),
+}
+
+
 def filmdb():
     """Код читалки базы фильмов с подставленным адресом."""
     return read('shared/filmdb.js').replace("'__FILMDB__'", json.dumps(DATA))
@@ -186,6 +194,9 @@ def run_modules(modules, runner):
             + runner.strip() + '\n')
 
 
+BETA = os.environ.get('RIKI_BETA') == '1'   # личная сборка tools/beta.py
+
+
 def bundle(head, comment, schema, modules, runner, early='', prelude='', page=None, init='', frame='', pre=''):
     """schema: JS-литерал описания настроек (без name/version, их добавляет сборка); modules: [(имя, код)]; runner: код запуска (видит R, MODULES, run).
     page=dict(keys=[...], libs=[...], reload=bool): модули, runner и prelude работают в мире страницы без функций GM. keys: какие родные ключи GM им
@@ -199,6 +210,8 @@ def bundle(head, comment, schema, modules, runner, early='', prelude='', page=No
             + '// ---------------------------------------------------------------------- настройки этого скрипта\n' + pre   # pre: объявления для самого описания
             +'const R = rikiInit(Object.assign({ name: %s, version: %s }, %s));\n' % (js(name), js(ver(head)), schema.strip()) + init
             + 'R.menu();\nif (R.off) return;   // выключен на странице настроек: дальше ни стилей, ни слушателей, ни запросов\n')
+    if BETA:   # номер беты для надписи в шапке Kinopub (sites/kinopub/beta-mark.js)
+        code += "if (R.isKinopub(location.hostname) && R.version.split('.').length === 4) document.documentElement.setAttribute('data-riki-beta-' + R.id, R.version.split('.')[3]);\n"
     if page is None:
         code += prelude + run_modules(modules, runner)
         return top + (pack(head, code, frame + early) if early else '(function () {\n' + frame + code + '})();\n')
@@ -265,8 +278,9 @@ GLUE = '\n' + read('player/build/settings-and-buttons.js')
 BOSS = '\n' + read('player/build/take-page.js')
 
 # кнопки плеера: [ключ, селектор внутри .up-root, подпись]
+HIDDEN_BUTTONS = {'play'}   # спрятаны, пока человек сам не включит
 BUTTONS = [
-    ('prev', '.art-control-prev', 'Предыдущая серия'), ('next', '.art-control-next', 'Следующая серия'),
+    ('play', '.art-control-playAndPause', 'Пауза'), ('prev', '.art-control-prev', 'Предыдущая серия'), ('next', '.art-control-next', 'Следующая серия'),
     ('skip', '.up-skip', 'Назад и вперёд на 15 секунд'), ('volume', '.art-control-volume', 'Громкость'),
     ('time', '.art-control-time', 'Время'), ('speed', '.art-control-speed', 'Скорость'), ('audio', '.art-control-audio', 'Озвучка'),
     ('subs', '.art-control-subs', 'Субтитры'), ('quality', '.art-control-quality', 'Качество'),
@@ -311,7 +325,7 @@ def uniplayer():
 # Библиотеки плеера: @require выполнился бы на каждой подходящей странице (Artplayer сразу вставляет свой CSS), в том числе на чужом
 # сайте с адресом /item/view/*. Поэтому это @resource: текст исполняется, только когда плеер действительно нужен.
 # родные ключи GM, которые читает и пишет Uniplayer и «кадр»
-PLAYER_KEYS = ['enabled', 'net:*', 'kp-enabled', 'accent', 'accentOwn', 'bar', 'wheel', 'cover', 'coverPat', 'coverTheme', 'hoverPrewarm:*', 'lazy', 'mediaKeys', 'muted', 'pausehide', 'fpsPin', 'awayPause', 'origBtn', 'origSec', 'origBack', 'origTop', 'origRu', 'origSubs', 'origVoiceOn', 'origVoice', 'q', 'rate', 'timeLeft', 'hideTime', 'fps', 'vol', 'settings']
+PLAYER_KEYS = ['enabled', 'net:*', 'kp-enabled', 'accent', 'accentOwn', 'bar', 'wheel', 'cover', 'coverPat', 'coverTheme', 'hoverPrewarm:*', 'lazy', 'mediaKeys', 'muted', 'pausehide', 'fpsPin', 'awayPause', 'wake', 'coverLast', 'loadInfo', 'origBtn', 'origSec', 'origBack', 'origTop', 'origRu', 'origSubs', 'origVoiceOn', 'origVoice', 'q', 'rate', 'timeLeft', 'hideTime', 'fps', 'vol', 'settings']
 LIBS_JS = '\n' + read('player/build/libs.js')
 
 

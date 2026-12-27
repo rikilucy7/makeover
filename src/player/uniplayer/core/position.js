@@ -10,4 +10,5 @@
       if (!force && Math.abs(t - S.lastSave) < 5) return;
       S.lastSave = t;
       try { S.adapter.savePosition(S.media, t, v.duration || S.media.duration || 0, why || (force ? 'force' : 'time')); } catch (e) { warn('savePosition', e); }
+      if (why === 'pause' || why === 'hide' || why === 'switch') lfSave(S.media, t);
     }

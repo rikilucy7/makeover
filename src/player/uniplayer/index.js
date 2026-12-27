@@ -141,6 +141,10 @@
 
     /*@include core/position.js*/
 
+    /*@include core/last-frame.js*/
+
+    /*@include core/load-info.js*/
+
     /*@include core/events.js*/
 
     /*@include core/pause-buttons.js*/
@@ -150,6 +154,8 @@
     /*@include core/skip.js*/
 
     /*@include core/wheel.js*/
+
+    /*@include core/wake.js*/
 
     /*@include core/input.js*/
 

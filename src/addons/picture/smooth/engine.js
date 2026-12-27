@@ -11,16 +11,7 @@
   const FRC_GATE = 0.035;                // «Классика+»: тонкий уровень считается только там, где остаток грубого потока выше
   const FRC_MAX = 6;                     // самый высокий уровень (4 и 5 = RIFE через ORT, если загружена модель; 6 = RIFE на кусках; иначе считаются как 3)
   const FRC_THR = [0.08, 0.22];          // разница цвета, при которой доверие к потоку падает с 1 до 0
-  const FRC_NAMES = ['Выкл', 'Только проезды камеры', 'Обычная', 'Тщательная', 'Нейросеть: быстрая', 'Нейросеть: подробная', 'Нейросеть: кусками'];
-  const FRC_DESC = [
-    'Интерполяции нет, всё как раньше (стоимость 0).',
-    'Только плавные проезды камеры; остальное повтор кадра. Самый безопасный.',
-    'Поток движения на 1/4 кадра, повтор кадра там, где ему нельзя верить.',
-    'Классика + уточнение потока на 1/2 кадра в проблемных местах.',
-    'Нейросеть RIFE 4.25 на 1/4 кадра, поток и маска применяются в полном размере. Нужна модель (раздел ниже). Тяжело.',
-    'То же на 1/2 кадра (точнее при быстром движении). Очень тяжело.',
-    'Классика+ везде, а самые трудные места кадра (быстрое движение, перекрытия) считает нейросеть RIFE на WebGPU. Нужны веса (раздел «Куски RIFE» ниже). Тяжело, зависит от доли тайлов.',
-  ];
+  const FRC_NAMES = ['Выкл', 'Только проезды камеры', 'Обычная', 'Тщательная', 'Нейросеть на весь кадр: быстрая', 'Нейросеть на весь кадр: подробная', 'С нейросетью'];
 
   // секции панели плавности: другие модули (RIFE, потом «сетевая резкость по зонам») добавляют свои через frcAddSection / UW.__vxPanel.addSection
   // секция = { id, html, bind(el) (один раз), sync(el) (при обновлении панели) }
@@ -167,7 +158,10 @@
     fr.tlOn = false;
     const rifeWanted = lvl >= 4;
     const useRf = rifeWanted && rfReady(s, lvl);
-    if (useRf !== fr.rfOn) { fr.rfOn = useRf; fr.have = false; }
+    if (useRf !== fr.rfOn) {
+      fr.rfOn = useRf; fr.have = false; fr.msFlow = 0; fr.rfWin = null;
+      if (useRf) fr.easeT = performance.now() + RF_WARM;      // запуск сети сам нагружает процессор: по первым секундам не судим
+    }
     return rifeWanted && !useRf ? 3 : lvl;     // RIFE ещё не готова (нет модели, грузится, ошибка): считаем «Классикой+»
   }
 
@@ -316,10 +310,11 @@
     if (tm) frcTimerEnd(enc, tm);
     device.queue.submit([enc.finish()]);
     if (tm) frcTimerRead(fr, tm, 'draw');
-    fr.drawN++;
+    frcDrawn(fr);
     if (s.vis) canvasFrames++;
-    fr.lastDraw = performance.now();
   }
+  // кадр показан, на новом кадре видео или между ними: любой тратит долю ручной частоты, иначе при «48» выходило почти 60
+  function frcDrawn(fr) { fr.drawN++; fr.lastDraw = performance.now(); fr.limPh = Math.max((fr.limPh || 0) - 1, -1); }
 
   // цикл на частоте экрана: рисует варп между кадрами видео. Не крутится на паузе, в скрытой вкладке и при выключенной плавности
   function frcKick(s) {
@@ -344,7 +339,7 @@
     if (!fr.have || !fr.fin || !frcPlan(s)) return;
     // ручная частота ниже экрана: кадры rAF выбираются по накопленной фазе (без дрейфа и порога по времени: джиттер rAF ±1-2 мс раньше съедал ~10% кадров при «60» на 60 Гц);
     // равная частоте экрана или выше = как «Авто»
-    if (fr.limPh >= 1 - 1e-6) { fr.limPh -= 1; if (fr.limPh > 1) fr.limPh = 1; } else if (S.frcFps && S.frcFps < fr.hz * 0.93) return;
+    if (fr.limPh < 1 - 1e-6) return;
     if (now - fr.lastDraw < fr.rafDt * 0.5) return;
     try { frcDrawOnly(s); } catch (e) { fail(e); }
   }
@@ -370,7 +365,7 @@
   function frcFresh(fr) { fr.cap = 99; fr.tlStep = 0; fr.back.length = 0; fr.hold = BACK_HOLD; }
 
   // раз в секунду: скорость входа и выхода, цена, облегчение
-  const FRC_EASE_COOLDOWN = 4000;
+  const FRC_EASE_COOLDOWN = 4000, RF_WARM = 6000;
   function frcSecond() {
     const s = st;
     if (!s || s.dead || !s.frc) return;
@@ -387,7 +382,8 @@
     if (!fr.have) return;
     if (now - fr.easeT < FRC_EASE_COOLDOWN) return;
     const util = (fr.msFlow * fr.srcFps + fr.msDraw * fr.outFps) / 1000;
-    let heavy = util > 0.45 || fr.msFlow > s.fi * 0.6;
+    // у RIFE целым кадром время с ожиданием очереди и чтением через CPU, эти пороги для него всегда превышены: его судит доля пропущенных пар ниже
+    let heavy = !fr.rfOn && (util > 0.45 || fr.msFlow > s.fi * 0.6);
     if (fr.tlOn) {                               // куски RIFE: сеть не укладывается в интервал пары или не успевает брать пары (скользящее окно ~5 с)
       const w = fr.tlWin || (fr.tlWin = []);
       w.push([TL.jobs, TL.skipped]);

@@ -13,8 +13,8 @@ const rikiIdeasUI = (ui) => {
     { tool: 'wild', icon: 'shuffle', title: 'Дикая смесь', sub: 'редкие сочетания тем' },
     { tool: 'gems', icon: 'star', title: 'Спрятанное золото', sub: 'высокая оценка, мало кто знает' },
   ];
-  const to = (tool, params = {}) => baseHash({ tool, ...params });
-  const years = (n) => num(n) + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'фильм' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'фильма' : 'фильмов');
+  const to = (tool, params = {}) => keepKind(baseHash({ tool, ...params }));
+  const count = (n) => num(n) + ' ' + plural(n, kindWords().one, kindWords().few, kindWords().many);
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const rnd = () => 1 + Math.floor(Math.random() * 1e6);
   // число из адреса: целое и не меньше нуля, иначе 0
@@ -106,13 +106,13 @@ const rikiIdeasUI = (ui) => {
 
   // ---------- как этот, но… ----------
   const PAIRS = [['slow', 'fast']];
-  const OWN = ['tool', 'kp', 'k', 't', 'o', 'y'];   // всё остальное в адресе — фильтры стены
+  const OWN = ['tool', 'kp', 'k', 't', 'o', 'y', 'kind'];   // всё остальное в адресе — фильтры стены
   let opened = false;   // панель фильтров раскрыта
   // название из адреса: он приходит извне, поэтому только короткий текст
   const said = (q, key) => (q.get(key) || '').slice(0, 200).trim();
   function lost(name) {
-    const box = picker('Название фильма', (f) => go(to('like', { kp: f.kp })), name);
-    return [head('Как этот, но…'), note(name ? 'Этого фильма в нашей базе пока нет' : 'Этого фильма нет в базе', '', box)];
+    const box = picker(`Название ${kindWords().few}`, (f) => go(to('like', { kp: f.kp })), name);
+    return [head('Как этот, но…'), note(name ? `Этого ${kindWords().few} в нашей базе пока нет` : `Этого ${kindWords().few} нет в базе`, '', box)];
   }
   // пришли с постера сайта: ищем фильм в базе по названию и году, к сайту не ходим
   async function arrive(q, on) {
@@ -126,19 +126,28 @@ const rikiIdeasUI = (ui) => {
       const href = to('like', { kp: f.kp });
       return withText(f, [rikiSiteCards.chips([[f.year, null]])], [], { href, ready: (a) => ui.follow(a, href) });
     });
-    return [head(items.length > 1 ? 'Какой из них?' : 'Это он?', `«${t || o}»: выберите фильм, от которого отталкиваться.`), grid(items)];
+    return [head(items.length > 1 ? 'Какой из них?' : 'Это он?', `«${t || o}»: выберите ${kindWords().one}, от которого отталкиваться.`), grid(items)];
+  }
+  // случайная пара из базы; подходящей нет — кнопка говорит об этом
+  function randomButton(text, on, use) {
+    const b = button('btn btn-secondary', text, async () => {
+      b.disabled = true;
+      const pair = await ask('mixRandom', rnd()).catch(() => null);
+      if (!on()) return;
+      if (!pair) { b.textContent = 'Подходящих не нашлось'; return; }
+      b.disabled = false;
+      use(pair);
+    });
+    b.dataset.key = 'random';
+    return b;
   }
   async function like(q, on) {
     const kp = +q.get('kp') || 0;
     if (!kp && (said(q, 't') || said(q, 'o'))) return arrive(q, on);
     if (!kp) {
-      const random = button('btn btn-secondary', 'Случайный фильм', async () => {
-        const pair = await ask('mixRandom', rnd()).catch(() => null);
-        if (pair && on()) go(to('like', { kp: pair.a }));
-      });
-      random.dataset.key = 'random';
-      return [head('Как этот, но…', 'Выберите фильм, а потом, чем должно отличаться: мрачнее, смешнее, медленнее, новее.'),
-        picker('Название фильма', (f) => go(to('like', { kp: f.kp }))), random];
+      const random = randomButton(`Случайный ${kindWords().one}`, on, (pair) => go(to('like', { kp: pair.a })));
+      return [head('Как этот, но…', `Выберите ${kindWords().one}, а потом, чем должно отличаться: мрачнее, смешнее, медленнее, новее.`),
+        picker(`Название ${kindWords().few}`, (f) => go(to('like', { kp: f.kp }))), random];
     }
     const k = (q.get('k') || '').split(',').filter(Boolean);
     const pick = [...q].filter((x) => !OWN.includes(x[0])).slice(0, 60).map(([key, v]) => [key, v.slice(0, 100)]);
@@ -179,16 +188,17 @@ const rikiIdeasUI = (ui) => {
     // длительность здесь та же, что в углу карточки: с сайта, как только он о фильме ответил
     const facts = () => {
       const min = rikiSiteCards.minutes(seed);
-      meta.textContent = [min ? rikiClock(min) : '', seed.genres.join(', '), seed.dir && 'режиссёр ' + seed.dir].filter(Boolean).join(' · ');
+      meta.textContent = [min && !seed.show ? rikiClock(min) : '', seed.genres.join(', '), seed.dir && 'режиссёр ' + seed.dir].filter(Boolean).join(' · ');
     };
     info.append(el('h2', 'kpr-idea-title', `${name} (${seed.year})`));
     if (seed.ru && seed.orig && seed.ru !== seed.orig) info.append(el('p', 'kpr-idea-orig', seed.orig));
     facts();
     info.append(meta);
+    if (seed.spots) info.append(el('p', 'kpr-idea-meta', 'Где снимали: ' + seed.spots.join(', ')));
     if (seed.tags.length) info.append(words(seed.tags, new Set(seed.tags), `Темы «${name}»`));
     info.append(el('p', 'kpr-idea-label', 'Похожее, но…'), bar, panel, found);
-    if (r.approx) info.append(el('p', 'kpr-idea-sub', 'Про настроение этого фильма данных нет, подбираю по жанрам и темам.'));
-    info.append(link('kpr-base-back', 'Выбрать другой фильм', to('like')));
+    if (r.approx) info.append(el('p', 'kpr-idea-sub', 'Про настроение этого названия данных нет, подбираю по жанрам и темам.'));
+    info.append(link('kpr-base-back', `Выбрать другой ${kindWords().one}`, to('like')));
     top.append(ui.filmCard(seed, { ready: facts }), info);
     const item = (themes) => (f) => {
       const lines = f.why.map((w) => ['kpr-idea-shift', w]);
@@ -198,7 +208,7 @@ const rikiIdeasUI = (ui) => {
     const out = [head(), top];
     if (!r.items.length) {
       out.push(sieve.count
-        ? note('Ничего не нашлось', 'Среди похожих под выбранные фильтры не подходит ни один фильм.', button('btn btn-primary', 'Сбросить фильтры', sieve.reset))
+        ? note('Ничего не нашлось', `Среди похожих под выбранные фильтры не подходит ни один ${kindWords().one}.`, button('btn btn-primary', 'Сбросить фильтры', sieve.reset))
         : note('Ничего не нашлось', 'С такими «но» похожих нет. Уберите одно из условий.', button('btn btn-primary', 'Сбросить', () => go(to('like', { kp }), true))));
       return out;
     }
@@ -242,16 +252,10 @@ const rikiIdeasUI = (ui) => {
     swap.title = 'Поменять местами';
     swap.dataset.key = 'swap';
     swap.disabled = !a && !b;
-    slots.append(slot('a', fa, 'Первый фильм', (kp) => at(kp, b)), swap, slot('b', fb, 'Второй фильм', (kp) => at(a, kp)));
-    const random = button('btn btn-secondary', 'Случайная пара', async () => {
-      random.disabled = true;
-      const pair = await ask('mixRandom', rnd()).catch(() => null);
-      random.disabled = false;
-      if (pair && on()) go(to('mix', pair), true);
-    });
-    random.dataset.key = 'random';
-    const out = [head('Смешать два фильма', 'Не «похожие на один», а то, что стоит между ними.'), slots, random];
-    if (fa && a === b) out.push(note('Выберите два разных фильма', 'Сейчас на обоих местах один и тот же фильм.'));
+    slots.append(slot('a', fa, `Первый ${kindWords().one}`, (kp) => at(kp, b)), swap, slot('b', fb, `Второй ${kindWords().one}`, (kp) => at(a, kp)));
+    const random = randomButton('Случайная пара', on, (pair) => go(to('mix', pair), true));
+    const out = [head(`Смешать два ${kindWords().few}`, 'Не «похожие на один», а то, что стоит между ними.'), slots, random];
+    if (fa && a === b) out.push(note(`Выберите два разных ${kindWords().few}`, `Сейчас на обоих местах один и тот же ${kindWords().one}.`));
     if (!r) return out;
     const names = [r.a, r.b].map((x) => x.ru || x.orig);
     if (!r.items.length) out.push(note('Между ними ничего не нашлось', 'У этих двух нет общих тропинок. Попробуйте другую пару.'));
@@ -283,7 +287,7 @@ const rikiIdeasUI = (ui) => {
     const title = head('Дикая смесь');
     const big = el('p', 'kpr-idea-wild');
     big.setAttribute('role', 'status');
-    big.textContent = `${cap(r.keys.join(' × '))}: ${years(r.n)}`;
+    big.textContent = `${cap(r.keys.join(' × '))}: ${count(r.n)}`;
     title.append(big, el('p', 'kpr-idea-sub', `Всего редких сочетаний: ${num(r.total)}. Метки из открытых источников, изредка промахиваются.`), next);
     return [title, grid(r.items.map((f) => ui.filmCard(f)))];
   }
@@ -293,7 +297,7 @@ const rikiIdeasUI = (ui) => {
     const genre = q.get('g') || '', page = +q.get('p') || 0;
     const r = extras.rated ? await ask('gems', { genre, page }) : null;
     if (!r || !r.ready) {
-      const title = head('Спрятанное золото', 'Фильмы с высокой оценкой, о которых мало кто знает.');
+      const title = head('Спрятанное золото', `${kindWords().title} с высокой оценкой, о которых мало кто знает.`);
       const box = el('div', 'kpr-idea-offer');
       box.append(el('p', '', 'Для этого нужны оценки IMDb. Ваш браузер сам скачает их с datasets.imdbws.com (около 9 МБ) и будет держать у себя; раз в две недели обновит. Без них показывать нечего: выдумывать «золото» мы не станем.'),
         el('p', 'kpr-idea-sub', 'Только для личного использования. ' + IMDB_CREDIT));
@@ -340,7 +344,7 @@ const rikiIdeasUI = (ui) => {
 
   // ---------- о базе ----------
   const SOURCES = [
-    ['Wikidata', 'https://www.wikidata.org/', 'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', 'Фильмы, жанры, люди, серии, часть тем.',
+    ['Wikidata', 'https://www.wikidata.org/', 'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', 'Фильмы и сериалы, жанры, люди, серии, места съёмок, часть тем.',
       'Отдана в общественное достояние: можно всё, без условий.'],
     ['Википедия, английская и русская', 'https://ru.wikipedia.org/', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 'Темы из категорий статей о фильмах. Авторы — участники Википедии.',
       'Можно брать, если назвать источник и отдать результат на той же лицензии.'],
@@ -349,6 +353,9 @@ const rikiIdeasUI = (ui) => {
     ['Tag Genome 2021, MovieLens (GroupLens)', 'https://grouplens.org/datasets/movielens/tag-genome-2021/', 'CC BY-NC 3.0', 'https://creativecommons.org/licenses/by-nc/3.0/',
       '«Ощущения» фильмов. Dmitrii Kotkov, Alexandr Maslov, Mats Neovius (2021); Jesse Vig, Shilad Sen, John Riedl (2012).',
       'Только некоммерческое использование: эта база бесплатна, и на ней никто не зарабатывает.'],
+    ['Wikipedia Clickstream', 'https://dumps.wikimedia.org/other/clickstream/', 'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/',
+      'Обезличенные переходы читателей между статьями Википедии: из них «Читатели Википедии переходят отсюда».',
+      'Отдана в общественное достояние: можно всё, без условий.'],
   ];
   function outer(text, url) {
     const a = el('a', '', text);
@@ -362,7 +369,7 @@ const rikiIdeasUI = (ui) => {
     const roll = el('div', 'kpr-about'), date = String(r.made).slice(0, 10).split('-').reverse().join('.');
     const figures = el('dl', 'kpr-about-figures');
     const figure = (n, label) => { const d = el('div'); d.append(el('dt', '', label), el('dd', '', num(n))); figures.append(d); };
-    figure(r.films, 'фильмов');
+    figure(r.films, baseKind() === 'all' ? 'фильмов и сериалов' : kindWords().many);
     figure(r.topics, 'тем');
     if (r.feels) figure(r.feels, 'ощущений');
     figure(r.people, 'людей');
@@ -379,7 +386,7 @@ const rikiIdeasUI = (ui) => {
     const imdb = el('section', 'kpr-about-source'), t = el('h4'), line = el('p', 'kpr-about-lic');
     t.append(outer('IMDb, отдельно', 'https://developer.imdb.com/non-commercial-datasets/'));
     line.append(IMDB_CREDIT);
-    imdb.append(t, el('p', '', 'Оценки — только после кнопки в «Спрятанном золоте».' + (r.rated ? ` Сейчас включены: ${years(r.rated)} с оценкой.` : '')), line,
+    imdb.append(t, el('p', '', 'Оценки — только после кнопки в «Спрятанном золоте».' + (r.rated ? ` Сейчас включены: ${count(r.rated)} с оценкой.` : '')), line,
       el('p', 'kpr-about-why', 'Для личного некоммерческого использования: файл ваш браузер берёт у самого IMDb и хранит только у себя.'));
     const map = el('section', 'kpr-about-source'), mt = el('h4'), ml = el('p', 'kpr-about-lic');
     mt.textContent = 'Карта кино';

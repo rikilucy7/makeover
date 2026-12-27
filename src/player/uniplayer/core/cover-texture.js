@@ -242,7 +242,7 @@
     function applyCoverTheme() {
       const h = S.host;
       if (!h) return;
-      const th = coverThemeNow(), blur = S.coverMode === 'blur';
+      const th = coverThemeNow(), blur = S.coverMode === 'blur' || h.classList.contains('up-cv-last');   // под картинкой узора нет, палитра тёмная
       const key = th + ':' + blur + ':' + coverPat();
       if (h.__cvKey === key) return;   // ничего не изменилось (вызывается из наблюдателя за атрибутами html)
       h.__cvKey = key;

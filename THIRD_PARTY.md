@@ -42,7 +42,8 @@
 
 | Файлы | Источники | Лицензия файлов |
 |---|---|---|
-| `films.json`, `details.json` | [Wikidata](https://www.wikidata.org) | CC0 1.0 |
+| `films.json`, `details.json`, `places.json` | [Wikidata](https://www.wikidata.org) | CC0 1.0 |
+| `links.json` | [Wikipedia Clickstream](https://dumps.wikimedia.org/other/clickstream/), Wikidata | CC0 1.0 |
 | `plus.json` | Wikidata, Wikipedia (английская и русская), [OMDb.org](https://www.omdb.org) (CC BY 2.0 DE) | CC BY-SA 4.0 ([подробно](data/LICENSE-plus.txt)) |
 | `map.bin`, `map-labels.json` | то же, что у `plus.json` | CC BY-SA 4.0 ([подробно](data/LICENSE-map.txt)) |
 | `feel.json` | [Tag Genome 2021, GroupLens](https://grouplens.org/datasets/movielens/tag-genome-2021/) | **CC BY-NC 3.0, только некоммерческое использование** ([подробно](data/LICENSE-feel.txt)) |

@@ -49,7 +49,7 @@ if (fr.rfOn) {
     if (lvl === 6) lines.push(...tlStatLines(fr));
     lines.push(`пропуски кадров экрана: ${fr.miss.length} за 5 с, ${fr.skipped} всего · задержка видео ${Math.round(frcLagPub)} мс`);
     if (lvl < Math.min(S.frc, FRC_MAX)) lines.push('облегчено до «' + FRC_NAMES[lvl] + '»');
-    if ((S.frc === 4 || S.frc === 5) && !fr.rfOn) lines.push('RIFE пока не готова (см. раздел ниже): считается «Тщательная»');
+    if ((lvl === 4 || lvl === 5) && !fr.rfOn) lines.push('RIFE пока не готова (см. раздел ниже): считается «Тщательная»');
     const f = fr.rfOn ? null : fr.stat;
     if (f && fr.have) lines.push(`пара: ${f[0] > 0.5 ? 'СКЛЕЙКА (повтор)' : 'связна'} · остаток ${(f[3] * 100).toFixed(1)}% против ${(f[4] * 100).toFixed(1)}% без потока · слабых ячеек ${(f[6] * 100).toFixed(0)}% · разброс ${(f[5] * 100).toFixed(1)}%`);
     if (f && fr.have) lines.push(`чистота ${S.frcClean}%: замаскировано ≈ ${(f[12] * 100).toFixed(0)}% по потоку (без учёта цвета) · хаос ${(f[10] * 100).toFixed(0)}%${f[11] > 0.02 ? ', повтор кадра ' + (f[11] * 100).toFixed(0) + '%' : ''}`);
@@ -57,9 +57,11 @@ if (fr.rfOn) {
     return lines;
   }
 
+  // какая модель нужна выбранному уровню; обычным никакая
+  const frcModel = () => { const l = S.frc || S.frcLast || 2; return l === 6 ? 'rife' : l >= 4 ? 'rifeFull' : ''; };
   // «Качество»: номера уровней не меняются, подписи короткие
-  const FRC_PICK = [['Обычные', [[2, 'Обычная'], [3, 'Тщательная'], [1, 'Только проезды камеры']]],
-    ['Нейросеть, нужен файл модели', [[6, 'Кусками'], [4, 'Быстрая'], [5, 'Подробная']]]];
+  const FRC_PICK = [[2, 'Обычная'], [6, 'С нейросетью'], [3, 'Тщательная'], [1, 'Только проезды камеры'], [4, 'Нейросеть на весь кадр: быстрая'], [5, 'Нейросеть на весь кадр: подробная']];
+  const FRC_PLAIN = [2, 6];              // эти видны всегда, остальные со «Всеми настройками плавности»
   // строки без чисел (числа — по настройке «Показывать числа в панелях»)
   function frcShortLines() {
     const lines = stateLines();
@@ -67,6 +69,7 @@ if (fr.rfOn) {
     const out = lines || [];
     if (S.frc <= 0) return out;
     if (!frcPlan(st)) out.push(frcEff(st) <= 0 ? 'Компьютер не успевает, плавность временно выключена' : 'Видео и так идёт с частотой экрана');
+    else if (S.frc >= 4 && MD[frcModel()].state !== 'ready') out.push('Нейросеть не скачана, кадры достраиваются без неё');
     else if (frcEff(st) < Math.min(S.frc, FRC_MAX)) out.push('Компьютер не успевает: качество временно ниже');
     return out;
   }
@@ -79,17 +82,17 @@ if (fr.rfOn) {
     err: () => !!frcErr(),
     build: () => `<div class="vx-head"${tip('frc')}><span>Плавность</span><label class="vx-switch"><input type="checkbox" data-frcon><i></i></label></div>
       <div class="vx-body">
-        <div class="vx-s vx-pick" ${seeAttr('frc')}${tip('frc')}><span>Качество</span><select data-frcq>${FRC_PICK.map(([g, list]) => `<optgroup label="${g}">${list.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</optgroup>`).join('')}</select></div>
-        ${mdRow('rife', 'frc')}
+        <div class="vx-s vx-pick" ${seeAttr('frc')}${tip('frc')}><span>Качество</span><select data-frcq>${FRC_PICK.map(([v, n]) => `<option value="${v}"${FRC_PLAIN.includes(v) ? '' : ' data-frcx'}>${n}</option>`).join('')}</select></div>
+        <div data-frcmd="rife">${mdRow('rife', 'frc')}</div><div data-frcmd="rifeFull">${mdRow('rifeFull', 'frc')}</div>
         ${slider('frcClean', 'Чистота вместо плавности', { step: 5 })}
-        ${sect('smooth', 'Точность', `
-          ${seg('frcFps', 'Частота', [[0, 'Как у экрана'], [60, '60'], [48, '48'], [30, '30']])}
+        ${seg('frcFps', 'Частота', [[0, 'Как у экрана'], [60, '60'], [48, '48'], [30, '30']])}
+        ${slider('frcAdj', 'Сдвиг звука, мс', { min: -60, max: 60 })}
+        <div data-frcx>${sect('smooth', 'Точность', `
           ${sw('frcVec', 'Точные векторы')}
           ${sw('frcChaos', 'Не достраивать хаотичные сцены')}
-          ${sw('frcHalf', 'Подробный расчёт')}
-          ${slider('frcAdj', 'Сдвиг звука, мс', { min: -60, max: 60 })}`)}
-        <div data-rife style="display:none">${sect('smooth', 'Настройки RIFE', '<div class="vx-secs" data-see-box></div>')}</div>
-        ${sect('smooth', 'Для проверки', seg('frcDbg', '', ['Выкл', 'Векторы', 'Доверие', 'Кандидат', 'Маска', 'Куски'].map((n, i) => [i, n])))}
+          ${sw('frcHalf', 'Подробный расчёт')}`)}
+        <div data-rife>${sect('smooth', 'Настройки RIFE', '<div class="vx-secs" data-see-box></div>')}</div>
+        ${sect('smooth', 'Для проверки', seg('frcDbg', '', ['Выкл', 'Векторы', 'Доверие', 'Кандидат', 'Маска', 'Куски'].map((n, i) => [i, n])))}</div>
       </div>
       ${footHtml()}`,
     bind(pop) {
@@ -101,8 +104,10 @@ if (fr.rfOn) {
     sync(pop) {
       mdSync(pop);
       pop.querySelector('[data-frcon]').checked = S.frc > 0;
-      const rife = rfShown();
-      for (const n of pop.querySelectorAll('[data-frcq] optgroup:last-child, [data-rife]')) { n.style.display = rife ? '' : 'none'; n.disabled = !rife; }
+      const need = frcModel();
+      pop.querySelectorAll('[data-frcx], [data-seg="frcFps"] [data-v="48"]').forEach((n) => { n.hidden = !S.gSmoothX; if (n.tagName === 'OPTION') n.disabled = n.hidden; });
+      pop.querySelectorAll('[data-frcmd]').forEach((n) => { n.hidden = n.dataset.frcmd !== need; });
+      pop.querySelector('[data-rife]').style.display = need ? '' : 'none';
       pop.querySelector('[data-frcq]').value = S.frc > 0 ? S.frc : (S.frcLast || 2);
       pop.querySelector('.vx-body').classList.toggle('vx-off', !S.on);
       for (const sec of FRC_SECTIONS) { const el = pop.querySelector('[data-sec="' + sec.id + '"]'); if (el && sec.sync) { try { sec.sync(el); } catch (e) { /* ок */ } } }

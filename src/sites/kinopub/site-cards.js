@@ -85,7 +85,7 @@ const rikiSiteCards = (() => {
   function keepLength(row, kp) {
     const m = /(?:^|[^\d:])(\d{1,2}):([0-5]\d):([0-5]\d)(?![\d:])/.exec(text(row.card, '.kp-item-row-meta'));
     const lengths = R.gm('dur.');
-    if (!m || lengths.GM_getValue('v2:' + row.id)) return;
+    if (!m || row.serial || lengths.GM_getValue('v2:' + row.id)) return;
     lengths.GM_setValue('v2:' + row.id, { t: 'movie', d: m[1] * 3600 + m[2] * 60 + +m[3], kp, imdb: null });
   }
   // ответ lookup()
@@ -186,8 +186,8 @@ const rikiSiteCards = (() => {
     newTab(a).href = kpPage(f.kp);
     a.title = 'Открыть на Кинопоиске';
   }
-  // длительность известна из базы: на постере она сразу. Когда свою допишет durations.js, эта уйдёт (card.css)
-  function putLength(a, min) {
+  // плашка на постере. Длительность из базы: видна сразу, а когда свою допишет durations.js, эта уйдёт (card.css)
+  function putFlag(a, cls, text) {
     let flags = a.querySelector('.kp-flags');
     if (!flags) {
       const top = el('span', 'kp-poster-top');
@@ -195,14 +195,21 @@ const rikiSiteCards = (() => {
       top.append(flags);
       a.querySelector('.kp-poster-img').append(top);
     }
-    flags.append(el('span', 'kp-rating-pill kpr-card-len', rikiClock(min)));
+    flags.append(el('span', 'kp-rating-pill ' + cls, text));
   }
+  const seasons = (s) => (s.mini ? 'мини-сериал' : s.seasons ? s.seasons + ' ' + plural(s.seasons, 'сезон', 'сезона', 'сезонов') : 'сериал');
   // o: menu — меню «⋯» знает номер Кинопоиска; href — ссылка вместо фильма; ready(a) — на каждую собранную карточку
   function dress(a, f, o) {
-    const min = minutes(f);
-    if (min) putLength(a, min);
+    // у сериала вместо длительности — число сезонов
+    if (f.show) putFlag(a, 'kpr-card-seasons', seasons(f.show));
+    else { const min = minutes(f); if (min) putFlag(a, 'kpr-card-len', rikiClock(min)); }
     // показывает его years.js; нужен и «Моим фильмам», и меню
     a.dataset.year = f.year;
+    // годы сериала «2011–2019» (years.js) и пометка: это не фильм (меню, «Мои фильмы», кнопка «Просмотрено»)
+    if (f.show) {
+      a.dataset.kprSerial = '1';
+      if (f.show.end > f.year) a.dataset.span = f.year + '–' + f.show.end;
+    }
     if (o.menu) a.dataset.kprKp = f.kp;
     if (o.href) a.setAttribute('href', o.href);
     if (o.ready) o.ready(a, f);
@@ -210,17 +217,20 @@ const rikiSiteCards = (() => {
   }
   // плашки под карточкой: [[подпись, тема | null]]. Плашка темы ведёт на её страницу и лежит рядом с карточкой:
   // ссылку в ссылку не кладут. link(подпись, адрес) — своя ссылка экрана
-  function chips(list, link) {
+  function chips(list, link, kind) {
     const row = el('div', 'kpr-sim-chips');
     for (const [text, theme] of list) {
       let chip;
+      const hash = () => baseHash(kind ? { theme, kind } : { theme });
       if (!theme || !R.val('filmbase')) chip = el('span', 'kpr-sim-chip', String(text));
-      else if (link) chip = link(String(text), baseHash({ theme }));
+      else if (link) chip = link(String(text), hash());
       else {
         chip = el('a', 'kpr-sim-chip', String(text));
-        chip.href = baseHash({ theme });
+        chip.href = hash();
         R.sheets.link(chip, chip.getAttribute('href'));
       }
+      // длинная причина переносится, а не обрезается
+      if (String(text).length > 28) chip.classList.add('kpr-sim-chip--wrap');
       row.append(chip);
     }
     return row;

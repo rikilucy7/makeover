@@ -27,7 +27,7 @@
   const readHint = () => {
     const h = new URLSearchParams(location.hash.replace(/^#/, ''));
     const y = (h.get('kpy') || '').trim();
-    return { year: /^\d{4}$/.test(y) ? +y : 0, name: (h.get('kpn') || '').trim(), orig: (h.get('kpo') || '').trim(), exact: h.get('kpx') === '1' };
+    return { year: /^\d{4}$/.test(y) ? +y : 0, name: (h.get('kpn') || '').trim(), orig: (h.get('kpo') || '').trim(), exact: h.get('kpx') === '1', serial: h.get('kps') === '1' };
   };
 
   // уникальные фильмы в основной части страницы: id → { href, el (карточка) }
@@ -122,11 +122,12 @@
     return f && !(f.el && f.el.closest('[data-riki-hide="grave"]')) ? f.href : null;
   }
   // Фильм выбран из базы, а не набран человеком: прыгаем по общему правилу (shared/kp-find.js): точный год и русское или
-  // оригинальное название. Сериалы и 3D-копии не считаются. Сомнение = выдача
+  // оригинальное название. Ищем фильм — сериалы не считаются, ищем сериал (kps=1) — считаются только они; 3D никогда. Сомнение = выдача
   const rawNames = (el) => (el ? [...el.querySelectorAll('.kp-item-row-name, .kp-item-row-sub, [class*="title"]')].map(n => n.textContent.replace(/\s+/g, ' ').trim()) : []);
   function exact(found) {
     const kind = (f) => (f.el && f.el.querySelector('.kp-type')?.textContent) || '';
-    const rows = [...found.values()].filter(f => !/сериал|шоу|3d/i.test(kind(f))).map(f => ({ f, names: rawNames(f.el), year: cardYear(f.el) }));
+    const meta = (f) => (f.el ? [...f.el.querySelectorAll('.kp-item-row-meta, .kp-poster-sub, time, [class*="year"]')].map((n) => n.textContent).join(' · ') : '');
+    const rows = [...found.values()].filter(f => !/3d/i.test(kind(f)) && kpFind.serial({ kind: kind(f), href: f.href, meta: meta(f) }) === hint.serial).map(f => ({ f, names: rawNames(f.el), year: cardYear(f.el) }));
     // в ссылке без kpn (сохранённой раньше) названием служит сам запрос
     const r = kpFind.pick(rows, { ru: hint.name || new URLSearchParams(location.search).get('query') || '', orig:hint.orig || hint.name, year: hint.year });
     return r.state === 'yes' ? r.row.f : null;

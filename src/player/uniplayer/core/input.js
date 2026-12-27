@@ -42,4 +42,6 @@
         else if (/^Digit[0-9]$/.test(c) && S.video.duration) { stop(); art.currentTime = S.video.duration * (+c.slice(5)) / 10; seekNote(blind() ? 'Перемотано' : c.slice(5) + '0%', art.currentTime); }
       }, true);
       bindWheel(host, vol);
+      bindWake(host);
+      lfTidy();
     }

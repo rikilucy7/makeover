@@ -5,7 +5,10 @@
 //! rikiFilmDb — хранение: качает файлы, держит их и готовые ответы по фильмам в IndexedDB страницы (не в GM: значения GM
 //! Violentmonkey передаёт целиком на каждую страницу). Сам он ничего не разбирает и без вызова ничего не грузит.
 //! Данные недоверенные (их может подменить и сеть, и сама страница): всё проверяется, строки выводить только текстом.
-  const rikiFilmCore = (filmsText, detailsText, thisYear, cutRule, ext) => {
+//! kind — что отдавать: 'film' (по умолчанию), 'series' или 'all'. Сериалы лежат в films.json отдельным списком shows;
+//! строка та же, что у фильма, и дальше вид (1 — сериал, 2 — мини-сериал), год окончания, сезоны, серии (0 — неизвестно).
+//! «Похожие» можно спросить и о том, чего в выбранном виде нет (о сериале при 'film'): ответ из выбранного вида.
+  const rikiFilmCore = (filmsText, detailsText, thisYear, cutRule, ext, kind = 'film') => {
     // ------------------------------------------------------------ разбор и проверка
     const need = (cond, what) => { if (!cond) throw new Error('filmdb: ' + what); };
     const int = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
@@ -16,9 +19,17 @@
     const d = JSON.parse(filmsText);
     need(d && d.v === 1 && names(d.genres, 64) && names(d.countries, 1000), 'нет обязательных полей в films');
     need(Array.isArray(d.f) && d.f.length >= 1000 && d.f.length <= 100000, 'подозрительное число фильмов');
-    const films = d.f.filter((r) => Array.isArray(r) && r.length >= 8 && int(r[0], 1, 2147483647) && int(r[1], 1870, 2200) && int(r[2], 1, 900)
-      && ids(r[3], d.genres.length) && ids(r[4], d.countries.length) && int(r[5], 0, 10000) && str(r[6], 300) && str(r[7], 300));
-    need(films.length >= d.f.length * 0.99, 'много негодных записей в films');
+    // длительность сериала (это одна серия) бывает неизвестна
+    const good = (r, minMin) => Array.isArray(r) && r.length >= 8 && int(r[0], 1, 2147483647) && int(r[1], 1870, 2200) && int(r[2], minMin, 900)
+      && ids(r[3], d.genres.length) && ids(r[4], d.countries.length) && int(r[5], 0, 10000) && str(r[6], 300) && str(r[7], 300);
+    const movies = d.f.filter((r) => good(r, 1));
+    need(movies.length >= d.f.length * 0.99, 'много негодных записей в films');
+    const extra = d.shows === undefined ? [] : d.shows;
+    need(Array.isArray(extra) && extra.length <= 100000, 'негодный список сериалов');
+    const shows = extra.filter((r) => good(r, 0) && int(r[9], 1, 2) && (r[10] === 0 || int(r[10], 1870, 2200)) && int(r[11], 0, 1000) && int(r[12], 0, 100000));
+    need(shows.length >= extra.length * 0.99, 'много негодных записей в сериалах');
+    const every = movies.concat(shows);
+    const films = kind === 'all' ? every : kind === 'series' ? shows : movies;   // из этого всё и отбирается
 
     const more = JSON.parse(detailsText);
     need(more && more.v === 1 && names(more.tags, 512) && names(more.why, 512) && more.why.length === more.tags.length
@@ -42,12 +53,15 @@
       'дети', 'семья', 'дружба', 'путешествие', 'взросление', 'отцы и дети', 'матери', 'брак и развод', 'природа и экология', 'сны и галлюцинации', 'супергерои'];
     // тяжёлые темы на виду не держим, пока у фильма есть другие; в поиске тем они остаются
     const HEAVY = ['сексуальное насилие', 'самоубийство', 'проституция'];
-    const n = films.length;
+    // темы второстепенной линии: отмечены у множества известных сериалов, которые не о них. Плиткой на стене не стоят, сериал в «Похожие» не приводят
+    const SIDE = ['предрассудки и гомофобия', 'измена', 'психика', 'болезнь'];
+    // веса всегда считаются по фильмам: от сериалов и выбранного вида ответы о фильмах не зависят
+    const n = movies.length;
     // «Похожие» отбирают по темам основной базы: у дополнений связей много и они шумнее (ext.base отдаёт темы до дополнения)
     const own0 = (kp, tags) => (ext ? ext.base(kp, tags) : tags);
     const tagCount = more.tags.map(() => 0), baseCount = more.tags.map(() => 0), genreCount = d.genres.map(() => 0), row = new Map();
-    for (const r of films) {
-      row.set(r[0], r);
+    for (const r of every) row.set(r[0], r);
+    for (const r of movies) {
       for (const g of r[3]) genreCount[g]++;
       const x = by.get(r[0]);
       if (x) { for (const i of x[0]) tagCount[i]++; for (const i of own0(r[0], x[0])) baseCount[i]++; }
@@ -62,13 +76,36 @@
     const POWER = [0, 0.5, 1, 1.2];
     const pw = (kp, i) => (ext && ext.power ? ext.power(kp, i) : 2);
     const calm = (list) => { const a = list.filter((i) => !HEAVY.includes(more.tags[i])); return a.length ? a : list; };
-    const brief = (r) => ({ kp: r[0], year: r[1], ru: r[6], orig: r[7], min: r[2], countries: r[4].map((i) => d.countries[i]) });
+    const isShow = (r) => r.length > 9;
+    const brief = (r) => {
+      const card = { kp: r[0], year: r[1], ru: r[6], orig: r[7], min: r[2], countries: r[4].map((i) => d.countries[i]) };
+      if (isShow(r)) card.show = { mini: r[9] === 2, end: r[10], seasons: r[11], episodes: r[12] };
+      return card;
+    };
+    // правило отсечки о длине фильма: серии сериала она не касается
+    const fits = (rule, r, countries) => rule(r[1], countries, isShow(r) ? 0 : r[2], scoreOf(r)[0], scoreOf(r)[1]);
     // «Отсечка» (films-cut.js): спрятанные ею фильмы считаются один раз на настройку; null — ничего не режется
     let gone = null, cutNo = 0;
     const shown = (r) => !gone || !gone.has(r);
 
     // ------------------------------------------------------------ похожие
-    const KEEP = 18, MAIN = 3, CLOSE = 12.5;   // CLOSE: порог очков за настоящее сходство (без года, страны и известности)
+    const KEEP = 18, MAIN = 3;
+    // О фильме и о сериале считает один расчёт, различаются только эти числа.
+    // close: порог очков за настоящее сходство (без года, страны и известности). У сериалов тем и людей в базе меньше, поэтому есть
+    // второй порог, weak: ниже close проходят только с веской уликой — те же авторы, актёр и общий жанр (actorGenre — доля),
+    // две общие темы или одна редкая (rare — очки за темы). side: темы второстепенной линии: сериал они не приводят, в подписи
+    // не идут и весят меньше (sideK). lang: прибавка за общий язык
+    // weak действует только между сериалами: к фильмам мерка прежняя.
+    // LINK — связь по переходам читателей Википедии: lift очков за удвоение веса сверх unit, не больше max. От strong она сама
+    // приводит фильм, если с ним есть общая тема, не больше most на список. safe: столько первых из списка без связей
+    // связи не выбрасывают; новое занимает только хвост
+    const rule = (o) => {
+      const side = new Set(o.side.map((t) => more.tags.indexOf(t)));
+      return { ...o, side, w: wNear.map((w, i) => (side.has(i) ? w * o.sideK : w)) };
+    };
+    const FILM = rule({ close: 12.5, weak: Infinity, side: [], sideK: 1, lang: 1, strong: 100 });
+    const SHOW = rule({ close: 12.5, weak: 7, rare: 7, actorGenre: 0.3, side: SIDE, sideK: 0.4, lang: 3, strong: 40 });
+    const LINK = { unit: 20, lift: 2.5, max: 10, most: 3, safe: 12 };
     // дополнения (filmideas.js) могут поднять фильм за хорошую оценку и опустить слабый: { add, low }
     const scoreOf = (r) => (ext && ext.score && ext.score(r[0])) || [];
     const rank = (r) => (ext && ext.rank ? ext.rank(r) : { add: 0, low: 0 });
@@ -77,6 +114,8 @@
       if (!a) return [];
       const [, aDirs, aCast, aSeries, aLangs] = a.map((x) => new Set(Array.isArray(x) ? x : []));
       const aTags = new Set(own0(kp, a[0]));
+      const p = isShow(base) ? SHOW : FILM;
+      const links = ext && ext.linked && ext.linked(kp);   // Map(кп -> вес) или ничего, пока связи не загружены
       const aGenres = new Set(base[3]), aCountries = new Set(base[4]);
       let own = 0;
       for (const i of aGenres) own += wGenre[i];
@@ -89,59 +128,90 @@
         if (!b) continue;
         const series = has(b[3], aSeries), near = r[0] === a[5] || r[0] === a[6];
         const director = has(b[1], aDirs);
-        let shared = 0, sum = own, tagScore = 0, casts = 0, actor = -1;
+        let shared = 0, sum = own, tagScore = 0, casts = 0, actor = -1, common = false;
         const told = [];
         for (const i of r[3]) { if (aGenres.has(i)) shared += wGenre[i]; else sum += wGenre[i]; }
         // причиной годится только актёр на главных ролях (первые трое в титрах) в обоих фильмах, первый из них
         for (let j = 0; j < b[2].length; j++) if (aCast.has(b[2][j])) { casts++; if (actor < 0 && j < MAIN && a[2].indexOf(b[2][j]) < MAIN) actor = b[2][j]; }
         const bTags = own0(r[0], b[0]);
-        for (const i of bTags) if (aTags.has(i)) { const p = pw(kp, i), o = pw(r[0], i); tagScore += wNear[i] * POWER[p] * POWER[o]; if (telling[i] && p > 1 && o > 1) told.push(i); }
-        if (!(series || near || director || actor >= 0 || told.length)) continue;
+        for (const i of bTags) {
+          if (!aTags.has(i)) continue;
+          const s = pw(kp, i), o = pw(r[0], i);
+          tagScore += p.w[i] * POWER[s] * POWER[o];
+          if (!telling[i] || s < 2 || o < 2) continue;
+          common = true;
+          if (!p.side.has(i)) told.push(i);
+        }
+        const linked = (links && links.get(r[0])) || 0;
+        const fits = series || near || director || actor >= 0 || told.length > 0;
+        // сильная связь приводит и то, что отбор не нашёл, но только с общей темой
+        const brought = linked >= p.strong && common;
+        if (!(fits || brought)) continue;
         tagScore /= Math.sqrt(1 + bTags.length / 6);   // у фильма с десятком тегов совпадения случайнее
         let close = (series ? 11 : 0) + (near ? 3 : 0) + (director ? 7 : 0) + 2.2 * Math.min(casts, 3) + tagScore + (shared ? 9 * shared / sum : 0);
         // мультфильм к игровому и документальный к художественному — плохая пара даже при общих темах
         const odd = !series && (r[3].includes(cartoonId) !== cartoon || r[3].includes(docuId) !== docu) ? 0.45 : 1;
         close *= odd;
-        if (close < CLOSE) continue;
-        const score = close + odd * (3 * Math.exp(-Math.abs(r[1] - base[1]) / 10) + (has(b[4], aLangs) ? 1 : 0) + (has(r[4], aCountries) ? 1 : 0)
+        const enough = fits && (close >= p.close || (close >= p.weak && isShow(r) && (series || near || director
+          || (actor >= 0 && shared >= p.actorGenre * sum) || told.length > 1 || tagScore >= p.rare)));
+        if (!enough) { if (!brought) continue; close = Math.max(close, p.close); }
+        const score = close + odd * (3 * Math.exp(-Math.abs(r[1] - base[1]) / 10) + (has(b[4], aLangs) ? p.lang : 0) + (has(r[4], aCountries) ? 1 : 0)
           + 0.3 * Math.log(1 + r[5])) + (ext ? ext.close(base, r) : 0);   // известность только разводит близкие по очкам; дополнения — тоже
-        told.sort((x, y) => wNear[y] - wNear[x]);
+        const lift = linked ? Math.min(LINK.max, LINK.lift * Math.log2(1 + linked / LINK.unit)) : 0;
+        told.sort((x, y) => p.w[y] - p.w[x]);
         const q = rank(r);
-        found.push({ score: score + q.add - 6 * q.low, low: q.low, r, series: series || near, director, actor, told, sers: b[3], dirs: b[1] });
+        found.push({ score: score + q.add - 6 * q.low, low: q.low, r, series: series || near, director, actor, told, linked, lift, added: !enough, sers: b[3], dirs: b[1] });
       }
-      found.sort((x, y) => y.score - x.score || y.r[5] - x.r[5]);
       // разнообразие: чтобы один режиссёр или один тег не занял весь список, повторы дешевеют
-      const pool = found.slice(0, 200), chosen = [], said = new Map();
-      let directed = 0;
-      // не больше восьми из одной серии и трёх одного режиссёра, пока есть чем заменить
-      const bySer = new Map(), byDir = new Map(), bump = (m, list) => { for (const x of list) m.set(x, (m.get(x) || 0) + 1); };
-      const excess = (c) => (c.sers.some((x) => bySer.get(x) >= 8) ? 1 : 0) + (c.dirs.some((x) => byDir.get(x) >= 3) ? 1 : 0);
-      while (chosen.length < KEEP && pool.length) {
-        let at = 0, top = -Infinity;
-        pool.forEach((c, i) => {
-          const s = c.score - 1000 * excess(c) - (c.director && !c.series ? 2.5 * Math.max(0, directed - 1) : 0) - (c.told.length && !c.series ? 0.8 * (said.get(c.told[0]) || 0) : 0);
-          if (s > top) { top = s; at = i; }
-        });
-        const c = pool.splice(at, 1)[0];
-        chosen.push(c);
-        bump(bySer, c.sers);
-        bump(byDir, c.dirs);
-        if (c.director && !c.series) directed++;
-        if (c.told.length) said.set(c.told[0], (said.get(c.told[0]) || 0) + 1);
-      }
+      const select = (list) => {
+        list.sort((x, y) => y.score - x.score || y.r[5] - x.r[5]);
+        const pool = list.slice(0, 200), chosen = [], said = new Map();
+        let directed = 0, added = 0;
+        // не больше восьми из одной серии и трёх одного режиссёра, пока есть чем заменить
+        const bySer = new Map(), byDir = new Map(), bump = (m, list) => { for (const x of list) m.set(x, (m.get(x) || 0) + 1); };
+        const excess = (c) => (c.sers.some((x) => bySer.get(x) >= 8) ? 1 : 0) + (c.dirs.some((x) => byDir.get(x) >= 3) ? 1 : 0) + (c.added && added >= LINK.most ? 1 : 0);
+        while (chosen.length < KEEP && pool.length) {
+          let at = 0, top = -Infinity;
+          pool.forEach((c, i) => {
+            const s = c.score - 1000 * excess(c) - (c.director && !c.series ? 2.5 * Math.max(0, directed - 1) : 0) - (c.told.length && !c.series ? 0.8 * (said.get(c.told[0]) || 0) : 0);
+            if (s > top) { top = s; at = i; }
+          });
+          const c = pool.splice(at, 1)[0];
+          chosen.push(c);
+          bump(bySer, c.sers);
+          bump(byDir, c.dirs);
+          if (c.director && !c.series) directed++;
+          if (c.added) added++;
+          if (c.told.length) said.set(c.told[0], (said.get(c.told[0]) || 0) + 1);
+        }
+        return chosen;
+      };
+      // сначала отбор по сходству, внутри него самые новые первыми; слабые — в конце, как бы новы ни были
+      const order = (x, y) => x.low - y.low || y.r[1] - x.r[1];
       // плашки под карточкой: [подпись, тема | null]
       const chips = (c) => {
         const out = [];
         if (c.series) out.push(['из той же серии', null]);
-        else if (c.director) out.push(['тот же режиссёр', null]);
+        else if (c.director) out.push([isShow(base) ? 'те же авторы' : 'тот же режиссёр', null]);
         else if (c.actor >= 0 && !c.told.length) out.push(['играет ' + more.people[c.actor], null]);
         for (const i of calm(c.told)) { if (out.length >= 2) break; out.push([more.tags[i], more.tags[i]]); }
         if (ext && out.length === 1) out.push(...ext.why(base, c.r, out[0][0]));
         return out;
       };
-      // сначала отбор по сходству, внутри него самые новые первыми
-      // слабые — в конце, как бы новы ни были
-      return chosen.sort((x, y) => x.low - y.low || y.r[1] - x.r[1]).map((c) => ({ ...brief(c.r), chips: chips(c) })).filter((x) => x.chips.length);
+      let chosen = select(found.filter((c) => !c.added));
+      if (links) {
+        // первые из списка без связей (и по сходству, и на экране) остаются на месте
+        const seen = [...chosen].sort(order).filter((c) => chips(c).length);
+        const safe = new Set([...chosen.slice(0, LINK.safe), ...seen.slice(0, LINK.safe)].map((c) => c.r));
+        const had = new Set(chosen.map((c) => c.r)), keep = chosen.filter((c) => safe.has(c.r));
+        const lifted = (c) => c.score + c.lift;
+        const fresh = select(found.map((c) => ({ ...c, score: lifted(c) }))).filter((c) => c.linked && !had.has(c.r));
+        const rest = chosen.filter((c) => !safe.has(c.r)).sort((x, y) => lifted(y) - lifted(x));
+        chosen = [...keep, ...fresh.slice(0, KEEP - keep.length), ...rest].slice(0, KEEP);
+      }
+      // linked — вес связи по читателям Википедии: раздел подписывает «Читатели Википедии переходят отсюда»
+      return chosen.sort(order)
+        .map((c) => ({ ...brief(c.r), chips: chips(c), ...(c.linked ? { linked: c.linked } : {}) })).filter((x) => x.chips.length || x.linked);
     };
 
     // ------------------------------------------------------------ раздел «База фильмов»
@@ -153,7 +223,7 @@
       ['Фантастика', 'космос|пришельцы|роботы и ИИ|путешествия во времени|антиутопия|постапокалипсис|киберпанк|супергерои|динозавры|сказка|эксперименты и наука|эпидемия|драконы и чудовища'],
       ['Ужасы и мистика', 'зомби|вампиры|оборотни|привидения|демоны и одержимость|ведьмы и магия|слэшер|сны и галлюцинации'],
       ['Война и история', 'Первая мировая|Вторая мировая|Вьетнамская война|гражданская война|Античность и древний мир|гладиаторы и Античность|Средневековье|ниндзя и самураи|дикий Запад|XVI–XVIII века|XIX век|1900–1910-е|1920-е|1930-е|1940-е|1950-е|1960-е|1970-е|1980-е|1990-е'],
-      ['Семья и отношения', 'семья|братья и сёстры|дружба|брак и развод|взросление|дети|подростки и школа|старость|ЛГБТ|Рождество и Новый год|каникулы и лето'],
+      ['Семья и отношения', 'семья|братья и сёстры|дружба|брак и развод|взросление|дети|подростки и школа|старость|Рождество и Новый год|каникулы и лето'],
       ['Внутренний мир', 'одиночество|смерть и горе|болезнь|психика|потеря памяти|самоубийство|алкоголь|сексуальное насилие'],
       ['Приключения и выживание', 'путешествие|выживание|катастрофы|море и корабли|пираты|авиация|гонки и машины|животные|лошади|природа и экология|остров|Арктика и Антарктика'],
       ['Общество', 'бедность|деньги и бизнес|работа|расизм|рабство|иммиграция|проституция|религия|политика|революция|нацизм и Холокост|холодная война|диктатура'],
@@ -250,7 +320,7 @@
       for (const [t, list] of [...themes].sort((x, y) => x[1].length - y[1].length)) tiles.set(t, { kind: 'theme', t, n: list.length, fame: renown(list), kps: covers(list) });
       const grouped = new Set(GROUPS.flatMap((g) => g[1]));
       const sections = [...GROUPS, ['Прочее', more.tags.filter((t) => !grouped.has(t))]].map(([name, tags]) => {
-        const own = tags.map((t) => tiles.get(t)).filter(Boolean).sort((x, y) => y.fame - x.fame);
+        const own = tags.map((t) => tiles.get(t)).filter(Boolean).sort((x, y) => SIDE.includes(x.t) - SIDE.includes(y.t) || y.fame - x.fame);
         // крупные — четверть самых известных тем группы
         own.forEach((x, i) => { x.big = i < Math.ceil(own.length / 4); });
         return { name, tiles: own };
@@ -371,14 +441,14 @@
       const q = words(text), tokens = q.split(' ').filter(Boolean);
       const ix = index();
       if (q.length < 3) return { films: [], groups: [] };
-      const fits = (w) => tokens.every((t) => w.includes(' ' + t));
-      const first = (l, n) => { const out = []; for (const x of l) { if (fits(x.w)) { out.push(x); if (out.length === n) break; } } return out; };
+      const has = (w) => tokens.every((t) => w.includes(' ' + t));
+      const first = (l, n) => { const out = []; for (const x of l) { if (has(x.w)) { out.push(x); if (out.length === n) break; } } return out; };
       // точное название вперёд известности
       const exact = ix.films.filter((x) => x.ru === q || x.orig === q).slice(0, 4);
       const others = [];
       for (const x of ix.films) {
         if (others.length === 4) break;
-        if (fits(x.w) && shown(x.r) && !exact.includes(x)) others.push(x);
+        if (has(x.w) && shown(x.r) && !exact.includes(x)) others.push(x);
       }
       // набранное точное название находит и спрятанный отсечкой фильм, с пометкой
       const found = [...exact, ...others].slice(0, 4);
@@ -420,7 +490,7 @@
       // настройка отсечки (films-cut.js) или null
       cut: (s) => {
         const rule = s && s.on && cutRule ? cutRule(s) : null;
-        gone = rule ? new Set(live.filter((r) => !rule(r[1], countryOf(r), r[2], scoreOf(r)[0], scoreOf(r)[1]))) : null;
+        gone = rule ? new Set(live.filter((r) => !fits(rule, r, countryOf(r)))) : null;
         if (gone && !gone.size) gone = null;
         cutNo++;
         return true;
@@ -430,41 +500,27 @@
         const rule = s && cutRule ? cutRule({ ...s, on: true }) : null, counts = d.countries.map(() => 0);
         let rest = 0;
         for (const r of live) {
-          if (!rule || rule(r[1], countryOf(r), r[2], scoreOf(r)[0], scoreOf(r)[1])) rest++;
+          if (!rule || fits(rule, r, countryOf(r))) rest++;
           for (const i of r[4]) counts[i]++;
         }
         return { left: rest, total: live.length, countries: d.countries.map((c, i) => [c, counts[i]]).filter((x) => x[1]) };
       },
     };
     if (ext) ext.hook({ ops: api, d, more, films, by, row, live, thisYear, wTag, wGenre, calm, shown, brief, full, famous, renown, table, cutTable, info,
-      cutNo: () => cutNo, plain: words, sift, KINDS, FILTERS, SORTS, GROUPS, HEAVY });
+      cutNo: () => cutNo, plain: words, sift, isShow, KINDS, FILTERS, SORTS, GROUPS, HEAVY, SIDE });
     return api;
   };
 
   const rikiFilmDb = (opt) => {
     const o = opt || {};
     const BASE = o.base || '__FILMDB__';
-    const DAY = 864e5, WEEK = 7 * DAY, HOUR = 36e5, KEEP = 400, RESULT = 'r1:';   // RESULT: поменять, если поменялся расчёт
+    const DAY = 864e5, WEEK = 7 * DAY, HOUR = 36e5, KEEP = 400, RESULT = 'r2:';   // RESULT: поменять, если поменялся расчёт
     const now = o.now || (() => Date.now());
     const xhr = o.xhr || (typeof rikiXhr === 'function' ? rikiXhr : GM_xmlhttpRequest);
     const calm = o.calm || (() => {});   // ждём его перед скачиванием: вызывающий откладывает, пока идёт фильм
 
-    const idbStore = () => {
-      let open = null;
-      const db = () => open || (open = new Promise((ok, fail) => {
-        const r = indexedDB.open('riki-filmdb', 1);
-        r.onupgradeneeded = () => r.result.createObjectStore('files');
-        r.onsuccess = () => ok(r.result);
-        r.onerror = () => { open = null; fail(r.error); };
-      }));
-      const run = (mode, f) => db().then((d) => new Promise((ok, fail) => {
-        const t = d.transaction('files', mode), r = f(t.objectStore('files'));
-        t.oncomplete = () => ok(r.result);
-        t.onerror = t.onabort = () => fail(t.error);
-      }));
-      return { get: (k) => run('readonly', (s) => s.get(k)), set: (k, v) => run('readwrite', (s) => s.put(v, k)), del: (k) => run('readwrite', (s) => s.delete(k)) };
-    };
-    const store = o.store || idbStore();
+    /*@include idb.js*/
+    const store = o.store || rikiIdb('riki-filmdb');
     // кэш не обязателен: запрещён или переполнен — просто скачаем ещё раз
     const read = async (k) => { try { return await store.get(k); } catch (e) { return undefined; } };
     const write = async (k, v) => { try { await store.set(k, v); return true; } catch (e) { console.warn('[filmdb] кэш не записан:', e); return false; } };
@@ -491,14 +547,17 @@
       });
     });
 
-    const fetchBoth = async (old) => {
+    // mark: что ещё записать в meta
+    const fetchBoth = async (old, mark) => {
       await calm();
       const films = await download('films.json', 8e6);
       const details = await download('details.json', 12e6);
-      const made = films.made + '|' + details.made;
-      if (old && made < old) throw new Error('filmdb: на сервере версия старше, чем в кэше');
+      // метка базы: две даты и размеры, чтобы другая сборка той же даты не сошла за прежнюю
+      const made = [films.made, details.made, films.text.length, details.text.length].join('|');
+      const dates = (m) => m.slice(0, 21);
+      if (old && dates(made) < dates(old)) throw new Error('filmdb: на сервере версия старше, чем в кэше');
       // не записалось (переполнено, запрещено) — ставим метку, записалось — снимаем
-      const kept = (await write('films.json', films.text)) && (await write('details.json', details.text)) && (await write('meta', { made, checked: now() }));
+      const kept = (await write('films.json', films.text)) && (await write('details.json', details.text)) && (await write('meta', { made, checked: now(), ...mark }));
       guard.set('filmdb.try', kept ? 0 : now());
       return { films: films.text, details: details.text, made };
     };
@@ -510,13 +569,28 @@
       fetchBoth(meta.made).catch((e) => console.warn('[filmdb] не обновлено:', e));
     };
 
+    // обновить базу, не дожидаясь недели: кэш от прежнего скрипта или на сервере дополнения новее. Не чаще раза в час
+    let catching = null;
+    const catchUp = () => catching || (catching = (async () => {
+      const meta = await read('meta');
+      if (!meta || !meta.made || now() - (meta.tried || 0) < HOUR) return null;
+      await write('meta', { ...meta, tried: now() });
+      try { return await fetchBoth(meta.made, { tried: now() }); } catch (e) { console.warn('[filmdb] не обновлено:', e); return null; }
+    })().finally(() => { catching = null; }));
+    // читалка дополнений (filmdb-plus.js) увидела на сервере сборку новее нашей
+    rikiFilmDb.newer = async (date) => { const meta = await read('meta'); if (meta && meta.made && meta.made.slice(0, 10) < date) await catchUp(); };
+
     // тексты обоих файлов: из кэша или из сети
     let loading = null;
     const texts = () => loading || (loading = (async () => {
       const meta = await read('meta');
       if (meta && meta.made) {
         const films = await read('films.json'), details = await read('details.json');
-        if (films && details) { refresh(meta); return { films, details, made: meta.made }; }
+        if (films && details) {
+          // база без сериалов осталась от прежнего скрипта
+          if (!films.includes('"shows":')) { const got = await catchUp(); if (got) return got; } else refresh(meta);
+          return { films, details, made: meta.made };
+        }
       }
       if (meta && meta.failed && now() - meta.failed < HOUR) throw new Error('filmdb: недавно не скачалось, повтор позже. ' + (meta.why || ''));
       const last = guard.get('filmdb.try'), blocked = Math.abs(now() - last) < DAY;

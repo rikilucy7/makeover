@@ -37,6 +37,7 @@
       let mode = 'auto';      // 'best' | 'auto' | число (nominal)
       let curAudio = null;    // NAME выбранной озвучки
       let netRetry = 0, mediaRetry = 0, mediaAt = 0, netTimer = 0, broken = '';   // broken: чья загрузка сорвалась ('main', 'audio', '?')
+      let now = {}, got = 0;            // now: { main, audio }: { f: кусок, done: скачан }
       let ahead = null;
       let detour = -1, bad = null;      // временный уровень и кусок, ради которого он взят
       let held = false, waiting = [];   // «только подготовка»: плейлисты грузятся, запросы кусков ждут play
@@ -114,7 +115,7 @@
             mode = o.quality || 'auto';
             curAudio = o.audio || null;
             held = !!o.hold; waiting = [];
-            netRetry = 0; mediaRetry = 0; broken = ''; detour = -1; bad = null; ahead = null; autoTop = MAX_NOMINAL; aqReset(); clearTimeout(netTimer); netTimer = 0;
+            netRetry = 0; mediaRetry = 0; broken = ''; detour = -1; bad = null; ahead = null; now = {}; got = 0; autoTop = MAX_NOMINAL; aqReset(); clearTimeout(netTimer); netTimer = 0;
             W.addEventListener('online', online);
             const cfg = {
               autoStartLoad: false, startPosition: o.startTime > 0 ? o.startTime : -1,
@@ -193,6 +194,9 @@
               onEngineError({ code: d.details, category: d.type, severity: 2, http: d.response && d.response.code, at: d.frag ? d.frag.start : undefined });
             });
             // счётчики сбрасывает только кусок той дорожки, что сорвалась: идущий звук не значит, что пошло и видео
+            // для подписи под кружком загрузки: какие куски качаются сейчас и сколько байтов пришло всего
+            h.on(E.FRAG_LOADING, (ev, d) => { if (d.frag.type === 'main' || d.frag.type === 'audio') now[d.frag.type] = { f: d.frag, done: false }; });
+            h.on(E.FRAG_LOADED, (ev, d) => { const x = now[d.frag.type]; if (x && x.f === d.frag && !x.done) { x.done = true; got += d.frag.stats.loaded; } });
             h.on(E.FRAG_BUFFERED, (ev, d) => {
               const f = d.frag;
               if (f.type === 'main') {
@@ -262,6 +266,18 @@
         },
         top4k() { return top4k(); },
         // для меню и угла: что играет и почему. Только чтение, решений не принимает
+        // что качается прямо сейчас: loaded из size байтов (exact: размер назвал сервер, иначе прикинут по битрейту), got: всего за фильм
+        progress() {
+          const all = Object.values(now), L = levels(), main = now.main && L[now.main.f.level];
+          const r = { listed: L.length > 0, broken: !!broken, loaded: 0, size: 0, exact: true, done: all.length > 0 && all.every((x) => x.done), got, quality: main ? nominalOf(main.width || 0, main.height || 0) : 0 };
+          for (const x of all) {
+            const s = x.f.stats, rate = x.f.type === 'main' ? (main && main.bitrate) || 0 : 128000;
+            const size = x.done ? s.loaded : s.total || Math.max(s.loaded, (x.f.duration || 0) * rate / 8);
+            if (!x.done) { r.got += s.loaded; if (!s.total) r.exact = false; }
+            r.loaded += s.loaded; r.size += size;
+          }
+          return r;
+        },
         autoState() {
           if (!hls) return null;
           const shown = this.currentQuality(), coming = ahead && ahead.n > shown && video ? ahead.start - video.currentTime : 0;

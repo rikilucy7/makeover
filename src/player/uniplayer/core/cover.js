@@ -16,7 +16,7 @@
       $p.appendChild(cv);
       btn.addEventListener('click', (ev) => { ev.stopPropagation(); try { art.play(); } catch (e) { /* ignore */ } });
       re.addEventListener('click', (ev) => { ev.stopPropagation(); startOver(); });
-      S.cover = { el: cv, bg, btn, re, title: t, sub, resume, img: null, resumeAt: 0 };
+      S.cover = { el: cv, bg, btn, re, title: t, sub, resume, img: null, frame: null, id: null, resumeAt: 0 };
       S.host.classList.add('up-cv-on');
       S.host.classList.toggle('up-cv-blur', S.coverMode === 'blur');
       applyCoverTheme();
@@ -46,6 +46,16 @@
       c.resume.textContent = text;
       c.btn.setAttribute('aria-label', text || 'Играть');
     }
+    function coverPicture(c, url) {
+      if (c.img === url && c.bg.classList.contains('up-cv-img')) return;   // та же картинка уже нарисована (первый play): не мигаем
+      c.bg.classList.remove('up-cv-img'); c.bg.style.backgroundImage = '';
+      c.img = url;
+      if (!url) return;
+      // фон выезжает плавно, когда картинка загрузилась: без вспышек и без рывка
+      const im = new Image();
+      im.onload = () => { if (c.img === url) { c.bg.style.backgroundImage = 'url("' + url.replace(/["\\\n]/g, '') + '")'; c.bg.classList.add('up-cv-img'); } };
+      im.src = url;
+    }
     function showCover(media, auto, resumeAt) {
       const c = S.cover;
       if (!c) return;
@@ -56,16 +66,22 @@
       c.sub.textContent = media.coverSub || '';
       c.el.classList.toggle('up-cv-busy', !!auto);
       if (S.art) S.art.loading.show = !!auto;   // идёт загрузка: лоадер сразу; ждём клика: лоадера нет
-      const url = media.poster || '';
-      const same = c.img === url && c.bg.classList.contains('up-cv-img');   // тот же постер уже нарисован (первый play): не мигаем
-      if (!same) { c.bg.classList.remove('up-cv-img'); c.bg.style.backgroundImage = ''; }
-      c.img = url;
-      if (url && !same) {
-        // фон выезжает плавно, когда картинка загрузилась: без вспышек и без рывка
-        const im = new Image();
-        im.onload = () => { if (c.img === url) { c.bg.style.backgroundImage = 'url("' + url.replace(/["\\\n]/g, '') + '")'; c.bg.classList.add('up-cv-img'); } };
-        im.src = url;
-      }
+      // первый play показывает обложку ещё раз, уже занятую: кадр на ней остаётся до самого фильма
+      const frame = auto && c.id === media.id ? c.frame : c.resumeAt > 0 ? lfFind(media, c.resumeAt) : null;
+      c.id = media.id;
+      const useFrame = (row) => {
+        c.frame = row;
+        S.host.classList.toggle('up-cv-last', !!row);
+        if (row) S.host.style.setProperty('--cv-dim', row[3]);
+        applyCoverTheme();
+      };
+      useFrame(frame);
+      if (!frame) coverPicture(c, media.poster || '');
+      else lfImage(media.id).then((img) => {
+        if (c.frame !== frame) return;   // пока читали, открыли другой фильм
+        if (!img) useFrame(null);
+        coverPicture(c, img || media.poster || '');
+      });
       S.coverGuard = true;
       S.host.classList.add('up-cv-on');
     }

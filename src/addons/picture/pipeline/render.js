@@ -315,7 +315,7 @@
     }
     if (ravu && !idlePass) pass(enc, ravu.pipe, ravu.bg, st.rv, null, cutP);
     if (!idlePass) pass(enc, finalP, bgF, st.ctx.getCurrentTexture(), tsEnd, cutO);   // к размеру экрана + зерно + шторка (в покое HDR при нулях холст не рисуется: видно само видео)
-    if (frcR) { st.frc.drawN++; st.frc.lastDraw = performance.now(); }
+    if (frcR) frcDrawn(st.frc);
     if (!idlePass && st.vis && (newFrame || frcR)) canvasFrames++;
     // кольцевой буфер пометок: маленькая копия кадра + маски в тот же кадр, чтение с GPU асинхронно (кадр пропускается, если все буферы чтения заняты)
     let snapJob = null;

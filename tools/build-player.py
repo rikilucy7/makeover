@@ -4,7 +4,7 @@
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '3.14.0'
+VERSION = '3.15.0'
 NAME = 'Плеер'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player.user.js')   # адрес публикации: L.PUBLISH
 
@@ -14,7 +14,7 @@ fr = rep(fr, "  const save = () => {", "  let muteSave = false;\n  const save = 
 fr = L.before_end(fr, '\n' + read('player/frame/as-module.js'))
 
 buttons = L.BUTTONS + [('kf', '.art-control-a-kf', 'Кадр: полосы и подсветка')]
-btn = ',\n        '.join("{ key: 'btn.%s', type: 'bool', def: true, live: true,%s label: %s }" % (k, " needs: 'frame'," if k == 'kf' else '', js(l)) for k, _, l in buttons)
+btn = ',\n        '.join("{ key: 'btn.%s', type: 'bool', def: %s, live: true,%s label: %s }" % (k, js(k not in L.HIDDEN_BUTTONS), " needs: 'frame'," if k == 'kf' else '', js(l)) for k, _, l in buttons)
 fd = L.defaults(fsrc)
 def kf(k, label, needs, hint='', **kw):     # пункт «Кадра»: значение лежит в его родном объекте settings
     v = fd[k]; t = 'bool' if isinstance(v, bool) else kw.pop('type', 'range')
@@ -56,6 +56,8 @@ schema = """{
       { id: 'control', title: 'Управление', items: [
         { key: 'wheel', gm: 'wheel', type: 'choice', def: 'quarter', live: true, label: 'Громкость колесом', find: 'мышь, прокрутка', hint: 'Где колесо меняет громкость. В остальных местах оно листает страницу, в полном экране работает по всему кадру.',
           options: [['quarter', 'Правая нижняя четверть'], ['half', 'Правая половина'], ['full', 'Весь плеер'], ['off', 'Выключено']] },
+        { key: 'wake', gm: 'wake', type: 'choice', def: 80, live: true, label: 'Показывать кнопки от движения мыши', find: 'курсор, панель, задел, случайно, расстояние', hint: 'Сколько провести мышью, чтобы поверх фильма появились кнопки. Случайный толчок их не вызовет.',
+          options: [[0, 'Сразу'], [40, 'Чуть провести'], [80, 'Провести немного'], [160, 'Провести подальше']] },
         { key: 'mediaKeys', gm: 'mediaKeys', type: 'bool', def: true, label: 'Кнопки на наушниках и клавиши паузы на клавиатуре' },
         { key: 'awayPause', gm: 'awayPause', type: 'bool', def: false, live: true, label: 'Пауза, когда уходите в другое окно', find: 'фокус, вкладка, свернуть', hint: 'Вернётесь, и фильм продолжится сам. Щелчок в адресную строку или меню браузера тоже ставит паузу.' },
         { key: 'origBtn', gm: 'origBtn', type: 'bool', def: true, live: true, label: 'Кнопки «Как в оригинале» на экране', find: 'оригинал, субтитры, озвучка, шутка, перемотать', hint: 'Отматывает назад, включает оригинальную озвучку и субтитры на двух языках, потом всё возвращает. Клавиша O.' },
@@ -67,6 +69,7 @@ schema = """{
         { key: 'origVoiceOn', gm: 'origVoiceOn', type: 'bool', def: false, live: true, when: { on: 'origBtn', eq: true, why: 'Включите кнопку выше' }, label: '«Как в оригинале»: речь громче', hint: 'Пока идёт отрывок, голоса громче и чётче, остальное чуть тише. Нужен скрипт «Звук».' },
         { key: 'origVoice', gm: 'origVoice', type: 'range', min: 5, max: 100, unit: '%%', def: 50, live: true, when: { on: 'origVoiceOn', eq: true, why: 'Включите «речь громче» выше' }, label: '«Как в оригинале»: насколько громче речь' },
         { key: 'lazy', gm: 'lazy', type: 'bool', def: true, label: 'Загружать видео только после «Играть»', hint: 'Выключено: видео готовится сразу при открытии страницы.' },
+        { key: 'loadInfo', gm: 'loadInfo', type: 'bool', def: true, live: true, label: 'Подробности загрузки', find: 'кружок, лоадер, крутится, скорость, буфер', hint: 'Под кружком загрузки: что происходит, сколько скачано, скорость и сколько ещё ждать.' },
         { key: 'pausehide', gm: 'pausehide', type: 'bool', def: true, live: true, label: 'Прятать большой значок на паузе' },
         { key: 'timeLeft', gm: 'timeLeft', type: 'bool', def: true, live: true, label: 'Сколько осталось и во сколько закончится' },
         { key: 'hideTime', gm: 'hideTime', type: 'bool', def: false, live: true, label: 'Скрыть время и полосу', find: 'время, полоса, осталось, прошло, длительность', hint: 'Не видно, сколько прошло и сколько осталось. То же самое в плеере: щёлкните по времени, вернуть — «Показать время».' },
@@ -88,6 +91,7 @@ schema = """{
       ] },
       { id: 'cover', title: 'Обложка до запуска', items: [
         { key: 'cover', gm: 'cover', type: 'choice', def: 'dark', live: true, label: 'Вид', options: [['dark', 'Узор'], ['blur', 'Размытый постер']] },
+        { key: 'coverLast', gm: 'coverLast', type: 'bool', def: true, label: 'Последний кадр, если фильм не досмотрен', find: 'обложка, продолжить, остановился', hint: 'Вместо узора видно место, где вы остановились. Кадр приглушён, хранится неделю и только в этом браузере.' },
         { key: 'coverTheme', gm: 'coverTheme', type: 'choice', def: 'auto', live: true, label: 'Тема', options: [['auto', 'Как у сайта'], ['dark', 'Тёмная'], ['light', 'Светлая']] },
         { key: 'coverPat', gm: 'coverPat', type: 'choice', def: 'velvet', live: true, label: 'Рисунок узора', options: [['velvet', 'Замша'], ['linen', 'Лён'], ['diamond', 'Ромбы'], ['waves', 'Волны'], ['dunes', 'Дюны'], ['facets', 'Грани'], ['leather', 'Кожа'], ['braid', 'Плетёнка']] },
       ] },

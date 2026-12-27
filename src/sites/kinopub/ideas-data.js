@@ -1,4 +1,5 @@
-//! Дополнения к базе со стороны страницы: plus.json и feel.json (читалка filmdb-plus.js) и оценки IMDb (imdb-layer.js).
+//! Дополнения к базе со стороны страницы: plus.json, feel.json, places.json, links.json (читалка filmdb-plus.js) и оценки IMDb
+//! (imdb-layer.js).
 //! Стоит перед films.js: тот берёт отсюда тексты для расчёта и метку готовых ответов.
 //! Качает только по запросу раздела «База фильмов»; «Похожим» на странице фильма достаётся лишь уже скачанное.
 //! Оценки IMDb — только после кнопки в разделе (настройка imdb), дальше обновляются раз в две недели.
@@ -26,8 +27,7 @@ const extras = (() => {
   const gm = () => R.gm('sm.');
   const plusLib = () => rikiFilmPlus({ store: files });
   const madeOf = (made) => String(made).split('|')[0];
-  const cached = async (file, made) => { const r = await read(files, file); return r && r.made === made && typeof r.data === 'string' ? r.data : null; };
-
+  const cached = async (file, made) => { const r = await read(files, file); return r && (!made || r.made === made) && typeof r.data === 'string' ? r.data : null; };
   let lastMade = '';
   return {
     // made: метка основной базы; more — можно качать
@@ -36,13 +36,18 @@ const extras = (() => {
       if (more) {
         const plus = plusLib();
         try {
-          await within(WAIT, (async () => { if (await plus.load(day)) await plus.loadFeel(day); })());
+          await within(WAIT, Promise.all([
+            (async () => { if (await plus.load(day)) await plus.loadFeel(day); })(),
+            plus.loadPlaces(day),
+            plus.loadLinks(day),
+          ]));
         } catch (e) { console.info('[Kinopub: база] дополнения:', e.message || e); }
         plus.release();
       }
       const p = await cached('plus.json', day), f = p ? await cached('feel.json', day) : null;
-      if (p) { try { await files.set('stamp', 'p' + day + (f ? 'f' : '')); } catch (e) { /* без метки */ } }
-      return { plus: p, feel: f, made: day };
+      const places = await cached('places.json', day), links = await cached('links.json', day);
+      if (p || places || links) { try { await files.set('stamp', 'p' + day + (f ? 'f' : '') + (places ? 's' : '') + (links ? 'l' : '')); } catch (e) { /* без метки */ } }
+      return { plus: p, feel: f, places, links, made: day };
     },
     // метка готовых ответов: какие дополнения взяты и участвуют ли оценки (они меняют порядок и отсечку)
     async stamp() { return ((await read(files, 'stamp')) || '') + (this.rated ? 'r' : ''); },
@@ -67,7 +72,7 @@ const extras = (() => {
     },
     // человек нажал «Повторить»: прошлые неудачи не держат загрузку час
     async retry() {
-      for (const [store, key] of [[files, 'plus.json'], [files, 'feel.json']]) {
+      for (const [store, key] of ['plus.json', 'feel.json', 'places.json', 'links.json'].map((name) => [files, name])) {
         const rec = await read(store, key);
         if (rec && rec.tried) { try { await store.set(key, Object.assign({}, rec, { tried: 0 })); } catch (e) { /* без кэша метки и нет */ } }
       }

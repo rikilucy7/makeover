@@ -39,7 +39,9 @@
     html .alert-info { --bs-alert-bg: rgba(var(--kp-accent-rgb), .1); --bs-alert-border-color: transparent; --bs-alert-color: var(--kp-text); }
 
     /* --- одна высота и одно скругление у соседей в шапке страницы и у страниц --- */
-    html .kp-segment { border-radius: var(--kp-radius-sm); --bs-nav-pills-border-radius: 7px; }
+    /* включённое (вкладка, кнопка) — как выбранный пункт левого меню */
+    html { --kpr-on-bg: color-mix(in srgb, var(--kp-accent) 12%, var(--kp-surface)); }
+    html .kp-segment { border-radius: var(--kp-radius-sm); --bs-nav-pills-border-radius: 7px; --bs-nav-pills-link-active-bg: var(--kpr-on-bg); --bs-nav-pills-link-active-color: var(--kp-accent); }
     html .kp-segment .nav-link.active { box-shadow: none; }
     html .kp-filter-toggle { --bs-btn-border-radius: var(--kp-radius-sm); min-height: 46px; --bs-btn-border-color: transparent; }
     html .pagination { --bs-pagination-border-radius: var(--kp-radius-sm); }

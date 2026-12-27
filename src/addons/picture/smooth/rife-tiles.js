@@ -465,7 +465,7 @@
   // панель: выбор весов, доля тайлов, режим и точность
   frcAddSection({
     id: 'tiles',
-    html: `<div data-see="tlPct frc"><div class="vx-lab"><span>Куски RIFE (уровень «Кусками»)</span></div>
+    html: `<div data-see="tlPct frc"><div class="vx-lab"><span>Куски RIFE (качество «С нейросетью»)</span></div>
       <div class="vx-note" data-tl-note></div>
       <div class="vx-lab"><span>Куски: доля кадра</span></div>
       <div class="vx-seg" data-tl-pct>${[2, 5, 10, 20].map((p) => `<button type="button" data-v="${p}">${p}%</button>`).join('')}</div></div>

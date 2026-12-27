@@ -54,7 +54,7 @@
   const actKinds = (card) => {
     // на карточке «Базы» без номера на сайте остаётся то, что идёт по номеру Кинопоиска
     const film = kindOf(card) !== 'serial', known = !!idOf(card);
-    return [likeOn && film && 'like', card.dataset.kprKp && 'map', known && seenOn && film && 'seen', known && watchLaterOn && 'later',
+    return [likeOn && film && 'like', card.dataset.kprKp && film && 'map', known && seenOn && film && 'seen', known && watchLaterOn && 'later',
       known && buryHere() && 'bury'].filter(Boolean);
   };
 

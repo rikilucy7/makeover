@@ -9,7 +9,6 @@ function rikiViewsMake() {
   const REST = ['Разное', 'Остальное'];
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
   const num = (n) => Number(n).toLocaleString('ru-RU');
-  const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c);
   const films = (n) => num(n) + ' ' + plural(n, 'фильм', 'фильма', 'фильмов');
   const day = (t) => (t ? new Date(t).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '');
   const flat = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е');

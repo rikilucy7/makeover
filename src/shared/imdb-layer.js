@@ -12,25 +12,8 @@
     const xhr = o.xhr || (typeof rikiXhr === 'function' ? rikiXhr : GM_xmlhttpRequest);
     const limits = Object.assign({ packed: 40e6, unpacked: 200e6, line: 100, rows: 500000 }, o.limits);
 
-    const idbStore = () => {
-      let open = null;
-      const db = () => open || (open = new Promise((ok, fail) => {
-        const r = indexedDB.open('riki-imdb', 1);
-        r.onupgradeneeded = () => r.result.createObjectStore('files');
-        r.onsuccess = () => ok(r.result);
-        r.onerror = () => { open = null; fail(r.error); };
-      }));
-      const run = (mode, f) => db().then((d) => new Promise((ok, fail) => {
-        const t = d.transaction('files', mode), r = f(t.objectStore('files'));
-        t.oncomplete = () => ok(r.result);
-        t.onerror = t.onabort = () => fail(t.error);
-      }));
-      return {
-        get: (k) => run('readonly', (s) => s.get(k)), set: (k, v) => run('readwrite', (s) => s.put(v, k)),
-        del: (k) => run('readwrite', (s) => s.delete(k)),
-      };
-    };
-    const store = o.store || idbStore();
+    /*@include idb.js*/
+    const store = o.store || rikiIdb('riki-imdb');
 
     // Разбор: выполняется в Worker (функция переносится туда текстом), поэтому ни на что снаружи не ссылается.
     // ids: Uint32Array [кп, imdb, кп, imdb, ...]; ответ: три массива по найденным фильмам.
@@ -112,12 +95,20 @@
     const valid = (rec) => rec && rec.kp instanceof Uint32Array && rec.rate instanceof Uint8Array && rec.votes instanceof Uint32Array
       && rec.kp.length === rec.rate.length && rec.kp.length === rec.votes.length && Number.isFinite(rec.at);
 
+    // отпечаток списка номеров: в базу добавились фильмы или сериалы — оценки качаются заново, не дожидаясь двух недель
+    const mark = (list) => list.length + ':' + list.reduce((h, [k, t]) => (h + Math.imul(k ^ Math.imul(t, 31), 2654435761)) >>> 0, 0);
+
     const run = async () => {
       let rec;
       try { rec = await store.get('ratings'); } catch (e) { rec = undefined; }
+      let list = null;
       if (valid(rec)) {
         use(rec);
-        if (now() - rec.at < FRESH) return true;
+        if (now() - rec.at < FRESH) {
+          // номера взять неоткуда — годятся те оценки, что есть
+          list = await Promise.resolve(o.ids()).catch(() => null);
+          if (!list || !list.length || mark(list) === rec.ids) return true;
+        }
       }
       // неудачная попытка не повторяется чаще раза в час; без рабочего кэша не качаем вовсе
       let tried;
@@ -128,13 +119,13 @@
       if (tried && now() - tried < HOUR) return !!by;
       let fresh;
       try {
-        const list = (await o.ids()) || [];
+        list = list || (await o.ids()) || [];
         if (!list.length) throw new Error('нет номеров IMDb: сначала plus.load()');
         const ids = new Uint32Array(list.length * 2);
         list.forEach(([k, t], i) => { ids[2 * i] = k; ids[2 * i + 1] = t; });
         const res = await parse(await download(), ids);
         if (res.kp.length < list.length / 2) throw new Error('совпадений слишком мало: ' + res.kp.length);
-        fresh = { at: now(), kp: res.kp, rate: res.rate, votes: res.votes };
+        fresh = { at: now(), ids: mark(list), kp: res.kp, rate: res.rate, votes: res.votes };
       } catch (e) {
         // метка часа — только после ошибки: закрытая посреди загрузки вкладка ею не считается
         try { await store.set('tried', now()); } catch (x) { /* кэш переполнен */ }

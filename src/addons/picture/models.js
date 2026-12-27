@@ -10,9 +10,16 @@
   const MODEL_BASE = 'https://raw.githubusercontent.com/rikilucy7/makeover/main/models/';
   const MODELS = {
     rife: {
-      name: 'Нейросеть RIFE', why: 'Practical-RIFE, MIT', hint: 'Без неё плавность тоже работает. Когда скачается, в «Качество» появится «Кусками». Хранится отдельно для каждого сайта.',
+      name: 'Нейросеть RIFE', why: 'Practical-RIFE, MIT', hint: 'Пока не скачана, кадры достраиваются без неё. Хранится отдельно для каждого сайта.',
       url: () => MODEL_BASE + 'rife425_wgsl_f16.bin', size: () => 11333728,
-      sha: () => '14d97d863cefa5183458f303dc7e2b1e07d95290b3db0ef525a2c1b6fb6b3b5e', key: () => 'wgsl:rife425_wgsl_f16',
+      sha: () => '14d97d863cefa5183458f303dc7e2b1e07d95290b3db0ef525a2c1b6fb6b3b5e', key: () => 'wgsl:rife425_wgsl_f16', own: (k) => k.startsWith('wgsl:'),
+    },
+    // та же сеть для целого кадра («Быстрая» и «Подробная»): её считает onnxruntime-web, он скачивается следом с jsdelivr (smooth/ml.js)
+    rifeFull: {
+      name: 'RIFE на весь кадр', why: 'Practical-RIFE, MIT. Считает onnxruntime-web, MIT', hint: 'Одна на «Быструю» и «Подробную». Следом сам скачается движок, ещё около 29 МБ. Пока их нет, работает «Тщательная».',
+      url: () => MODEL_BASE + 'rife425_h.onnx', size: () => 11463293,
+      sha: () => 'f868843c6adade58d293943d90653ae273b72bd1e652b783209d9cbb1e02d0e6', key: () => 'rife425_h', own: (k) => /^rife425(_h)?$/.test(k),
+      then: () => ML.loadOrt(), drop: (k) => k.startsWith('ort-wasm:'),
     },
     // общая с «Ударом»: хранится там же и в том же виде (depth/engine.js), а не в хранилище остальных моделей
     depth: {
@@ -26,14 +33,13 @@
   for (const id in MODELS) MD[id] = { state: 'unknown', got: 0, err: '' };
 
   const mdMb = (n) => (n / 1048576).toFixed(1).replace('.', ',') + ' МБ';
-  const mdOwn = (id, k) => (id === 'rife' ? k.startsWith('wgsl:') : k === MODELS[id].key());
 
   // что уже лежит в хранилище (один раз за страницу)
   let mdSeen = null;
   function mdCheck() {
     return mdSeen || (mdSeen = ML.store.list().catch(() => []).then(async (list) => {
       for (const id in MODELS) {
-        const m = MODELS[id], here = m.has ? await m.has().catch(() => false) : list.some((x) => mdOwn(id, x.key));
+        const m = MODELS[id], here = m.has ? await m.has().catch(() => false) : list.some((x) => m.own(x.key));
         if (MD[id].state === 'unknown') MD[id].state = here ? 'ready' : 'none';
       }
       mdUi();
@@ -84,6 +90,11 @@
       try { await (m.save ? m.save(buf) : ML.store.put(m.key(), buf)); } catch (e) {
         throw new Error(e && e.name === 'QuotaExceededError' ? 'нет места в хранилище браузера: освободите место на диске' : 'не удалось сохранить: ' + String((e && e.message) || e).slice(0, 80));
       }
+      if (m.then) {
+        d.engine = true;
+        mdUi();
+        try { await m.then(); } catch (e) { throw new Error('движок: ' + String((e && e.message) || e).slice(0, 120)); } finally { d.engine = false; }
+      }
       d.state = 'ready';
       await mdApply(id);
     } catch (e) {
@@ -102,8 +113,9 @@
 
   async function mdDel(id) {
     if (!confirm('Удалить «' + MODELS[id].name + '» с этого сайта?')) return;
-    if (MODELS[id].del) await MODELS[id].del();
-    else for (const m of await ML.store.list()) if (mdOwn(id, m.key)) await ML.store.del(m.key);
+    const { del, own, drop } = MODELS[id];
+    if (del) await del();
+    else for (const { key } of await ML.store.list()) if (own(key) || (drop && drop(key))) await ML.store.del(key);
     MD[id].state = 'none'; MD[id].err = '';
     await mdApply(id);
     mdUi();
@@ -133,7 +145,7 @@
 
   const mdText = (id) => {
     const d = MD[id];
-    return d.state === 'loading' ? 'скачивается ' + Math.floor((d.got / MODELS[id].size()) * 100) + '%'
+    return d.engine ? 'скачивается движок' : d.state === 'loading' ? 'скачивается ' + Math.floor((d.got / MODELS[id].size()) * 100) + '%'
       : d.state === 'ready' ? 'готова' : d.state === 'error' ? 'ошибка' : d.state === 'none' ? 'не скачана' : '…';
   };
 
@@ -148,7 +160,7 @@
       row.querySelector('[data-md-note]').textContent = d.err ? 'Не скачалось: ' + d.err : ask ? MODELS[id].hint : '';
       get.hidden = !ask;
       get.textContent = d.state === 'error' ? 'Повторить' : 'Скачать, ' + mdMb(MODELS[id].size());
-      cancel.hidden = d.state !== 'loading';
+      cancel.hidden = d.state !== 'loading' || d.engine;
       get.parentNode.hidden = get.hidden && cancel.hidden;
       row.querySelector('[data-md-del]').hidden = d.state !== 'ready';
       if (!row.dataset.of) return;
