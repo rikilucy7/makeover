@@ -22,7 +22,7 @@
       renderHead(null, true);                                 // название прошлого фильма не остаётся; уходящую шапку страницы не трогаем
       S.loadToken++; S.pending = null; S.warm = null; S.cold = false; S.coldSeek = null; clearTimeout(S.warmT); retryLater(null); refreshReset();
       try { netSave(); } catch (e) { /* уход не зависит от записи памяти */ }   // замер скорости линии, пока движок жив
-      AQ.bans = 0; AQ.until = 0;             // запрет 4K после просьб видеокарты действует на фильм: загрузки страницы между фильмами больше нет
+      aqFresh();                             // отдых видеокарты действует на фильм: загрузки страницы между фильмами больше нет
       const engine = S.engine;
       S.engine = null; S.engineType = null;
       if (engine) { try { S.dying = engine.destroy(); } catch (e) { warn('park', e); } }   // загрузка стоит, буфер освобождается

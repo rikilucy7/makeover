@@ -1119,7 +1119,7 @@ ${calls}
     let e = ui.root.querySelector('.udar-note'); if (!e) { e = el('div', 'udar-note'); ui.root.append(e); } if (e.textContent !== t) e.textContent = t;
     if (ms) note.t = setTimeout(() => e.remove(), ms);
   }
-  function toggle(on) { S.on = on; save(); if (!on && ui) { const n = ui.root.querySelector('.udar-note'); if (n) n.remove(); } if (!on) rest(); else { gpuErr = ''; tick(); } syncUi(); toast(on ? 'Удар: вкл' : 'Удар: выкл'); }
+  function toggle(on) { S.on = on; save(); host()?.up.quality?.fresh?.(); /* нагрузка другая: Плеер может снова пробовать 4K */ if (!on && ui) { const n = ui.root.querySelector('.udar-note'); if (n) n.remove(); } if (!on) rest(); else { gpuErr = ''; tick(); } syncUi(); toast(on ? 'Удар: вкл' : 'Удар: выкл'); }
 
   const flip = () => toggle(!S.on);   // ⌥U и выключатель в «Улучшениях»
   function host() { try { const u = UW.__uniplayer; return u && u.claimed && u.video && u.root ? { up: u, root: u.root, video: u.video } : null; } catch (e) { return null; } }

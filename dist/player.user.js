@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.18.0
+// @version      3.18.1
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1322,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.18.0" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.18.1" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -3425,8 +3425,10 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
 
     // Без допуска потолок «Авто» 1080p. 4K открывается, когда кадр на экране крупный, устройство декодирует его без труда, линия с запасом
     // и видеокарта не занята. Дальше 4K берёт и покидает надстройка auto-abr по скорости. Своего таймера нет: раз в секунду зовёт журнал.
-    const NET_AGE = 7 * 864e5, AQ_WIDTH = 2400, AQ_BAN = 600000;
-    const AQ = { top: MAX_NOMINAL, chunks: 0, played: 0, saved: 0, wide: 0, narrow: 0, can: null, box: null, ro: null, win: [], bans: 0, until: 0, busy: new Set(), freeAt: 0 };
+    const NET_AGE = 7 * 864e5, AQ_WIDTH = 2400;
+    // Видеокарта не потянула 4K: сколько ровного показа на 1080p нужно до новой попытки. С каждым провалом дольше; столько ровного 4K, и провалы забыты
+    const AQ_REST = [60000, 120000, 300000, 600000, 1200000], AQ_GOOD = 600000;
+    const AQ = { top: MAX_NOMINAL, chunks: 0, played: 0, saved: 0, wide: 0, narrow: 0, can: null, box: null, ro: null, win: [], fails: 0, rest: 0, calm: 0, good: 0, busy: new Set() };
     // у каждого движка свой сервер
     const netSpeed = (name) => { const m = store.get('net:' + name, null); return m && m.v > 0 && Date.now() - m.t < NET_AGE ? m.v : 0; };
     function netSave() {
@@ -3439,9 +3441,26 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       // Shaka вне «авто» отдаёт подставную оценку 1e9, пока не наберёт своих замеров
       if ((AQ.chunks >= 5 || (eng.name === 'shaka' && AQ.played >= 30000 && v < 5e8)) && v > 0) store.set('net:' + eng.name, { v: Math.round(v), t: Date.now() });
     }
-    // новый источник: отсчёт заново, запрет видеокарты остаётся
+    // новый источник: отсчёт заново, отдых видеокарты продолжается
     function aqReset() { AQ.top = MAX_NOMINAL; AQ.chunks = AQ.played = AQ.saved = AQ.wide = AQ.narrow = 0; AQ.can = null; AQ.win.length = 0; }
     function aqGap() { AQ.win.length = 0; }
+    // отдых видеокарты: столько ровного показа подряд нужно до 4K; 0 = можно сразу
+    function aqRest(ms) { AQ.rest = ms; AQ.calm = 0; }
+    // нагрузка стала другой (новый фильм, в допе что-то переключили): прежние провалы не в счёт
+    function aqFresh() { AQ.fails = 0; AQ.good = 0; aqRest(0); }
+    // потери за последние секунды: резкий провал виден за 3 с, мелкий за 10. На ускоренном показе потери обычны
+    function aqLossy(ms, tot, drop) {
+      if (S.video.playbackRate > 1) { aqGap(); return false; }
+      AQ.win.push([ms, tot, drop]);
+      const over = (from, share) => {
+        let sum = 0, all = 0, lost = 0;
+        for (let i = AQ.win.length - 1; i >= 0 && sum < from; i--) { const x = AQ.win[i]; sum += x[0]; all += x[1]; lost += x[2]; }
+        return sum >= from && all > 0 && lost >= all * share;
+      };
+      const bad = over(2900, 0.15) || over(9900, 0.05);
+      if (AQ.win.length > 12) AQ.win.shift();
+      return bad;
+    }
     function aqTopSet(n, why, flush) {
       AQ.top = n; AQ.wide = AQ.narrow = 0; AQ.win.length = 0;
       S.engine.setAutoTop(n, flush);
@@ -3477,16 +3496,12 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       const wide = aqWidth() >= AQ_WIDTH;
       if (AQ.top > MAX_NOMINAL) {
         if (wide) AQ.narrow = 0; else if ((AQ.narrow += ms) >= 60000) return aqTopSet(MAX_NOMINAL, 'окно', false);
-        // без доп-помощника сами смотрим на потери: 5 % кадров за 10 с на 4K
         if (eng.currentQuality() <= MAX_NOMINAL) return aqGap();
-        AQ.win.push([ms, tot, drop]);
-        let sum = 0, all = 0, lost = 0;
-        for (const x of AQ.win) { sum += x[0]; all += x[1]; lost += x[2]; }
-        if (sum < 10000) return;
-        AQ.win.shift();
-        if (lost >= all * 0.05) aqRelieve('плеер');
+        if (aqLossy(ms, tot, drop)) { aqRelieve('плеер'); return; }
+        if ((AQ.good += ms) >= AQ_GOOD) AQ.fails = 0;
         return;
       }
+      if (AQ.rest) AQ.calm = AQ.busy.size || aqLossy(ms, tot, drop) ? 0 : AQ.calm + ms;
       AQ.wide = wide ? AQ.wide + ms : 0;
       const why = aqWhy(top);
       if (!why) aqTopSet(2160, 'скорость и экран', aqFast(top)); else if (why === 'check' && AQ.can === null) aqDecode(top);
@@ -3495,8 +3510,9 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
     function aqFast(top) { const s = S.engine.stats(); return !!s && s.bandwidth >= 2 * top.maxBitrate; }
     // '' = можно открывать 4K, иначе код причины: решение и подпись в меню из одной функции
     function aqWhy(top) {
-      const now = performance.now(), s = S.engine.stats();
-      if (now < AQ.until || AQ.busy.size || (AQ.freeAt && now - AQ.freeAt < 60000)) return 'gpu';
+      const s = S.engine.stats();
+      if (AQ.busy.size) return 'gpu';
+      if (AQ.calm < AQ.rest) return 'rest';
       if (aqWidth() < AQ_WIDTH) return 'window';
       if (AQ.wide < 3000 || AQ.played < (aqFast(top) ? 5000 : 20000)) return 'early';
       if (!s || !(s.bandwidth >= 1.1 * top.maxBitrate)) return 'speed4k';
@@ -3507,16 +3523,17 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
     function aqRelieve(who) {
       const eng = S.engine;
       if (!eng || !eng.setAutoTop || eng.mode() !== 'auto' || AQ.top <= MAX_NOMINAL || eng.currentQuality() <= MAX_NOMINAL) return false;
-      AQ.until = ++AQ.bans >= 2 ? Infinity : performance.now() + AQ_BAN;
+      AQ.good = 0;
+      aqRest(AQ_REST[Math.min(AQ.fails++, AQ_REST.length - 1)]);
       aqTopSet(MAX_NOMINAL, 'видеокарта: ' + jrText(who), true);
       return true;
     }
-    // доп что-то снял (true) или вернул (false, null)
+    // доп что-то снял или еле успевает (true), справляется или не следит (false, null)
     function aqBusy(who, on) {
       if (on) AQ.busy.add(who);
-      else if (AQ.busy.delete(who) && !AQ.busy.size) AQ.freeAt = performance.now();
+      else if (AQ.busy.delete(who) && !AQ.busy.size) aqRest(Math.max(AQ.rest, AQ_REST[0]));
     }
-    api.quality = Object.freeze({ relieve: aqRelieve, busy: aqBusy });
+    api.quality = Object.freeze({ relieve: aqRelieve, busy: aqBusy, fresh: aqFresh });
 
     // ---------- метаданные: заголовок, постер, главы ----------
     function updateMeta(media) {
@@ -3556,6 +3573,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
     };
     // отметка уровня: up = хватает, чтобы на него подняться; keep = чтобы не тратить запас
     const needMark = (st, n) => (st.speedFrom === 'default' || !(n.up > 0) ? null : st.speed >= n.up ? { cls: 'up-ok', text: 'с запасом' } : st.speed >= n.keep ? { cls: 'up-mid', text: 'впритык' } : { cls: 'up-no', text: 'не хватает' });
+    const restText = () => { const s = Math.max(1, Math.round((AQ.rest - AQ.calm) / 1000)); return s < 60 ? s + ' с' : Math.ceil(s / 60) + ' мин'; };
     function whyReason(st) {
       const above = st.need.filter((n) => n.id > (st.loading || st.shown)).sort((a, b) => a.id - b.id)[0], k4 = st.need.find((n) => n.id > MAX_NOMINAL);
       if (st.next) return st.next + 'p уже скачано: на экране через ' + Math.max(1, Math.round(st.coming)) + ' с просмотра';
@@ -3565,7 +3583,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
         error: 'сервер не отдаёт это качество', hold: 'скорость упала, держу за счёт запаса', down: 'скорость упала, снижаю',
         buffer: 'коплю запас перед повышением', wait: 'недавно снижал, жду перед повышением', up: 'повышаю',
         top: k4 ? 'это максимум для этого фильма' : 'это максимум: в фильме нет 4K', skip4k: '4K здесь только HDR или несовместимый',
-        gpu: 'держим 1080p: видеокарта не успевает', window: '4K не нужно: кадр на экране мал', early: '4K включу через несколько секунд просмотра', speed4k: k4 ? 'до 4K не хватает: ' + from(k4) : '',
+        gpu: 'держим 1080p: видеокарта не успевает', rest: 'видеокарта не успевала: 4K попробую снова через ' + restText(), window: '4K не нужно: кадр на экране мал', early: '4K включу через несколько секунд просмотра', speed4k: k4 ? 'до 4K не хватает: ' + from(k4) : '',
         decode: '4K: устройство не тянет', check: 'проверяю 4K', shaka: 'качество выбирает плеер по скорости',
       })[st.why] || '';
     }
@@ -7514,7 +7532,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       renderHead(null, true);                                 // название прошлого фильма не остаётся; уходящую шапку страницы не трогаем
       S.loadToken++; S.pending = null; S.warm = null; S.cold = false; S.coldSeek = null; clearTimeout(S.warmT); retryLater(null); refreshReset();
       try { netSave(); } catch (e) { /* уход не зависит от записи памяти *∕ }   // замер скорости линии, пока движок жив
-      AQ.bans = 0; AQ.until = 0;             // запрет 4K после просьб видеокарты действует на фильм: загрузки страницы между фильмами больше нет
+      aqFresh();                             // отдых видеокарты действует на фильм: загрузки страницы между фильмами больше нет
       const engine = S.engine;
       S.engine = null; S.engineType = null;
       if (engine) { try { S.dying = engine.destroy(); } catch (e) { warn('park', e); } }   // загрузка стоит, буфер освобождается

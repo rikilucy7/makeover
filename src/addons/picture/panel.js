@@ -62,7 +62,6 @@
   // «Сбросить»: только ключи этой панели; выключатели on, hdr, frc, шторка и кнопки групп не трогаются
   function resetPanel(id) {
     for (const k of PANELS[id].reset) if (RAW[k] !== DEFAULTS[k]) setAny(k, DEFAULTS[k]);
-    if (st) resetEase(st);
     syncUi();
   }
 
@@ -320,9 +319,6 @@
     },
   };
 
-  // эти настройки меняют цену кадра: после правки облегчение начинается заново
-  const EASE_KEYS = ['pilot', 'sharpMode', 'ml', 'fineOn', 'fine', 'volume', 'dehazeOn', 'autoEase', 'scaler', 'chroma', 'vibr', 'on', 'hdr', 'split', 'sr', 'srPct1', 'srPct2', 'srPct4', 'srAuto', 'srWhere', 'srBlur', 'aWhen', 'amode', 'aPick', 'asize'];
-
   const NOTE = { pilot: '«Авто»', on: 'обработка', hdr: 'HDR', split: 'шторка', auto: 'автоподстройка', autoEase: 'облегчение', ml: 'многослойная чёткость', dehazeOn: 'дымка' };
 
   function set(k, val) {
@@ -332,7 +328,6 @@
     if (k === 'aWhen') put('aPick', anOthers());      // выбрали в окне: прежнее решение для этого фильма больше не держим
     if (['aWhen', 'aPick', 'amode', 'asize', 'on'].includes(k)) anChanged();
     if (/^g[A-Z]/.test(k)) { groupSync(); const h = HOST.find(); if (h && ui) mountPanels(h); }
-    if (st && EASE_KEYS.includes(k)) resetEase(st);
     if (k === 'hdr' && val) hdrBad = '';         // новая попытка включить extended-холст
     save();
     syncUi();

@@ -19,7 +19,6 @@
     put(k, val);
     if (k === 'frc') {
       if (val > 0) put('frcLast', val);
-      if (st) resetEase(st);
       if (st && st.frc) { frcFresh(st.frc); st.frc.have = false; st.frc.msFlow = 0; st.frc.msDraw = 0; if (!val) frcOff(st); }
     }
     if ((k === 'frcFps' || k === 'frcHalf' || k === 'rfDs') && st && st.frc) st.frc.have = false;

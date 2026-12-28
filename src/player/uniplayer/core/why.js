@@ -8,6 +8,7 @@
     };
     // отметка уровня: up = хватает, чтобы на него подняться; keep = чтобы не тратить запас
     const needMark = (st, n) => (st.speedFrom === 'default' || !(n.up > 0) ? null : st.speed >= n.up ? { cls: 'up-ok', text: 'с запасом' } : st.speed >= n.keep ? { cls: 'up-mid', text: 'впритык' } : { cls: 'up-no', text: 'не хватает' });
+    const restText = () => { const s = Math.max(1, Math.round((AQ.rest - AQ.calm) / 1000)); return s < 60 ? s + ' с' : Math.ceil(s / 60) + ' мин'; };
     function whyReason(st) {
       const above = st.need.filter((n) => n.id > (st.loading || st.shown)).sort((a, b) => a.id - b.id)[0], k4 = st.need.find((n) => n.id > MAX_NOMINAL);
       if (st.next) return st.next + 'p уже скачано: на экране через ' + Math.max(1, Math.round(st.coming)) + ' с просмотра';
@@ -17,7 +18,7 @@
         error: 'сервер не отдаёт это качество', hold: 'скорость упала, держу за счёт запаса', down: 'скорость упала, снижаю',
         buffer: 'коплю запас перед повышением', wait: 'недавно снижал, жду перед повышением', up: 'повышаю',
         top: k4 ? 'это максимум для этого фильма' : 'это максимум: в фильме нет 4K', skip4k: '4K здесь только HDR или несовместимый',
-        gpu: 'держим 1080p: видеокарта не успевает', window: '4K не нужно: кадр на экране мал', early: '4K включу через несколько секунд просмотра', speed4k: k4 ? 'до 4K не хватает: ' + from(k4) : '',
+        gpu: 'держим 1080p: видеокарта не успевает', rest: 'видеокарта не успевала: 4K попробую снова через ' + restText(), window: '4K не нужно: кадр на экране мал', early: '4K включу через несколько секунд просмотра', speed4k: k4 ? 'до 4K не хватает: ' + from(k4) : '',
         decode: '4K: устройство не тянет', check: 'проверяю 4K', shaka: 'качество выбирает плеер по скорости',
       })[st.why] || '';
     }

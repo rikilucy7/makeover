@@ -38,7 +38,16 @@
     // бикубическое увеличение живёт в «Тонкой настройке»: без неё действует заводское
     if (!groupOn('fine') && S.scaler === 1) S.scaler = DEFAULTS.scaler;
   }
-  function put(k, v) { RAW[k] = v; apply(); }
+  // эти настройки меняют цену кадра: после правки облегчение начинается заново, а Плеер может снова пробовать 4K
+  const EASE_KEYS = ['pilot', 'sharpMode', 'ml', 'fineOn', 'fine', 'volume', 'dehazeOn', 'autoEase', 'scaler', 'chroma', 'vibr', 'on', 'hdr', 'split',
+    'sr', 'srPct1', 'srPct2', 'srPct4', 'srAuto', 'srWhere', 'srBlur', 'srTiles', 'aWhen', 'amode', 'aPick', 'asize', 'eOn', 'ePlans', 'eStyle',
+    'frc', 'frcFps', 'frcHalf', 'rfDs', 'tlPct', 'tlMode', 'zn', 'nnFire', 'nnBlik', 'nnText', 'nnFace', 'nnUL', 'nnBig', 'zb',
+    'xBloom', 'xStreak', 'xAfter', 'xHeat', 'xDirt', 'xRays'];
+  function put(k, v) {
+    const same = RAW[k] === v;
+    RAW[k] = v; apply();
+    if (!same && EASE_KEYS.includes(k)) easeChanged();
+  }
   apply();
 
   // ---- что поднимается и уносится вместе с кнопкой группы ---------------------------------------------------------
@@ -58,7 +67,7 @@
       const on = groupOn(id);
       if (on === groupLive.has(id)) continue;
       if (on) { groupLive.add(id); GROUP_RUN[id].start?.(); }
-      else { groupLive.delete(id); GROUP_RUN[id].stop?.(); if (st) resetEase(st); }
+      else { groupLive.delete(id); GROUP_RUN[id].stop?.(); easeChanged(); }
     }
   }
   // доп выключают: уносим всё, что подняли группы

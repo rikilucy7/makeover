@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.6.3
+// @version      1.6.4
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1319,7 +1319,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.6.3" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.6.4" }, {
     id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -2051,7 +2051,16 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     // бикубическое увеличение живёт в «Тонкой настройке»: без неё действует заводское
     if (!groupOn('fine') && S.scaler === 1) S.scaler = DEFAULTS.scaler;
   }
-  function put(k, v) { RAW[k] = v; apply(); }
+  // эти настройки меняют цену кадра: после правки облегчение начинается заново, а Плеер может снова пробовать 4K
+  const EASE_KEYS = ['pilot', 'sharpMode', 'ml', 'fineOn', 'fine', 'volume', 'dehazeOn', 'autoEase', 'scaler', 'chroma', 'vibr', 'on', 'hdr', 'split',
+    'sr', 'srPct1', 'srPct2', 'srPct4', 'srAuto', 'srWhere', 'srBlur', 'srTiles', 'aWhen', 'amode', 'aPick', 'asize', 'eOn', 'ePlans', 'eStyle',
+    'frc', 'frcFps', 'frcHalf', 'rfDs', 'tlPct', 'tlMode', 'zn', 'nnFire', 'nnBlik', 'nnText', 'nnFace', 'nnUL', 'nnBig', 'zb',
+    'xBloom', 'xStreak', 'xAfter', 'xHeat', 'xDirt', 'xRays'];
+  function put(k, v) {
+    const same = RAW[k] === v;
+    RAW[k] = v; apply();
+    if (!same && EASE_KEYS.includes(k)) easeChanged();
+  }
   apply();
 
   // ---- что поднимается и уносится вместе с кнопкой группы ---------------------------------------------------------
@@ -2071,7 +2080,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
       const on = groupOn(id);
       if (on === groupLive.has(id)) continue;
       if (on) { groupLive.add(id); GROUP_RUN[id].start?.(); }
-      else { groupLive.delete(id); GROUP_RUN[id].stop?.(); if (st) resetEase(st); }
+      else { groupLive.delete(id); GROUP_RUN[id].stop?.(); easeChanged(); }
     }
   }
   // доп выключают: уносим всё, что подняли группы
@@ -7854,11 +7863,13 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   // ---- договор с «Авто» Плеера: сначала уходим с 4K, потом снимаем видимое ----------------------------------------
   const QUALITY_WAIT = 15000;       // столько ждём эффекта от 1080p, прежде чем снимать видимое
   const easeQ = () => UW.__uniplayer?.quality;      // у старого Плеера его нет: всё как без договора
-  // true / false = слежу за нагрузкой, снято / не снято; null = не слежу, за потерями на 4K смотрит сам Плеер
+  // кадры уже сейчас опаздывают, хоть и не так, чтобы что-то снимать: на 4K не хватит точно
+  const tight = (s) => s.lagLog.length >= LAG_MIN && performance.now() - s.lagLog[s.lagLog.length - 1][0] < LAG_WINDOW && lagShare(s, lagLimit(s)) > CALM_SHARE;
+  // true / false = слежу за нагрузкой, тяжело / справляюсь; null = не слежу, за потерями на 4K смотрит сам Плеер
   function easeTell() {
     const Q = easeQ();
     if (!Q?.busy) return;
-    const s = st, v = !S.on || !S.autoEase || !s || s.dead ? null : s.eased.length > 0 || !!s.trial;
+    const s = st, v = !S.on || !S.autoEase || !s || s.dead ? null : s.eased.length > 0 || !!s.trial || tight(s);
     if (EASE.toldQ === Q && EASE.told === v) return;
     EASE.toldQ = Q; EASE.told = v;
     try { Q.busy('картинка', v); } catch (e) { /* ошибка Плеера не должна ронять обработку *∕ }
@@ -7871,6 +7882,12 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     s.vh = h;
   }
   function resetEase(s) { if (s.eased.includes('hdr') || s.eased.includes('canvas')) hdrAgain(s); s.eased = []; s.trial = 0; easeFresh(s, performance.now()); }
+  // зритель сам что-то переключил: нагрузка другая, и Плеер может пробовать 4K, не досиживая прежний отдых
+  function easeChanged() {
+    if (!st) return;
+    resetEase(st);
+    try { easeQ()?.fresh?.(); } catch (e) { /* ошибка Плеера не должна ронять обработку *∕ }
+  }
   // потерянные кадры за окно. Пополняем и подрезаем на каждом кадре фильма, с холстом и без: иначе после снятия холста окно не стареет
   // и три потерянных кадра не пускают обработку назад до перемотки
   function dropSeen(s, now) {
@@ -8983,7 +9000,6 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   // «Сбросить»: только ключи этой панели; выключатели on, hdr, frc, шторка и кнопки групп не трогаются
   function resetPanel(id) {
     for (const k of PANELS[id].reset) if (RAW[k] !== DEFAULTS[k]) setAny(k, DEFAULTS[k]);
-    if (st) resetEase(st);
     syncUi();
   }
 
@@ -9241,9 +9257,6 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     },
   };
 
-  // эти настройки меняют цену кадра: после правки облегчение начинается заново
-  const EASE_KEYS = ['pilot', 'sharpMode', 'ml', 'fineOn', 'fine', 'volume', 'dehazeOn', 'autoEase', 'scaler', 'chroma', 'vibr', 'on', 'hdr', 'split', 'sr', 'srPct1', 'srPct2', 'srPct4', 'srAuto', 'srWhere', 'srBlur', 'aWhen', 'amode', 'aPick', 'asize'];
-
   const NOTE = { pilot: '«Авто»', on: 'обработка', hdr: 'HDR', split: 'шторка', auto: 'автоподстройка', autoEase: 'облегчение', ml: 'многослойная чёткость', dehazeOn: 'дымка' };
 
   function set(k, val) {
@@ -9253,7 +9266,6 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (k === 'aWhen') put('aPick', anOthers());      // выбрали в окне: прежнее решение для этого фильма больше не держим
     if (['aWhen', 'aPick', 'amode', 'asize', 'on'].includes(k)) anChanged();
     if (/^g[A-Z]/.test(k)) { groupSync(); const h = HOST.find(); if (h && ui) mountPanels(h); }
-    if (st && EASE_KEYS.includes(k)) resetEase(st);
     if (k === 'hdr' && val) hdrBad = '';         // новая попытка включить extended-холст
     save();
     syncUi();
@@ -10184,7 +10196,6 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     put(k, val);
     if (k === 'frc') {
       if (val > 0) put('frcLast', val);
-      if (st) resetEase(st);
       if (st && st.frc) { frcFresh(st.frc); st.frc.have = false; st.frc.msFlow = 0; st.frc.msDraw = 0; if (!val) frcOff(st); }
     }
     if ((k === 'frcFps' || k === 'frcHalf' || k === 'rfDs') && st && st.frc) st.frc.have = false;

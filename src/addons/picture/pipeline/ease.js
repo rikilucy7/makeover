@@ -46,11 +46,13 @@
   // ---- договор с «Авто» Плеера: сначала уходим с 4K, потом снимаем видимое ----------------------------------------
   const QUALITY_WAIT = 15000;       // столько ждём эффекта от 1080p, прежде чем снимать видимое
   const easeQ = () => UW.__uniplayer?.quality;      // у старого Плеера его нет: всё как без договора
-  // true / false = слежу за нагрузкой, снято / не снято; null = не слежу, за потерями на 4K смотрит сам Плеер
+  // кадры уже сейчас опаздывают, хоть и не так, чтобы что-то снимать: на 4K не хватит точно
+  const tight = (s) => s.lagLog.length >= LAG_MIN && performance.now() - s.lagLog[s.lagLog.length - 1][0] < LAG_WINDOW && lagShare(s, lagLimit(s)) > CALM_SHARE;
+  // true / false = слежу за нагрузкой, тяжело / справляюсь; null = не слежу, за потерями на 4K смотрит сам Плеер
   function easeTell() {
     const Q = easeQ();
     if (!Q?.busy) return;
-    const s = st, v = !S.on || !S.autoEase || !s || s.dead ? null : s.eased.length > 0 || !!s.trial;
+    const s = st, v = !S.on || !S.autoEase || !s || s.dead ? null : s.eased.length > 0 || !!s.trial || tight(s);
     if (EASE.toldQ === Q && EASE.told === v) return;
     EASE.toldQ = Q; EASE.told = v;
     try { Q.busy('картинка', v); } catch (e) { /* ошибка Плеера не должна ронять обработку */ }
@@ -63,6 +65,12 @@
     s.vh = h;
   }
   function resetEase(s) { if (s.eased.includes('hdr') || s.eased.includes('canvas')) hdrAgain(s); s.eased = []; s.trial = 0; easeFresh(s, performance.now()); }
+  // зритель сам что-то переключил: нагрузка другая, и Плеер может пробовать 4K, не досиживая прежний отдых
+  function easeChanged() {
+    if (!st) return;
+    resetEase(st);
+    try { easeQ()?.fresh?.(); } catch (e) { /* ошибка Плеера не должна ронять обработку */ }
+  }
   // потерянные кадры за окно. Пополняем и подрезаем на каждом кадре фильма, с холстом и без: иначе после снятия холста окно не стареет
   // и три потерянных кадра не пускают обработку назад до перемотки
   function dropSeen(s, now) {
