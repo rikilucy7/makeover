@@ -41,7 +41,7 @@
       "^\\/(popular|new|hot|movie|3d|serial|anime|concert|documovie|docuserial|tvshow|sport|favorites|award|plugin|telegram|selection)\\/?$",
       "^\\/favorites\\/view\\/?$",
       "^\\/selection\\/(top|views|categories|subscribe)\\/?$",
-      "^\\/selection\\/view\\/\\d+(\\/[^\\/]*)?\\/?$",
+      "^\\/selection\\/view(\\/\\d+(\\/[^\\/]*)?)?\\/?$",
       "^\\/kinoblog(\\/(index|search))?\\/?$",
       "^\\/history(\\/search(\\/[^\\/]+)?|\\/index(\\/[^\\/]+){1,2})?\\/?$",
       "^\\/watchlist\\/[^\\/]+\\/?$",
