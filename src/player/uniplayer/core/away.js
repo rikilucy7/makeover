@@ -9,7 +9,7 @@
     // eat: идёт жест возврата, его пауза не считается; backAt: когда мы продолжили фильм
     // lost: фокуса сейчас нет; dialogAt: щелчок по выбору файла или цвета; dialog: эту потерю фокуса вызвало их окно
     // hid: пока человека не было, вкладку скрывали; blind: вернулись по видимости в полном экране, а фокуса ещё нет
-    const AW = { ac: null, t: 0, vt: 0, poll: 0, away: false, ours: false, hold: false, eat: false, ate: false, backAt: -1e9, fsAt: -1e9, lost: false, dialogAt: -1e9, dialog: false, hid: false, blind: false, doc: null, frame: null };
+    const AW = { ac: null, t: 0, vt: 0, poll: 0, away: false, ours: false, hold: false, eat: false, ate: false, backAt: -1e9, fsAt: -1e9, lost: false, dialogAt: -1e9, dialog: false, hid: false, blind: false, doc: null, frame: null, btn: null };
 
     const awHidden = () => D.visibilityState === 'hidden';
     const awFocused = () => { try { return AW.doc.hasFocus(); } catch (e) { return true; } };
@@ -150,4 +150,12 @@
     function setAwayPause(on) {
       store.set('awayPause', !!on);
       if (on && !S.destroyed) awBind(); else awUnbind();
+      awPaint();
+    }
+    // строка с выключателем в «Улучшениях»
+    function awPaint() { if (AW.btn) AW.btn.classList.toggle('is-on', store.get('awayPause', false) === true); }
+    function buildAwayRow() {
+      AW.btn = el('div', { class: 'up-btn', 'aria-label': 'Пауза при уходе', title: 'Ушли в другое окно: фильм встаёт на паузу. Вернулись: продолжается сам' }, ICON.away);
+      awPaint();
+      moreAdd({ name: 'away', index: 30, html: AW.btn, plain: true, toggle: () => setAwayPause(store.get('awayPause', false) !== true) });
     }

@@ -8,6 +8,8 @@
       if (AQ.ro && AQ.ro.disconnect) { AQ.ro.disconnect(); AQ.ro = null; }
       retryLater(null);
       awUnbind();
+      jbClear();
+      if (JB.off) { JB.off(); JB.off = null; }
       msGuard(false);
       if (MS.timer) { clearTimeout(MS.timer); MS.timer = 0; }
       if (S.adapter && S.adapter.pageHead) S.adapter.pageHead(false);

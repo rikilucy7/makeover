@@ -7,6 +7,7 @@
       buildCover(art);
       buildSkip(art);
       buildAutoSkip(art);
+      buildJumpBack(art);
       buildEpisodeBar(art);
       buildOriginal(art);
       // кнопки серий слева
@@ -43,6 +44,7 @@
       });
       buildMore(art);
       buildSkipPanel();   // строка в «Улучшениях»
+      buildAwayRow();
       D.addEventListener('click', (ev) => { if (!S.host.contains(ev.target) || !ev.target.closest('.up-menu, .up-btn')) closeMenus(); }, true);
     }
 

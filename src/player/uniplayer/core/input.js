@@ -27,15 +27,15 @@
         else if (c === 'KeyM') { stop(); S.video.muted = !S.video.muted; art.notice.show = S.video.muted ? 'Звук выключен' : 'Звук включён'; }
         else if (k === '<' || (c === 'Comma' && !e.shiftKey)) { stop(); stepRate(-1); }
         else if (k === '>' || (c === 'Period' && !e.shiftKey)) { stop(); stepRate(1); }
-        else if (k === 'Enter' && !e.repeat && !(e.target.closest && e.target.closest('button, a, [role="button"]')) && asKey()) stop();
+        else if (k === 'Enter' && !e.repeat && !(e.target.closest && e.target.closest('button, a, [role="button"]')) && (asKey() || jbKey())) stop();
         else if (c === 'KeyN') { stop(); goNext(0, 0); }
         else if (c === 'KeyP') { stop(); goNext(1, 0); }
         else if (c === 'KeyA') { stop(); cycleAudio(); }
         else if (c === 'KeyC') { stop(); toggleSubtitle(); }
         else if (c === 'KeyO' && store.get('origBtn', true) !== false) { stop(); if (!e.repeat) omPress(); }
         else if (k === 'Escape') { if (host.classList.contains('up-menu-open')) { stop(); closeMenus(); } else if (SK.box) { stop(); skClose(); } }
-        else if (k === 'Home') { stop(); if (S.cover && S.cover.resumeAt > 0 && S.host.classList.contains('up-cv-on')) startOver(); else { art.currentTime = 0; art.notice.show = 'В начало'; } }
-        else if (/^Digit[0-9]$/.test(c) && S.video.duration) { stop(); art.currentTime = S.video.duration * (+c.slice(5)) / 10; seekNote(blind() ? 'Перемотано' : c.slice(5) + '0%', art.currentTime); }
+        else if (k === 'Home') { stop(); if (S.cover && S.cover.resumeAt > 0 && S.host.classList.contains('up-cv-on')) startOver(); else { jbFrom(); art.currentTime = 0; art.notice.show = 'В начало'; } }
+        else if (/^Digit[0-9]$/.test(c) && S.video.duration) { stop(); jbFrom(); art.currentTime = S.video.duration * (+c.slice(5)) / 10; seekNote(blind() ? 'Перемотано' : c.slice(5) + '0%', art.currentTime); }
       }, true);
       bindWheel(host, vol);
       bindWake(host);

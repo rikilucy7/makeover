@@ -15,15 +15,16 @@
       back.addEventListener('click', (e) => { e.stopPropagation(); btn.click(); S.menus.more.click(); });
       pop.prepend(back);
     }
-    // html: готовый элемент допа со своим обработчиком click (открывает окно допа); toggle: включить / выключить, без него нет выключателя
-    function moreAdd({ name, index = 15, html: btn, toggle }) {
+    // html: готовый элемент допа со своим обработчиком click (открывает окно допа); toggle: включить / выключить, без него нет выключателя;
+    // plain: окна нет, вся строка и есть выключатель, меню остаётся открытым
+    function moreAdd({ name, index = 15, html: btn, toggle, plain }) {
       const list = S.moreList;
       if (!list) return null;
       const cls = 'art-control-' + name;      // по этому классу настройка «Кнопки в плеере» прячет строку
       const old = list.querySelector('.' + cls);
       if (old) old.remove();
       const label = btn.getAttribute('aria-label') || name;
-      const row = el('div', { class: 'up-more-row ' + cls, 'data-index': index });
+      const row = el('div', { class: 'up-more-row ' + (plain ? 'up-more-plain ' : '') + cls, 'data-index': index });
       const text = el('span', { class: 'up-more-name' });
       text.textContent = label;
       row.append(btn, text);
@@ -33,7 +34,7 @@
         row.appendChild(sw);
       }
       row.addEventListener('pointerenter', () => { row.title = btn.title; });   // доп меняет подсказку на ходу
-      row.addEventListener('click', () => { closeMenus(); btn.click(); addBack(btn); });
+      row.addEventListener('click', plain ? toggle : () => { closeMenus(); btn.click(); addBack(btn); });
       list.insertBefore(row, [...list.children].find((n) => +n.dataset.index > index) || null);
       return row;
     }

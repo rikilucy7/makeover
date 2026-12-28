@@ -173,6 +173,8 @@
 
     /*@include core/skip-panel.js*/
 
+    /*@include core/jump-back.js*/
+
     /*@include core/load-info.js*/
 
     /*@include core/events.js*/

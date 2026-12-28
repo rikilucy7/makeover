@@ -64,7 +64,7 @@
     tomb.append(graveIcon(), el('span'));
     return { toggle, tomb, box: null, at: null };
   }
-  // рядом с вкладками; без них в шапке справа (перед кнопкой фильтра); отдельной строкой, только если шапки нет
+  // рядом с вкладками; без них в шапке справа (перед кнопкой фильтра); на главной справа от заголовка первого раздела; иначе отдельной строкой
   function place(m, t, cards) {
     const head = m.querySelector('.kp-page-head');
     const controls = head && head.querySelector(':scope > div.kp-controls');   // форму с полями не трогаем
@@ -74,12 +74,16 @@
       t.at = controls;
       return;
     }
-    t.box = el('div', head ? 'kpr-bar kpr-in-head' : 'kpr-bar');
+    const section = !head && cards[0].closest('.kp-section'), title = section && section.querySelector(':scope > .kp-section-title');
+    t.box = el('div', head || title ? 'kpr-bar kpr-in-head' : 'kpr-bar');
     t.box.append(t.tomb, t.toggle);
     if (head) {
       let filter = head.querySelector('[data-bs-target="#kpFilters"]');
       while (filter && filter.parentElement !== head) filter = filter.parentElement;
       head.insertBefore(t.box, filter);
+    } else if (title) {
+      section.classList.add('kpr-titled');
+      title.after(t.box);
     } else (cards[0].closest(BOX) || unitOf(cards[0])).before(t.box);
     t.at = t.box;
   }
@@ -87,7 +91,7 @@
     if (tools) {
       tools.toggle.remove();
       tools.tomb.remove();
-      if (tools.box) tools.box.remove(); else if (tools.at) tools.at.classList.remove('kpr-host');
+      if (tools.box) { if (tools.box.parentElement) tools.box.parentElement.classList.remove('kpr-titled'); tools.box.remove(); } else if (tools.at) tools.at.classList.remove('kpr-host');
     }
     if (empty) empty.remove();
     tools = empty = null;

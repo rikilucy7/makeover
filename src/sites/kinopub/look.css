@@ -10,6 +10,11 @@ html .kp-nav-link.active { background: linear-gradient(var(--kp-accent), var(--k
 /* --- шапка страницы: лёгкий крупный заголовок, под ним черта, уходящая в фон --- */
 html .kp-page-head { margin-bottom: var(--rk-s-24); padding-bottom: var(--rk-s-16); border-bottom: 0; background: linear-gradient(90deg, rgba(var(--kp-accent-rgb), .55), rgba(var(--kp-accent-rgb), .08) 40%, transparent 80%) 0 100% / 100% 1px no-repeat; }
 html .kp-page-head--plain { background: none; }
+/* --- главная: заголовки разделов отстоят от постеров, но к своим постерам ближе, чем к чужим сверху --- */
+@media (min-width: 576px) {
+  html .kp-page > h1.visually-hidden ~ .kp-section { --kpr-title-gap: var(--rk-s-24); margin-bottom: 44px; }
+  html .kp-page > h1.visually-hidden ~ .kp-section > .kp-section-title { margin-bottom: var(--kpr-title-gap); }
+}
 /* весь сайт одним шрифтом */
 html body { font-family: var(--rk-ff); }
 html :is(h1, h2, h3, .kp-section-title, .kp-main hr + .lead, .kp-poster-title) { letter-spacing: 0; }

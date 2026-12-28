@@ -35,6 +35,7 @@
       quietLoading();
       art.on('video:playing', () => { art.loading.show = false; });
       art.on('video:ended', () => {
+        if (jbMissedEnd()) return;
         flushPosition(true, 'ended');
         markEnded();
         if (!AS.busy && S.media && S.media.hasNext && S.media.forward) goNext(0, 1);   // busy: следующую уже включает пропуск титров

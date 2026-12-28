@@ -146,6 +146,7 @@
     async function loadMedia(media, opts = {}) {
       const token = ++S.loadToken;
       asReset(media);
+      if (!S.media || S.media.id !== media.id) jbClear();
       omDrop();   // серия, повтор, свежая ссылка: «Как было в оригинале» снимается, у нового потока настройки человека
       S.pending = null;
       retryLater(null);

@@ -109,6 +109,10 @@
     .kpr-w { white-space: pre; }
     /* в шапке без вкладок: прижаты вправо и не делают шапку выше строки заголовка */
     .kp-page-head > .kpr-in-head { margin: -4px 0 -4px auto; }
+    /* на главной: справа от заголовка раздела, строка не выше соседних */
+    .kpr-titled { display: flex; flex-wrap: wrap; align-items: center; }
+    .kpr-titled > :not(.kp-section-title, .kpr-bar) { flex: 0 0 100%; min-width: 0; }
+    .kpr-titled > .kpr-bar { margin: -8px 0 calc(var(--kpr-title-gap, 12px) - 8px) auto; }
     .kpr-in-head > :is(.kpr-hide, .kpr-tomb) { height: 38px; }   /* как кнопка фильтра */
     .kp-page-head > .kpr-host { margin-left: auto; justify-content: flex-end; }
     .kpr-host > .kp-segment { flex: none; max-width: 100%; }
@@ -118,6 +122,7 @@
       .kpr-host > .kpr-hide { order: 1; }
       .kpr-host > .kpr-tomb { order: 2; }
       .kp-page-head > .kpr-in-head { margin: 0; }
+      .kpr-titled > .kpr-bar { margin: 0 0 12px; }
       .kpr-w { display: none; }
       .kpr-l { display: inline-block; }
       .kpr-l::first-letter { text-transform: uppercase; }
@@ -129,7 +134,7 @@
     .kpr-toast button { flex: none; }
     .kpr-toast span { overflow: hidden; min-width: 0; max-width: 46ch; text-overflow: ellipsis; white-space: nowrap; }
     /* «Просмотрено» в плеере, в шапке */
-    html[data-kpr-watched] .up-root .up-head-tags::before { content: "✓ Просмотрено"; display: inline-flex; align-items: center; height: calc(22px * var(--up-ui, 1)); padding: 0 var(--rk-s-6); border-radius: var(--rk-r-xs); background: #fff; color: #101013; font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); line-height: 1; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; text-shadow: none; }
+    html[data-kpr-watched] .up-root .up-head-tags::before { content: "✓ Просмотрено"; display: inline-flex; align-items: center; height: calc(22px * var(--up-ui, 1)); padding: 0 var(--rk-s-6); border-radius: var(--rk-r-xs); background: var(--rk-over); color: var(--rk-on-over); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); line-height: 1; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; text-shadow: none; }
     .kpr-film, .kpr-wseen, .kpr-lfilm, .kpr-llike { display: inline-flex; align-items: center; justify-content: center; gap: var(--rk-s-8); }
     .kp-stack > :is(.kpr-wseen, .kpr-lfilm, .kpr-llike) { width: 100%; }
     span.kpr-wseen { pointer-events: none; }

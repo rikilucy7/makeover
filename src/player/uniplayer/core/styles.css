@@ -48,7 +48,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
   font-size:clamp(26px,3cqw,120px);font-weight:var(--rk-fw-bold);font-variant-numeric:tabular-nums;color:#fff;background:rgba(9,8,7,.86);pointer-events:none}
 .up-root.up-cv-on.up-cv-light .art-video-player{--art-progress-color:rgba(40,34,22,.24);--art-loaded-color:rgba(40,34,22,.34)}
 /* включённая кнопка улучшалки: полоска цвета плеера под значком; сам значок остаётся белым */
-.up-root .art-control>.up-btn:is(.is-on,.on)::after,.up-root .art-control-up-more:has(.up-more-row .up-btn:is(.is-on,.on))>.up-btn::after{content:"";position:absolute;left:22%;right:22%;bottom:calc(2px * var(--up-ui,1));height:calc(3px * var(--up-ui,1));border-radius:var(--rk-r-full);background:var(--up-accent);pointer-events:none}
+.up-root .art-control>.up-btn:is(.is-on,.on)::after,.up-root .art-control-up-more:has(.up-more-row:not(.up-more-plain) .up-btn:is(.is-on,.on))>.up-btn::after{content:"";position:absolute;left:22%;right:22%;bottom:calc(2px * var(--up-ui,1));height:calc(3px * var(--up-ui,1));border-radius:var(--rk-r-full);background:var(--up-accent);pointer-events:none}
 /* громкость колесом: уровень в углу, виден только пока крутят */
 .up-root .up-wz{position:absolute;right:calc(26px * var(--up-ui,1));bottom:calc(92px * var(--up-ui,1));z-index:41;pointer-events:none;display:flex;align-items:center;gap:var(--rk-s-8);padding:6px 12px;border-radius:var(--rk-r-full);
   background:var(--rk-over);color:#fff;font-weight:var(--rk-fw-medium);font-variant-numeric:tabular-nums;opacity:0;transition:opacity var(--rk-t-base) ease}
@@ -179,9 +179,9 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-ext>.up-back{top:calc(-1*var(--rk-s-12));width:calc(100% + 12px);margin:-6px -6px 8px;font-size:var(--rk-fs-md)}
 .up-root .up-back:hover{background:linear-gradient(rgba(255,255,255,.1) 0 0) var(--rk-win)}
 .up-root .up-menu .up-back{color:var(--up-accent)}
-.up-root .up-back::before,.up-root .up-fwd::after,.up-root .up-more-row .up-more-name::after{content:"";flex:none;box-sizing:border-box;width:.5em;height:.5em;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(45deg)}
+.up-root .up-back::before,.up-root .up-fwd::after,.up-root .up-more-row:not(.up-more-plain) .up-more-name::after{content:"";flex:none;box-sizing:border-box;width:.5em;height:.5em;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(45deg)}
 .up-root .up-menu .up-back::before{width:.5em;height:.5em;border-radius:0;background:none}
-.up-root .up-fwd::after,.up-root .up-more-row .up-more-name::after{border-width:1.5px 1.5px 0 0;opacity:.45}
+.up-root .up-fwd::after,.up-root .up-more-row:not(.up-more-plain) .up-more-name::after{border-width:1.5px 1.5px 0 0;opacity:.45}
 .up-root .up-fwd::after{margin-left:auto}
 /* «Улучшения»: значок, название, выключатель. Значок сам щелчков не ловит: нажимает вся строка */
 .up-root .art-control-up-more .up-menu{width:calc(300px * var(--up-ui,1))}
@@ -379,15 +379,26 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
   margin:0;padding:.7em 1.4em;border:0;border-radius:var(--rk-r-full);background:var(--up-accent);color:var(--up-on-accent,#000);font:inherit;font-size:clamp(var(--rk-fs-lg),1.3vw,34px);
   font-weight:var(--rk-fw-bold);white-space:nowrap;cursor:pointer;box-shadow:var(--rk-shadow-2);transition:opacity var(--rk-t-base) ease,visibility 0s}
 .up-root .up-as-dim{opacity:0;visibility:hidden;transition:opacity var(--rk-t-base) ease,visibility 0s var(--rk-t-base)}
-.up-root .art-video-player.art-control-show .up-as-dim{opacity:1;visibility:visible;transition:opacity var(--rk-t-base) ease,visibility 0s}
+.up-root .art-video-player.art-control-show .up-as-dim:not(.up-jb){opacity:1;visibility:visible;transition:opacity var(--rk-t-base) ease,visibility 0s}
 .up-root .up-as:disabled{background:rgba(9,8,7,.78);color:#fff;font-weight:var(--rk-fw-medium);cursor:default;pointer-events:none}
+/* возврат после далёкой перемотки (jump-back.js): та же плашка, над кнопкой пропуска, если та есть */
+.up-root .up-as:not([hidden]) ~ .up-jb{margin-bottom:3.4em}
+/* булавка: игла сквозь полосу и круглая головка над ней; ловит курсор и рядом с собой. Подсказка времени, пока булавка есть, стоит над головкой */
+.up-root .up-jb-mark{--pin:calc(13px * var(--up-ui,1));position:absolute;z-index:60;top:calc(-1 * var(--pin) - 3px);bottom:-5px;width:calc(var(--pin) * 1.8);margin-left:calc(var(--pin) * -.9);cursor:pointer}
+.up-root .up-jb-mark::before,.up-root .up-jb-mark::after{content:"";position:absolute;left:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(9,8,7,.7);translate:-50% 0;transition:scale var(--rk-t-fast) ease,background var(--rk-t-fast)}
+.up-root .up-jb-mark::before{top:calc(var(--pin) / 2);bottom:0;width:3px;border-radius:var(--rk-r-full)}
+.up-root .up-jb-mark::after{top:0;width:var(--pin);height:var(--pin);border-radius:50%;transform-origin:bottom}
+.up-root .up-jb-mark:hover::after{scale:1.5;background:var(--up-accent)}
+.up-root .up-jb-mark[hidden]{display:none}
+.up-root .art-control-progress-inner:has(.up-jb-mark:not([hidden])) .art-progress-tip{translate:0 calc(-18px * var(--up-ui,1))}
 /* отсчёт перед прыжком: та же плашка, полоска снизу и тихое «Отмена»; нажимается и чуть вокруг */
 .up-root .up-as-wait span{margin-left:.8em;font-weight:var(--rk-fw-medium);opacity:.6}
 .up-root .up-as-wait::after{content:"";position:absolute;inset:-12px}
-.up-root .up-as-wait i{position:absolute;left:1.4em;right:1.4em;bottom:.28em;height:2px;border-radius:var(--rk-r-full);background:currentColor;opacity:.55;transform-origin:left;animation:up-as-fill linear forwards}
-.up-root .up-as-still i{animation-play-state:paused}
+.up-root .up-as i{position:absolute;left:1.4em;right:1.4em;bottom:.28em;height:2px;border-radius:var(--rk-r-full);background:currentColor;opacity:.55;transform-origin:left;animation:up-as-fill linear forwards}
+.up-root :is(.up-as-still,.up-jb:hover) i{animation-play-state:paused}
+.up-root .up-jb i{animation-direction:reverse}
 @keyframes up-as-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@media (prefers-reduced-motion:reduce){.up-root .up-as-wait i{animation-timing-function:steps(3,end)}}
+@media (prefers-reduced-motion:reduce){.up-root .up-as i{animation-timing-function:steps(3,end)}}
 .up-root.up-cv-on .up-as,.up-root:is(.up-menu-open,.up-sk-open) .up-as{display:none}
 /* стартовая обложка (до первого воспроизведения и пока грузится новая серия): тёмный фон или размытый постер, кнопка, название.
    Родной постер Artplayer (.art-poster) не показываем никогда. Обложка пропускает клики к видео (кроме кнопки). */

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.18.1
+// @version      3.19.0
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1322,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.18.1" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.19.0" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1804,6 +1804,7 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
       // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE.
       mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>',
       tune: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>',
+      away: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9v6M14 9v6"/></svg>',
       // Значки перемотки и серий — по Material Icons (Google, Apache-2.0)
       skipBack: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 4a8.8 8.8 0 1 1-8.3 8.8M14.6 1 11.3 4l3.3 3"/><text x="12" y="15.7" text-anchor="middle" fill="currentColor" stroke="none" font-size="8.4" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">15</text></svg>',
       skipFwd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4a8.8 8.8 0 1 0 8.3 8.8M9.4 1l3.3 3-3.3 3"/><text x="12" y="15.7" text-anchor="middle" fill="currentColor" stroke="none" font-size="8.4" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">15</text></svg>',
@@ -1900,7 +1901,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
   font-size:clamp(26px,3cqw,120px);font-weight:var(--rk-fw-bold);font-variant-numeric:tabular-nums;color:#fff;background:rgba(9,8,7,.86);pointer-events:none}
 .up-root.up-cv-on.up-cv-light .art-video-player{--art-progress-color:rgba(40,34,22,.24);--art-loaded-color:rgba(40,34,22,.34)}
 /* включённая кнопка улучшалки: полоска цвета плеера под значком; сам значок остаётся белым *∕
-.up-root .art-control>.up-btn:is(.is-on,.on)::after,.up-root .art-control-up-more:has(.up-more-row .up-btn:is(.is-on,.on))>.up-btn::after{content:"";position:absolute;left:22%;right:22%;bottom:calc(2px * var(--up-ui,1));height:calc(3px * var(--up-ui,1));border-radius:var(--rk-r-full);background:var(--up-accent);pointer-events:none}
+.up-root .art-control>.up-btn:is(.is-on,.on)::after,.up-root .art-control-up-more:has(.up-more-row:not(.up-more-plain) .up-btn:is(.is-on,.on))>.up-btn::after{content:"";position:absolute;left:22%;right:22%;bottom:calc(2px * var(--up-ui,1));height:calc(3px * var(--up-ui,1));border-radius:var(--rk-r-full);background:var(--up-accent);pointer-events:none}
 /* громкость колесом: уровень в углу, виден только пока крутят *∕
 .up-root .up-wz{position:absolute;right:calc(26px * var(--up-ui,1));bottom:calc(92px * var(--up-ui,1));z-index:41;pointer-events:none;display:flex;align-items:center;gap:var(--rk-s-8);padding:6px 12px;border-radius:var(--rk-r-full);
   background:var(--rk-over);color:#fff;font-weight:var(--rk-fw-medium);font-variant-numeric:tabular-nums;opacity:0;transition:opacity var(--rk-t-base) ease}
@@ -2031,9 +2032,9 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-ext>.up-back{top:calc(-1*var(--rk-s-12));width:calc(100% + 12px);margin:-6px -6px 8px;font-size:var(--rk-fs-md)}
 .up-root .up-back:hover{background:linear-gradient(rgba(255,255,255,.1) 0 0) var(--rk-win)}
 .up-root .up-menu .up-back{color:var(--up-accent)}
-.up-root .up-back::before,.up-root .up-fwd::after,.up-root .up-more-row .up-more-name::after{content:"";flex:none;box-sizing:border-box;width:.5em;height:.5em;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(45deg)}
+.up-root .up-back::before,.up-root .up-fwd::after,.up-root .up-more-row:not(.up-more-plain) .up-more-name::after{content:"";flex:none;box-sizing:border-box;width:.5em;height:.5em;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(45deg)}
 .up-root .up-menu .up-back::before{width:.5em;height:.5em;border-radius:0;background:none}
-.up-root .up-fwd::after,.up-root .up-more-row .up-more-name::after{border-width:1.5px 1.5px 0 0;opacity:.45}
+.up-root .up-fwd::after,.up-root .up-more-row:not(.up-more-plain) .up-more-name::after{border-width:1.5px 1.5px 0 0;opacity:.45}
 .up-root .up-fwd::after{margin-left:auto}
 /* «Улучшения»: значок, название, выключатель. Значок сам щелчков не ловит: нажимает вся строка *∕
 .up-root .art-control-up-more .up-menu{width:calc(300px * var(--up-ui,1))}
@@ -2300,15 +2301,26 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
   margin:0;padding:.7em 1.4em;border:0;border-radius:var(--rk-r-full);background:var(--up-accent);color:var(--up-on-accent,#000);font:inherit;font-size:clamp(var(--rk-fs-lg),1.3vw,34px);
   font-weight:var(--rk-fw-bold);white-space:nowrap;cursor:pointer;box-shadow:var(--rk-shadow-2);transition:opacity var(--rk-t-base) ease,visibility 0s}
 .up-root .up-as-dim{opacity:0;visibility:hidden;transition:opacity var(--rk-t-base) ease,visibility 0s var(--rk-t-base)}
-.up-root .art-video-player.art-control-show .up-as-dim{opacity:1;visibility:visible;transition:opacity var(--rk-t-base) ease,visibility 0s}
+.up-root .art-video-player.art-control-show .up-as-dim:not(.up-jb){opacity:1;visibility:visible;transition:opacity var(--rk-t-base) ease,visibility 0s}
 .up-root .up-as:disabled{background:rgba(9,8,7,.78);color:#fff;font-weight:var(--rk-fw-medium);cursor:default;pointer-events:none}
+/* возврат после далёкой перемотки (jump-back.js): та же плашка, над кнопкой пропуска, если та есть *∕
+.up-root .up-as:not([hidden]) ~ .up-jb{margin-bottom:3.4em}
+/* булавка: игла сквозь полосу и круглая головка над ней; ловит курсор и рядом с собой. Подсказка времени, пока булавка есть, стоит над головкой *∕
+.up-root .up-jb-mark{--pin:calc(13px * var(--up-ui,1));position:absolute;z-index:60;top:calc(-1 * var(--pin) - 3px);bottom:-5px;width:calc(var(--pin) * 1.8);margin-left:calc(var(--pin) * -.9);cursor:pointer}
+.up-root .up-jb-mark::before,.up-root .up-jb-mark::after{content:"";position:absolute;left:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(9,8,7,.7);translate:-50% 0;transition:scale var(--rk-t-fast) ease,background var(--rk-t-fast)}
+.up-root .up-jb-mark::before{top:calc(var(--pin) / 2);bottom:0;width:3px;border-radius:var(--rk-r-full)}
+.up-root .up-jb-mark::after{top:0;width:var(--pin);height:var(--pin);border-radius:50%;transform-origin:bottom}
+.up-root .up-jb-mark:hover::after{scale:1.5;background:var(--up-accent)}
+.up-root .up-jb-mark[hidden]{display:none}
+.up-root .art-control-progress-inner:has(.up-jb-mark:not([hidden])) .art-progress-tip{translate:0 calc(-18px * var(--up-ui,1))}
 /* отсчёт перед прыжком: та же плашка, полоска снизу и тихое «Отмена»; нажимается и чуть вокруг *∕
 .up-root .up-as-wait span{margin-left:.8em;font-weight:var(--rk-fw-medium);opacity:.6}
 .up-root .up-as-wait::after{content:"";position:absolute;inset:-12px}
-.up-root .up-as-wait i{position:absolute;left:1.4em;right:1.4em;bottom:.28em;height:2px;border-radius:var(--rk-r-full);background:currentColor;opacity:.55;transform-origin:left;animation:up-as-fill linear forwards}
-.up-root .up-as-still i{animation-play-state:paused}
+.up-root .up-as i{position:absolute;left:1.4em;right:1.4em;bottom:.28em;height:2px;border-radius:var(--rk-r-full);background:currentColor;opacity:.55;transform-origin:left;animation:up-as-fill linear forwards}
+.up-root :is(.up-as-still,.up-jb:hover) i{animation-play-state:paused}
+.up-root .up-jb i{animation-direction:reverse}
 @keyframes up-as-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@media (prefers-reduced-motion:reduce){.up-root .up-as-wait i{animation-timing-function:steps(3,end)}}
+@media (prefers-reduced-motion:reduce){.up-root .up-as i{animation-timing-function:steps(3,end)}}
 .up-root.up-cv-on .up-as,.up-root:is(.up-menu-open,.up-sk-open) .up-as{display:none}
 /* стартовая обложка (до первого воспроизведения и пока грузится новая серия): тёмный фон или размытый постер, кнопка, название.
    Родной постер Artplayer (.art-poster) не показываем никогда. Обложка пропускает клики к видео (кроме кнопки). *∕
@@ -3175,6 +3187,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
     async function loadMedia(media, opts = {}) {
       const token = ++S.loadToken;
       asReset(media);
+      if (!S.media || S.media.id !== media.id) jbClear();
       omDrop();   // серия, повтор, свежая ссылка: «Как было в оригинале» снимается, у нового потока настройки человека
       S.pending = null;
       retryLater(null);
@@ -3747,15 +3760,16 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       back.addEventListener('click', (e) => { e.stopPropagation(); btn.click(); S.menus.more.click(); });
       pop.prepend(back);
     }
-    // html: готовый элемент допа со своим обработчиком click (открывает окно допа); toggle: включить / выключить, без него нет выключателя
-    function moreAdd({ name, index = 15, html: btn, toggle }) {
+    // html: готовый элемент допа со своим обработчиком click (открывает окно допа); toggle: включить / выключить, без него нет выключателя;
+    // plain: окна нет, вся строка и есть выключатель, меню остаётся открытым
+    function moreAdd({ name, index = 15, html: btn, toggle, plain }) {
       const list = S.moreList;
       if (!list) return null;
       const cls = 'art-control-' + name;      // по этому классу настройка «Кнопки в плеере» прячет строку
       const old = list.querySelector('.' + cls);
       if (old) old.remove();
       const label = btn.getAttribute('aria-label') || name;
-      const row = el('div', { class: 'up-more-row ' + cls, 'data-index': index });
+      const row = el('div', { class: 'up-more-row ' + (plain ? 'up-more-plain ' : '') + cls, 'data-index': index });
       const text = el('span', { class: 'up-more-name' });
       text.textContent = label;
       row.append(btn, text);
@@ -3765,7 +3779,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
         row.appendChild(sw);
       }
       row.addEventListener('pointerenter', () => { row.title = btn.title; });   // доп меняет подсказку на ходу
-      row.addEventListener('click', () => { closeMenus(); btn.click(); addBack(btn); });
+      row.addEventListener('click', plain ? toggle : () => { closeMenus(); btn.click(); addBack(btn); });
       list.insertBefore(row, [...list.children].find((n) => +n.dataset.index > index) || null);
       return row;
     }
@@ -4246,6 +4260,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       buildCover(art);
       buildSkip(art);
       buildAutoSkip(art);
+      buildJumpBack(art);
       buildEpisodeBar(art);
       buildOriginal(art);
       // кнопки серий слева
@@ -4282,6 +4297,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       });
       buildMore(art);
       buildSkipPanel();   // строка в «Улучшениях»
+      buildAwayRow();
       D.addEventListener('click', (ev) => { if (!S.host.contains(ev.target) || !ev.target.closest('.up-menu, .up-btn')) closeMenus(); }, true);
     }
 
@@ -6399,6 +6415,90 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       };
     }
 
+    // base: где были перед нажатием; back: куда возвращать (null: некуда), после нескольких прыжков подряд это первое место;
+    // at и held: когда нажали и держат ли полосу; miss: нажатие только закрывает окно; seen: сколько секунд посмотрели на новом месте
+    const JB = { base: 0, back: null, at: -1e9, held: false, miss: false, seen: 0, prev: null, box: null, mark: null, off: null };
+    const JB_FAR = 60, JB_SHOW = 8000;   // с и мс: какой прыжок далёкий (столько же смотрим до «остались здесь»), сколько видна кнопка; погасла насовсем, дальше только метка
+
+    function buildJumpBack(art) {
+      const { $player, $bottom, $progress } = art.template;
+      JB.box = el('button', { class: 'up-as up-jb', type: 'button' });
+      JB.box.hidden = true;
+      JB.box.addEventListener('click', () => { JB.box.blur(); jbReturn(); });
+      JB.box.addEventListener('animationend', () => JB.box.classList.add('up-as-dim'));   // срок ведёт сама полоска: под курсором стоит
+      overVideo(JB.box);
+      $player.appendChild(JB.box);
+      JB.mark = el('i', { class: 'up-jb-mark' });
+      JB.mark.hidden = true;
+      JB.mark.addEventListener('click', jbReturn);
+      // курсор на булавке: подсказка времени прилипает к её месту, а не едет за курсором
+      JB.mark.addEventListener('mousemove', (e) => {
+        const r = JB.mark.getBoundingClientRect();
+        e.stopPropagation();
+        $progress.dispatchEvent(new PointerEvent('mousemove', { clientX: r.left + r.width / 2, clientY: e.clientY }));
+      });
+      overVideo(JB.mark);
+      $progress.querySelector('.art-control-progress-inner').appendChild(JB.mark);
+      // окна закрываются на pointerdown документа, поэтому, открыты ли они, смотрим раньше: на window
+      const down = (e) => {
+        const bar = $progress.contains(e.target);
+        JB.miss = bar && (S.host.classList.contains('up-menu-open') || !!S.host.querySelector('.up-ext.open'));
+        JB.held = bar && !JB.miss;
+        if (JB.held) jbFrom();
+      };
+      const up = () => { if (JB.held) { JB.held = false; JB.at = performance.now(); } };
+      const ends = ['pointerup', 'pointercancel'];
+      W.addEventListener('pointerdown', down, true);
+      for (const n of ends) W.addEventListener(n, up, true);
+      JB.off = () => { W.removeEventListener('pointerdown', down, true); for (const n of ends) W.removeEventListener(n, up, true); };
+      // Artplayer слушает саму полосу: промах останавливаем на её родителе, когда меню уже увидели свой click
+      for (const n of ['mousedown', 'click', 'touchstart']) $bottom.addEventListener(n, (e) => { if (JB.miss && $progress.contains(e.target)) e.stopPropagation(); }, true);
+      art.on('video:seeking', jbSeek);
+      art.on('video:timeupdate', jbTick);
+    }
+    // сейчас человек перемотает полосой или цифрой: запомнить, откуда
+    function jbFrom() { JB.base = S.video.currentTime; JB.at = performance.now(); }
+    function jbSeek() {
+      const t = S.video.currentTime;
+      JB.prev = null;
+      if (!S.started || !(JB.held || performance.now() - JB.at < 1500)) return;
+      if (JB.back == null) JB.back = JB.base;
+      // этим же нажатием далеко не ушли или сами попали обратно
+      if (Math.abs(t - JB.back) <= (JB.back === JB.base ? JB_FAR : 3)) { jbClear(); return; }
+      JB.seen = 0;
+      JB.box.textContent = blind() ? 'Вернуться назад' : 'Вернуться на ' + fmt(JB.back);
+      const left = el('i');
+      left.style.animationDuration = JB_SHOW + 'ms';
+      JB.box.append(left);
+      JB.box.classList.remove('up-as-dim');
+      JB.box.hidden = JB.mark.hidden = false;
+      JB.mark.style.left = JB.back / S.video.duration * 100 + '%';
+    }
+    function jbTick() {
+      const v = S.video, t = v.currentTime, d = t - JB.prev;
+      if (JB.back == null || v.seeking) return;
+      if (JB.prev != null && d > 0 && d < 3 && (JB.seen += d) >= JB_FAR) { jbClear(); return; }
+      JB.prev = t;
+    }
+    function jbClear() {
+      JB.back = JB.prev = null; JB.seen = 0; JB.at = -1e9;
+      if (JB.box) JB.box.hidden = JB.mark.hidden = true;
+    }
+    function jbReturn() {
+      const to = JB.back, ended = S.video.ended;
+      if (to == null) return;
+      jbClear();
+      S.video.currentTime = to;
+      if (ended) S.video.play().catch(() => {});
+    }
+    // промахнулись в самый конец: серию досмотренной не считаем и следующую не включаем
+    const jbMissedEnd = () => JB.back != null && JB.seen < 3;
+    function jbKey() {
+      if (JB.back == null || S.host.classList.contains('up-menu-open') || JB.box.classList.contains('up-as-dim')) return false;
+      jbReturn();
+      return true;
+    }
+
     // Числа отдаёт движок (progress()), здесь только показ. Таймер идёт, пока кружок на экране.
     const LI = { el: null, timer: 0, since: 0, moved: 0, got: 0, marks: [] };
     const LI_WAIT = 400, LI_TICK = 200, LI_QUIET = 3000;   // мс: короткие загрузки не мигают; без новых байтов столько — сервер молчит
@@ -6487,6 +6587,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       quietLoading();
       art.on('video:playing', () => { art.loading.show = false; });
       art.on('video:ended', () => {
+        if (jbMissedEnd()) return;
         flushPosition(true, 'ended');
         markEnded();
         if (!AS.busy && S.media && S.media.hasNext && S.media.forward) goNext(0, 1);   // busy: следующую уже включает пропуск титров
@@ -6583,7 +6684,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
     // eat: идёт жест возврата, его пауза не считается; backAt: когда мы продолжили фильм
     // lost: фокуса сейчас нет; dialogAt: щелчок по выбору файла или цвета; dialog: эту потерю фокуса вызвало их окно
     // hid: пока человека не было, вкладку скрывали; blind: вернулись по видимости в полном экране, а фокуса ещё нет
-    const AW = { ac: null, t: 0, vt: 0, poll: 0, away: false, ours: false, hold: false, eat: false, ate: false, backAt: -1e9, fsAt: -1e9, lost: false, dialogAt: -1e9, dialog: false, hid: false, blind: false, doc: null, frame: null };
+    const AW = { ac: null, t: 0, vt: 0, poll: 0, away: false, ours: false, hold: false, eat: false, ate: false, backAt: -1e9, fsAt: -1e9, lost: false, dialogAt: -1e9, dialog: false, hid: false, blind: false, doc: null, frame: null, btn: null };
 
     const awHidden = () => D.visibilityState === 'hidden';
     const awFocused = () => { try { return AW.doc.hasFocus(); } catch (e) { return true; } };
@@ -6724,6 +6825,14 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
     function setAwayPause(on) {
       store.set('awayPause', !!on);
       if (on && !S.destroyed) awBind(); else awUnbind();
+      awPaint();
+    }
+    // строка с выключателем в «Улучшениях»
+    function awPaint() { if (AW.btn) AW.btn.classList.toggle('is-on', store.get('awayPause', false) === true); }
+    function buildAwayRow() {
+      AW.btn = el('div', { class: 'up-btn', 'aria-label': 'Пауза при уходе', title: 'Ушли в другое окно: фильм встаёт на паузу. Вернулись: продолжается сам' }, ICON.away);
+      awPaint();
+      moreAdd({ name: 'away', index: 30, html: AW.btn, plain: true, toggle: () => setAwayPause(store.get('awayPause', false) !== true) });
     }
 
     // ---------- кнопки −15 / +15 с ----------
@@ -6877,15 +6986,15 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
         else if (c === 'KeyM') { stop(); S.video.muted = !S.video.muted; art.notice.show = S.video.muted ? 'Звук выключен' : 'Звук включён'; }
         else if (k === '<' || (c === 'Comma' && !e.shiftKey)) { stop(); stepRate(-1); }
         else if (k === '>' || (c === 'Period' && !e.shiftKey)) { stop(); stepRate(1); }
-        else if (k === 'Enter' && !e.repeat && !(e.target.closest && e.target.closest('button, a, [role="button"]')) && asKey()) stop();
+        else if (k === 'Enter' && !e.repeat && !(e.target.closest && e.target.closest('button, a, [role="button"]')) && (asKey() || jbKey())) stop();
         else if (c === 'KeyN') { stop(); goNext(0, 0); }
         else if (c === 'KeyP') { stop(); goNext(1, 0); }
         else if (c === 'KeyA') { stop(); cycleAudio(); }
         else if (c === 'KeyC') { stop(); toggleSubtitle(); }
         else if (c === 'KeyO' && store.get('origBtn', true) !== false) { stop(); if (!e.repeat) omPress(); }
         else if (k === 'Escape') { if (host.classList.contains('up-menu-open')) { stop(); closeMenus(); } else if (SK.box) { stop(); skClose(); } }
-        else if (k === 'Home') { stop(); if (S.cover && S.cover.resumeAt > 0 && S.host.classList.contains('up-cv-on')) startOver(); else { art.currentTime = 0; art.notice.show = 'В начало'; } }
-        else if (/^Digit[0-9]$/.test(c) && S.video.duration) { stop(); art.currentTime = S.video.duration * (+c.slice(5)) / 10; seekNote(blind() ? 'Перемотано' : c.slice(5) + '0%', art.currentTime); }
+        else if (k === 'Home') { stop(); if (S.cover && S.cover.resumeAt > 0 && S.host.classList.contains('up-cv-on')) startOver(); else { jbFrom(); art.currentTime = 0; art.notice.show = 'В начало'; } }
+        else if (/^Digit[0-9]$/.test(c) && S.video.duration) { stop(); jbFrom(); art.currentTime = S.video.duration * (+c.slice(5)) / 10; seekNote(blind() ? 'Перемотано' : c.slice(5) + '0%', art.currentTime); }
       }, true);
       bindWheel(host, vol);
       bindWake(host);
@@ -7493,6 +7602,8 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       if (AQ.ro && AQ.ro.disconnect) { AQ.ro.disconnect(); AQ.ro = null; }
       retryLater(null);
       awUnbind();
+      jbClear();
+      if (JB.off) { JB.off(); JB.off = null; }
       msGuard(false);
       if (MS.timer) { clearTimeout(MS.timer); MS.timer = 0; }
       if (S.adapter && S.adapter.pageHead) S.adapter.pageHead(false);
