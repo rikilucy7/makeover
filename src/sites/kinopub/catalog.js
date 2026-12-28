@@ -138,7 +138,6 @@
     .kpr-grave-item { display: flex; flex-direction: column; gap: var(--rk-s-6); min-width: 0; }
     .kpr-grave-item > .kp-poster { flex: 1 1 auto; }
     .kpr-grave-search { max-width: 320px; }
-    .dropdown-item.kpr-grave-link { display: flex; align-items: center; }
     .dropdown-item.kpr-grave-link .kpr-gi { margin-right: .5rem; }
   `);
 

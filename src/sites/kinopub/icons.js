@@ -27,7 +27,8 @@
   GM_addStyle(`html .bi:is(${Object.keys(ICONS).map((k) => '.bi-' + k).join()})::before {
       content: ""; display: inline-block; width: 1.25em; height: 1.25em; margin: -.125em; background: currentColor; mask: var(--kpr-i) center / contain no-repeat;
     }
-    html :is(.kp-nav-link, .ks-pin, .dropdown-menu) .bi::before { display: block; }
+    html .dropdown-item:has(> :is(.bi, .kpr-gi)) { display: flex; align-items: center; }
+    html :is(.kp-nav-link, .ks-pin, .dropdown-item) > .bi::before { display: block; }
     html .btn-close { --bs-btn-close-bg: ${url('cross', '#000', 2.5)}; }
     ${rules('html', ICONS)}
     ${rules('html :is(.kp-nav-link, .kp-tab, .kp-topbar .dropdown-menu)', MENU)}`);

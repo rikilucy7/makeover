@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kinopub: редизайн
 // @namespace    rikilucy7.kinopub.redesign
-// @version      1.25.3
+// @version      1.25.4
 // @description  Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, скрытие просмотренного и неинтересного, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1250,7 +1250,7 @@ main>.wide{max-width:1360px}
 
 // ---------------------------------------------------------------------- настройки этого скрипта
 let KPSEC, KPSHARED, DUSK_HOURS;
-const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.25.3" }, {
+const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.25.4" }, {
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: { set: 'shared/kinopub.hosts', why: 'Укажите адрес Kinopub' },
     shared: KPSHARED = [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1537,7 +1537,7 @@ MODULES.menu = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue
   let avatarOn = R.val('avatar'), drawn = '';
 
   GM_addStyle('.dropdown-menu[data-kpr-avm]{max-height:calc(100vh - 72px);overflow-y:auto;overscroll-behavior:contain}'
-    + '.dropdown-item[data-kpr-row]{display:flex;align-items:center}.dropdown-item[data-kpr-row]>span{margin-right:auto;padding-right:.75em}'
+    + '.dropdown-item[data-kpr-row]>span{margin-right:auto;padding-right:.75em}'
     + '.kpr-chev{transition:transform var(--rk-t-fast)}[aria-expanded=true]>.kpr-chev{transform:rotate(180deg)}'
     + '.kpr-sub{list-style:none;margin:0;padding:0}.kpr-sub .dropdown-item{padding-left:2.2rem}'
     + '.kpr-note{padding:.2rem 1rem .45rem 2.2rem;max-width:17rem;font-size:var(--rk-fs-xs);line-height:1.35;white-space:normal;opacity:.65}.kpr-note a{color:inherit;text-decoration:underline}');
@@ -1771,7 +1771,8 @@ MODULES.icons = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
   GM_addStyle(`html .bi:is(${Object.keys(ICONS).map((k) => '.bi-' + k).join()})::before {
       content: ""; display: inline-block; width: 1.25em; height: 1.25em; margin: -.125em; background: currentColor; mask: var(--kpr-i) center / contain no-repeat;
     }
-    html :is(.kp-nav-link, .ks-pin, .dropdown-menu) .bi::before { display: block; }
+    html .dropdown-item:has(> :is(.bi, .kpr-gi)) { display: flex; align-items: center; }
+    html :is(.kp-nav-link, .ks-pin, .dropdown-item) > .bi::before { display: block; }
     html .btn-close { --bs-btn-close-bg: ${url('cross', '#000', 2.5)}; }
     ${rules('html', ICONS)}
     ${rules('html :is(.kp-nav-link, .kp-tab, .kp-topbar .dropdown-menu)', MENU)}`);
@@ -3754,7 +3755,6 @@ function episodeModel(show, site, today) {
     .kpr-grave-item { display: flex; flex-direction: column; gap: var(--rk-s-6); min-width: 0; }
     .kpr-grave-item > .kp-poster { flex: 1 1 auto; }
     .kpr-grave-search { max-width: 320px; }
-    .dropdown-item.kpr-grave-link { display: flex; align-items: center; }
     .dropdown-item.kpr-grave-link .kpr-gi { margin-right: .5rem; }
   `);
 
