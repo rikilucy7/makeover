@@ -16,6 +16,13 @@
     };
     const ladderW = (n) => (LADDER.find((x) => x[1] === n) || [99999])[0];
 
+    // сколько секунд буфера впереди текущего места
+    function bufAhead(v) {
+      const t = v.currentTime, b = v.buffered;
+      for (let i = 0; i < b.length; i++) if (b.start(i) <= t + 0.5 && b.end(i) > t) return b.end(i) - t;
+      return 0;
+    }
+
     // ---------- API для улучшалок ----------
     const handlers = {};
     const api = {

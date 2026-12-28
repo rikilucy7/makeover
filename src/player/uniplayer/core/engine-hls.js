@@ -225,6 +225,11 @@
             return { id, label: t.name || t.lang || ('Дорожка ' + (i + 1)), lang: t.lang, tid: t.id };
           });
         },
+        // плейлист опорных кадров: самый лёгкий обычный H.264 из EXT-X-I-FRAME-STREAM-INF; null: таких нет
+        iframeVariant() {
+          const l = ((hls && hls.iframeVariants) || []).filter((x) => /^avc1/.test(x.videoCodec || '') && !badVideo(x)).sort((a, b) => a.bitrate - b.bitrate)[0];
+          return l ? { url: [].concat(l.url)[0], codec: l.videoCodec } : null;
+        },
         // куски текущей звуковой дорожки из уже разобранного плейлиста; null: отдельной дорожки нет или она ещё не загружена
         audioList() {
           const t = hls && (hls.audioTracks || [])[hls.audioTrack], d = t && t.details;

@@ -8,6 +8,7 @@
       buildSkip(art);
       buildAutoSkip(art);
       buildJumpBack(art);
+      buildBarFrames(art);
       buildEpisodeBar(art);
       buildOriginal(art);
       // кнопки серий слева

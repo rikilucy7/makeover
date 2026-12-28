@@ -9,6 +9,7 @@
       retryLater(null);
       awUnbind();
       jbClear();
+      bfReset();
       if (JB.off) { JB.off(); JB.off = null; }
       msGuard(false);
       if (MS.timer) { clearTimeout(MS.timer); MS.timer = 0; }

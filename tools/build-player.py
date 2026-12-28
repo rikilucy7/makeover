@@ -4,7 +4,7 @@
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '3.19.0'
+VERSION = '3.20.0'
 NAME = 'Плеер'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player.user.js')   # адрес публикации: L.PUBLISH
 
@@ -52,6 +52,7 @@ schema = """{
           options: [['orange', 'Оранжевый'], ['blue', 'Синий'], ['green', 'Зелёный'], ['red', 'Красный'], ['white', 'Белый'], ['own', 'Свой цвет']] },
         { key: 'accentOwn', gm: 'accentOwn', type: 'color', def: '#ff7a1a', live: true, when: { on: 'accent', eq: 'own', why: 'Выберите выше «Свой цвет»' }, label: 'Свой цвет' },
         { key: 'bar', gm: 'bar', type: 'choice', def: 'normal', live: true, label: 'Толщина полосы', options: [['thin', 'Тонкая'], ['normal', 'Обычная'], ['thick', 'Толстая']] },
+        { key: 'barFrames', gm: 'barFrames', type: 'bool', def: true, live: true, label: 'Кадр над полосой', find: 'превью, миниатюры, перемотка', hint: 'Ведёте по полосе перемотки и видите, что в этом месте фильма. Работает на Kinopub.' },
       ] },
       { id: 'control', title: 'Управление', items: [
         { key: 'wheel', gm: 'wheel', type: 'choice', def: 'quarter', live: true, label: 'Громкость колесом', find: 'мышь, прокрутка', hint: 'Где колесо меняет громкость. В остальных местах оно листает страницу, в полном экране работает по всему кадру.',

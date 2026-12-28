@@ -44,8 +44,14 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(1)}
 /* время под курсором: размер от ширины плеера, чтобы читалось с дивана */
 .up-root .art-bottom .art-progress{container-type:inline-size}
+.up-root .art-control-progress-inner{--up-tip-fs:clamp(26px,3cqw,120px)}
+/* кадр над временем (core/bar-frames.js): --p: доля полосы под курсором, у краёв картинка упирается */
+.up-root .art-control-progress-inner .up-frame{--fw:clamp(240px,42cqi,1600px);position:absolute;z-index:49;width:var(--fw);max-width:100%;height:auto;left:clamp(0px,calc(var(--p,0) * 100% - var(--fw) / 2),calc(100% - var(--fw)));bottom:calc(100% + var(--up-tip-fs) * 1.44 + 18px * var(--up-ui,1));
+  border-radius:var(--rk-r-sm);box-shadow:var(--rk-shadow-3);pointer-events:none;opacity:0;visibility:hidden}
+.up-root .art-progress-hover .up-frame{opacity:1;visibility:visible}
+.up-root .art-control-progress-inner .up-frame[hidden]{display:none}
 .up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-tip{top:auto;bottom:calc(100% + 12px * var(--up-ui,1));padding:.22em .45em;border-radius:.3em;
-  font-size:clamp(26px,3cqw,120px);font-weight:var(--rk-fw-bold);font-variant-numeric:tabular-nums;color:#fff;background:rgba(9,8,7,.86);pointer-events:none}
+  font-size:var(--up-tip-fs);font-weight:var(--rk-fw-bold);font-variant-numeric:tabular-nums;color:#fff;background:rgba(9,8,7,.86);pointer-events:none}
 .up-root.up-cv-on.up-cv-light .art-video-player{--art-progress-color:rgba(40,34,22,.24);--art-loaded-color:rgba(40,34,22,.34)}
 /* включённая кнопка улучшалки: полоска цвета плеера под значком; сам значок остаётся белым */
 .up-root .art-control>.up-btn:is(.is-on,.on)::after,.up-root .art-control-up-more:has(.up-more-row:not(.up-more-plain) .up-btn:is(.is-on,.on))>.up-btn::after{content:"";position:absolute;left:22%;right:22%;bottom:calc(2px * var(--up-ui,1));height:calc(3px * var(--up-ui,1));border-radius:var(--rk-r-full);background:var(--up-accent);pointer-events:none}
@@ -390,7 +396,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-jb-mark::after{top:0;width:var(--pin);height:var(--pin);border-radius:50%;transform-origin:bottom}
 .up-root .up-jb-mark:hover::after{scale:1.5;background:var(--up-accent)}
 .up-root .up-jb-mark[hidden]{display:none}
-.up-root .art-control-progress-inner:has(.up-jb-mark:not([hidden])) .art-progress-tip{translate:0 calc(-18px * var(--up-ui,1))}
+.up-root .art-control-progress-inner:has(.up-jb-mark:not([hidden])) :is(.art-progress-tip,.up-frame){translate:0 calc(-18px * var(--up-ui,1))}
 /* отсчёт перед прыжком: та же плашка, полоска снизу и тихое «Отмена»; нажимается и чуть вокруг */
 .up-root .up-as-wait span{margin-left:.8em;font-weight:var(--rk-fw-medium);opacity:.6}
 .up-root .up-as-wait::after{content:"";position:absolute;inset:-12px}

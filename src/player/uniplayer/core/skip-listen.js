@@ -51,11 +51,8 @@
     async function hearCalm(signal, tell) {
       for (;;) {
         signal.throwIfAborted();
-        const v = S.video, t = v.currentTime, b = v.buffered;
-        let ahead = 0;
-        for (let i = 0; i < b.length; i++) if (b.start(i) <= t + 0.5 && b.end(i) > t) ahead = b.end(i) - t;
-        const still = v.paused || D.hidden;
-        if (!still && !v.seeking && ahead >= Math.min(HEAR_BUFFER, v.duration - t - 1)) break;
+        const v = S.video, still = v.paused || D.hidden;
+        if (!still && !v.seeking && bufAhead(v) >= Math.min(HEAR_BUFFER, v.duration - v.currentTime - 1)) break;
         tell({ state: still ? 'paused' : 'wait' });
         await new Promise((ok) => setTimeout(ok, 1000));
       }

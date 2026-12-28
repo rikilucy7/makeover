@@ -147,6 +147,7 @@
       const token = ++S.loadToken;
       asReset(media);
       if (!S.media || S.media.id !== media.id) jbClear();
+      bfReset();
       omDrop();   // серия, повтор, свежая ссылка: «Как было в оригинале» снимается, у нового потока настройки человека
       S.pending = null;
       retryLater(null);
@@ -203,6 +204,7 @@
       if (S.rate && S.video.playbackRate !== S.rate && S.video.playbackRate !== 0) S.video.playbackRate = S.rate;
       refreshMenus();
       setupSubtitles(media);
+      bfStart();
       api.emit('source', { media, source: src, engine: eng.name, startAt });
       jrPut({ что: 'источник', движок: eng.name, качество: eng.currentQuality(), выбрано: String(S.quality) });
       if (autoplay) {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.19.0
+// @version      3.20.0
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1322,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.19.0" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.20.0" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1336,6 +1336,7 @@ const R = rikiInit(Object.assign({ name: "Плеер", version: "3.19.0" }, {
           options: [['orange', 'Оранжевый'], ['blue', 'Синий'], ['green', 'Зелёный'], ['red', 'Красный'], ['white', 'Белый'], ['own', 'Свой цвет']] },
         { key: 'accentOwn', gm: 'accentOwn', type: 'color', def: '#ff7a1a', live: true, when: { on: 'accent', eq: 'own', why: 'Выберите выше «Свой цвет»' }, label: 'Свой цвет' },
         { key: 'bar', gm: 'bar', type: 'choice', def: 'normal', live: true, label: 'Толщина полосы', options: [['thin', 'Тонкая'], ['normal', 'Обычная'], ['thick', 'Толстая']] },
+        { key: 'barFrames', gm: 'barFrames', type: 'bool', def: true, live: true, label: 'Кадр над полосой', find: 'превью, миниатюры, перемотка', hint: 'Ведёте по полосе перемотки и видите, что в этом месте фильма. Работает на Kinopub.' },
       ] },
       { id: 'control', title: 'Управление', items: [
         { key: 'wheel', gm: 'wheel', type: 'choice', def: 'quarter', live: true, label: 'Громкость колесом', find: 'мышь, прокрутка', hint: 'Где колесо меняет громкость. В остальных местах оно листает страницу, в полном экране работает по всему кадру.',
@@ -1482,7 +1483,7 @@ function rikiBridge(R, code, o) {
   };
   if (D.documentElement) put(); else { const mo = new MutationObserver(() => { if (D.documentElement) { mo.disconnect(); put(); } }); mo.observe(D, { childList: true }); }
 }
-R.whenOn(() => rikiBridge(R, PAGE_CODE, {"keys": ["enabled", "net:*", "kp-enabled", "accent", "accentOwn", "bar", "wheel", "cover", "coverPat", "coverTheme", "hoverPrewarm:*", "lazy", "mediaKeys", "muted", "pausehide", "fpsPin", "awayPause", "wake", "coverLast", "loadInfo", "origBtn", "origSec", "origBack", "origTop", "origRu", "origSubs", "origVoiceOn", "origVoice", "skip", "skipIntro", "skipRecap", "skipCredits", "skipWait", "q", "rate", "timeLeft", "hideTime", "fps", "vol", "settings"], "libs": ["artplayer", "shaka", "hls"], "reload": true, "menu": {"journal": "Сохранить журнал просадок в файл"}}));
+R.whenOn(() => rikiBridge(R, PAGE_CODE, {"keys": ["enabled", "net:*", "kp-enabled", "accent", "accentOwn", "bar", "wheel", "cover", "coverPat", "coverTheme", "hoverPrewarm:*", "lazy", "mediaKeys", "muted", "pausehide", "fpsPin", "awayPause", "wake", "coverLast", "barFrames", "loadInfo", "origBtn", "origSec", "origBack", "origTop", "origRu", "origSubs", "origVoiceOn", "origVoice", "skip", "skipIntro", "skipRecap", "skipCredits", "skipWait", "q", "rate", "timeLeft", "hideTime", "fps", "vol", "settings"], "libs": ["artplayer", "shaka", "hls"], "reload": true, "menu": {"journal": "Сохранить журнал просадок в файл"}}));
 
 */};
   const PAGE = function () {/*
@@ -1762,6 +1763,13 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
     };
     const ladderW = (n) => (LADDER.find((x) => x[1] === n) || [99999])[0];
 
+    // сколько секунд буфера впереди текущего места
+    function bufAhead(v) {
+      const t = v.currentTime, b = v.buffered;
+      for (let i = 0; i < b.length; i++) if (b.start(i) <= t + 0.5 && b.end(i) > t) return b.end(i) - t;
+      return 0;
+    }
+
     // ---------- API для улучшалок ----------
     const handlers = {};
     const api = {
@@ -1897,8 +1905,14 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(1)}
 /* время под курсором: размер от ширины плеера, чтобы читалось с дивана *∕
 .up-root .art-bottom .art-progress{container-type:inline-size}
+.up-root .art-control-progress-inner{--up-tip-fs:clamp(26px,3cqw,120px)}
+/* кадр над временем (core/bar-frames.js): --p: доля полосы под курсором, у краёв картинка упирается *∕
+.up-root .art-control-progress-inner .up-frame{--fw:clamp(240px,42cqi,1600px);position:absolute;z-index:49;width:var(--fw);max-width:100%;height:auto;left:clamp(0px,calc(var(--p,0) * 100% - var(--fw) / 2),calc(100% - var(--fw)));bottom:calc(100% + var(--up-tip-fs) * 1.44 + 18px * var(--up-ui,1));
+  border-radius:var(--rk-r-sm);box-shadow:var(--rk-shadow-3);pointer-events:none;opacity:0;visibility:hidden}
+.up-root .art-progress-hover .up-frame{opacity:1;visibility:visible}
+.up-root .art-control-progress-inner .up-frame[hidden]{display:none}
 .up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-tip{top:auto;bottom:calc(100% + 12px * var(--up-ui,1));padding:.22em .45em;border-radius:.3em;
-  font-size:clamp(26px,3cqw,120px);font-weight:var(--rk-fw-bold);font-variant-numeric:tabular-nums;color:#fff;background:rgba(9,8,7,.86);pointer-events:none}
+  font-size:var(--up-tip-fs);font-weight:var(--rk-fw-bold);font-variant-numeric:tabular-nums;color:#fff;background:rgba(9,8,7,.86);pointer-events:none}
 .up-root.up-cv-on.up-cv-light .art-video-player{--art-progress-color:rgba(40,34,22,.24);--art-loaded-color:rgba(40,34,22,.34)}
 /* включённая кнопка улучшалки: полоска цвета плеера под значком; сам значок остаётся белым *∕
 .up-root .art-control>.up-btn:is(.is-on,.on)::after,.up-root .art-control-up-more:has(.up-more-row:not(.up-more-plain) .up-btn:is(.is-on,.on))>.up-btn::after{content:"";position:absolute;left:22%;right:22%;bottom:calc(2px * var(--up-ui,1));height:calc(3px * var(--up-ui,1));border-radius:var(--rk-r-full);background:var(--up-accent);pointer-events:none}
@@ -2312,7 +2326,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-jb-mark::after{top:0;width:var(--pin);height:var(--pin);border-radius:50%;transform-origin:bottom}
 .up-root .up-jb-mark:hover::after{scale:1.5;background:var(--up-accent)}
 .up-root .up-jb-mark[hidden]{display:none}
-.up-root .art-control-progress-inner:has(.up-jb-mark:not([hidden])) .art-progress-tip{translate:0 calc(-18px * var(--up-ui,1))}
+.up-root .art-control-progress-inner:has(.up-jb-mark:not([hidden])) :is(.art-progress-tip,.up-frame){translate:0 calc(-18px * var(--up-ui,1))}
 /* отсчёт перед прыжком: та же плашка, полоска снизу и тихое «Отмена»; нажимается и чуть вокруг *∕
 .up-root .up-as-wait span{margin-left:.8em;font-weight:var(--rk-fw-medium);opacity:.6}
 .up-root .up-as-wait::after{content:"";position:absolute;inset:-12px}
@@ -2849,6 +2863,11 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
             return { id, label: t.name || t.lang || ('Дорожка ' + (i + 1)), lang: t.lang, tid: t.id };
           });
         },
+        // плейлист опорных кадров: самый лёгкий обычный H.264 из EXT-X-I-FRAME-STREAM-INF; null: таких нет
+        iframeVariant() {
+          const l = ((hls && hls.iframeVariants) || []).filter((x) => /^avc1/.test(x.videoCodec || '') && !badVideo(x)).sort((a, b) => a.bitrate - b.bitrate)[0];
+          return l ? { url: [].concat(l.url)[0], codec: l.videoCodec } : null;
+        },
         // куски текущей звуковой дорожки из уже разобранного плейлиста; null: отдельной дорожки нет или она ещё не загружена
         audioList() {
           const t = hls && (hls.audioTracks || [])[hls.audioTrack], d = t && t.details;
@@ -3188,6 +3207,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       const token = ++S.loadToken;
       asReset(media);
       if (!S.media || S.media.id !== media.id) jbClear();
+      bfReset();
       omDrop();   // серия, повтор, свежая ссылка: «Как было в оригинале» снимается, у нового потока настройки человека
       S.pending = null;
       retryLater(null);
@@ -3244,6 +3264,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       if (S.rate && S.video.playbackRate !== S.rate && S.video.playbackRate !== 0) S.video.playbackRate = S.rate;
       refreshMenus();
       setupSubtitles(media);
+      bfStart();
       api.emit('source', { media, source: src, engine: eng.name, startAt });
       jrPut({ что: 'источник', движок: eng.name, качество: eng.currentQuality(), выбрано: String(S.quality) });
       if (autoplay) {
@@ -4261,6 +4282,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       buildSkip(art);
       buildAutoSkip(art);
       buildJumpBack(art);
+      buildBarFrames(art);
       buildEpisodeBar(art);
       buildOriginal(art);
       // кнопки серий слева
@@ -5366,28 +5388,28 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
     const skipGet = (imdb, ep) => skipStore.get(imdb).then((r) => (r && r[ep]) || null).catch(() => null);
     const skipAfter = (imdb) => skipStore.get('after:' + imdb).then((n) => n ?? null).catch(() => null);
 
-    // ---------- куски звука ----------
+    // ---------- куски ----------
     const joinBytes = (list) => {
       const out = new Uint8Array(list.reduce((n, x) => n + x.length, 0));
       let at = 0;
       for (const x of list) { out.set(x, at); at += x.length; }
       return out;
     };
-    // MPEG-TS -> ADTS: пакеты PES с номером потока звука (0xC0–0xDF) без заголовков
-    function adtsFromTs(ts) {
+    // MPEG-TS -> поток из пакетов PES без заголовков: номера потоков с (id & mask) === kind (звук ADTS: 0xE0 и 0xC0, видео: 0xF0 и 0xE0)
+    function pesFromTs(ts, mask, stream) {
       const out = [];
       let pid = -1;
       for (let p = 0; p + 188 <= ts.length; p += 188) {
         const first = ts[p + 1] & 0x40, id = ((ts[p + 1] & 0x1f) << 8) | ts[p + 2], kind = (ts[p + 3] >> 4) & 3;
         if (!(kind & 1)) continue;   // в пакете только служебное поле
         let at = p + 4 + (kind & 2 ? ts[p + 4] + 1 : 0);
-        if (first && ts[at] === 0 && ts[at + 1] === 0 && ts[at + 2] === 1 && (ts[at + 3] & 0xe0) === 0xc0) { pid = id; at += 9 + ts[at + 8]; } else if (first && id === pid) pid = -1;
+        if (first && ts[at] === 0 && ts[at + 1] === 0 && ts[at + 2] === 1 && (ts[at + 3] & mask) === stream) { pid = id; at += 9 + ts[at + 8]; } else if (first && id === pid) pid = -1;
         if (id === pid) out.push(ts.subarray(at, p + 188));
       }
       return joinBytes(out);
     }
     // fMP4 склеивается с init, из TS достаётся ADTS, готовый .aac отдаётся как есть
-    const decodableAudio = (bytes, init) => (init ? joinBytes([init, bytes]) : bytes[0] === 0x47 && bytes[188] === 0x47 ? adtsFromTs(bytes) : bytes);
+    const decodableAudio = (bytes, init) => (init ? joinBytes([init, bytes]) : bytes[0] === 0x47 && bytes[188] === 0x47 ? pesFromTs(bytes, 0xe0, 0xc0) : bytes);
 
     // ---------- плейлист звука чужой или своей серии ----------
     const hlsAttrs = (line) => Object.fromEntries([...line.slice(line.indexOf(':') + 1).matchAll(/([A-Z0-9-]+)=("[^"]*"|[^,]*)/g)].map((m) => [m[1], m[2].replace(/"/g, '')]));
@@ -5415,6 +5437,18 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       }
       return parts.length ? { seconds: at, parts } : null;
     }
+    // { text, url }: url после перенаправлений, от него считаются относительные
+    async function hlsText(url, signal) {
+      const r = await fetch(url, { signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return { text: await r.text(), url: r.url || url };
+    }
+    // { url, range: [с, по) | пусто }
+    async function hlsBytes({ url, range }, signal) {
+      const r = await fetch(url, { signal, headers: range && range.length ? { Range: 'bytes=' + range[0] + '-' + (range[1] - 1) } : {} });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return new Uint8Array(await r.arrayBuffer());
+    }
     // сколько байт в куске, не качая его
     async function hlsSize(part, signal) {
       if (part.range) return part.range[1] - part.range[0];
@@ -5430,16 +5464,11 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
     // дорожка для поиска: { name, seconds, parts } или null. С именем name, если есть, иначе самая лёгкая по куску из середины;
     // bad: имена, которые декодер не взял
     async function hlsAudioPick(master, name, bad, signal) {
-      const get = async (url) => {
-        const r = await fetch(url, { signal });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return { text: await r.text(), url: r.url || url };
-      };
-      const m = await get(master), tracks = hlsAudioTracks(m.text).filter((t) => !bad.has(t.name));
+      const m = await hlsText(master, signal), tracks = hlsAudioTracks(m.text).filter((t) => !bad.has(t.name));
       const same = tracks.find((t) => t.name === name), pool = same ? [same] : tracks;
       let best = null, rate = Infinity;
       for (const t of pool) {
-        const p = await get(new URL(t.url, m.url).href), list = hlsParts(p.text, p.url);
+        const p = await hlsText(new URL(t.url, m.url).href, signal), list = hlsParts(p.text, p.url);
         if (!list) continue;
         const mid = list.parts[list.parts.length >> 1], x = pool.length > 1 ? await hlsSize(mid, signal) / mid.seconds : 0;
         if (!best || x < rate) { best = { name: t.name, ...list }; rate = x; }
@@ -5449,10 +5478,8 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
 
     // part: { url, range: [с, по) | пусто, init: такой же объект | null }; spent(байт) — сколько скачано
     async function hlsAudio(part, ctx, signal, spent) {
-      const get = async ({ url, range }) => {
-        const r = await fetch(url, { signal, headers: range && range.length ? { Range: 'bytes=' + range[0] + '-' + (range[1] - 1) } : {} });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const bytes = new Uint8Array(await r.arrayBuffer());
+      const get = async (x) => {
+        const bytes = await hlsBytes(x, signal);
         if (spent) spent(bytes.length);
         return bytes;
       };
@@ -5749,11 +5776,8 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
     async function hearCalm(signal, tell) {
       for (;;) {
         signal.throwIfAborted();
-        const v = S.video, t = v.currentTime, b = v.buffered;
-        let ahead = 0;
-        for (let i = 0; i < b.length; i++) if (b.start(i) <= t + 0.5 && b.end(i) > t) ahead = b.end(i) - t;
-        const still = v.paused || D.hidden;
-        if (!still && !v.seeking && ahead >= Math.min(HEAR_BUFFER, v.duration - t - 1)) break;
+        const v = S.video, still = v.paused || D.hidden;
+        if (!still && !v.seeking && bufAhead(v) >= Math.min(HEAR_BUFFER, v.duration - v.currentTime - 1)) break;
         tell({ state: still ? 'paused' : 'wait' });
         await new Promise((ok) => setTimeout(ok, 1000));
       }
@@ -6497,6 +6521,225 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       if (JB.back == null || S.host.classList.contains('up-menu-open') || JB.box.classList.contains('up-as-dim')) return false;
       jbReturn();
       return true;
+    }
+
+    // BF: всё про нынешнее видео, null: функции нет. frames: номер куска → кадр; extra: те, что вне редкой сетки; at: секунда под курсором
+    const BF_W = 640, BF_GRID = 100, BF_EXTRA = 20, BF_FAR = 180, BF_STEP = 80, BF_FAILS = 3, BF_RETRY = 10000;
+    let BF = null;
+    const BFV = { cv: null, shown: null };
+    const bfOn = () => store.get('barFrames', true) !== false && !!W.VideoDecoder;
+
+    function buildBarFrames(art) {
+      BFV.cv = el('canvas', { class: 'up-frame' });
+      BFV.cv.hidden = true;
+      art.template.$progress.querySelector('.art-control-progress-inner').appendChild(BFV.cv);
+      // показывает и прячет CSS вместе с временем под курсором; на касании Artplayer шлёт только 'played'
+      art.on('setBar', (type, part, ev) => {
+        if (!ev) return;
+        if (type === 'hover') bfAim(ev.type === 'mouseleave' ? null : part);
+        else if (type === 'played' && /^touch/.test(ev.type)) bfAim(part);
+      });
+    }
+
+    function setBarFrames(on) {
+      store.set('barFrames', !!on);
+      if (!on) bfReset(); else if (!BF) bfStart();
+    }
+
+    // поток открыт: если в нём есть опорные кадры и декодер их берёт, начинаем
+    function bfStart() {
+      bfReset();
+      const v = bfOn() && S.engine && S.engine.iframeVariant && S.engine.iframeVariant();
+      if (!v) return;
+      BF = { v, ctl: new AbortController(), list: null, parts: null, frames: new Map(), extra: new Set(), at: null, fly: null, gridAt: -1, timer: 0, fails: 0, failedAt: 0, dec: null, out: null, queue: Promise.resolve() };
+      bfGrid(BF);
+    }
+
+    function bfReset() {
+      const st = BF;
+      BF = null;
+      BFV.shown = null;
+      if (BFV.cv) BFV.cv.hidden = true;
+      if (!st) return;
+      clearTimeout(st.timer);
+      st.ctl.abort();
+      if (st.fly) st.fly.ctl.abort();
+      if (st.dec && st.dec.state !== 'closed') st.dec.close();
+      if (st.out) st.out.close();
+      for (const x of st.frames.values()) x.close();
+      st.frames.clear();
+    }
+
+    // куски плейлиста опорных кадров; null: кодек или упаковка не подходят
+    function bfList(st) {
+      return st.list || (st.list = (async () => {
+        if (!(await W.VideoDecoder.isConfigSupported({ codec: st.v.codec })).supported) return null;
+        const p = await hlsText(st.v.url, st.ctl.signal), list = hlsParts(p.text, p.url);
+        return (st.parts = list && !list.parts[0].init ? list.parts : null);
+      })().catch((e) => { st.list = null; throw e; }));
+    }
+    // последний кусок не позже секунды t
+    function bfPartAt(parts, t) {
+      let a = 0, b = parts.length - 1;
+      while (a < b) { const m = (a + b + 1) >> 1; if (parts[m].at <= t) a = m; else b = m - 1; }
+      return a;
+    }
+
+    // в куске после опорного кадра лежит начало следующего: берём по первый NAL другого типа после IDR (5)
+    function h264Key(b) {
+      let idr = false;
+      for (let i = 0; i + 3 < b.length; i++) {
+        if (b[i] || b[i + 1] || b[i + 2] !== 1) continue;
+        if ((b[i + 3] & 0x1f) === 5) idr = true; else if (idr) return b.subarray(0, b[i - 1] === 0 ? i - 1 : i);
+        i += 3;
+      }
+      return idr ? b : null;
+    }
+    // декодер один, кадры через него по очереди
+    function bfDecode(st, data) {
+      const run = async () => {
+        if (st !== BF) throw new Error('видео сменилось');
+        if (!st.dec || st.dec.state === 'closed') {
+          st.dec = new W.VideoDecoder({ output: (f) => { if (st.out) st.out.close(); st.out = f; }, error: () => {} });
+          st.dec.configure({ codec: st.v.codec, optimizeForLatency: true });
+        }
+        st.dec.decode(new W.EncodedVideoChunk({ type: 'key', timestamp: 0, data }));
+        await st.dec.flush();
+        const frame = st.out;
+        st.out = null;
+        if (!frame) throw new Error('декодер не дал кадра');
+        try { return await W.createImageBitmap(frame, { resizeWidth: BF_W, resizeQuality: 'medium' }); } finally { frame.close(); }
+      };
+      const out = st.queue.then(run);
+      st.queue = out.catch(() => {});
+      return out;
+    }
+
+    async function bfFrame(st, i, signal, grid) {
+      const key = h264Key(pesFromTs(await hlsBytes(st.parts[i], signal), 0xf0, 0xe0));
+      if (!key) throw new Error('в куске нет опорного кадра');
+      const bm = await bfDecode(st, key);
+      if (st !== BF || st.frames.has(i)) { bm.close(); return; }
+      st.frames.set(i, bm);
+      st.fails = 0;
+      if (!grid) st.extra.add(i);
+      for (const j of st.extra) {   // старые точные кадры не копим
+        if (st.extra.size <= BF_EXTRA) break;
+        st.extra.delete(j);
+        st.frames.get(j).close();
+        st.frames.delete(j);
+      }
+      bfPaint();
+    }
+    function bfFail(st, signal, e) {
+      if (st !== BF || signal.aborted) return;
+      st.fails++;
+      st.failedAt = performance.now();
+      log('кадр над полосой:', e && e.message);
+    }
+
+    // part: доля полосы под курсором, null: курсор ушёл
+    function bfAim(part) {
+      const st = BF, d = S.video.duration;
+      if (!st) return;
+      st.at = part == null || !(d > 0) ? null : part * d;
+      if (st.at == null) {
+        clearTimeout(st.timer);
+        st.timer = 0;
+        if (st.fly) st.fly.ctl.abort();
+      } else {
+        BFV.cv.style.setProperty('--p', part);
+        // запрос рядом с курсором пусть доедет, далёкий отменяем
+        if (st.fly && st.fly.i >= 0 && Math.abs(st.parts[st.fly.i].at - st.at) > Math.max(20, d * 0.02)) st.fly.ctl.abort();
+        bfSoon(st);
+      }
+      bfPaint();
+    }
+    // не чаще раза в BF_STEP: быстрый провод по полосе не должен сыпать запросами
+    function bfSoon(st) {
+      if (!st.timer) st.timer = setTimeout(() => { st.timer = 0; bfPump(st); }, BF_STEP);
+    }
+    // точный кадр под курсором: один запрос за раз
+    async function bfPump(st) {
+      if (st !== BF || st.fly || st.at == null || (st.fails >= BF_FAILS && performance.now() - st.failedAt < BF_RETRY)) return;
+      const fly = st.fly = { i: -1, ctl: new AbortController() };
+      try {
+        const parts = await bfList(st);
+        if (!parts || st !== BF || st.at == null || fly.ctl.signal.aborted) return;
+        fly.i = bfPartAt(parts, st.at);
+        bfPaint();
+        if (!st.frames.has(fly.i) && fly.i !== st.gridAt) await bfFrame(st, fly.i, fly.ctl.signal, false);
+      } catch (e) {
+        bfFail(st, fly.ctl.signal, e);
+      } finally {
+        st.fly = null;
+        // пока качали, курсор ушёл в другое место
+        if (st === BF && st.at != null && st.parts && bfPartAt(st.parts, st.at) !== fly.i) bfSoon(st);
+      }
+    }
+
+    // сразу ближайший из загруженных, точный заменяет его
+    function bfPaint() {
+      const st = BF;
+      let bm = null;
+      if (st && st.parts && st.at != null) {
+        bm = st.frames.get(bfPartAt(st.parts, st.at));
+        if (!bm) {
+          let best = BF_FAR;
+          for (const [j, x] of st.frames) { const d = Math.abs(st.parts[j].at - st.at); if (d <= best) { best = d; bm = x; } }
+        }
+      }
+      BFV.cv.hidden = !bm;
+      if (!bm || BFV.shown === bm) return;
+      BFV.cv.width = bm.width;
+      BFV.cv.height = bm.height;
+      BFV.cv.getContext('2d').drawImage(bm, 0, 0);
+      BFV.shown = bm;
+    }
+
+    // порядок редкой сетки: середина, потом середины половин и так далее
+    function bfOrder(parts, seconds) {
+      const n = Math.min(BF_GRID, parts.length), queue = [[0, n]], out = new Set();
+      for (let q = 0; q < queue.length; q++) {
+        const [a, b] = queue[q];
+        if (a >= b) continue;
+        const m = (a + b) >> 1;
+        out.add(bfPartAt(parts, (m + 0.5) / n * seconds));
+        queue.push([a, m], [m + 1, b]);
+      }
+      return [...out];
+    }
+    // фильму хватает буфера (или пауза), и наведение ничего не ждёт
+    const bfCalm = (st) => {
+      const v = S.video;
+      return S.started && !D.hidden && !saveData() && !st.fly && !v.seeking && (v.paused || bufAhead(v) >= Math.min(30, v.duration - v.currentTime - 1));
+    };
+    // сетка по всему фильму: по одному кадру, после нескольких ошибок подряд бросаем
+    async function bfGrid(st) {
+      const sleep = () => new Promise((ok) => setTimeout(ok, 1000));
+      let order = null, k = 0;
+      while (st === BF && st.fails < BF_FAILS) {
+        if (!bfCalm(st)) { await sleep(); continue; }
+        try {
+          if (!order) {
+            const parts = await bfList(st);
+            if (!parts) return;
+            order = bfOrder(parts, S.video.duration);
+            continue;
+          }
+          if (k >= order.length) return;
+          const i = order[k];
+          if (st.frames.has(i)) st.extra.delete(i);
+          else { st.gridAt = i; await bfFrame(st, i, st.ctl.signal, true); }
+          k++;
+        } catch (e) {
+          bfFail(st, st.ctl.signal, e);
+          k++;
+          await sleep();
+        } finally {
+          st.gridAt = -1;
+        }
+      }
     }
 
     // Числа отдаёт движок (progress()), здесь только показ. Таймер идёт, пока кружок на экране.
@@ -7603,6 +7846,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       retryLater(null);
       awUnbind();
       jbClear();
+      bfReset();
       if (JB.off) { JB.off(); JB.off = null; }
       msGuard(false);
       if (MS.timer) { clearTimeout(MS.timer); MS.timer = 0; }
@@ -7644,6 +7888,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       S.loadToken++; S.pending = null; S.warm = null; S.cold = false; S.coldSeek = null; clearTimeout(S.warmT); retryLater(null); refreshReset();
       try { netSave(); } catch (e) { /* уход не зависит от записи памяти *∕ }   // замер скорости линии, пока движок жив
       aqFresh();                             // отдых видеокарты действует на фильм: загрузки страницы между фильмами больше нет
+      bfReset();
       const engine = S.engine;
       S.engine = null; S.engineType = null;
       if (engine) { try { S.dying = engine.destroy(); } catch (e) { warn('park', e); } }   // загрузка стоит, буфер освобождается
@@ -7686,7 +7931,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       api.emit('ready', api);
     }
 
-    return { start, stop, msGuard, api, lib: libs, setAccent: lookSet('accent'), setAccentOwn: lookSet('accentOwn'), setBar: lookSet('bar'), setWheel: lookSet('wheel'), state: S, nativeHere, setQuality, setAudio, goNext, headRefresh: () => renderHead(S.media), log, warn, el, setPauseHide, setHideTime, setOrigLook, setTimeLeft, setFps, setAwayPause, setOrigBtn, setCover, setCoverTheme, setCoverPat, saveJournal, park, remount };
+    return { start, stop, msGuard, api, lib: libs, setAccent: lookSet('accent'), setAccentOwn: lookSet('accentOwn'), setBar: lookSet('bar'), setWheel: lookSet('wheel'), state: S, nativeHere, setQuality, setAudio, goNext, headRefresh: () => renderHead(S.media), log, warn, el, setPauseHide, setHideTime, setOrigLook, setTimeLeft, setFps, setAwayPause, setOrigBtn, setCover, setCoverTheme, setCoverPat, setBarFrames, saveJournal, park, remount };
   })();
 
   // =====================================================================================================
@@ -8645,7 +8890,7 @@ const rikiImdbId = (s) => (/imdb\.com\/title\/(tt\d+)/.exec(s || '') || [])[1] |
       if (o && /^(p-)?(vx|vxf|kf|ka)$/.test(o.name)) throw new Error('Старый скрипт картинки, кадра или звука не нужен рядом с новым Плеером: выключите его в Violentmonkey');
       return add0.apply(this, arguments);
     };
-    const look = { accent: 'setAccent', accentOwn: 'setAccentOwn', bar: 'setBar', wheel: 'setWheel' }, live = { cover: 'setCover', coverTheme: 'setCoverTheme', coverPat: 'setCoverPat', timeLeft: 'setTimeLeft', hideTime: 'setHideTime', fps: 'setFps', pausehide: 'setPauseHide', awayPause: 'setAwayPause', origBtn: 'setOrigBtn', origSec: 'setOrigBtn', origTop: 'setOrigLook', origRu: 'setOrigLook', origSubs: 'setOrigLook', origVoiceOn: 'setOrigLook', origVoice: 'setOrigLook' };
+    const look = { accent: 'setAccent', accentOwn: 'setAccentOwn', bar: 'setBar', wheel: 'setWheel' }, live = { cover: 'setCover', barFrames: 'setBarFrames', coverTheme: 'setCoverTheme', coverPat: 'setCoverPat', timeLeft: 'setTimeLeft', hideTime: 'setHideTime', fps: 'setFps', pausehide: 'setPauseHide', awayPause: 'setAwayPause', origBtn: 'setOrigBtn', origSec: 'setOrigBtn', origTop: 'setOrigLook', origRu: 'setOrigLook', origSubs: 'setOrigLook', origVoiceOn: 'setOrigLook', origVoice: 'setOrigLook' };
     for (const k in look) R.on(k, (v) => core[look[k]](v));
     for (const k in live) R.on(k, (v) => { if (core.state.art && !core.state.destroyed) core[live[k]](v); });
     R.on('cmd:journal', () => core.saveJournal());
