@@ -14,6 +14,7 @@
   // Родную оболочку `.player-shell` мы только прячем (не удаляем: на ней висят обработчики сайта) и глушим `media-player.play()`.
   // По умолчанию адаптер ВКЛЮЧЁН (GM `kp-enabled`, сохранённое false уважается): улучшалки vx, frame и audio пока привязаны к разметке Vidstack и к нему не подключены.
   const kinopub = (() => {
+    /*@include ../../../shared/imdb-id.js*/
     const HOST = /(^|\.)(kino\.pub|kino\.watch)$/;
     const testHost = () => DEBUG && /^(localhost|127\.0\.0\.1)$/.test(W.location.hostname);   // стенд: localStorage up-debug=1
     const natKey = () => 'up-native:' + W.location.pathname;
@@ -161,8 +162,12 @@
       return D.readyState === 'loading' ? undefined : false;
     }
 
+    // номер IMDb со страницы фильма; null, пока ссылка не догрузилась
+    const readImdb = () => { const a = D.querySelector('a[href*="imdb.com/title/tt"]'); return rikiImdbId(a && a.href); };
+
     function toMedia(e, i) {
-      let anime;
+      let anime, imdb;
+      const serial = isSerial() && +e.season > 0;
       const t = e.title || '', et = e.episode_title || '';
       const prevEpisode = nearLabel(i, -1), nextEpisode = nearLabel(i, 1);
       const head = readHead();
@@ -171,7 +176,8 @@
         if (+e.season > 0) head.tags.unshift({ text: 'Сезон ' + e.season });
       }
       return {
-        head, id: String(e.media_id), film: String(e.id), get anime() { return (anime ??= readAnime()); }, title: t && et ? t + ' — ' + et : (t || et || 'Без названия'),
+        head, id: String(e.media_id), film: String(e.id), get anime() { return (anime ??= readAnime()); },
+        get imdb() { return (imdb ??= readImdb()); }, season: serial ? +e.season : 0, episode: serial ? +e.episode || i + 1 : 0, title: t && et ? t + ' — ' + et : (t || et || 'Без названия'),
         coverTitle: t || et || '', coverSub: isSerial() && (e.season != null || e.episode != null) ? 'Сезон ' + (e.season != null ? e.season : 1) + ' · Серия ' + (e.episode != null ? e.episode : 1) + (t && et ? ' — ' + et : '') : (t && et ? et : ''),
         poster: e.poster || e.thumb || '', duration: +e.duration || 0,
         sources: [{ type: 'hls', url: e.manifest }, { type: 'hls', engine: 'shaka', url: e.manifest, fallback: true }],
@@ -368,6 +374,11 @@
         const sn = G.seasons.length ? adjSeason(dir ? -1 : 1) : null;
         if (sn == null) return null;
         return enterSeason(sn, (a) => (dir ? a.length - 1 : 0));
+      },
+      // соседняя серия того же сезона для сравнения звука: следующая, у последней предыдущая
+      neighbor(media) {
+        const i = list.findIndex(same(media)), j = list[i + 1] ? i + 1 : i - 1, e = i >= 0 && list[j];
+        return e ? { episode: +e.episode || j + 1, url: e.manifest } : null;
       },
       async episodes(media, season) {
         const g = G, sn = season == null ? seasonNo : season;

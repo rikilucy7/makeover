@@ -1,9 +1,18 @@
 //! события <video> и плеера
     // ---------- события плеера ----------
+    // серия досмотрена (конец видео или уход с титров): сайту сообщаем один раз
+    function markEnded() {
+      const m = S.media;
+      if (!m || AS.ended === m.id) return;
+      AS.ended = m.id;
+      if (S.adapter.onEnded) { try { S.adapter.onEnded(m); } catch (e) { warn('onEnded', e); } }
+    }
     function bindPlayerEvents(art) {
       const v = S.video;
       v.addEventListener('play', () => { S.played = true; S.wantPlay = true; if (S.cold) { S.cold = false; api.emit('started', { media: S.media }); } });   // до первого запуска колесо листает страницу
       art.on('video:timeupdate', () => flushPosition(false, 'time'));
+      art.on('video:timeupdate', asTick);
+      art.on('video:playing', asLoad);
       for (const ev of ['loadedmetadata', 'timeupdate', 'progress']) art.on('video:' + ev, drawStart);   // после самого Artplayer: он пишет 00:00
       art.on('video:pause', () => { if (S.started) flushPosition(true, 'pause'); });   // до первого воспроизведения позицию не шлём (родной тоже)
       v.addEventListener('pause', () => { S.wantPlay = false; });
@@ -27,8 +36,8 @@
       art.on('video:playing', () => { art.loading.show = false; });
       art.on('video:ended', () => {
         flushPosition(true, 'ended');
-        if (S.adapter.onEnded && S.media) { try { S.adapter.onEnded(S.media); } catch (e) { warn('onEnded', e); } }
-        if (S.media && S.media.hasNext && S.media.forward) goNext(0, 1);
+        markEnded();
+        if (!AS.busy && S.media && S.media.hasNext && S.media.forward) goNext(0, 1);   // busy: следующую уже включает пропуск титров
       });
       art.on('video:volumechange', () => { store.set('vol', v.volume); store.set('muted', v.muted); });
       art.on('video:loadedmetadata', () => { renderMarks(S.media); updateQualityLabel(); });

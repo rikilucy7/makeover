@@ -14,3 +14,5 @@
 .kpr-sim-but { padding: 6px 14px; white-space: nowrap; }
 .kp-strip-track > .kpr-sim-more { flex: 0 0 auto; align-self: center; padding: 0 12px; scroll-snap-align: start; }
 .kp-grid > .kpr-sim-more { grid-column: 1 / -1; justify-self: center; }
+/* строки из базы в таблице «Информация» — film-facts.js */
+.kpr-fact-note { margin-left: var(--rk-s-8); color: var(--kp-text-2); font-size: var(--rk-fs-sm); }

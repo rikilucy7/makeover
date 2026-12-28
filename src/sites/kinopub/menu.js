@@ -32,8 +32,8 @@
     return norm((u.pathname.replace(/\/+$/, '') || '/') + q);
   }
   const isHidden = (a) => hidden.has(keyOf(a));
-  // ссылки, заголовки групп и черты по порядку; наша кнопка «держать открытым» не пункт
-  const parts = (nav) => [...nav.querySelectorAll('a[href], .kp-nav-title, hr')].filter((e) => !e.closest('.ks-pin-wrap'));
+  // ссылки, заголовки групп и черты по порядку
+  const parts = (nav) => [...nav.querySelectorAll('a[href], .kp-nav-title, hr')];
 
   // скрытые ссылки и заголовки, под которыми не осталось видимых
   function apply(nav) {

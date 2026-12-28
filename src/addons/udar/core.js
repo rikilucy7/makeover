@@ -1044,7 +1044,7 @@ ${calls}
 .udar-m .r span{flex:0 0 96px}.udar-m .r input[type=range]{flex:1;min-width:0}.udar-m .r b{flex:0 0 34px;text-align:right;font-weight:var(--rk-fw-medium)}
 .udar-m.off .r{display:none}.udar-err{color:#ff8d8d;font-size:var(--rk-fs-xs);margin:2px 0 0 24px}
 .udar-foot{margin-top:10px;color:#8f9097;font-size:var(--rk-fs-xs);white-space:pre-line}
-.udar-note{position:absolute;top:14px;right:16px;z-index:85;max-width:min(60%,420px);padding:4px 9px;border-radius:var(--rk-r-xs);background:rgba(18,17,14,.55);color:rgba(255,255,255,.72);font:12px/1.35 -apple-system,system-ui,sans-serif;pointer-events:none}`;
+.udar-note{position:absolute;top:14px;right:16px;z-index:85;max-width:min(60%,420px);padding:4px 9px;border-radius:var(--rk-r-xs);background:rgba(18,17,14,.55);color:rgba(255,255,255,.72);font:12px/1.35 var(--rk-ff,system-ui,sans-serif);pointer-events:none}`;
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
   function icon() {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24');

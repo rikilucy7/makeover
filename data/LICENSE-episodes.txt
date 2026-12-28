@@ -1,0 +1,10 @@
+episodes-00.json и следующие: названия, даты выхода и оценки серий.
+
+Лицензия файлов: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Источник: TVmaze, https://www.tvmaze.com (API https://www.tvmaze.com/api), авторы TVmaze, CC BY-SA 4.0.
+Где эти данные видны, нужна подпись «TVmaze» со ссылкой на tvmaze.com.
+
+Данные обработаны: отобраны сериалы из базы фильмов, оставлены номер серии, дата, оценка и название, переупакованы.
+TVmaze эти файлы не проверял и не одобрял. Гарантий нет.

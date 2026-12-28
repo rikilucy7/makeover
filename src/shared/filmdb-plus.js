@@ -3,6 +3,8 @@
 //! Там, где данные показываются, подписать источники: plus.json — Wikidata, Википедия, OMDb.org (CC BY-SA 4.0),
 //! feel.json — Tag Genome, GroupLens (CC BY-NC 3.0, только некоммерческое использование).
 //! links.json (Wikipedia Clickstream, CC0; делает tools/filmdb/links.py) — к каким фильмам переходят читатели статьи.
+//! facts.json (возраст по странам, первоисточник, пометки о содержимом; Wikidata и Données Québec, CC0) и
+//! after-credits.json (сцены после титров; Википедия, CC BY-SA 4.0) тоже отдельные, делают tools/filmdb/facts.py и after_credits.py.
 //! places.json (где снимали, Wikidata CC0) грузится отдельно, ему plus.json не нужен. Сериалы в plus.json лежат
 //! отдельными списками shows и showsStrength; строка та же, что у фильма.
 //! Скрипту нужны @grant GM_xmlhttpRequest и @connect raw.githubusercontent.com. Пока load() не вызван, ничего не грузится.
@@ -14,6 +16,7 @@
     const now = o.now || (() => Date.now());
     const xhr = o.xhr || (typeof rikiXhr === 'function' ? rikiXhr : GM_xmlhttpRequest);
     const LIMIT = 16e6;
+    const REV = 2;   // поднять, если файлы дополнились без новой даты made: кэш обновится сразу, а не через неделю
 
     /*@include idb.js*/
     const store = o.store || rikiIdb('riki-filmdb-plus');
@@ -124,16 +127,89 @@
       return { made: j.made, src: j.src, tags: j.tags, by };
     };
 
+    // facts.json: берём только возраст (a), первоисточник (src) и пометки Квебека (q); остальное не держим в памяти
+    const AGE = { us: /^(G|PG|PG-13|R|NC-17)$/, gb: /^(U|PG|12A?|15|18)$/, de: /^(0|6|12|16|18)$/, ru: /^(0|6|12|16|18)\+$/,
+      fr: /^(0|12|16|18)$/, nl: /^(0|6|9|12|14|16|18)$/, jp: /^(G|PG12|R15\+|R18\+)$/, se: /^(0|7|11|12|15|16)$/, hu: /^(0|12|16|18)$/ };
+    const parseFacts = (text) => {
+      const j = JSON.parse(text);
+      need(j && j.v === 1, 'незнакомая версия');
+      need(str(j.made, 10) && names(j.names, 200000) && names(j.kinds, 100) && names(j.flags, 100) && j.f && typeof j.f === 'object', 'нет обязательных полей');
+      const obj = (x) => x && typeof x === 'object' && !Array.isArray(x);
+      const ageOk = (a) => a === undefined || (obj(a) && Object.entries(a).every(([c, v]) => Object.prototype.hasOwnProperty.call(AGE, c) && typeof v === 'string' && AGE[c].test(v)));
+      const srcOk = (a) => a === undefined || (Array.isArray(a) && a.length <= 8 && a.every((s) => Array.isArray(s) && int(s[0], -1, j.kinds.length - 1)
+        && str(s[1], 300) && Array.isArray(s[2]) && s[2].length <= 20 && s[2].every((i) => int(i, 0, j.names.length - 1))));
+      const qOk = (q) => q === undefined || (Array.isArray(q) && Array.isArray(q[1]) && q[1].length <= 16 && q[1].every((i) => int(i, 0, j.flags.length - 1)));
+      const by = new Map();
+      let all = 0;
+      for (const k of Object.keys(j.f)) {
+        const r = j.f[k];
+        all++;
+        if (+k > 0 && obj(r) && ageOk(r.a) && srcOk(r.src) && qOk(r.q) && (r.a || r.src || r.q)) by.set(+k, [r.a, r.src, r.q && r.q[1]]);
+      }
+      // записи без наших полей (только студия, «Оскар»…) не ошибка
+      need(all >= 1000 && all <= 200000 && by.size >= all * 0.5, 'много негодных записей');
+      return { made: j.made, src: j.src, names: j.names, kinds: j.kinds, flags: j.flags, by };
+    };
+
+    // after-credits.json: { f: { кп: 0–3 } } — сцена есть; число говорит где, нам это не нужно
+    const parseScenes = (text) => {
+      const j = JSON.parse(text);
+      need(j && j.v === 1, 'незнакомая версия');
+      need(str(j.made, 10) && j.f && typeof j.f === 'object', 'нет обязательных полей');
+      const all = Object.entries(j.f), good = all.filter(([k, v]) => +k > 0 && int(v, 0, 3));
+      need(all.length >= 100 && all.length <= 100000 && good.length >= all.length * 0.99, 'много негодных записей');
+      return { made: j.made, src: j.src, by: new Set(good.map(([k]) => +k)) };
+    };
+
+    // episodes-NN.json: часть = номер КП % parts; записи сериала проверяются, когда его спросили
+    const parseEpisodes = (text) => {
+      const j = JSON.parse(text);
+      need(j && j.v === 1, 'незнакомая версия');
+      need(str(j.made, 10) && int(j.parts, 1, 100) && j.s && typeof j.s === 'object', 'нет обязательных полей');
+      return { made: j.made, src: j.src, parts: j.parts, s: j.s };
+    };
+    const episodeParts = new Map();   // номер части -> разобранная
+    const episodePart = async (i) => {
+      let part = episodeParts.get(i);
+      if (!part) {
+        part = await open('episodes-' + String(i).padStart(2, '0') + '.json', parseEpisodes);
+        if (part) episodeParts.set(i, part);
+      }
+      return part;
+    };
+    /** { id: номер TVmaze, seasons: Map(сезон -> [[серия, ГГГГММДД|0, оценка×10|0, название]]) } или null. */
+    const episodesOf = async (kp) => {
+      try {
+        // число частей знает любая часть: спрашиваем нулевую
+        let part = await episodePart(0);
+        if (part && kp % part.parts) {
+          const parts = part.parts;
+          part = await episodePart(kp % parts);
+          if (part && part.parts !== parts) return null;
+        }
+        const show = part && part.s[kp];
+        if (!Array.isArray(show) || !int(show[0], 1, 1e9) || !show[1] || typeof show[1] !== 'object') return null;
+        let left = 5000;
+        const row = (r) => Array.isArray(r) && int(r[0], 1, 10000) && int(r[1], 0, 99999999) && int(r[2], 0, 100) && str(r[3], 200) && left-- > 0;
+        const seasons = new Map();
+        for (const [key, rows] of Object.entries(show[1])) {
+          const n = +key, good = int(n, 1, 2100) && Array.isArray(rows) ? rows.filter(row) : [];
+          if (good.length) seasons.set(n, good.sort((a, b) => a[0] - b[0]));
+        }
+        return seasons.size ? { id: show[0], seasons: new Map([...seasons].sort((a, b) => a[0] - b[0])) } : null;
+      } catch (e) { console.warn('[filmdb+]', e); return null; }
+    };
+
     // ------------------------------------------------------------ загрузка
-    let data = null, feel = null, spots = null, web = null, topicIndex = null;
+    let data = null, feel = null, spots = null, web = null, facts = null, scenes = null, topicIndex = null;
     const facetCache = new Map();
-    const pending = {}, states = { 'plus.json': 'idle', 'feel.json': 'idle', 'places.json': 'idle', 'links.json': 'idle' };
+    const pending = {}, states = { 'plus.json': 'idle', 'feel.json': 'idle', 'places.json': 'idle', 'links.json': 'idle', 'facts.json': 'idle', 'after-credits.json': 'idle' };
 
     const fetchNew = async (file, check, old) => {
       const raw = await download(file);
       const value = check(raw);
       need(!old || value.made >= old.made, 'на сервере версия старше, чем в кэше');
-      await write(file, { data: raw, made: value.made, checked: now() });
+      await write(file, { data: raw, made: value.made, checked: now(), rev: REV });
       return value;
     };
 
@@ -142,14 +218,14 @@
       let value = null;
       if (rec && rec.data) { try { value = check(rec.data); } catch (e) { console.warn('[filmdb+] кэш негоден:', e); } }
       // в кэше та же сборка, что у основной базы, или новее (тогда отстала база): раз в неделю проверить в фоне
-      if (value && (!baseMade || value.made >= baseMade)) {
+      if (value && rec.rev === REV && (!baseMade || value.made >= baseMade)) {
         if (now() - rec.checked > WEEK) {
-          await write(file, { data: rec.data, made: rec.made, checked: now() - WEEK + DAY });
+          await write(file, Object.assign({}, rec, { checked: now() - WEEK + DAY }));
           fetchNew(file, check, value).catch((e) => console.warn('[filmdb+] не обновлено:', e));
         }
         return value;
       }
-      // прежняя сборка или пусто: качаем, но не чаще раза в час
+      // прежняя сборка, прежний REV или пусто: качаем, но не чаще раза в час
       if (rec && rec.tried && now() - rec.tried < HOUR) return value;
       // метка часа ставится только после неудачи: закрытая посреди загрузки вкладка ею не считается
       try {
@@ -186,6 +262,8 @@
     const loadFeel = (baseMade) => loadFile('feel.json', parseFeel, () => feel, (v) => { feel = v; }, baseMade);
     const loadPlaces = (baseMade) => loadFile('places.json', parsePlaces, () => spots, (v) => { spots = v; }, baseMade);
     const loadLinks = (baseMade) => loadFile('links.json', parseLinks, () => web, (v) => { web = v; }, baseMade);
+    const loadFacts = (baseMade) => loadFile('facts.json', parseFacts, () => facts, (v) => { facts = v; }, baseMade);
+    const loadScenes = (baseMade) => loadFile('after-credits.json', parseScenes, () => scenes, (v) => { scenes = v; }, baseMade);
 
     // ------------------------------------------------------------ ответы
     const bits = (mask) => data.awards.filter((_, i) => mask & (1 << i));
@@ -309,17 +387,43 @@
       return inRange((r[9] || 0) * 1000, c.box) && inRange((r[10] || 0) * 1000, c.budget);
     };
 
+    // одно число возраста: российское, а без него медиана числовых стран (у чётного числа — старшая из двух средних)
+    const ageNumber = (a) => {
+      if (a.ru) return parseInt(a.ru, 10);
+      const list = ['de', 'fr', 'nl', 'se', 'hu', 'gb'].map((c) => a[c]).filter((v) => /^\d+A?$/.test(v || '')).map((v) => parseInt(v, 10)).sort((x, y) => x - y);
+      return list.length ? list[list.length >> 1] : null;
+    };
+    // о чём стоит предупреждать; пометки «для детей» и «не для маленьких детей» сюда не входят
+    const CAUTION = ['насилие', 'ужасы', 'грубый язык', 'эротика', 'откровенный секс'];
+    /** { age: число | null, ages: { страна: строка }, sources: [{ kind, title, authors }], caution: [пометки] | null (нет данных) }.
+     * Пусто (null), пока не было loadFacts() или о фильме ничего нет. */
+    const factsOf = (kp) => {
+      const r = facts && facts.by.get(+kp);
+      if (!r) return null;
+      const [a, src, q] = r;
+      const flags = q && q.map((i) => facts.flags[i]);
+      return {
+        age: a ? ageNumber(a) : null,
+        ages: Object.assign({}, a),
+        sources: (src || []).map(([k, title, who]) => ({ kind: k < 0 ? '' : facts.kinds[k], title, authors: who.map((i) => facts.names[i]) }))
+          .filter((s) => s.title || s.authors.length),
+        caution: flags ? CAUTION.filter((f) => flags.includes(f)) : null,
+      };
+    };
+    /** Есть ли сцена в титрах или после них. */
+    const hasScene = (kp) => !!(scenes && scenes.by.has(+kp));
+
     /** [[номер КП, номер IMDb числом]] для imdb-layer.js. */
     const imdbIds = () => (data ? [...data.by.values()].filter((r) => r[4]).map((r) => [r[0], r[4]]) : []);
 
     const release = () => {
-      data = feel = spots = web = topicIndex = null;
+      data = feel = spots = web = facts = scenes = topicIndex = null;
       facetCache.clear();
       for (const k of Object.keys(states)) states[k] = 'idle';
     };
 
     return {
-      load, loadFeel, loadPlaces, loadLinks, of, places, linked, sequels, facets, match, strength, imdbIds, release,
+      load, loadFeel, loadPlaces, loadLinks, loadFacts, loadScenes, episodesOf, factsOf,hasScene, of, places, linked, sequels, facets, match, strength, imdbIds, release,
       get state() { return states['plus.json']; },
       get feelState() { return states['feel.json']; },
       get placesState() { return states['places.json']; },

@@ -7,13 +7,6 @@
   'use strict';
 
   // ---------- страница фильма ----------
-  // только по номеру: по названию ответ базы неуверенный. Ссылка в комментарии может вести на любой фильм — не берём
-  function pageKp(main) {
-    const links = [...main.querySelectorAll('a[href*="kinopoisk.ru/film/"], a[href*="kinopoisk.ru/series/"]')];
-    const link = links.find((a) => a.closest('.kp-dl')) || links.find((a) => !a.closest('[class*="comment" i], [id*="comment" i]'));
-    const num = link && link.getAttribute('href').match(/kinopoisk\.ru\/(?:film|series)\/(\d+)/);
-    return num ? +num[1] : 0;
-  }
   // сериалу — похожие сериалы. Его узнаём по сезонам на странице или в списке серий плеера
   const serial = (main) => !!main.querySelector('.kp-seasons, .kp-episode, .kp-episode-grid')
     || [...main.querySelectorAll('script')].some((s) => /PLAYER_(PLAYLIST|SEASONS)\b[\s\S]*?"season"\s*:\s*"?[1-9]/.test(s.textContent));

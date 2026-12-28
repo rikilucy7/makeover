@@ -5,9 +5,9 @@
 //! merge (темы до подсчёта весов), tile (кому плитка на стене), card (что дописать в карточку), hook (новые вопросы).
 //! Без дополнений (extra пустой) раздел считает как раньше, а новые вопросы работают по жанрам и темам «приблизительно».
   // extra: тексты дополнений той же сборки, что films.json; чего нет или что не подошло — просто не берётся
-  const rikiIdeasRead = async (lib, plusText, feelText, made, films, linksText, placesText) => {
-    const out = { plus: null, feel: null, places: null, links: null, plusMade: '' };
-    const texts = { 'plus.json': plusText || '', 'feel.json': feelText || '', 'links.json': linksText || '', 'places.json': placesText || '' };
+  const rikiIdeasRead = async (lib, plusText, feelText, made, films, linksText, placesText, factsText) => {
+    const out = { plus: null, feel: null, places: null, links: null, facts: null, plusMade: '' };
+    const texts = { 'plus.json': plusText || '', 'feel.json': feelText || '', 'links.json': linksText || '', 'places.json': placesText || '', 'facts.json': factsText || '' };
     const plus = lib({
       store: { get: async (k) => (texts[k] ? { data: texts[k], made, checked: Date.now() } : undefined), set: async () => {} },
       xhr: () => { throw new Error('без сети'); },
@@ -18,6 +18,14 @@
       const spots = new Map();
       for (const kp of films) { const list = plus.places(kp); if (list.length) spots.set(kp, list.map((p) => [p.country, p.name])); }
       out.places = spots.size ? spots : null;
+    }
+    // фильм -> [возраст числом | null, пометки | null, авторы первоисточника]
+    if (factsText && (await plus.loadFacts(made))) {
+      out.facts = new Map();
+      for (const kp of films) {
+        const x = plus.factsOf(kp);
+        if (x) out.facts.set(kp, [x.age, x.caution, x.sources.flatMap((s) => s.authors)]);
+      }
     }
     if (!plusText || !(await plus.load(made))) { plus.release(); return out; }
     if (feelText) await plus.loadFeel(made);
@@ -37,10 +45,11 @@
 
   const rikiFilmIdeas = (extra) => {
 /*@include kp-find.js*/
-    const EXTRA = extra || { plus: null, feel: null, places: null, links: null, plusMade: '' };
+    const EXTRA = extra || { plus: null, feel: null, places: null, links: null, facts: null, plusMade: '' };
     const links = new Map(EXTRA.links || []);
     // как сильно тема вида говорит о сходстве; ниже 0.5 причиной не бывает
-    const KIND_WEIGHT = { 'тема': 1, 'поджанр': 1, 'место': 0.4, 'время': 0.2, 'по мотивам': 0.2, 'настроение': 0.3, 'особенность': 0.2 };
+    const KIND_WEIGHT = { 'тема': 1, 'поджанр': 1, 'место': 0.4, 'время': 0.2, 'по мотивам': 0.2, 'настроение': 0.3, 'особенность': 0.2,
+      'студия': 0, 'праздник': 0.5, 'признание': 0, 'персонаж': 0.8, 'исторический человек': 0.8 };
     // новые темы: общие слова и пустые ярлыки причиной не бывают
     const WEAK = ['сильная героиня', 'вдовы и вдовцы', 'погони', 'путешествие по дороге', 'секс и эротика', 'преследование', 'пляжи', 'пригороды и соседи',
       'загородный дом и особняк', 'ночная жизнь и большой город', 'спасение мира', 'наследство', 'письма и дневники', 'в офисе и магазине', 'спорт',
@@ -49,6 +58,8 @@
     const GRIM = ['инцест', 'секс и эротика', 'насилие в семье', 'стриптиз', 'девственность'];
     let kinds = new Map();   // тема -> вид из plus
     const added = new Set(); // темы, которых не было в основной базе
+    const mute = new Set();  // из них те, что не о содержании (вес 0): в «Похожих» не участвуют вовсе
+    const TRIVIA = ['сцена после титров', 'режиссёр-женщина', 'большой актёрский ансамбль', 'снимали много лет', 'перемонтировано против воли режиссёра'];
     const orig = new Map();  // темы фильма до дополнения: по ним отбирают «Похожие»
     const strong = new Map();   // фильм -> Map(тема -> сила связи 1–3)
     const power = (kp, i) => { const m = strong.get(kp); return (m && m.get(i)) || 2; };   // дополнения про эту связь молчат: считаем обычной
@@ -61,8 +72,9 @@
       const id = (name, kind) => {
         let i = at.get(name);
         if (i === undefined) {
-          const w = WEAK.includes(name) ? 0.2 : KIND_WEIGHT[kind] || 0.2;
+          const w = TRIVIA.includes(name) ? 0 : WEAK.includes(name) ? 0.2 : KIND_WEIGHT[kind] ?? 0.2;
           i = more.tags.push(name) - 1;
+          if (!w) mute.add(i);
           more.weights.push(w);
           more.why.push(w >= 0.5 ? 'тоже: ' + name : name);
           at.set(name, i);
@@ -152,6 +164,19 @@
         FILTERS.push({ id: 'spot', title: 'Место съёмок', any: 'Любое место', byCount: true, of: places, options: () => values(places)().map((v) => [v, v.slice(v.indexOf('|') + 1)]),
           test: (picked, known) => (picked.every((v) => known.includes(v)) ? (r) => places(r).some((v) => picked.includes(v)) : null) });
       }
+      // по фактам: возраст, «без чего» и списки экранизаций автора. Без данных о фильме под фильтр он не подходит
+      const facts = EXTRA.facts;
+      if (facts) {
+        const AGES = [['6', 'До 6 лет'], ['12', 'До 12 лет'], ['16', 'До 16 лет']];
+        const ages = (r) => { const x = facts.get(r[0]); return x && x[0] !== null ? AGES.map((a) => a[0]).filter((v) => x[0] <= +v) : []; };
+        FILTERS.push({ id: 'age', title: 'Возраст', any: 'Любой возраст', of: ages, options: () => AGES,
+          test: (picked, known) => (picked.every((v) => known.includes(v)) ? (r) => ages(r).some((v) => picked.includes(v)) : null) });
+        const WITHOUT = [['насилие', 'без насилия'], ['ужасы', 'без ужасов'], ['грубый язык', 'без грубого языка']];
+        const free = (r) => { const x = facts.get(r[0]); return x && x[1] ? WITHOUT.map((w) => w[0]).filter((w) => !x[1].includes(w)) : []; };
+        FILTERS.push({ id: 'skip', title: 'Без чего', multi: true, of: free, options: () => WITHOUT,
+          test: (picked, known) => (picked.every((v) => known.includes(v)) ? (r) => { const l = free(r); return picked.every((v) => l.includes(v)); } : null) });
+        KINDS.author = { group: 'Экранизации автора', label: (v) => 'Экранизации: ' + v, of: (r) => { const x = facts.get(r[0]); return x ? x[2] : []; } };
+      }
       SORTS.splice(1, 0, { id: 'best', title: 'Лучшие', when: () => !!ratings, by: () => (x, y) => weighted(y[0]) - weighted(x[0]) || y[5] - x[5] });
 
       let tagIds = null;
@@ -163,13 +188,17 @@
       } });
 
       // стена по видам тем: на виду самое крупное, остальное кнопкой и поиском
-      const AWARD = /^(«|Каннский|Венецианский|Берлинале|BAFTA|Сандэнс)/;
+      // в кавычках с большой буквы — награды («мужское» кино не награда)
+      const AWARD = /^(«[А-ЯЁ]|Каннский|Венецианский|Берлинале|BAFTA)/;
       // темы основной базы, которых нет в дополнениях: вид по группам стены
       const places = new Set((GROUPS.find((g) => g[0] === 'Места') || [0, []])[1]);
       const kindOf = (t) => (AWARD.test(t) ? 'награды' : kinds.get(t) || (places.has(t) ? 'место' : /^(1\d{3}|X)/.test(t) ? 'время' : /^по |^реальные/.test(t) ? 'по мотивам' : 'тема'));
       const SECTIONS = [['тема', 'Темы', 24, 'Все темы'], ['поджанр', 'Поджанры', 12, 'Все поджанры'], ['настроение', 'Настроение', 8, 'Всё настроение'],
-        ['место', 'Где происходит', 8, 'Все места'], ['время', 'Когда происходит', 8, 'Все времена'], ['по мотивам', 'По мотивам', 8, 'Всё «по мотивам»'],
-        ['особенность', 'Особенности', 8, 'Все особенности'], ['награды', 'Награды', 8, 'Все награды']];
+        ['место', 'Где происходит', 8, 'Все места'], ['время', 'Когда происходит', 8, 'Все времена'],
+        ['исторический человек', 'Исторические люди', 12, 'Все люди'], ['персонаж', 'Персонажи', 8, 'Все персонажи'],
+        ['праздник', 'Праздники', 8, 'Все праздники'], ['по мотивам', 'По мотивам', 8, 'Всё «по мотивам»'],
+        ['особенность', 'Особенности', 8, 'Все особенности'], ['студия', 'Студии', 8, 'Все студии'],
+        ['признание', 'Признание', 8, 'Всё признание'], ['награды', 'Награды', 8, 'Все награды']];
 
       const wall = ops.wall;
       ops.wall = () => {
@@ -743,8 +772,8 @@
       merge, hook,
       score: (kp) => ratings && ratings.get(kp),
       rank: (r) => rank(r),
-      // «Похожие»: темы основной базы и из дополнений только подтверждённые (сила 2+)
-      base: (kp, tags) => { const o = orig.get(kp), m = o && strong.get(kp); return o ? [...new Set([...o, ...tags.filter((i) => m.get(i) > 1)])] : tags; },
+      // «Похожие»: темы основной базы и из дополнений только подтверждённые (сила 2+) и о содержании
+      base: (kp, tags) => { const o = orig.get(kp), m = o && strong.get(kp); return o ? [...new Set([...o, ...tags.filter((i) => m.get(i) > 1 && !mute.has(i))])] : tags; },
       close: (a, b) => near(a, b),
       linked: (kp) => { const l = links.get(kp); return l && new Map(l.map((x) => [x.kp, x.weight])); },
       why: (a, b, said) => reason(a, b, said),

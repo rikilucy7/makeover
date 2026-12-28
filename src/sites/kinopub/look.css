@@ -10,8 +10,9 @@ html .kp-nav-link.active { background: linear-gradient(var(--kp-accent), var(--k
 /* --- шапка страницы: лёгкий крупный заголовок, под ним черта, уходящая в фон --- */
 html .kp-page-head { margin-bottom: var(--rk-s-24); padding-bottom: var(--rk-s-16); border-bottom: 0; background: linear-gradient(90deg, rgba(var(--kp-accent-rgb), .55), rgba(var(--kp-accent-rgb), .08) 40%, transparent 80%) 0 100% / 100% 1px no-repeat; }
 html .kp-page-head--plain { background: none; }
-html .kp-page-head h1 { font-weight: var(--rk-fw-head); letter-spacing: -.015em; }
-html :is(.kp-section-title, .kp-main hr + .lead) { font-weight: var(--rk-fw-medium); }
+/* весь сайт одним шрифтом */
+html body { font-family: var(--rk-ff); }
+html :is(h1, h2, h3, .kp-section-title, .kp-main hr + .lead, .kp-poster-title) { letter-spacing: 0; }
 
 /* --- кнопки и переключатели в шапке страницы: без рамок, видно только выбранное --- */
 html .kp-segment { border-color: transparent; background: none; box-shadow: none; }
@@ -21,6 +22,8 @@ html .kp-segment .nav-link { display: flex; align-items: center; min-height: var
 html .kp-page-head .kp-controls :is(.btn, .form-control, .form-select) { height: var(--rk-h-md); min-height: var(--rk-h-md); padding-block: 0; border-radius: var(--rk-r-sm); }
 html .kp-page-head .kp-controls .btn { display: inline-flex; align-items: center; }
 html .kp-page-head .kp-segment { padding: 0; }
+/* вкладки рядом с заголовком крупнее: шрифт тонкий */
+html .kp-page-head .kp-segment .nav-link { font-size: var(--rk-fs-lg); }
 html .btn-secondary { --bs-btn-border-color: transparent; --bs-btn-hover-border-color: transparent; --bs-btn-active-border-color: transparent; --bs-btn-disabled-border-color: transparent; }
 /* «Фильтр»: действие второго плана, сплошным цветом на странице остаётся одна кнопка */
 html .kp-filter-toggle, html .kp-filter-toggle[aria-expanded="true"] { background: none; border-color: transparent; color: var(--kp-text-2); }
@@ -31,7 +34,9 @@ html .kp-filter-toggle[aria-expanded="true"] { background: var(--kpr-on-bg); col
 html .kp-filters { margin-bottom: var(--rk-s-32); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 html .kp-filters .kp-list-card { border: 0; border-radius: 0; background: none; box-shadow: none; }
 html .kp-filters .kp-cell { padding-left: 0; padding-right: var(--rk-s-24); border: 0; background: none; }
-html .kp-filters .kp-cell .form-select { background-color: transparent; }
+/* поле читается целиком: подпись, значение и стрелка стоят на одной линии во всю колонку */
+html .kp-filters .kp-cell .form-select { border-bottom: 1px solid var(--kp-line); background-color: transparent; background-position: right center; padding-block: var(--rk-s-8); }
+html .kp-filters .kp-cell .form-select:hover { border-bottom-color: var(--kp-text-3); }
 
 /* --- карточка фильма: сам постер и подпись под ним, без подложки --- */
 /* воздух вокруг карточки заметно больше, чем между постером и подписью: иначе постеры сливаются в стену, а подпись отрывается */
@@ -44,7 +49,7 @@ html .kp-poster:is(:hover, :focus-visible) .kp-poster-img { box-shadow: 0 0 0 2p
 html .kp-poster:is(.is-winner, .is-winner:hover, .is-winner:focus-visible) { box-shadow: none; }
 html .kp-poster.is-winner .kp-poster-img { box-shadow: 0 0 0 2px var(--kpr-gold); }
 html .kp-poster .kp-poster-meta { padding: var(--rk-s-6) 0 0; }
-html .kp-poster .kp-poster-title { font-weight: var(--rk-fw-medium); letter-spacing: 0; transition: color var(--rk-t-fast) var(--rk-ease); }
+html .kp-poster .kp-poster-title { transition: color var(--rk-t-fast) var(--rk-ease); }
 html .kp-poster:is(:hover, :focus-visible) .kp-poster-title { color: var(--kp-accent); }
 /* рамка под курсором рисуется снаружи: в ленте ей нужно место, иначе край срезан */
 html .kp-strip--posters > .kp-strip-track { padding: 3px; margin: -3px; }

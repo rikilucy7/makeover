@@ -12,7 +12,7 @@ html { --kpr-on-bg: color-mix(in srgb, var(--kp-accent) 14%, var(--kp-surface, #
 :is(.kpr-map-btn, .kpr-mm-btn, .kpr-vw-arrow):is(:hover, :focus-visible) { background: var(--kp-surface-3); }
 
 /* всплывающее: меню, подсказка, уведомление */
-:is(.kpr-base-hints, .kpr-base-drop, .kpr-cut-panel, .kpr-map-tip, .kpr-mm-tip, .kpr-menu, .kpr-toast, .kpr-mm-toast, .kpr-pick-box) { border: 1px solid var(--kp-line); border-radius: var(--rk-r-sm); background: var(--kp-surface, #17181d); color: var(--kp-text, #eee); box-shadow: var(--rk-shadow-2); }
+:is(.kpr-base-hints, .kpr-base-drop, .kpr-cut-panel, .kpr-map-tip, .kpr-mm-tip, .kpr-menu, .kpr-toast, .kpr-mm-toast, .kpr-pick-box, .kpr-eps-tip) { border: 1px solid var(--kp-line); border-radius: var(--rk-r-sm); background: var(--kp-surface, #17181d); color: var(--kp-text, #eee); box-shadow: var(--rk-shadow-2); }
 
 /* выбрано */
 :is(.kpr-pill.active, .kpr-map-filters.active, .kpr-vw-tabs button.active, .kpr-vw-key.active, .kpr-hide[aria-pressed="true"], span.kpr-wseen.btn, .btn:is(.kpr-wseen, .kpr-lfilm)[aria-pressed="true"], .kpr-pick-box button[aria-current="true"]) { border-color: transparent; background: var(--kpr-on-bg); color: var(--kpr-on-fg); }

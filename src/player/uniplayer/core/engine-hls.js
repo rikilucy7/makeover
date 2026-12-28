@@ -225,6 +225,13 @@
             return { id, label: t.name || t.lang || ('Дорожка ' + (i + 1)), lang: t.lang, tid: t.id };
           });
         },
+        // куски текущей звуковой дорожки из уже разобранного плейлиста; null: отдельной дорожки нет или она ещё не загружена
+        audioList() {
+          const t = hls && (hls.audioTracks || [])[hls.audioTrack], d = t && t.details;
+          if (!d || d.live || !d.fragments.length || d.fragments[0].encrypted) return null;
+          const file = (f) => f && { url: f.url, range: f.byteRange };
+          return { seconds: d.totalduration, parts: d.fragments.map((f) => ({ ...file(f), init: file(f.initSegment), at: f.start, seconds: f.duration })) };
+        },
         currentAudio() {
           if (!hls) return curAudio;
           const t = (hls.audioTracks || []).find((x) => x.id === hls.audioTrack);

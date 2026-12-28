@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import rikilib as L
 from rikilib import read, body, rep, js
 
-VERSION = '1.24.1'
+VERSION = '1.24.2'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))
@@ -25,18 +25,18 @@ film = read('sites/kinopub/softnav-film.js')   # разбор страницы �
 softnav = film + '\n' + softnav
 csrf = read('sites/kinopub/csrf-page.js')
 polish = read('sites/kinopub/polish.js')
-design = read('sites/kinopub/design.js')   # шкала размеров, теней и движения для всех остальных
+design = L.head_font(read('sites/kinopub/design.js'))   # шкала размеров, теней и движения для всех остальных
 pager = read('sites/kinopub/pager.js')
 accent = read('sites/kinopub/accent.js')
 sheets = read('sites/kinopub/sheets.js')   # свои страницы поверх сайта: общий механизм настроек и кладбища
-catalog = read('shared/kp-find.js') + '\n' + read('sites/kinopub/catalog.js')   # скрыть просмотренное, «Неинтересно», кладбище
+catalog = read('shared/kp-find.js') + '\n' + read('shared/kp-episodes.js') + '\n' + read('sites/kinopub/catalog.js')   # скрыть просмотренное, «Неинтересно», кладбище
 settings = read('sites/kinopub/settings-page.js')   # «Настройки оформления» на самом сайте, по той же схеме (KPSEC, KPSHARED)
 # «Ещё похожие» и «База фильмов»: база с GitHub (GM_xmlhttpRequest только на этот адрес), читалка, общее, блок и раздел
 DATA_HOST = urlsplit(L.DATA).hostname
 # дополнения (plus.json, feel.json) лежат там же; оценки IMDb браузер берёт у самого IMDb по кнопке в разделе
 IMDB_HOST = 'datasets.imdbws.com'
-similar = '\n'.join([L.limit_xhr([DATA_HOST, IMDB_HOST]), L.filmdb(), L.filmdb_plus(), read('shared/filmideas.js'), read('shared/films-cut.js'), read('shared/wheel.js'), read('shared/kp-find.js')]
-                    + [read('sites/kinopub/%s.js' % n) for n in ('ideas-data', 'films', 'site-cards', 'similar', 'filmmap', 'ideas', 'backup', 'my-films', 'absent', 'mymap-graph', 'mymap-layout', 'mymap', 'base')])
+similar = '\n'.join([L.limit_xhr([DATA_HOST, IMDB_HOST]), L.filmdb(), L.filmdb_plus(), read('shared/filmideas.js'), read('shared/films-cut.js'), read('shared/wheel.js'), read('shared/kp-find.js'), read('shared/kp-episodes.js')]
+                    + [read('sites/kinopub/%s.js' % n) for n in ('ideas-data', 'films', 'site-cards', 'similar', 'film-facts', 'episodes', 'filmmap', 'ideas', 'backup', 'my-films', 'absent', 'mymap-graph', 'mymap-layout', 'mymap', 'base')])
 
 # другие виды «Моей карты»: внутри только объявления функций, поэтому порядок с остальными не важен
 similar += '\n' + '\n'.join(read('sites/kinopub/%s.js' % n) for n in ('mymap-views-calc', 'mymap-views'))

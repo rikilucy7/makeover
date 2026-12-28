@@ -50,6 +50,7 @@
  *   getPosition(media)        : { startAt, autoplay } откуда начинать
  *   savePosition(media, t, d) : сохранить позицию (t секунд, d длительность)
  *   next(media, dir, auto)    : Promise<{media}|{redirect}|null>, dir 0 вперёд / 1 назад
+ *   neighbor(media)           : необязательно, соседняя серия { episode, url (главный плейлист HLS) }|null: с ней сравнивается звук, когда меток пропуска нет
  *   episodes(media, season)   : необязательно, Promise<{ seasons: [номера], season, items: [{ id, label, cur, seen, at }] }|null>, season null: текущий; seen: просмотрена, at: секунда, где остановились
  *   media.film, media.anime  : необязательно: ключ, общий для всех серий, и «это аниме» (undefined, пока неизвестно); читают допы
  *   openEpisode(media, season, id) : Promise<{media}|null>, серия из этого списка (кнопка видна при media.hasList)
@@ -64,6 +65,7 @@
  *
  * МОДЕЛЬ «МЕДИА» (то, что отдаёт адаптер)
  *   id, title, poster, duration
+ *   imdb, season, episode: необязательно, номер IMDb (tt…) и номер серии (у фильма 0): по ним берутся метки пропуска заставок
  *   coverTitle, coverSub: необязательно, текст на стартовой обложке (по умолчанию title и пусто)
  *   head: необязательно, шапка фильма в левом верхнем углу плеера { title, original, episode? (строка текущей серии), prevEpisode?, nextEpisode? (соседние), tags: [{ text, href?, kind?: 'accent'|'age' }] };
  *         есть head.title: название на обложке не дублируется. href только http(s) своего сайта. Поменялась без смены фильма: core.headRefresh()
@@ -152,6 +154,24 @@
     /*@include core/position.js*/
 
     /*@include core/last-frame.js*/
+
+    /*@include core/skip-rules.js*/
+
+    /*@include core/blob-worker.js*/
+
+    /*@include core/skip-db.js*/
+
+    /*@include core/hls-audio.js*/
+
+    /*@include core/skip-tail.js*/
+
+    /*@include core/intro-print.js*/
+
+    /*@include core/skip-listen.js*/
+
+    /*@include core/auto-skip.js*/
+
+    /*@include core/skip-panel.js*/
 
     /*@include core/load-info.js*/
 

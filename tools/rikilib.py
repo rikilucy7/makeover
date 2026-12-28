@@ -2,7 +2,7 @@
 Сборка = одна функция: ранний выход -> настройки (rikiInit) -> на example.com стоп -> модули, каждый в своём try/catch.
 Модули видят GM_getValue/GM_setValue/... из R.gm(префикс): запись родного ключа сразу попадает в общий документ настроек,
 а GM_registerMenuCommand у них пустышка (меню Violentmonkey = один пункт «Настройки»)."""
-import json, os, pathlib, re, subprocess, sys
+import base64, json, os, pathlib, re, subprocess, sys
 import addresses as A
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -45,6 +45,11 @@ def filmdb():
 def filmdb_plus():
     """Дополнение к базе (plus.json) и слой оценок IMDb; лежат в той же папке data/, что и база."""
     return (read('shared/filmdb-plus.js').replace("'__FILMDB__'", json.dumps(DATA)) + '\n' + read('shared/imdb-layer.js'))
+
+
+def head_font(code):
+    """Шрифт сайта и плеера внутрь кода, где подключён shared/design/head-font.js."""
+    return rep(code, "'__HEADFONT__'", json.dumps(base64.b64encode((SRC / 'shared/design/head.woff2').read_bytes()).decode()))
 
 
 def update_url(fname):
@@ -320,13 +325,15 @@ def uniplayer():
     up = rep(up, s, "const isNativeHere = () => { if (R.nativePage()) return true; try { return", 2)
     up = rep(up, r"const HOST = /(^|\.)(kino\.pub|kino\.watch)$/;", "const HOST = { test: (h) => R.isKinopub(h) };   // официальные домены и свой адрес из настроек")
     up = rep(up, "const autoplayNext = () => { const v =", "const autoplayNext = () => { const own = R.val('autonext'); if (own !== 'site') return own === 'on'; const v =")
+    up = head_font(up)
+    up = rep(up, "'__SKIPDATA__'", json.dumps(DATA))   # метки пропуска (tools/skipdb/) лежат в той же папке data/
     return up
 
 
 # Библиотеки плеера: @require выполнился бы на каждой подходящей странице (Artplayer сразу вставляет свой CSS), в том числе на чужом
 # сайте с адресом /item/view/*. Поэтому это @resource: текст исполняется, только когда плеер действительно нужен.
 # родные ключи GM, которые читает и пишет Uniplayer и «кадр»
-PLAYER_KEYS = ['enabled', 'net:*', 'kp-enabled', 'accent', 'accentOwn', 'bar', 'wheel', 'cover', 'coverPat', 'coverTheme', 'hoverPrewarm:*', 'lazy', 'mediaKeys', 'muted', 'pausehide', 'fpsPin', 'awayPause', 'wake', 'coverLast', 'loadInfo', 'origBtn', 'origSec', 'origBack', 'origTop', 'origRu', 'origSubs', 'origVoiceOn', 'origVoice', 'q', 'rate', 'timeLeft', 'hideTime', 'fps', 'vol', 'settings']
+PLAYER_KEYS = ['enabled', 'net:*', 'kp-enabled', 'accent', 'accentOwn', 'bar', 'wheel', 'cover', 'coverPat', 'coverTheme', 'hoverPrewarm:*', 'lazy', 'mediaKeys', 'muted', 'pausehide', 'fpsPin', 'awayPause', 'wake', 'coverLast', 'loadInfo', 'origBtn', 'origSec', 'origBack', 'origTop', 'origRu', 'origSubs', 'origVoiceOn', 'origVoice', 'skip', 'skipIntro', 'skipRecap', 'skipCredits', 'skipWait', 'q', 'rate', 'timeLeft', 'hideTime', 'fps', 'vol', 'settings']
 LIBS_JS = '\n' + read('player/build/libs.js')
 
 

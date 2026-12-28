@@ -14,6 +14,7 @@
 | Значки Bootstrap Icons (`search`, `hand-thumbs-up-fill`) | [twbs/icons](https://github.com/twbs/icons) | MIT ([текст](licenses/MIT-bootstrap-icons.txt)) | `sites/krasview/` | `krasview-redesign.user.js` |
 | Значки Material Icons (`push_pin`, перемотка, серии, субтитры) | [google/material-design-icons](https://github.com/google/material-design-icons) | Apache-2.0 ([текст](licenses/Apache-2.0.txt)) | `sites/youtube/sidebar.js`, `player/uniplayer/core/state.js` | `youtube.user.js`, `player.user.js` |
 | Значки Lucide (`sparkles`, `sliders-vertical`, `audio-lines`, `fullscreen`) | [lucide-icons/lucide](https://github.com/lucide-icons/lucide) | ISC, текст в файлах | `addons/picture/`, `addons/sound/panel.js`, `player/frame/panel.js` | `player.user.js`, `player-sound.user.js`, `player-picture.user.js` |
+| Шрифт Tenor Sans, урезан до нужных букв, добавлены цифры одной ширины, внутри файла назван «Riki Head» | [google/fonts, ofl/tenorsans](https://github.com/google/fonts/tree/main/ofl/tenorsans) | SIL OFL 1.1 ([текст](src/shared/design/head-OFL.txt)) | `shared/design/head.woff2` | `kinopub-redesign.user.js`, `player.user.js` |
 
 ## Библиотеки, которые скачиваются по ссылке и в репозитории не лежат
 
@@ -36,15 +37,20 @@
 |---|---|---|---|---|
 | RIFE 4.25, веса, переведённые в f16 для WebGPU. Copyright (c) 2021 hzwer | [hzwer/Practical-RIFE](https://github.com/hzwer/Practical-RIFE) (README: веса под той же лицензией, что проект) | MIT ([текст](licenses/MIT-Practical-RIFE.txt)) | `models/rife425_wgsl_f16.bin` | «Плеер: картинка» скачивает по кнопке, проверяя размер и SHA-256 |
 
-## Данные о фильмах (`data/`)
+## Данные о фильмах и сериях (`data/`)
 
 Это не код: лицензия MIT на них не распространяется, у каждого файла своя. Данные отобраны, переведены и переупакованы. Авторы источников эти файлы не проверяли и не одобряли.
 
 | Файлы | Источники | Лицензия файлов |
 |---|---|---|
 | `films.json`, `details.json`, `places.json` | [Wikidata](https://www.wikidata.org) | CC0 1.0 |
+| `facts.json` | [Wikidata](https://www.wikidata.org) (CC0), [Données Québec, Classement des long-métrages](https://www.donneesquebec.ca) (CC0), [DLu/oscar_data](https://github.com/DLu/oscar_data) (BSD 2-Clause, Copyright (c) 2022, David V. Lu) | CC0 1.0, номинации «Оскара» BSD 2-Clause ([подробно](data/LICENSE-facts.txt)) |
+| `after-credits.json` | [Английская Википедия](https://en.wikipedia.org), «List of films with post-credits scenes» | CC BY-SA 4.0 ([подробно](data/LICENSE-after-credits.txt)) |
+| `episodes-00.json` … | [TVmaze](https://www.tvmaze.com) | CC BY-SA 4.0 ([подробно](data/LICENSE-episodes.txt)) |
 | `links.json` | [Wikipedia Clickstream](https://dumps.wikimedia.org/other/clickstream/), Wikidata | CC0 1.0 |
 | `plus.json` | Wikidata, Wikipedia (английская и русская), [OMDb.org](https://www.omdb.org) (CC BY 2.0 DE) | CC BY-SA 4.0 ([подробно](data/LICENSE-plus.txt)) |
+| `skip.json` | Contains data from IntroDB ([introdb.app](https://introdb.app)), available under the ODbL. Contains data from SkipDB ([skipdb.tv](https://skipdb.tv)), available under the ODbL. | ODbL 1.0, для меток SkipDB ещё Service Provider Reciprocity ([подробно](data/LICENSE-skip.txt)) |
+| `after-credits-imdb.json` | Английская Википедия, «List of films with post-credits scenes» | CC BY-SA 4.0 ([подробно](data/LICENSE-after-credits-imdb.txt)) |
 | `map.bin`, `map-labels.json` | то же, что у `plus.json` | CC BY-SA 4.0 ([подробно](data/LICENSE-map.txt)) |
 | `feel.json` | [Tag Genome 2021, GroupLens](https://grouplens.org/datasets/movielens/tag-genome-2021/) | **CC BY-NC 3.0, только некоммерческое использование** ([подробно](data/LICENSE-feel.txt)) |
 

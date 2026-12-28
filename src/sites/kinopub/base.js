@@ -187,7 +187,7 @@
       foot.append(before, a, after);
     }
     const what = { film: 'Фильмов', series: 'Сериалов', all: 'Фильмов и сериалов' }[wanted()];   // на карте только фильмы
-    foot.append(`, обновлена ${date}. ${what}: ${num(total)}. Подробные темы и «ощущения»: Википедия (CC BY-SA 4.0), OMDb.org (CC BY 2.0 DE), Tag Genome (CC BY-NC 3.0). Места съёмок: Wikidata (CC0). Переходы читателей: Wikipedia Clickstream (CC0). Постеры: Кинопоиск. Не все фильмы есть на Kinopub. `);
+    foot.append(`, обновлена ${date}. ${what}: ${num(total)}. Подробные темы и «ощущения»: Википедия (CC BY-SA 4.0), OMDb.org (CC BY 2.0 DE), Tag Genome (CC BY-NC 3.0). Места съёмок, возраст и первоисточники: Wikidata (CC0). Пометки о содержимом: Données Québec (CC0). Переходы читателей: Wikipedia Clickstream (CC0). Постеры: Кинопоиск. Не все фильмы есть на Kinopub. `);
     foot.append(link('kpr-base-about', 'О базе', ideas.to('about')));
     if (extras.rated) foot.append(el('br'), IMDB_CREDIT);
   }
@@ -382,8 +382,8 @@
     if (baseKind() !== 'series') head.append(' · ', link('kpr-base-back', 'Показать на карте', toMap(s.pick)));
     const title = el('h2', 'kpr-base-title');
     const without = (kind, v) => hashOf({ ...s, pick: s.pick.filter((x) => x[0] !== kind || x[1] !== v) });
-    for (const [kind, v] of r.subjects) {
-      const part = el('span', 'kpr-base-subject', v);
+    for (const [kind, v, label] of r.subjects) {
+      const part = el('span', 'kpr-base-subject', label);
       if (r.subjects.length > 1) {
         const x = link('kpr-base-x', '×', without(kind, v));
         x.setAttribute('aria-label', 'Убрать: ' + v);

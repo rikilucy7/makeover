@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Удар
 // @namespace    rikilucy7.udar
-// @version      1.4.11
+// @version      1.4.12
 // @description  Дополнение к Плееру, эксперимент: в тёмных сценах пламя из фильма выходит на чёрные полосы и мягко освещает кадр. Срабатывает редко, без огня картинка не меняется. После установки выключен: включить на странице настроек https://example.com/RikiLucy7, тогда появятся кнопка в плеере и ⌥U. При первом включении скачивает модель глубины (99 МБ). Считается на WebGPU поверх фильма, работает и без дополнения «Плеер: картинка»
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1317,8 +1317,8 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Удар", version: "1.4.11" }, {
-    id: 'udar', icon: 'M13 2L4 14h7l-1 8 9-12h-7z', name: 'Удар', version: '1.4.11', order: 5.5, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
+const R = rikiInit(Object.assign({ name: "Удар", version: "1.4.12" }, {
+    id: 'udar', icon: 'M13 2L4 14h7l-1 8 9-12h-7z', name: 'Удар', version: '1.4.12', order: 5.5, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
     { key: 'kinopub.skip', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Где вы ответили «Не здесь»', move: 'kinopub.hosts', moveLabel: 'Включить',
@@ -2665,7 +2665,7 @@ ${calls}
       width: 300px; max-height: calc(100% - var(--player-bottom-height, 84px) - 24px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
       padding: var(--rk-s-12); border: 0; border-radius: var(--rk-r-md);
       background: var(--rk-win); box-shadow: var(--rk-shadow-3); backdrop-filter: blur(12px);
-      color: #e6e2da; font: 13px/1.35 system-ui, -apple-system, sans-serif; text-align: left; text-shadow: none;
+      color: #e6e2da; font: 13px/1.35 var(--rk-ff, system-ui, sans-serif); text-align: left; text-shadow: none;
       display: none; cursor: default; user-select: none;
     }
     :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).open { display: block; }
@@ -2705,7 +2705,7 @@ ${calls}
     /* короткое сообщение вверху кадра *∕
     :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) {
       position: absolute; top: 20px; left: 50%; z-index: 61; transform: translateX(-50%); padding: 7px 14px; border-radius: var(--rk-r-sm);
-      background: var(--rk-over); color: #fff; font: 600 14px/1.3 system-ui, -apple-system, sans-serif; pointer-events: none;
+      background: var(--rk-over); color: #fff; font: 600 14px/1.3 var(--rk-ff, system-ui, sans-serif); pointer-events: none;
     }
     #uniplayer :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) { z-index: 90; }
 .udar-btn{display:flex;align-items:center;justify-content:center;width:100%;height:100%;cursor:pointer}
@@ -2718,7 +2718,7 @@ ${calls}
 .udar-m .r span{flex:0 0 96px}.udar-m .r input[type=range]{flex:1;min-width:0}.udar-m .r b{flex:0 0 34px;text-align:right;font-weight:var(--rk-fw-medium)}
 .udar-m.off .r{display:none}.udar-err{color:#ff8d8d;font-size:var(--rk-fs-xs);margin:2px 0 0 24px}
 .udar-foot{margin-top:10px;color:#8f9097;font-size:var(--rk-fs-xs);white-space:pre-line}
-.udar-note{position:absolute;top:14px;right:16px;z-index:85;max-width:min(60%,420px);padding:4px 9px;border-radius:var(--rk-r-xs);background:rgba(18,17,14,.55);color:rgba(255,255,255,.72);font:12px/1.35 -apple-system,system-ui,sans-serif;pointer-events:none}`;
+.udar-note{position:absolute;top:14px;right:16px;z-index:85;max-width:min(60%,420px);padding:4px 9px;border-radius:var(--rk-r-xs);background:rgba(18,17,14,.55);color:rgba(255,255,255,.72);font:12px/1.35 var(--rk-ff,system-ui,sans-serif);pointer-events:none}`;
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
   function icon() {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24');

@@ -12,5 +12,7 @@
         t.oncomplete = () => ok(r.result);
         t.onerror = t.onabort = () => fail(t.error);
       }));
-      return { get: (k) => run('readonly', (s) => s.get(k)), set: (k, v) => run('readwrite', (s) => s.put(v, k)), del: (k) => run('readwrite', (s) => s.delete(k)) };
+      // всё содержимое заменяется одной транзакцией: читатели видят старое, пока не записано новое
+      const replace = (entries) => run('readwrite', (s) => { s.clear(); for (const [k, v] of entries) s.put(v, k); return s.count(); });
+      return { replace, get: (k) => run('readonly', (s) => s.get(k)), set: (k, v) => run('readwrite', (s) => s.put(v, k)), del: (k) => run('readwrite', (s) => s.delete(k)) };
     };

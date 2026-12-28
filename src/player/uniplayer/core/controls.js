@@ -6,6 +6,7 @@
       $p.appendChild(S.titleEl);
       buildCover(art);
       buildSkip(art);
+      buildAutoSkip(art);
       buildEpisodeBar(art);
       buildOriginal(art);
       // кнопки серий слева
@@ -41,6 +42,7 @@
         pick: (id) => { if (id !== 'one') setQuality(id); },
       });
       buildMore(art);
+      buildSkipPanel();   // строка в «Улучшениях»
       D.addEventListener('click', (ev) => { if (!S.host.contains(ev.target) || !ev.target.closest('.up-menu, .up-btn')) closeMenus(); }, true);
     }
 

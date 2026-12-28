@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.6.2
+// @version      1.6.3
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1319,7 +1319,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.6.2" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.6.3" }, {
     id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -8807,7 +8807,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
       width: 300px; max-height: calc(100% - var(--player-bottom-height, 84px) - 24px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
       padding: var(--rk-s-12); border: 0; border-radius: var(--rk-r-md);
       background: var(--rk-win); box-shadow: var(--rk-shadow-3); backdrop-filter: blur(12px);
-      color: #e6e2da; font: 13px/1.35 system-ui, -apple-system, sans-serif; text-align: left; text-shadow: none;
+      color: #e6e2da; font: 13px/1.35 var(--rk-ff, system-ui, sans-serif); text-align: left; text-shadow: none;
       display: none; cursor: default; user-select: none;
     }
     :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).open { display: block; }
@@ -8847,7 +8847,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     /* короткое сообщение вверху кадра *∕
     :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) {
       position: absolute; top: 20px; left: 50%; z-index: 61; transform: translateX(-50%); padding: 7px 14px; border-radius: var(--rk-r-sm);
-      background: var(--rk-over); color: #fff; font: 600 14px/1.3 system-ui, -apple-system, sans-serif; pointer-events: none;
+      background: var(--rk-over); color: #fff; font: 600 14px/1.3 var(--rk-ff, system-ui, sans-serif); pointer-events: none;
     }
     #uniplayer :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) { z-index: 90; }
     #uniplayer .vx-btn svg { fill: none; }

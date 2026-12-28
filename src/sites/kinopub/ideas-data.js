@@ -1,7 +1,8 @@
-//! Дополнения к базе со стороны страницы: plus.json, feel.json, places.json, links.json (читалка filmdb-plus.js) и оценки IMDb
+//! Дополнения к базе со стороны страницы: plus.json, feel.json, places.json, links.json, facts.json, after-credits.json (читалка filmdb-plus.js) и оценки IMDb
 //! (imdb-layer.js).
 //! Стоит перед films.js: тот берёт отсюда тексты для расчёта и метку готовых ответов.
-//! Качает только по запросу раздела «База фильмов»; «Похожим» на странице фильма достаётся лишь уже скачанное.
+//! Качает по запросу раздела «База фильмов» (а факты и сцены после титров — и по странице фильма); «Похожим» на странице
+//! фильма достаётся лишь уже скачанное.
 //! Оценки IMDb — только после кнопки в разделе (настройка imdb), дальше обновляются раз в две недели.
 const extras = (() => {
   const WAIT = 12000, RATE_WAIT = 6000;
@@ -28,8 +29,19 @@ const extras = (() => {
   const plusLib = () => rikiFilmPlus({ store: files });
   const madeOf = (made) => String(made).split('|')[0];
   const cached = async (file, made) => { const r = await read(files, file); return r && (!made || r.made === made) && typeof r.data === 'string' ? r.data : null; };
-  let lastMade = '';
+  let lastMade = '', shelf = null;
   return {
+    // читалка с фактами и сценами после титров для страницы фильма: одна на всю жизнь страницы, разбор один раз
+    async facts() {
+      shelf = shelf || plusLib();
+      await Promise.all([shelf.loadFacts(), shelf.loadScenes()]);
+      return shelf;
+    },
+    // серии сериала для его страницы: той же читалкой
+    episodes(kp) {
+      shelf = shelf || plusLib();
+      return shelf.episodesOf(kp);
+    },
     // made: метка основной базы; more — можно качать
     async texts(made, more) {
       const day = (lastMade = madeOf(made));
@@ -40,14 +52,15 @@ const extras = (() => {
             (async () => { if (await plus.load(day)) await plus.loadFeel(day); })(),
             plus.loadPlaces(day),
             plus.loadLinks(day),
+            plus.loadFacts(day),
           ]));
         } catch (e) { console.info('[Kinopub: база] дополнения:', e.message || e); }
         plus.release();
       }
       const p = await cached('plus.json', day), f = p ? await cached('feel.json', day) : null;
-      const places = await cached('places.json', day), links = await cached('links.json', day);
-      if (p || places || links) { try { await files.set('stamp', 'p' + day + (f ? 'f' : '') + (places ? 's' : '') + (links ? 'l' : '')); } catch (e) { /* без метки */ } }
-      return { plus: p, feel: f, places, links, made: day };
+      const places = await cached('places.json', day), links = await cached('links.json', day), facts = await cached('facts.json', day);
+      if (p || places || links || facts) { try { await files.set('stamp', 'p' + day + (f ? 'f' : '') + (places ? 's' : '') + (links ? 'l' : '') + (facts ? 'a' : '')); } catch (e) { /* без метки */ } }
+      return { plus: p, feel: f, places, links, facts, made: day };
     },
     // метка готовых ответов: какие дополнения взяты и участвуют ли оценки (они меняют порядок и отсечку)
     async stamp() { return ((await read(files, 'stamp')) || '') + (this.rated ? 'r' : ''); },
@@ -72,7 +85,7 @@ const extras = (() => {
     },
     // человек нажал «Повторить»: прошлые неудачи не держат загрузку час
     async retry() {
-      for (const [store, key] of ['plus.json', 'feel.json', 'places.json', 'links.json'].map((name) => [files, name])) {
+      for (const [store, key] of ['plus.json', 'feel.json', 'places.json', 'links.json', 'facts.json', 'after-credits.json'].map((name) => [files, name])) {
         const rec = await read(store, key);
         if (rec && rec.tried) { try { await store.set(key, Object.assign({}, rec, { tried: 0 })); } catch (e) { /* без кэша метки и нет */ } }
       }

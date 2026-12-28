@@ -14,4 +14,5 @@ function injectCss() {
       const st = el('style', { id: 'uniplayer-css' });
       st.textContent = CSS + '\n[data-up-box]{height:auto!important}';
       (D.head || D.documentElement).appendChild(st);
+/*@include ../../../shared/design/head-font.js*/
     }

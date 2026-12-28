@@ -145,6 +145,7 @@
     const RUSH = 1000;   // мс: другая серия раньше этого срока считается перелистыванием
     async function loadMedia(media, opts = {}) {
       const token = ++S.loadToken;
+      asReset(media);
       omDrop();   // серия, повтор, свежая ссылка: «Как было в оригинале» снимается, у нового потока настройки человека
       S.pending = null;
       retryLater(null);

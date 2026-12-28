@@ -1,4 +1,4 @@
-:host{all:initial;display:block;color:var(--kp-text,#e9e9ee);font:clamp(16px,.75vw,26px)/1.45 var(--kp-font,system-ui,sans-serif)}
+:host{all:initial;display:block;color:var(--kp-text,#e9e9ee);font:clamp(16px,.75vw,26px)/1.45 var(--rk-ff,system-ui,sans-serif)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 .w{max-width:52em;margin:0 auto;padding:1.5em 1em 6em}

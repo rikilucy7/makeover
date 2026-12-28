@@ -54,7 +54,7 @@
     // тяжёлые темы на виду не держим, пока у фильма есть другие; в поиске тем они остаются
     const HEAVY = ['сексуальное насилие', 'самоубийство', 'проституция'];
     // темы второстепенной линии: отмечены у множества известных сериалов, которые не о них. Плиткой на стене не стоят, сериал в «Похожие» не приводят
-    const SIDE = ['предрассудки и гомофобия', 'измена', 'психика', 'болезнь'];
+    const SIDE = ['предрассудки', 'измена', 'психика', 'болезнь'];
     // веса всегда считаются по фильмам: от сериалов и выбранного вида ответы о фильмах не зависят
     const n = movies.length;
     // «Похожие» отбирают по темам основной базы: у дополнений связей много и они шумнее (ext.base отдаёт темы до дополнения)
@@ -410,7 +410,9 @@
         add.push(...[...here].filter(([v]) => !mine.includes(v)).sort((x, y) => y[1] - x[1]).map(([v, n]) => [kind, v, n]));
       }
       return {
-        ...info(), hidden, found: out.length, items: out.slice(0, q.limit || 24).map(full), subjects, near, add,
+        ...info(), hidden, found: out.length, items: out.slice(0, q.limit || 24).map(full), near, add,
+        // третье — как назвать выбранное в заголовке
+        subjects: subjects.map(([k, v]) => [k, v, KINDS[k].label ? KINDS[k].label(v) : v]),
         kps: q.all ? Int32Array.from(out, (r) => r[0]) : undefined,   // «Карта кино»: что подсветить
         sort: sort.id, sorts: sorts.map((s) => [s.id, s.title, !!s.seeded]), filters,
       };

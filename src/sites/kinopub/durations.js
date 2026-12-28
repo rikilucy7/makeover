@@ -36,7 +36,7 @@
   // ======================================================================
   function parse(html) {
     const kp = (html.match(/kinopoisk\.ru\/film\/(\d+)/) || [])[1] || null;
-    const imdb = (html.match(/imdb\.com\/title\/(tt\d+)/) || [])[1] || null;
+    const imdb = rikiImdbId(html);
 
     let list = null, seasons = null;
     const pl = html.match(/PLAYER_PLAYLIST\s*=\s*(\[[\s\S]*?\]);\s*window\.PLAYER_START_INDEX/);
@@ -75,6 +75,7 @@
   const pad = (n) => String(n).padStart(2, '0');
 
   /*@include ../../shared/clock.js*/
+  /*@include ../../shared/imdb-id.js*/
 
   function hLong(sec) {
     const m = Math.round(sec / 60), h = Math.floor(m / 60);

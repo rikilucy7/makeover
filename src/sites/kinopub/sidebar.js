@@ -2,7 +2,7 @@
 // @name         Kinopub Sidebar
 // @namespace    rikilucy7
 // @version      1.5
-// @description  Левое меню: узкая полоска с иконками, раскрывается при наведении. Кнопка «держать открытым» (как в VS Code), Cmd/Ctrl+B. Закладки — 3 в ряд. В свёрнутом виде полоска полупрозрачная и лежит поверх страницы (пункт меню VM переключает).
+// @description  Левое меню: узкая полоска с иконками, раскрывается при наведении. Значок «держать открытым» в шапке меню, Cmd/Ctrl+B. Закладки — 3 в ряд. В свёрнутом виде полоска полупрозрачная и лежит поверх страницы (пункт меню VM переключает).
 // @grant        GM_addStyle
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -113,7 +113,7 @@
         border-top: 1px solid var(--kp-line); opacity: 0; transition: opacity ${ANIM}ms ease ${LEAVE_DELAY}ms;
       }
       html.ks-on:not(.ks-pinned) .kp-sidebar:not(:hover) .kp-nav-title::after { opacity: 1; }
-      html.ks-on .kp-nav > .kp-nav-title:first-child::after { display: none; }
+      html.ks-on .ks-pin + .kp-nav-title::after { display: none; }
 
       /* у «Я смотрю» в свёрнутом — точка вместо числа */
       html.ks-on .kp-nav-link { position: relative; }
@@ -124,14 +124,17 @@
       }
       html.ks-on:not(.ks-pinned) .kp-sidebar:not(:hover) .kp-nav-link:has(.kp-badge)::after { opacity: 1; }
 
-      /* --- кнопка «держать открытым» внизу меню — обычный пункт меню под чертой --- */
-      .ks-pin-wrap {
-        position: sticky; bottom: 0; z-index: 1;
-        margin: auto calc(-1 * var(--kp-space-2)) calc(-1 * var(--kp-space-2));
-        padding: var(--kp-space-2);
-        background: var(--kp-bg);   /* пункты не просвечивают сквозь кнопку */
+      /* --- «держать открытым»: значок в строке первого заголовка, это не пункт меню; в узкой полоске его нет --- */
+      html.ks-on .kp-nav { position: relative; }
+      .ks-pin {
+        position: absolute; top: 14px; left: ${OPEN - 8 - 28}px; z-index: 1;
+        display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+        border: 0; border-radius: var(--rk-r-sm); background: none; color: var(--kp-text-3); font-size: var(--rk-fs-md);
+        transition: opacity ${ANIM}ms ease ${HOVER_DELAY}ms;
       }
-      .ks-pin { width: 100%; border: 0; background: none; font: inherit; font-size: var(--rk-fs-md); text-align: left; }
+      .ks-pin:is(:hover, :focus-visible) { background: var(--kp-surface-2); color: var(--kp-text); }
+      html.ks-pinned .ks-pin { color: var(--kp-accent); }
+      html.ks-on:not(.ks-pinned) .kp-sidebar:not(:hover) .ks-pin:not(:focus-visible) { opacity: 0; pointer-events: none; }
 
       /* --- «поверх контента»: свёрнутая полоска полупрозрачная и не занимает место (закреплённое меню — как раньше) ---
          цвета берутся из токенов сайта (--kp-surface), поэтому светлая и тёмная темы (kinopub-colors, kinopub-light-theme)
@@ -169,11 +172,11 @@
       /* --- закладки и поиск: сколько влезет, а не жёстко 2 --- */
       html.ks-on .kp-item-rows { grid-template-columns: repeat(auto-fill, minmax(${ROW_MIN}px, 1fr)); }
     }
-    @media (max-width: 991.98px) { .ks-pin-wrap { display: none !important; } }
+    @media (max-width: 991.98px) { .ks-pin { display: none; } }
   `);
 
   // ======================================================================
-  // Кнопка внизу меню
+  // Кнопка «держать открытым»
   // ======================================================================
   let btn = null;
 
@@ -181,22 +184,20 @@
     if (!btn) return;
     const pinned = html.classList.contains('ks-pinned');
     btn.querySelector('i').className = 'bi ' + (pinned ? 'bi-layout-sidebar-inset' : 'bi-layout-sidebar');
-    btn.querySelector('span').textContent = pinned ? 'Сворачивать' : 'Держать открытым';
     btn.title = (pinned ? 'Сворачивать меню' : 'Держать меню открытым') + ' (⌘B / Ctrl+B)';
+    btn.setAttribute('aria-label', btn.title);
+    btn.setAttribute('aria-pressed', pinned);
   }
 
   function mount() {
     const nav = document.querySelector('.kp-sidebar .kp-nav');
     if (!nav || nav.querySelector('.ks-pin')) return;
-    const wrap = document.createElement('div');
-    wrap.className = 'ks-pin-wrap';
     btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'kp-nav-link ks-pin';
-    btn.append(document.createElement('i'), document.createElement('span'));
+    btn.className = 'ks-pin';
+    btn.append(document.createElement('i'));
     btn.addEventListener('click', () => setPinned(!html.classList.contains('ks-pinned')));
-    wrap.appendChild(btn);
-    nav.appendChild(wrap);
+    nav.prepend(btn);
     updateBtn();
     // анимации включаем, только когда всё уже встало на место
     requestAnimationFrame(() => requestAnimationFrame(() => html.classList.add('ks-ready')));

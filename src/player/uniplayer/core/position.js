@@ -15,6 +15,7 @@
     function flushPosition(force, why) {
       const v = S.video;
       if (!S.media || !S.adapter.savePosition || !v || S.pending || !S.played) return;   // ни разу не запускали: ничего не пишем
+      if (AS.ended === S.media.id) return;   // уже «просмотрено»: место с титров не должно это затереть
       const t = omPos(v.currentTime);   // «Как было в оригинале» отматывает назад: место остаётся там, докуда досмотрели
       if (!(t > 1)) return;
       if (!force && Math.abs(t - S.lastSave) < 5) return;

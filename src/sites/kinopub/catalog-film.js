@@ -3,7 +3,6 @@
 //! completed), без запросов; своя отметка из памяти вкладки важнее копии старше неё. Отметка идёт той же очередью,
 //! что у карточек. У сериала переключателя нет (снятие стёрло бы серии): только надпись, когда всё досмотрено.
   const LIST_RE = /PLAYER_PLAYLIST\s*=\s*(\[[\s\S]*?\]);\s*window\.PLAYER_START_INDEX/;
-  const SEASONS_RE = /PLAYER_SEASONS\s*=\s*(\[[\s\S]*?\]);/;
   const PLAYED = 'kp-player-watched';   // событие Плеера: фильм (или весь сериал) досмотрен; detail — номер на сайте
   let film = null;   // { node: скрипт с данными, id, serial, done, born: когда получены }
 
@@ -15,14 +14,12 @@
       if (!list) continue;
       const item = /PLAYER_ITEM_ID\s*=\s*["']?(\d+)/.exec(code);
       if (item && item[1] !== id) continue;   // данные другого фильма
-      let playlist, seasons = [];
+      let playlist, seasons;
       try {
         playlist = JSON.parse(list[1]);
-        const s = SEASONS_RE.exec(code);
-        if (s) seasons = JSON.parse(s[1]);
+        seasons = kpSerial(code)?.seasons || [];
       } catch (e) { continue; }
       if (!Array.isArray(playlist) || !playlist.length) continue;
-      if (!Array.isArray(seasons)) seasons = [];
       const serial = [...playlist, ...seasons].some((e) => e && e.season > 0);
       const full = playlist.every((e) => e && Number(e.completed) === 1);
       const done = serial && seasons.length ? seasons.every((s) => s && !!s.allWatched) : full;

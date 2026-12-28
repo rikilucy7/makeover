@@ -38,7 +38,7 @@
     'layout-sidebar-inset': box(3, 3, 18, 18) + 'M9 3v18M16 9l-3 3 3 3',
   };
   const svg = (d) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'><path d='${d}'/></svg>`)}")`;
-  const AT = 'html :is(.kp-nav-link, .kp-topbar .dropdown-menu)';
+  const AT = 'html :is(.kp-nav-link, .ks-pin, .kp-topbar .dropdown-menu)';
   GM_addStyle(`${AT} .bi:is(${Object.keys(ICONS).map((k) => '.bi-' + k).join()})::before {
       content: ""; display: block; width: 1.25em; height: 1.25em; margin: -.125em; background: currentColor; mask: var(--kpr-i) center / contain no-repeat;
     }

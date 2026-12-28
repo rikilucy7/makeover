@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.17.3
+// @version      3.18.0
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1322,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.17.3" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.18.0" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1358,6 +1358,13 @@ const R = rikiInit(Object.assign({ name: "Плеер", version: "3.17.3" }, {
         { key: 'timeLeft', gm: 'timeLeft', type: 'bool', def: true, live: true, label: 'Сколько осталось и во сколько закончится' },
         { key: 'hideTime', gm: 'hideTime', type: 'bool', def: false, live: true, label: 'Скрыть время и полосу', find: 'время, полоса, осталось, прошло, длительность', hint: 'Не видно, сколько прошло и сколько осталось. То же самое в плеере: щёлкните по времени, вернуть — «Показать время».' },
         { key: 'fps', gm: 'fps', type: 'bool', def: true, live: true, label: 'Сведения о видео в углу', find: 'скрыть, убрать, цифры, инфо, правый верхний угол, fps, гпу, сеть', hint: 'Кадры, качество, сеть и звук. Видны вместе с кнопками; щёлкните по ним, и они останутся. Жёлтая строка: кадры теряются. Выключено: в углу ничего нет.' },
+      ] },
+      { id: 'skip', title: 'Пропуск', hint: 'Заставки и титры в сериалах. Метки: IntroDB (introdb.app) и SkipDB (skipdb.tv), лицензия ODbL. Где меток нет, плеер ищет заставку по звуку, сравнивая с соседней серией (до 40 МБ на серию, а когда заставка уже известна, до 15). Пока в точности метки нет уверенности, вместо прыжка появляется кнопка (Enter).', when: { set: 'shared/kinopub.hosts', why: 'Укажите адрес Kinopub' }, items: [
+        { key: 'skip', gm: 'skip', type: 'bool', def: true, live: true, main: true, label: 'Пропуск заставок и титров', find: 'отключить, выключить, пропускать', hint: 'Выключено: ни прыжков, ни кнопок, ни строки «Пропуск» в плеере, и ничего не скачивается.' },
+        { key: 'skipIntro', gm: 'skipIntro', type: 'choice', def: 'auto', live: true, when: { on: 'skip', eq: true, why: 'Включите пропуск выше' }, label: 'Заставка', find: 'пропустить, опенинг, интро', options: [['auto', 'Пропускать автоматически'], ['button', 'Только показывать кнопку'], ['off', 'Не пропускать']] },
+        { key: 'skipRecap', gm: 'skipRecap', type: 'choice', def: 'auto', live: true, when: { on: 'skip', eq: true, why: 'Включите пропуск выше' }, label: 'Пересказ прошлых серий', find: 'пропустить, в прошлых сериях', options: [['auto', 'Пропускать автоматически'], ['button', 'Только показывать кнопку'], ['off', 'Не пропускать']] },
+        { key: 'skipCredits', gm: 'skipCredits', type: 'choice', def: 'next', live: true, when: { on: 'skip', eq: true, why: 'Включите пропуск выше' }, label: 'Титры', find: 'пропустить, следующая серия, сцена после титров', hint: 'В сериале включается следующая серия. Если после титров есть сцена, прыжок будет к ней, в фильмах тоже.', options: [['next', 'Пропускать автоматически'], ['button', 'Только показывать кнопку'], ['off', 'Не пропускать']] },
+        { key: 'skipWait', gm: 'skipWait', type: 'choice', def: '3', live: true, when: { on: 'skip', eq: true, why: 'Включите пропуск выше' }, label: 'Предупреждать перед пропуском', find: 'отсчёт, отменить пропуск', hint: 'Перед прыжком видно, что сейчас будет пропущено: можно отменить.', options: [['0', 'Сразу'], ['2', '2 секунды'], ['3', '3 секунды'], ['5', '5 секунд']] },
       ] },
       { id: 'frame', title: 'Полосы и подсветка', items: [
         { key: 'frame', type: 'bool', def: true, live: true, label: 'Работать с полосами и подсветкой', hint: 'Выключено: кнопка и обработка исчезают целиком.' },
@@ -1475,7 +1482,7 @@ function rikiBridge(R, code, o) {
   };
   if (D.documentElement) put(); else { const mo = new MutationObserver(() => { if (D.documentElement) { mo.disconnect(); put(); } }); mo.observe(D, { childList: true }); }
 }
-R.whenOn(() => rikiBridge(R, PAGE_CODE, {"keys": ["enabled", "net:*", "kp-enabled", "accent", "accentOwn", "bar", "wheel", "cover", "coverPat", "coverTheme", "hoverPrewarm:*", "lazy", "mediaKeys", "muted", "pausehide", "fpsPin", "awayPause", "wake", "coverLast", "loadInfo", "origBtn", "origSec", "origBack", "origTop", "origRu", "origSubs", "origVoiceOn", "origVoice", "q", "rate", "timeLeft", "hideTime", "fps", "vol", "settings"], "libs": ["artplayer", "shaka", "hls"], "reload": true, "menu": {"journal": "Сохранить журнал просадок в файл"}}));
+R.whenOn(() => rikiBridge(R, PAGE_CODE, {"keys": ["enabled", "net:*", "kp-enabled", "accent", "accentOwn", "bar", "wheel", "cover", "coverPat", "coverTheme", "hoverPrewarm:*", "lazy", "mediaKeys", "muted", "pausehide", "fpsPin", "awayPause", "wake", "coverLast", "loadInfo", "origBtn", "origSec", "origBack", "origTop", "origRu", "origSubs", "origVoiceOn", "origVoice", "skip", "skipIntro", "skipRecap", "skipCredits", "skipWait", "q", "rate", "timeLeft", "hideTime", "fps", "vol", "settings"], "libs": ["artplayer", "shaka", "hls"], "reload": true, "menu": {"journal": "Сохранить журнал просадок в файл"}}));
 
 */};
   const PAGE = function () {/*
@@ -1678,6 +1685,7 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
  *   getPosition(media)        : { startAt, autoplay } откуда начинать
  *   savePosition(media, t, d) : сохранить позицию (t секунд, d длительность)
  *   next(media, dir, auto)    : Promise<{media}|{redirect}|null>, dir 0 вперёд / 1 назад
+ *   neighbor(media)           : необязательно, соседняя серия { episode, url (главный плейлист HLS) }|null: с ней сравнивается звук, когда меток пропуска нет
  *   episodes(media, season)   : необязательно, Promise<{ seasons: [номера], season, items: [{ id, label, cur, seen, at }] }|null>, season null: текущий; seen: просмотрена, at: секунда, где остановились
  *   media.film, media.anime  : необязательно: ключ, общий для всех серий, и «это аниме» (undefined, пока неизвестно); читают допы
  *   openEpisode(media, season, id) : Promise<{media}|null>, серия из этого списка (кнопка видна при media.hasList)
@@ -1692,6 +1700,7 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
  *
  * МОДЕЛЬ «МЕДИА» (то, что отдаёт адаптер)
  *   id, title, poster, duration
+ *   imdb, season, episode: необязательно, номер IMDb (tt…) и номер серии (у фильма 0): по ним берутся метки пропуска заставок
  *   coverTitle, coverSub: необязательно, текст на стартовой обложке (по умолчанию title и пусто)
  *   head: необязательно, шапка фильма в левом верхнем углу плеера { title, original, episode? (строка текущей серии), prevEpisode?, nextEpisode? (соседние), tags: [{ text, href?, kind?: 'accent'|'age' }] };
  *         есть head.title: название на обложке не дублируется. href только http(s) своего сайта. Поменялась без смены фильма: core.headRefresh()
@@ -1826,7 +1835,7 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
     // ---------- стили ----------
     const CSS = `
 .up-root{position:relative;width:100%;height:100%;min-height:200px;background:#000;overflow:hidden;line-height:normal;text-align:left;
-  font:calc(14px * var(--up-ui,1))/1.3 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+  font:calc(14px * var(--up-ui,1))/1.3 var(--rk-ff);color:#fff;-webkit-font-smoothing:antialiased}
 .up-root{--rk-u:calc(1px * var(--up-ui,1));
 /* единицу --rk-u задаёт место до вставки: на сайте .0625rem (1px при обычном шрифте), в плеере calc(1px * var(--up-ui, 1)) *∕
 /* буквы: 12 нижняя граница *∕
@@ -1846,6 +1855,7 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
 --rk-t-fast: .15s; --rk-t-base: .25s; --rk-ease: cubic-bezier(.2, 0, 0, 1);
 /* поверх картинки, в обеих темах одинаково: подложка, она же под курсором, буквы, окно над фильмом *∕
 --rk-over: rgba(9, 8, 7, .8); --rk-over-hi: rgba(9, 8, 7, .95); --rk-on-over: #f3efe7; --rk-win: rgba(18, 17, 14, .95);
+--rk-ff: "Riki Head", system-ui, -apple-system, sans-serif;
 }
 .up-root *{box-sizing:border-box}
 /* тонкая рамка: на светлой странице светлая обложка почти того же цвета, и край плеера теряется. Рисуется внутри (вёрстку и размер видео не меняет,
@@ -1956,7 +1966,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-video-player.art-control-show .up-om-tag.up-om-stay{opacity:1;pointer-events:auto}
 /* «Как в оригинале» на кадре: справа посередине, вместе с остальными кнопками; без движения мыши прячется и на паузе. Подложка общая с кнопками 15 с, ниже *∕
 .up-root .up-orig{position:absolute;left:0;right:0;top:50%;height:0;z-index:42;display:flex;align-items:center;justify-content:flex-end;container-type:inline-size;pointer-events:none}
-.up-root .up-orig[hidden],.up-root.up-cv-on .up-orig,.up-root.up-narrow .up-orig,.up-root.up-menu-open .up-orig{display:none}
+.up-root .up-orig[hidden],.up-root.up-cv-on .up-orig,.up-root.up-narrow .up-orig,.up-root:is(.up-menu-open,.up-sk-open) .up-orig{display:none}
 .up-root .up-orig-in{position:relative;margin-right:.4em;padding:1.3em 1.5em;font-size:clamp(13px,1.3cqi,48px);color:#fff;text-shadow:0 0 2px rgba(0,0,0,.8),0 1px 5px rgba(0,0,0,.7);visibility:hidden;transition:visibility 0s linear var(--rk-t-base)}
 .up-root .up-orig-in::before,.up-root .up-orig-b{opacity:0;transition:opacity var(--rk-t-base) ease,transform var(--rk-t-fast) ease}
 .up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-in{visibility:visible;pointer-events:auto;transition:visibility 0s}
@@ -2039,6 +2049,108 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-btn:is(.is-on,.on)~.up-more-sw{background:var(--up-accent)}
 .up-root .up-btn:is(.is-on,.on)~.up-more-sw::after{background:var(--up-on-accent,#fff);transform:translateX(1.1em)}
 .up-root .up-menu.up-tight .up-more-row{padding-top:2px;padding-bottom:2px}
+/* окно «Пропуск» (core/skip-panel.js): то же окно, что у допов; выше их, чтобы не закрывать полосу с отрезками *∕
+    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop, .kf-toast, .ka-toast, .vx-toast, .udar-toast, .udar-note) {
+      --rk-u: 1px;   /* размер под интерфейс плеера окну даёт zoom ниже *∕
+/* единицу --rk-u задаёт место до вставки: на сайте .0625rem (1px при обычном шрифте), в плеере calc(1px * var(--up-ui, 1)) *∕
+/* буквы: 12 нижняя граница *∕
+--rk-fs-xs: calc(12 * var(--rk-u)); --rk-fs-sm: calc(13 * var(--rk-u)); --rk-fs-md: calc(14 * var(--rk-u)); --rk-fs-lg: calc(16 * var(--rk-u));
+--rk-fs-xl: calc(18 * var(--rk-u)); --rk-fs-2xl: calc(22 * var(--rk-u)); --rk-fs-3xl: calc(30 * var(--rk-u));
+--rk-fw-normal: 400; --rk-fw-head: 500; --rk-fw-medium: 600; --rk-fw-bold: 700;
+/* отступы *∕
+--rk-s-2: calc(2 * var(--rk-u)); --rk-s-4: calc(4 * var(--rk-u)); --rk-s-6: calc(6 * var(--rk-u)); --rk-s-8: calc(8 * var(--rk-u));
+--rk-s-12: calc(12 * var(--rk-u)); --rk-s-16: calc(16 * var(--rk-u)); --rk-s-24: calc(24 * var(--rk-u)); --rk-s-32: calc(32 * var(--rk-u));
+/* скругления: те же, что у Kinopub (--kp-radius-*) *∕
+--rk-r-xs: calc(6 * var(--rk-u)); --rk-r-sm: calc(10 * var(--rk-u)); --rk-r-md: calc(16 * var(--rk-u)); --rk-r-lg: calc(22 * var(--rk-u)); --rk-r-full: 999px;
+/* высота кнопок и полей: мелкая, обычная, в шапке страницы *∕
+--rk-h-sm: calc(32 * var(--rk-u)); --rk-h-md: calc(40 * var(--rk-u)); --rk-h-lg: calc(46 * var(--rk-u));
+/* высота над страницей: карточка, всплывающее, окно *∕
+--rk-shadow-1: 0 1px 4px rgba(0, 0, 0, .2); --rk-shadow-2: 0 10px 28px rgba(0, 0, 0, .35); --rk-shadow-3: 0 16px 40px rgba(0, 0, 0, .5);
+/* движение: отклик на курсор и появление *∕
+--rk-t-fast: .15s; --rk-t-base: .25s; --rk-ease: cubic-bezier(.2, 0, 0, 1);
+/* поверх картинки, в обеих темах одинаково: подложка, она же под курсором, буквы, окно над фильмом *∕
+--rk-over: rgba(9, 8, 7, .8); --rk-over-hi: rgba(9, 8, 7, .95); --rk-on-over: #f3efe7; --rk-win: rgba(18, 17, 14, .95);
+    }
+    #uniplayer :is(.kf-btn, .ka-btn, .vx-btn, .kf-pop, .ka-pop, .vx-pop) { --kp-accent: var(--art-theme, #7ab0ff); }
+    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop) {
+      position: absolute; right: 12px; bottom: calc(var(--player-bottom-height, 84px) + 8px); z-index: 60; box-sizing: border-box;
+      width: 300px; max-height: calc(100% - var(--player-bottom-height, 84px) - 24px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+      padding: var(--rk-s-12); border: 0; border-radius: var(--rk-r-md);
+      background: var(--rk-win); box-shadow: var(--rk-shadow-3); backdrop-filter: blur(12px);
+      color: #e6e2da; font: 13px/1.35 var(--rk-ff, system-ui, sans-serif); text-align: left; text-shadow: none;
+      display: none; cursor: default; user-select: none;
+    }
+    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).open { display: block; }
+    #uniplayer :is(.kf-pop, .ka-pop, .vx-pop) {
+      z-index: 85; zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) *∕
+      bottom: 52px; max-width: calc(100% - 24px); max-height: min(calc(100% - 72px), 640px);   /* низ там же, где у меню плеера *∕
+    }
+    :is(.kf-head, .ka-head, .vx-head) { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); margin-bottom: 8px; font-size: var(--rk-fs-md); font-weight: var(--rk-fw-medium); }
+    :is(.kf-lab, .ka-lab, .vx-lab) { display: flex; justify-content: space-between; margin-bottom: 4px; color: #b8b2a6; }
+    :is(.kf-lab, .ka-lab, .vx-lab) b { color: #fff; font-weight: var(--rk-fw-medium); font-variant-numeric: tabular-nums; }
+    :is(.kf-pop, .ka-pop, .vx-pop) input[type=range] { width: 100%; margin: 0; accent-color: var(--kp-accent, #2ecc71); cursor: pointer; }
+    :is(.kf-off, .ka-body.ka-off, .vx-off) { opacity: .4; pointer-events: none; }
+
+    /* выбор одного из нескольких *∕
+    :is(.kf-seg, .ka-seg, .vx-seg) { display: flex; flex-wrap: wrap; gap: var(--rk-s-4); padding: 3px; border-radius: calc(var(--rk-r-xs) + 3px); background: rgba(255, 255, 255, .06); }
+    :is(.kf-seg, .ka-seg, .vx-seg) button { flex: 1; padding: 5px 0; border: 0; border-radius: var(--rk-r-xs); background: transparent; color: #cbc5b9; font: inherit; cursor: pointer; }
+    :is(.kf-seg, .ka-seg, .vx-seg) button:hover { background: rgba(255, 255, 255, .08); }
+    :is(.kf-seg, .ka-seg, .vx-seg) button.on { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
+
+    /* выключатель *∕
+    :is(.kf-switch, .ka-switch, .vx-switch) { position: relative; flex: none; width: 36px; height: 20px; cursor: pointer; }
+    :is(.kf-switch, .ka-switch, .vx-switch) input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+    :is(.kf-switch, .ka-switch, .vx-switch) i { position: absolute; inset: 0; border-radius: var(--rk-r-full); background: rgba(255, 255, 255, .18); transition: background var(--rk-t-fast); pointer-events: none; }
+    :is(.kf-switch, .ka-switch, .vx-switch) i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform var(--rk-t-fast); }
+    :is(.kf-switch, .ka-switch, .vx-switch) input:checked + i { background: var(--kp-accent, #2ecc71); }
+    :is(.kf-switch, .ka-switch, .vx-switch) input:checked + i::after { background: var(--up-on-accent, #fff); transform: translateX(16px); }
+
+    :is(.kf-note, .ka-note, .vx-note) { margin: 4px 0 6px; color: #a8a297; font-size: var(--rk-fs-xs); line-height: 1.4; }
+    :is(.kf-sep, .ka-sep, .vx-sep) { height: 1px; margin: 10px 0; background: rgba(255, 255, 255, .08); }
+    :is(.kf-pop, .ka-pop, .vx-pop) kbd { padding: 1px 4px; border-radius: 4px; background: rgba(255, 255, 255, .1); color: #dcd7cc; font: 12px ui-monospace, monospace; }   /* design: клавиша мельче плашки, 6 на ней уже круг *∕
+    :is(.kf-foot, .ka-foot, .vx-foot) { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .08); color: #a8a297; font-size: var(--rk-fs-xs); font-variant-numeric: tabular-nums; }
+    :is(.kf-foot, .vx-foot) { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--rk-s-8); }
+    :is(.ka-foot, .vx-foot) .err { color: #ff8a80; }
+    :is(.kf-reset, .ka-reset, .vx-reset) { flex: none; padding: 0; border: 0; background: none; color: #b8b2a6; font: inherit; cursor: pointer; }
+    :is(.kf-reset, .ka-reset, .vx-reset):hover { color: #fff; text-decoration: underline; }
+
+    /* короткое сообщение вверху кадра *∕
+    :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) {
+      position: absolute; top: 20px; left: 50%; z-index: 61; transform: translateX(-50%); padding: 7px 14px; border-radius: var(--rk-r-sm);
+      background: var(--rk-over); color: #fff; font: 600 14px/1.3 var(--rk-ff, system-ui, sans-serif); pointer-events: none;
+    }
+    #uniplayer :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) { z-index: 90; }
+#uniplayer .kf-pop.up-sk{bottom:64px;max-height:min(calc(100% - 84px),640px);outline:none}
+.up-root .up-sk button:not(.up-back){font:inherit;color:#cbc5b9;padding:var(--rk-s-4) var(--rk-s-6);border:0;border-radius:var(--rk-r-xs);background:none;cursor:pointer}
+.up-root .up-sk button:not(.up-back):hover{background:rgba(255,255,255,.08);color:#fff}
+.up-root .up-sk [hidden]{display:none}
+.up-root .up-sk :is(button,input,a):focus-visible{outline:2px solid var(--up-accent);outline-offset:1px}
+.up-root .up-sk button.up-sk-main:not(.up-back){margin-top:var(--rk-s-8);padding:var(--rk-s-6) var(--rk-s-12);background:var(--up-accent);color:var(--up-on-accent,#000);font-weight:var(--rk-fw-medium)}
+.up-root .up-sk button.up-sk-main:not(.up-back):hover{background:var(--up-accent);color:var(--up-on-accent,#000);filter:brightness(1.08)}
+.up-root .up-sk-status{color:#b8b2a6}
+.up-root .up-sk-meter{height:2px;margin-top:var(--rk-s-8);border-radius:var(--rk-r-full);background:rgba(255,255,255,.12);overflow:hidden}
+.up-root .up-sk-meter i{display:block;height:100%;background:var(--up-accent)}
+.up-root .up-sk-list{margin-top:var(--rk-s-8);padding-top:var(--rk-s-4);border-top:1px solid rgba(255,255,255,.08);font-variant-numeric:tabular-nums}
+.up-root .up-sk-list:empty{display:none}
+.up-root .up-sk-line,.up-root .up-sk-times,.up-root .up-sk-row,.up-root .up-sk-acts{display:flex;align-items:center;gap:var(--rk-s-4)}
+.up-root .up-sk-line{margin-top:var(--rk-s-4)}
+.up-root .up-sk-times{gap:0}
+.up-root .up-sk button.up-sk-name:not(.up-back){flex:1;display:flex;align-items:baseline;gap:var(--rk-s-8);min-width:0;margin-left:calc(-1 * var(--rk-s-6));text-align:left;color:#e6e2da}
+.up-root .up-sk-name b{font-weight:var(--rk-fw-medium)}
+.up-root .up-sk-name small{color:#a8a297;font-size:var(--rk-fs-xs);white-space:nowrap}
+.up-root .up-sk-row{margin-top:var(--rk-s-4)}
+.up-root .up-sk-row>span{width:4.2em;color:#a8a297}
+.up-root .up-sk input{box-sizing:border-box;flex:1;min-width:0;width:0;padding:var(--rk-s-4) 0;border:0;border-bottom:1px solid rgba(255,255,255,.18);border-radius:0;background:none;color:#fff;font:inherit;font-variant-numeric:tabular-nums;text-align:center;user-select:text}
+.up-root .up-sk input[aria-invalid=true]{border-bottom-color:var(--up-accent)}
+.up-root .up-sk-acts{flex-wrap:wrap;margin:var(--rk-s-4) 0 0 calc(-1 * var(--rk-s-6));color:#a8a297}
+.up-root .up-sk-acts>span{padding-left:var(--rk-s-6)}
+.up-root .up-sk-foot{margin-top:var(--rk-s-8)}
+.up-root .up-sk-err:not(:empty){margin-top:var(--rk-s-8);color:var(--up-accent)}
+.up-root .up-sk-set{display:block;width:max-content;margin-top:var(--rk-s-8);color:#a8a297;text-decoration:none}
+.up-root .up-sk-set:hover{color:#fff}
+/* отрезки под полосой времени: её саму и толщину не трогаем *∕
+.up-root .up-segs{position:absolute;left:0;right:0;top:calc(100% + 2px);height:2px;pointer-events:none}
+.up-root .up-segs span{position:absolute;top:0;bottom:0;min-width:3px;border-radius:var(--rk-r-full);background:var(--up-accent);opacity:.75}
 .up-root.up-menu-open .art-bottom{opacity:1!important;visibility:visible!important;pointer-events:auto!important;transform:none!important}
 .up-root .up-title{position:absolute;top:0;left:0;right:0;z-index:61;padding:14px 18px;font-size:1.25em;font-weight:var(--rk-fw-medium);text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5);
   background:none;opacity:0;transition:opacity var(--rk-t-base);pointer-events:none;
@@ -2079,7 +2191,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-head-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:min(3.2em,var(--hk)*1.1);font-weight:var(--rk-fw-bold)}
 .up-root .up-head-orig{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:min(2.1em,var(--hk)*.8);font-weight:var(--rk-fw-bold);color:var(--up-accent)}
 /* светлая обложка: цвет тот же, тень как поверх фильма, иначе жёлтого на белом не видно *∕
-.up-root.up-cv-on.up-cv-light .up-head-orig{text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.6)}
+.up-root.up-cv-on.up-cv-light .up-head-orig{text-shadow:0 0 1px rgba(0,0,0,.75),0 1px 3px rgba(0,0,0,.45)}
 .up-root .up-head-tags{display:flex;flex-wrap:wrap;gap:var(--rk-s-4);padding-top:calc(6px * var(--up-ui,1))}
 /* плашки как на постерах Kinopub: тёмные, 20px, 10px/700, скругление 6; важное (4K, AC3) цветом плеера, возраст жёлтым *∕
 .up-root .up-tag{display:inline-flex;align-items:center;height:calc(22px * var(--up-ui,1));padding:0 var(--rk-s-6);border-radius:var(--rk-r-xs);
@@ -2111,7 +2223,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
   background:var(--rk-win);box-shadow:0 0 0 1px rgba(255,255,255,.08);z-index:70;font-size:1.1em}
 .up-root .up-msg button{margin-top:10px;padding:7px 14px;border:0;border-radius:var(--rk-r-xs);background:var(--up-accent);color:var(--up-on-accent);font:inherit;font-weight:var(--rk-fw-medium);cursor:pointer}
 .up-root .art-notice .art-notice-inner{border-radius:var(--rk-r-sm);background:var(--rk-win);padding:8px 14px;font-weight:var(--rk-fw-medium)}
-.up-root .art-subtitle{font-family:inherit}
+.up-root .art-subtitle{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}/* субтитры читают на ходу поверх кадра: нужен плотный шрифт *∕
 .up-root .art-subtitle .art-subtitle-line{font-weight:var(--rk-fw-medium)}
 .up-root .art-contextmenus{display:none!important}
 .up-root .art-mini-progress-bar,.up-root [class*="mini-progress"]{display:none!important}
@@ -2172,7 +2284,8 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-ep-now{font-size:clamp(20px,5cqi,100px);font-weight:var(--rk-fw-bold);cursor:text;user-select:text;-webkit-user-select:text;transition:opacity var(--rk-t-base) ease}
 /* соседняя серия под курсором загорается и подрастает, текущая в это время бледнеет: видно, куда переходишь *∕
 .up-root .up-ep-b{margin:0;padding:.4em 0;border:0;background:none;color:inherit;font:inherit;font-size:clamp(15px,3.6cqi,72px);font-weight:500;/* design: имена серий подобраны пользователем *∕text-align:left;text-shadow:inherit;cursor:pointer;
-  opacity:.6;transform-origin:0 50%;transition:opacity var(--rk-t-base) ease,transform var(--rk-t-base) ease}
+  opacity:var(--up-ep-dim,.7);transform-origin:0 50%;transition:opacity var(--rk-t-base) ease,transform var(--rk-t-base) ease}
+.up-root.up-cv-on.up-cv-light{--up-ep-dim:.8}   /* на светлой обложке тонкие буквы тонут в узоре *∕
 .up-root .up-ep-b:enabled:is(:hover,:focus-visible){opacity:1;transform:scale(1.12)}
 .up-root .up-ep:has(.up-ep-b:enabled:hover) .up-ep-now{opacity:.6}
 .up-root .up-ep-b:disabled{opacity:.35;cursor:default}
@@ -2182,6 +2295,21 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root.up-idle:not(.up-cv-on) .up-ep>*,.up-root .art-video-player:has(:is(.art-progress:hover,.art-control-volume:is(:hover,:active))) .up-ep>*{pointer-events:none}
 .up-root.up-cv-on .up-ep{color:var(--cv-title);text-shadow:var(--cv-ts)}
 .up-root.up-narrow .up-ep-b{display:none}
+/* пропуск заставок и титров (auto-skip.js): справа над панелью, выше двух строк субтитров *∕
+.up-root .up-as{position:absolute;right:calc(18px * var(--up-ui,1));bottom:max(19%, calc(var(--art-control-height) + var(--art-progress-height) + 14px * var(--up-ui,1)));z-index:60;
+  margin:0;padding:.7em 1.4em;border:0;border-radius:var(--rk-r-full);background:var(--up-accent);color:var(--up-on-accent,#000);font:inherit;font-size:clamp(var(--rk-fs-lg),1.3vw,34px);
+  font-weight:var(--rk-fw-bold);white-space:nowrap;cursor:pointer;box-shadow:var(--rk-shadow-2);transition:opacity var(--rk-t-base) ease,visibility 0s}
+.up-root .up-as-dim{opacity:0;visibility:hidden;transition:opacity var(--rk-t-base) ease,visibility 0s var(--rk-t-base)}
+.up-root .art-video-player.art-control-show .up-as-dim{opacity:1;visibility:visible;transition:opacity var(--rk-t-base) ease,visibility 0s}
+.up-root .up-as:disabled{background:rgba(9,8,7,.78);color:#fff;font-weight:var(--rk-fw-medium);cursor:default;pointer-events:none}
+/* отсчёт перед прыжком: та же плашка, полоска снизу и тихое «Отмена»; нажимается и чуть вокруг *∕
+.up-root .up-as-wait span{margin-left:.8em;font-weight:var(--rk-fw-medium);opacity:.6}
+.up-root .up-as-wait::after{content:"";position:absolute;inset:-12px}
+.up-root .up-as-wait i{position:absolute;left:1.4em;right:1.4em;bottom:.28em;height:2px;border-radius:var(--rk-r-full);background:currentColor;opacity:.55;transform-origin:left;animation:up-as-fill linear forwards}
+.up-root .up-as-still i{animation-play-state:paused}
+@keyframes up-as-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){.up-root .up-as-wait i{animation-timing-function:steps(3,end)}}
+.up-root.up-cv-on .up-as,.up-root:is(.up-menu-open,.up-sk-open) .up-as{display:none}
 /* стартовая обложка (до первого воспроизведения и пока грузится новая серия): тёмный фон или размытый постер, кнопка, название.
    Родной постер Artplayer (.art-poster) не показываем никогда. Обложка пропускает клики к видео (кроме кнопки). *∕
 .up-root .art-poster{display:none!important}
@@ -2261,6 +2389,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-cv-sub{margin-top:.35em;font-size:1em;color:var(--cv-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .up-root .up-cv-title:empty,.up-root .up-cv-sub:empty{display:none}
 .up-root.up-cv-on .up-title{opacity:0!important}
+
 `;
     // иконка загрузки Artplayer без SMIL: те же 12 лучей, но opacity крутит CSS (.up-ld-b), см. стиль выше
 function loadingIcon() {
@@ -2273,6 +2402,10 @@ function injectCss() {
       const st = el('style', { id: 'uniplayer-css' });
       st.textContent = CSS + '\n[data-up-box]{height:auto!important}';
       (D.head || D.documentElement).appendChild(st);
+if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
+  // файл уже внутри скрипта: ни запроса, ни мелькания. У шрифта одна толщина; весь диапазон, чтобы браузер не подделывал жирность
+  document.fonts.add(new FontFace('Riki Head', Uint8Array.from(atob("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"), (c) => c.charCodeAt(0)), { weight: '100 900' }));
+}
     }
     // Первые три попытки идут почти сразу, дальше паузы растут: у серверов бывает лимит на число запросов, и частые повторы его только продлевают.
     // n: сколько попыток сорвалось подряд, step: какая пауза следующая, at: когда следующая, http: что ответил сервер (0: не ответил). Видео и звук стучатся вместе, в один момент.
@@ -2704,6 +2837,13 @@ function injectCss() {
             return { id, label: t.name || t.lang || ('Дорожка ' + (i + 1)), lang: t.lang, tid: t.id };
           });
         },
+        // куски текущей звуковой дорожки из уже разобранного плейлиста; null: отдельной дорожки нет или она ещё не загружена
+        audioList() {
+          const t = hls && (hls.audioTracks || [])[hls.audioTrack], d = t && t.details;
+          if (!d || d.live || !d.fragments.length || d.fragments[0].encrypted) return null;
+          const file = (f) => f && { url: f.url, range: f.byteRange };
+          return { seconds: d.totalduration, parts: d.fragments.map((f) => ({ ...file(f), init: file(f.initSegment), at: f.start, seconds: f.duration })) };
+        },
         currentAudio() {
           if (!hls) return curAudio;
           const t = (hls.audioTracks || []).find((x) => x.id === hls.audioTrack);
@@ -3034,6 +3174,7 @@ function injectCss() {
     const RUSH = 1000;   // мс: другая серия раньше этого срока считается перелистыванием
     async function loadMedia(media, opts = {}) {
       const token = ++S.loadToken;
+      asReset(media);
       omDrop();   // серия, повтор, свежая ссылка: «Как было в оригинале» снимается, у нового потока настройки человека
       S.pending = null;
       retryLater(null);
@@ -4086,6 +4227,7 @@ function injectCss() {
       $p.appendChild(S.titleEl);
       buildCover(art);
       buildSkip(art);
+      buildAutoSkip(art);
       buildEpisodeBar(art);
       buildOriginal(art);
       // кнопки серий слева
@@ -4121,6 +4263,7 @@ function injectCss() {
         pick: (id) => { if (id !== 'one') setQuality(id); },
       });
       buildMore(art);
+      buildSkipPanel();   // строка в «Улучшениях»
       D.addEventListener('click', (ev) => { if (!S.host.contains(ev.target) || !ev.target.closest('.up-menu, .up-btn')) closeMenus(); }, true);
     }
 
@@ -4916,6 +5059,7 @@ function injectCss() {
     function flushPosition(force, why) {
       const v = S.video;
       if (!S.media || !S.adapter.savePosition || !v || S.pending || !S.played) return;   // ни разу не запускали: ничего не пишем
+      if (AS.ended === S.media.id) return;   // уже «просмотрено»: место с титров не должно это затереть
       const t = omPos(v.currentTime);   // «Как было в оригинале» отматывает назад: место остаётся там, докуда досмотрели
       if (!(t > 1)) return;
       if (!force && Math.abs(t - S.lastSave) < 5) return;
@@ -4937,7 +5081,9 @@ function injectCss() {
         t.oncomplete = () => ok(r.result);
         t.onerror = t.onabort = () => fail(t.error);
       }));
-      return { get: (k) => run('readonly', (s) => s.get(k)), set: (k, v) => run('readwrite', (s) => s.put(v, k)), del: (k) => run('readwrite', (s) => s.delete(k)) };
+      // всё содержимое заменяется одной транзакцией: читатели видят старое, пока не записано новое
+      const replace = (entries) => run('readwrite', (s) => { s.clear(); for (const [k, v] of entries) s.put(v, k); return s.count(); });
+      return { replace, get: (k) => run('readonly', (s) => s.get(k)), set: (k, v) => run('readwrite', (s) => s.put(v, k)), del: (k) => run('readwrite', (s) => s.delete(k)) };
     };
     // Кадры лежат в IndexedDB неделю. При закрытии вкладки её запись может не успеть, поэтому самый свежий кадр ещё и в localStorage
     // (up-frame: id, перевод строки, картинка); при следующем запуске он перекладывается к остальным.
@@ -4994,6 +5140,1247 @@ function injectCss() {
       } catch (e) { lfFail(e); }
     }
 
+    // ---------- пропуск: решение ----------
+    // Метка: { kind: 'intro'|'recap'|'outro'|'preview'|'scene', start, end (секунды), len (длина версии, 0: неизвестна), sure }.
+    // sure: пропускать самим можно. versions — запись из skip.json (формат в tools/skipdb/build.py).
+    // lengths — длины нашей серии: первая video.duration, дальше длина звуковой дорожки и конец звука; версии хватает любой из них
+    const skipOff = (len, lengths) => Math.min(...lengths.map((l) => Math.abs(len - l)));
+    function pickMarks(versions, lengths) {
+      const duration = lengths[0];
+      const KIND = ['intro', 'recap', 'outro', 'preview', 'scene'], best = {};
+      for (const v of Array.isArray(versions) ? versions : []) {
+        if (!Array.isArray(v)) continue;
+        const len = v[0] / 10 || 0;
+        for (let i = 1; i + 2 < v.length; i += 3) {
+          const kind = KIND[v[i] % 8], start = v[i + 1] / 10, end = v[i + 2] / 10;
+          if (!kind || !(start >= 0 && end > start && start < duration - 1)) continue;
+          const off = skipOff(len, lengths), agree = v[i] >= 8;
+          // своя версия → базы сошлись без длины → длина неизвестна → чужая версия (чем ближе, тем лучше)
+          const rank = len && off <= 3 ? 0 : !len && agree ? 1 : !len ? 2 : 3 + off;
+          if (!best[kind] || rank < best[kind].rank) best[kind] = { rank, marks: [] };
+          // other: метки от версии другой длины
+          if (rank === best[kind].rank) best[kind].marks.push({ kind, start, end: Math.min(end, duration), len, sure: rank < 2, src: 'base', other: rank >= 3 });
+        }
+      }
+      return Object.values(best).flatMap((x) => x.marks).sort((a, b) => a.start - b.start);
+    }
+
+    // найденное по звуку заменяет неточное из базы; точное из базы сильнее
+    function withHeard(marks, heard) {
+      const sure = (kind) => marks.some((m) => m.kind === kind && m.sure);
+      const add = heard.filter((h) => !sure(h.kind)).map((h) => ({ ...h, src: 'heard' }));
+      return [...marks.filter((m) => !add.some((h) => h.kind === m.kind)), ...add].sort((a, b) => a.start - b.start);
+    }
+
+    // метки человека. user: { eps: { серия: { вид: [[начало, конец, было?]] } }, shift: { вид: [сдвиг начала, сдвиг конца] } }.
+    // Правка серии заменяет все метки своего вида (пустой список: метку убрали); остальное из базы и по звуку двигает сдвиг сезона.
+    // was: где метка стояла у источника, по нему считается сдвиг
+    const tenth = (t) => Math.round(t * 10) / 10;
+    function withUser(marks, user, ep, duration) {
+      const own = (user && user.eps && user.eps[ep]) || {}, shift = (user && user.shift) || {};
+      const fit = (start, end) => {
+        const a = Math.min(Math.max(0, start), duration - 1);
+        return { start: a, end: Math.min(duration, Math.max(end, a + 1)) };
+      };
+      const out = marks.filter((m) => !own[m.kind]).map((m) => {
+        const d = shift[m.kind], was = [m.start, m.end];
+        return d ? { ...m, ...fit(tenth(m.start + d[0]), tenth(m.end + d[1])), was, moved: true } : { ...m, was };
+      });
+      for (const kind in own) {
+        for (const [start, end, was] of own[kind]) if (start < duration - 1) out.push({ kind, ...fit(start, end), len: 0, sure: true, src: 'user', was });
+      }
+      return out.sort((a, b) => a.start - b.start);
+    }
+
+    // «2:22,5», «1:02:03», «142» -> секунды; NaN: не понял
+    function parseTime(text) {
+      const p = String(text).trim().split(':');
+      const ok = p.length <= 3 && p.every((x, i) => (i === p.length - 1 ? /^\d{1,5}([.,]\d+)?$/ : /^\d{1,3}$/).test(x) && (!i || parseInt(x, 10) < 60));
+      return ok ? tenth(p.reduce((a, x) => a * 60 + Number(x.replace(',', '.')), 0)) : NaN;
+    }
+
+    // стоит ли искать конец звука: ни одна версия не подошла, но есть короче видео на 3–120 с
+    function skipShorter(versions, lengths) {
+      const lens = (Array.isArray(versions) ? versions : []).map((v) => v[0] / 10).filter(Boolean);
+      return !lens.some((len) => skipOff(len, lengths) <= 3) && lens.some((len) => lengths[0] - len > 3 && lengths[0] - len <= 120);
+    }
+
+    // фильм: пора ли предупредить «после титров будет сцена». after: 0…3 из after-credits-imdb.json
+    const SKIP_CREDITS = 360;   // нет метки титров: считаем ими последние 6 минут
+    function afterNote({ marks, duration, time, after }) {
+      const o = marks.find((m) => m.kind === 'outro');
+      if (o && marks.some((m) => m.kind === 'scene' && m.start >= o.start - 1)) return null;   // есть кнопка «К сцене после титров»
+      if (time < (o ? o.start : duration - SKIP_CREDITS)) return null;
+      return 'Не выключайте: ' + (after === 1 ? 'в титрах есть сцена' : after === 2 ? 'после титров есть сцена' : 'ещё будет сцена');
+    }
+
+    // in: { marks, duration, time, entry: как попали в метку ('play' | 'start' | 'seek'), paused, serial, hasNext, after: как в afterNote, kept: Set id,
+    //       prefs: { intro, recap: 'auto'|'button'|'off', outro: 'next'|'button'|'off', autoNext } }
+    // out: null | { act: 'jump' | 'next', auto, label, id, from, to } (auto false: только кнопка)
+    // сколько секунд предупреждать перед прыжком: настройка, но не дольше трети оставшегося отрезка (с учётом скорости);
+    // меньше полусекунды: сразу
+    function skipLead(d, wanted, time, rate) {
+      const lead = Math.min(wanted, (d.to - time) / rate / 3);
+      return lead >= 0.5 ? lead : 0;
+    }
+
+    function skipDecide({ marks, duration, time, entry, paused, serial, hasNext, after, kept, prefs }) {
+      const free = entry !== 'seek' && !paused;
+      const inside = (m) => time >= m.start && time < m.end - 1;
+      const jump = (label, id, from, to, auto) => ({ act: 'jump', auto: auto && free && !kept.has(id), label, id, from, to });
+      if (serial) {
+        // пересказ и заставка подряд — один прыжок, если с ними поступают одинаково
+        const blocks = [];
+        for (const m of marks) {
+          if ((m.kind !== 'intro' && m.kind !== 'recap') || prefs[m.kind] === 'off') continue;
+          const auto = m.sure && prefs[m.kind] === 'auto', last = blocks[blocks.length - 1];
+          if (last && last.auto === auto && m.start - last.end <= 3) { last.end = Math.max(last.end, m.end); last.intro = last.intro || m.kind === 'intro'; }
+          else blocks.push({ start: m.start, end: m.end, auto, intro: m.kind === 'intro' });
+        }
+        const b = blocks.find(inside);
+        if (b) return jump(b.intro ? 'Пропустить заставку' : 'Пропустить пересказ', (b.intro ? 'intro' : 'recap') + Math.round(b.start), b.start, b.end, b.auto);
+      }
+      const o = marks.find((m) => m.kind === 'outro' && time >= m.start && time < m.end);
+      if (!o) return null;
+      const scene = marks.find((m) => m.kind === 'scene' && m.start >= o.start - 1);
+      const id = 'outro' + Math.round(o.start);
+      if (prefs.outro === 'off') return null;
+      const auto = o.sure && prefs.outro === 'next';
+      // метки сцен в базах всегда без длины версии, поэтому решает надёжность титров
+      if (scene) return time < scene.start - 1 ? jump('К сцене после титров', id, o.start, scene.start, auto) : null;
+      // фильм без метки сцены: титры трогаем, только если сцена точно за ними, а не внутри
+      if (!serial) return after === 2 && duration - o.end > 5 ? jump('К сцене после титров', id, o.start, o.end, auto) : null;
+      // после титров остаётся ещё фильм (и это не анонс): только титры, серию не бросаем. Считаем по длине версии метки
+      const full = o.len || duration;
+      const preview = marks.some((m) => m.kind === 'preview' && m.start >= o.start - 1 && m.start <= o.end + 5 && full - m.end <= 5);
+      if (full - o.end > 5 && !preview) return jump('Пропустить титры', id, o.start, o.end, auto);
+      return hasNext ? { act: 'next', auto: auto && prefs.autoNext && free && !kept.has(id), label: 'Следующая серия', id, from: o.start, to: o.end } : null;
+    }
+
+    // ---------- Worker из blob ----------
+    // end() останавливает Worker и освобождает адрес
+    function blobWorker(code) {
+      const url = W.URL.createObjectURL(new W.Blob([code], { type: 'text/javascript' })), worker = new W.Worker(url);
+      return { worker, end() { worker.terminate(); W.URL.revokeObjectURL(url); } };
+    }
+
+    // ---------- пропуск: база меток ----------
+    // Без GM: raw.githubusercontent отдаёт CORS *. Файл качается раз в неделю целиком, на серию читается одна запись.
+    const SKIP_DATA = "https://raw.githubusercontent.com/rikilucy7/makeover/main/data/", SKIP_AGE = 7 * 864e5, SKIP_RETRY = 36e5;
+    const skipStore = rikiIdb('riki-skip');
+
+    // разбор недоверенного файла -> пары [ключ, запись]; негодное отбрасывается, не тот файл — ошибка
+    function skipPack(text) {
+      const d = JSON.parse(text), titles = d && d.v === 1 && d.t, out = [];
+      const num = (x) => Number.isInteger(x) && x >= 0 && x <= 864000;
+      const version = (v) => Array.isArray(v) && v.length >= 4 && v.length % 3 === 1 && v.length <= 61 && v.every(num);
+      for (const id in (typeof titles === 'object' && titles) || {}) {
+        if (!/^\d{5,10}$/.test(id)) continue;
+        const rec = {};
+        for (const ep in titles[id]) {
+          const list = titles[id][ep];
+          if (/^\d{1,3}\.\d{1,4}$/.test(ep) && Array.isArray(list)) rec[ep] = list.filter(version).slice(0, 20);
+        }
+        out.push(['tt' + id, rec]);
+      }
+      if (!out.length) throw new Error('skip.json не разобран');
+      return out;
+    }
+
+    // сцены после титров (другая лицензия, поэтому отдельный файл) -> пары ['after:tt…', 0…3]
+    function afterPack(text) {
+      const d = JSON.parse(text), films = d && d.v === 1 && d.f;
+      return Object.entries(typeof films === 'object' && films ? films : {}).filter(([id, n]) => /^\d{5,10}$/.test(id) && [0, 1, 2, 3].includes(n)).map(([id, n]) => ['after:tt' + id, n]);
+    }
+
+    // тело Worker: большой файл не трогает страницу, где идёт фильм
+    async function skipJob(base) {
+      const get = async (name) => {
+        const r = await fetch(base + name, { cache: 'no-cache' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      };
+      try {
+        const entries = skipPack(await get('skip.json'));
+        try { entries.push(...afterPack(await get('after-credits-imdb.json'))); } catch (e) { /* без него метки всё равно нужны *∕ }
+        entries.push(['meta', { at: Date.now() }]);
+        await rikiIdb('riki-skip').replace(entries);
+        postMessage('');
+      } catch (e) { postMessage(String((e && e.message) || e)); }
+    }
+    function skipWorker() {
+      const code = 'const rikiIdb = ' + rikiIdb + ';\n' + skipPack + '\n' + afterPack + '\n(' + skipJob + ')(' + JSON.stringify(SKIP_DATA) + ');';
+      return new Promise((ok, fail) => {
+        const job = blobWorker(code);
+        const end = (err) => { job.end(); if (err) fail(new Error(err)); else ok(); };
+        job.worker.onmessage = (e) => end(e.data);
+        job.worker.onerror = (e) => end(e.message || 'Worker не запустился');
+      });
+    }
+
+    // обновить, если пора; true: в хранилище свежий файл. Ошибки молчат: без меток плеер работает как раньше
+    let skipBusy = null;
+    function skipUpdate() {
+      return skipBusy || (skipBusy = (async () => {
+        const meta = (await skipStore.get('meta')) || {}, now = Date.now();
+        if (now - (meta.at || 0) < SKIP_AGE || now - (meta.tried || 0) < SKIP_RETRY) return false;
+        await skipStore.set('meta', { ...meta, tried: now });
+        await skipWorker();
+        return true;
+      })().catch((e) => { log('метки пропуска:', e && e.message); return false; }).finally(() => { skipBusy = null; }));
+    }
+    const skipGet = (imdb, ep) => skipStore.get(imdb).then((r) => (r && r[ep]) || null).catch(() => null);
+    const skipAfter = (imdb) => skipStore.get('after:' + imdb).then((n) => n ?? null).catch(() => null);
+
+    // ---------- куски звука ----------
+    const joinBytes = (list) => {
+      const out = new Uint8Array(list.reduce((n, x) => n + x.length, 0));
+      let at = 0;
+      for (const x of list) { out.set(x, at); at += x.length; }
+      return out;
+    };
+    // MPEG-TS -> ADTS: пакеты PES с номером потока звука (0xC0–0xDF) без заголовков
+    function adtsFromTs(ts) {
+      const out = [];
+      let pid = -1;
+      for (let p = 0; p + 188 <= ts.length; p += 188) {
+        const first = ts[p + 1] & 0x40, id = ((ts[p + 1] & 0x1f) << 8) | ts[p + 2], kind = (ts[p + 3] >> 4) & 3;
+        if (!(kind & 1)) continue;   // в пакете только служебное поле
+        let at = p + 4 + (kind & 2 ? ts[p + 4] + 1 : 0);
+        if (first && ts[at] === 0 && ts[at + 1] === 0 && ts[at + 2] === 1 && (ts[at + 3] & 0xe0) === 0xc0) { pid = id; at += 9 + ts[at + 8]; } else if (first && id === pid) pid = -1;
+        if (id === pid) out.push(ts.subarray(at, p + 188));
+      }
+      return joinBytes(out);
+    }
+    // fMP4 склеивается с init, из TS достаётся ADTS, готовый .aac отдаётся как есть
+    const decodableAudio = (bytes, init) => (init ? joinBytes([init, bytes]) : bytes[0] === 0x47 && bytes[188] === 0x47 ? adtsFromTs(bytes) : bytes);
+
+    // ---------- плейлист звука чужой или своей серии ----------
+    const hlsAttrs = (line) => Object.fromEntries([...line.slice(line.indexOf(':') + 1).matchAll(/([A-Z0-9-]+)=("[^"]*"|[^,]*)/g)].map((m) => [m[1], m[2].replace(/"/g, '')]));
+    // дорожки самой лёгкой группы AAC из главного плейлиста: [{ name, url }]; AC-3 браузер не декодирует
+    function hlsAudioTracks(text) {
+      const lines = text.split(/\r?\n/), tracks = lines.filter((l) => l.startsWith('#EXT-X-MEDIA:')).map(hlsAttrs).filter((a) => a.TYPE === 'AUDIO' && a.URI);
+      const streams = lines.filter((l) => l.startsWith('#EXT-X-STREAM-INF:')).map(hlsAttrs).filter((a) => a.AUDIO);
+      const light = streams.filter((a) => !a.CODECS || /mp4a\.40/i.test(a.CODECS)).sort((a, b) => a.BANDWIDTH - b.BANDWIDTH)[0];
+      if (streams.length && !light) return [];
+      const group = tracks.filter((a) => !light || a['GROUP-ID'] === light.AUDIO);
+      return (group.length ? group : tracks).filter((a) => !/ac-?3/i.test(a.NAME || '')).map((a) => ({ name: a.NAME || '', url: a.URI }));
+    }
+    // плейлист дорожки -> { seconds, parts } как у engine.audioList; null: зашифрован или пуст
+    function hlsParts(text, base) {
+      const parts = [];
+      let at = 0, seconds = 0, range = null, init = null, next = 0;
+      const abs = (u) => new URL(u, base).href;
+      const bytes = (s) => { const [n, from] = s.split('@').map(Number), a = Number.isFinite(from) ? from : next; next = a + n; return [a, a + n]; };
+      for (const line of text.split(/\r?\n/)) {
+        if (line.startsWith('#EXT-X-KEY:') && !line.includes('METHOD=NONE')) return null;
+        if (line.startsWith('#EXTINF:')) seconds = parseFloat(line.slice(8)) || 0;
+        else if (line.startsWith('#EXT-X-BYTERANGE:')) range = bytes(line.slice(17));
+        else if (line.startsWith('#EXT-X-MAP:')) { const a = hlsAttrs(line); init = { url: abs(a.URI), range: a.BYTERANGE ? bytes(a.BYTERANGE) : null }; }
+        else if (line && !line.startsWith('#')) { parts.push({ url: abs(line.trim()), range, init, at, seconds }); at += seconds; range = null; }
+      }
+      return parts.length ? { seconds: at, parts } : null;
+    }
+    // сколько байт в куске, не качая его
+    async function hlsSize(part, signal) {
+      if (part.range) return part.range[1] - part.range[0];
+      const head = await fetch(part.url, { method: 'HEAD', signal }).catch(() => null);
+      let n = head && head.ok ? +head.headers.get('content-length') : 0;
+      if (!n) {
+        const r = await fetch(part.url, { headers: { Range: 'bytes=0-0' }, signal });
+        n = +(/\/(\d+)/.exec(r.headers.get('content-range') || '') || [])[1];
+        if (r.body) r.body.cancel();
+      }
+      return n || Infinity;
+    }
+    // дорожка для поиска: { name, seconds, parts } или null. С именем name, если есть, иначе самая лёгкая по куску из середины;
+    // bad: имена, которые декодер не взял
+    async function hlsAudioPick(master, name, bad, signal) {
+      const get = async (url) => {
+        const r = await fetch(url, { signal });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return { text: await r.text(), url: r.url || url };
+      };
+      const m = await get(master), tracks = hlsAudioTracks(m.text).filter((t) => !bad.has(t.name));
+      const same = tracks.find((t) => t.name === name), pool = same ? [same] : tracks;
+      let best = null, rate = Infinity;
+      for (const t of pool) {
+        const p = await get(new URL(t.url, m.url).href), list = hlsParts(p.text, p.url);
+        if (!list) continue;
+        const mid = list.parts[list.parts.length >> 1], x = pool.length > 1 ? await hlsSize(mid, signal) / mid.seconds : 0;
+        if (!best || x < rate) { best = { name: t.name, ...list }; rate = x; }
+      }
+      return best;
+    }
+
+    // part: { url, range: [с, по) | пусто, init: такой же объект | null }; spent(байт) — сколько скачано
+    async function hlsAudio(part, ctx, signal, spent) {
+      const get = async ({ url, range }) => {
+        const r = await fetch(url, { signal, headers: range && range.length ? { Range: 'bytes=' + range[0] + '-' + (range[1] - 1) } : {} });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        if (spent) spent(bytes.length);
+        return bytes;
+      };
+      const bytes = await get(part), init = part.init && await get(part.init);
+      return ctx.decodeAudioData(decodableAudio(bytes, init).buffer);
+    }
+
+    // ---------- пропуск: конец звука ----------
+    // Куски качаются с конца по одному (около 10 с, ~160 КБ), пока не найдётся звук. Найденное лежит в своей базе:
+    // еженедельная замена базы меток его не трогает.
+    const SKIP_TAIL_PARTS = 13, SKIP_QUIET = 10 ** (-70 / 20);
+    const skipTails = rikiIdb('riki-skip-tail');
+
+    // секунда последнего не тихого отсчёта в куске; 0: весь кусок тишина
+    function soundEnd(buffer) {
+      let last = -1;
+      for (let c = 0; c < buffer.numberOfChannels; c++) {
+        const x = buffer.getChannelData(c);
+        for (let i = x.length - 1; i > last; i--) if (Math.abs(x[i]) > SKIP_QUIET) { last = i; break; }
+      }
+      return (last + 1) / buffer.sampleRate;
+    }
+
+    // где кончается звук, если дальше тишина дольше 3 с; 0: такого хвоста нет (или тише уже некуда искать)
+    async function tailFind(list, signal) {
+      const ctx = new W.OfflineAudioContext(1, 1, 8000), from = list.parts.length - 1;
+      for (let i = from; i >= 0 && from - i < SKIP_TAIL_PARTS; i--) {
+        await new Promise((ok) => (W.requestIdleCallback || setTimeout)(ok));
+        signal.throwIfAborted();
+        const part = list.parts[i];
+        if (part.seconds < 0.1) continue;   // огрызок в конце дорожки декодер не берёт
+        const end = soundEnd(await hlsAudio(part, ctx, signal));
+        if (!end) continue;
+        const at = part.at + Math.min(end, part.seconds);
+        return list.seconds - at > 3 ? at : 0;
+      }
+      return 0;
+    }
+
+    // запомненное или найденное сейчас; у другой версии видео (другая длина) ищется заново
+    async function tailEnd(key, duration, list, signal) {
+      const saved = await skipTails.get(key).catch(() => null);
+      if (saved && Math.abs(saved.duration - duration) <= 1) return saved.end;
+      const end = await tailFind(list, signal);
+      await skipTails.set(key, { duration, end }).catch((e) => log('конец звука не сохранён:', e && e.message));
+      return end;
+    }
+
+    // ---------- пропуск: отпечаток звука ----------
+    // Каждые 32 мс одно 32-битное число. Окно 256 мс, 33 полосы 200–3400 Гц; бит = «перепад между соседними полосами вырос или упал
+    // за 128 мс». Громкость и ровная окраска звука на биты не влияют; 0 = тихо, такие места ни с чем не совпадают.
+    // Одной функцией без ссылок наружу: её текст целиком уезжает в Worker.
+    function audioPrints() {
+      const RATE = 8000, HOP = 256, STEP = HOP / RATE;
+      const WIN = 2048, BANDS = 33, LOW = 200, HIGH = 3400, BACK = 4;
+      const QUIET = 45;             // на столько дБ тише громких мест серии = тишина
+
+      // --- отпечаток -------------------------------------------------------------------------
+
+      function fft(re, im, cos, sin) {
+        const n = re.length;
+        for (let i = 1, j = 0; i < n; i++) {
+          let bit = n >> 1;
+          for (; j & bit; bit >>= 1) j ^= bit;
+          j ^= bit;
+          if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+        }
+        for (let len = 2; len <= n; len <<= 1) {
+          const half = len >> 1, step = n / len;
+          for (let i = 0; i < n; i += len) for (let k = 0; k < half; k++) {
+            const c = cos[k * step], s = sin[k * step], a = i + k, b = a + half;
+            const x = re[b] * c + im[b] * s, y = im[b] * c - re[b] * s;
+            re[b] = re[a] - x; im[b] = im[a] - y; re[a] += x; im[a] += y;
+          }
+        }
+      }
+
+      // Копит звук кусками любой длины и держит в памяти только хвост в одно окно. speed: во сколько раз запись идёт быстрее образца
+      // (25/24 для «PAL»): шаг и полосы сдвигаются так, что числа совпадают с образцом.
+      class Printer {
+        constructor(speed = 1) {
+          this.hop = HOP / speed;
+          this.tail = new Float32Array(0);
+          this.start = 0; this.frames = 0;                // номер первого отсчёта в tail; сколько окон уже посчитано
+          this.bits = []; this.loud = [];                 // громкость нужна только чтобы отличить тишину
+          this.old = Array.from({ length: BACK }, () => null);
+          this.edges = Array.from({ length: BANDS + 1 }, (_, i) => Math.round(LOW * speed * (HIGH / LOW) ** (i / BANDS) * WIN / RATE));
+          this.window = Float32Array.from({ length: WIN }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / WIN));
+          this.cos = Float32Array.from({ length: WIN / 2 }, (_, i) => Math.cos(2 * Math.PI * i / WIN));
+          this.sin = Float32Array.from({ length: WIN / 2 }, (_, i) => Math.sin(2 * Math.PI * i / WIN));
+          this.re = new Float32Array(WIN); this.im = new Float32Array(WIN);
+        }
+
+        push(pcm) {
+          const all = new Float32Array(this.tail.length + pcm.length);
+          all.set(this.tail); all.set(pcm, this.tail.length);
+          let at = Math.round(this.frames * this.hop) - this.start;
+          for (; at + WIN <= all.length; at = Math.round(this.frames * this.hop) - this.start) { this.frame(all, at); this.frames++; }
+          this.tail = all.slice(Math.min(at, all.length));
+          this.start += Math.min(at, all.length);
+          return this;
+        }
+
+        frame(pcm, at) {
+          const { re, im, edges } = this;
+          for (let i = 0; i < WIN; i++) { re[i] = pcm[at + i] * this.window[i]; im[i] = 0; }
+          fft(re, im, this.cos, this.sin);
+          const e = new Float32Array(BANDS);
+          let sum = 0;
+          for (let b = 0; b < BANDS; b++) {
+            let p = 0;
+            for (let k = edges[b]; k < Math.max(edges[b + 1], edges[b] + 1); k++) p += re[k] * re[k] + im[k] * im[k];
+            sum += p; e[b] = Math.log(p + 1e-9);
+          }
+          const was = this.old[this.frames % BACK] || e;
+          let bits = 0;
+          for (let b = 0; b < 32; b++) if (e[b] - e[b + 1] > was[b] - was[b + 1]) bits |= 1 << b;
+          this.old[this.frames % BACK] = e;
+          this.bits.push(bits);
+          this.loud.push(10 * Math.log10(sum + 1e-9));
+        }
+
+        // start: с какой секунды серии начался звук (для титров); время в ответах считается от начала серии
+        done(start = 0) {
+          const loud = Float32Array.from(this.loud);
+          const top = Float32Array.from(loud).sort()[Math.floor(loud.length * 0.95)];
+          const bits = Uint32Array.from(this.bits, (x, i) => (loud[i] < top - QUIET || loud[i] < -40 ? 0 : x));
+          return { bits, start, step: this.hop / RATE };
+        }
+      }
+
+      // --- поиск общего отрезка --------------------------------------------------------------
+
+      function ones(x) {
+        x -= (x >>> 1) & 0x55555555;
+        x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+        return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+      }
+
+      // Очки кадра: у чужих кадров отличается в среднем 16 бит из 32, у одинаковых 2–8, под чужим голосом 10–14.
+      // Сумма «PAR минус отличия» на чужом звуке падает, на общем растёт: самый выгодный отрезок и есть общий.
+      const PAR = 13, BLANK = -1;
+
+      // Лучший отрезок на одном сдвиге: b[i + shift] против a[i]
+      function bestRun(a, b, shift, every, first = 0, end = a.length) {
+        let sum = 0, from = 0, best = 0, s = 0, e = 0;
+        const lo = Math.max(first, -shift), hi = Math.min(end, b.length - shift);
+        for (let i = lo + (every - lo % every) % every; i < hi; i += every) {
+          const x = a[i], y = b[i + shift];
+          if (sum <= 0) { sum = 0; from = i; }
+          sum += x && y ? PAR - ones(x ^ y) : BLANK;
+          if (sum > best) { best = sum; s = from; e = i; }
+        }
+        return { score: best * every, from: s, to: e + 1, shift };
+      }
+
+      const SPARSE = 4;                  // в a берём каждый 4-й кадр, сдвиг в b перебираем каждый: точность 32 мс при четверти работы
+      const SURE = 2.5;                  // во сколько раз отрезок должен быть заметнее случайного совпадения
+      const frames = (sec) => Math.round(sec / STEP);
+      const PIECE = frames(2);           // куски короче 2 с не берём вовсе
+      const LATE = 4;                    // конец отрезка окно видит на 4 кадра позже (измерено); начало гуляет в обе стороны, его не трогаем
+
+      // Куски, общие для A и B, без наложений; noise: счёт, который набирают сдвиги, где ничего общего нет
+      function pieces(A, B) {
+        const runs = [], out = [];
+        for (let d = PIECE - A.length; d < B.length - PIECE; d++) {
+          const r = bestRun(A, B, d, SPARSE);
+          if (r.score > 0) runs.push(r);
+        }
+        runs.sort((x, y) => y.score - x.score);
+        const noise = runs.length ? Math.max(runs[Math.floor(runs.length * 0.02)].score, 60) : 60;
+        for (const r of runs) {
+          if (r.score < noise * SURE) break;
+          // занятое уже найденными кусками (в a и в b) отрезаем: у плывущей записи соседние куски заходят друг на друга краями
+          let p = bestRun(A, B, r.shift, 1), lo = 0, hi = A.length;
+          for (const f of out) for (const move of [0, f.shift - r.shift]) {
+            const from = f.from + move, to = f.to + move;
+            if (p.from >= to || from >= p.to) continue;
+            if (p.from < from) hi = Math.min(hi, from); else lo = Math.max(lo, to);
+          }
+          if (lo || hi < A.length) p = bestRun(A, B, r.shift, 1, lo, hi);
+          if (p.to - p.from >= PIECE && p.score >= noise * SURE) out.push(p);
+        }
+        return { out, noise };
+      }
+
+      // Соседние куски почти на одном сдвиге это одна заставка: внутри был чужой голос, название серии или запись чуть плыла по скорости
+      function chain(list) {
+        const out = [];
+        for (const p of list.sort((x, y) => x.from - y.from)) {
+          const last = out[out.length - 1], len = p.to - p.from;
+          if (last && Math.abs(p.shift - last.shift) < frames(1) && p.from - last.a[1] <= Math.max(frames(3), 0.5 * Math.min(len, last.a[1] - last.a[0]))) {
+            last.a[1] = p.to; last.b[1] = p.to + p.shift; last.shift = p.shift; last.score += p.score;
+          } else out.push({ a: [p.from, p.to], b: [p.from + p.shift, p.to + p.shift], shift: p.shift, score: p.score });
+        }
+        return out;
+      }
+
+      // Общие отрезки в кадрах, лучший первым. power: во сколько раз заметнее случайного совпадения
+      function matches(A, B, min, max) {
+        const { out, noise } = pieces(A, B);
+        const edge = ([from, to]) => [from < frames(1) ? 0 : from, to - LATE];   // первая секунда серии: заставка начинается с нуля
+        return chain(out)
+          .map((s) => ({ a: edge(s.a), b: edge(s.b), power: s.score / noise }))
+          .filter((s) => s.a[1] - s.a[0] >= frames(min) && s.a[1] - s.a[0] <= frames(max))
+          .sort((x, y) => y.power - x.power);
+      }
+
+      const seconds = (print, span) => span.map((i) => print.start + i * print.step);
+
+      // --- память о заставке сериала ---------------------------------------------------------
+
+      const MARGIN = frames(10);         // запас вокруг образца: если край в первой паре закрыл голос, следующая серия его раздвинет
+
+      // Самый длинный общий отрезок первой пары серий (короткий рядом это обычно «в прошлых сериях») или null: { from, to (секунды в a), other: [с, до] в b, theme: { bits, from, to, seen } }. 30 с заставки ≈ 6 КБ
+      function learn(a, b, { min = 4.5, max = 150 } = {}) {
+        const best = matches(a.bits, b.bits, min, max).sort((x, y) => (y.a[1] - y.a[0]) - (x.a[1] - x.a[0]))[0];
+        if (!best) return null;
+        const [from, to] = best.a, cut = Math.max(0, from - MARGIN);
+        const [start, end] = seconds(a, [from, to]);
+        return { from: start, to: end, other: seconds(b, best.b), theme: { bits: a.bits.slice(cut, to + MARGIN), from: from - cut, to: to - cut, seen: 2 } };
+      }
+
+      // Место образца в новой серии: { from, to, theme } или null. theme: образец, уточнённый этой серией; его и надо сохранить
+      function locate(theme, print) {
+        const size = theme.to - theme.from;
+        for (const m of matches(theme.bits, print.bits, 2, 1e6)) {
+          const inside = Math.min(m.a[1], theme.to) - Math.max(m.a[0], theme.from);
+          if (inside < size * 0.35) continue;
+          const from = Math.min(theme.from, m.a[0]), to = Math.max(theme.to, m.a[1]);
+          const span = [m.b[0] - (m.a[0] - from), m.b[1] + (to - m.a[1])].map((i) => Math.min(Math.max(i, 0), print.bits.length));
+          const [start, end] = seconds(print, span);
+          return { from: start, to: end, theme: { ...theme, from, to } };
+        }
+        return null;
+      }
+
+      // Можно ли показывать кнопку: длинному общему отрезку верим с первой пары, короткий ждёт третьей серии
+      // (иначе за заставку сойдёт кусок «в прошлых сериях» или повторённая музыка)
+      const trusted = (theme) => theme.seen >= 3 || (theme.to - theme.from) * STEP >= 15;
+
+      return { RATE, Printer, learn, locate, trusted };
+    }
+
+    // ---------- пропуск: поиск по звуку ----------
+    // Качается самая лёгкая дорожка (озвучка на музыке не мешает), ступенями и только пока фильму хватает буфера. Образец заставки
+    // и найденное по сериям лежат в своей базе (ключ: сериал и сезон), еженедельная замена базы меток их не трогает.
+    // Пределы трафика на серию: пока образца нет, сравниваются две серии (PAIR), часть предела заставка оставляет титрам (KEEP).
+    const HEAR_AFTER = 30, HEAR_BUFFER = 30, HEAR_PAIR = 40e6, HEAR_KEEP = 10e6, HEAR_LIMIT = 15e6, HEAR_AROUND = 45, HEAR_EDGE = 5, HEAR_MISSES = 2;
+    const HEAR_STEPS = { intro: [180, 360, 600], outro: [120, 300] };
+    // окно ступени: заставка от начала, титры от конца; не дальше середины серии
+    const hearZone = (kind, step, seconds) => (kind === 'intro' ? [0, Math.min(step, seconds / 2)] : [Math.max(seconds - step, seconds / 2), seconds]);
+    const skipThemes = rikiIdb('riki-skip-intro');
+    const skipKey = (media) => (media.imdb || 'site:' + media.film) + '.' + media.season;   // сериал и сезон
+
+    // тело Worker: копит звук двух серий и отвечает, где в текущей общий отрезок
+    function listenJob(P) {
+      const tracks = { cur: new Map(), other: new Map() };   // секунда начала куска → отсчёты
+      // куски встают на свои места по времени: пропущенное заполняется тишиной, иначе всё после дыры съедет
+      const print = (name, speed) => {
+        const parts = [...tracks[name]].sort((a, b) => a[0] - b[0]), p = new P.Printer(speed), from = parts[0][0];
+        let n = 0;
+        for (const [at, pcm] of parts) {
+          const pos = Math.round((at - from) * P.RATE);
+          if (pos > n) { p.push(new Float32Array(pos - n)); n = pos; }
+          p.push(pcm.subarray(n - pos));
+          n = Math.max(n, pos + pcm.length);
+        }
+        return p.done(from);
+      };
+      // 25/24 и обратно («PAL») пробуются, только если обычная скорость не нашла
+      const find = (theme, speeds) => {
+        for (const speed of speeds) {
+          const hit = P.locate(theme, print('cur', speed));
+          if (hit) return hit;
+        }
+        return null;
+      };
+      self.onmessage = ({ data: m }) => {
+        if (m.pcm) { tracks[m.name].set(m.at, m.pcm); return; }
+        if (m.drop) { tracks[m.drop].clear(); return; }
+        // пара: отрезок сразу в текущей серии (образец вырезан из неё же, искать его в ней заново нельзя: раздуется на запас)
+        const hit = m.theme ? find(m.theme, m.wide ? [1, 25 / 24, 24 / 25] : [1]) : P.learn(print('cur', 1), print('other', 1));
+        if (hit) {
+          hit.theme.eps = [...new Set([...((m.theme && m.theme.eps) || []), ...m.eps])];
+          hit.theme.seen = hit.theme.eps.length;
+          hit.trusted = P.trusted(hit.theme);
+        }
+        postMessage(hit);
+      };
+    }
+
+    // ждать, пока фильму хватает буфера и его смотрят; о причине ожидания говорит tell
+    async function hearCalm(signal, tell) {
+      for (;;) {
+        signal.throwIfAborted();
+        const v = S.video, t = v.currentTime, b = v.buffered;
+        let ahead = 0;
+        for (let i = 0; i < b.length; i++) if (b.start(i) <= t + 0.5 && b.end(i) > t) ahead = b.end(i) - t;
+        const still = v.paused || D.hidden;
+        if (!still && !v.seeking && ahead >= Math.min(HEAR_BUFFER, v.duration - t - 1)) break;
+        tell({ state: still ? 'paused' : 'wait' });
+        await new Promise((ok) => setTimeout(ok, 1000));
+      }
+      await new Promise((ok) => (W.requestIdleCallback || setTimeout)(ok));
+    }
+
+    // один кусок: отсчёты ровно по длине из плейлиста (иначе время уползает) и секунда последнего звука в нём
+    async function hearPart(part, ctx, signal, spent, calm) {
+      for (;;) {
+        await calm();
+        const one = new AbortController(), cut = () => one.abort();
+        signal.addEventListener('abort', cut);
+        S.video.addEventListener('waiting', cut);   // фильму не хватило сети: уступаем сразу, кусок возьмём позже
+        try {
+          const sound = await hlsAudio(part, ctx, one.signal, (n) => { spent.bytes += n; });
+          const pcm = new Float32Array(Math.round(part.seconds * ctx.sampleRate)), n = sound.numberOfChannels;
+          for (let c = 0; c < n; c++) {
+            const x = sound.getChannelData(c);
+            for (let i = Math.min(x.length, pcm.length) - 1; i >= 0; i--) pcm[i] += x[i] / n;
+          }
+          const end = soundEnd(sound);
+          return { pcm, loud: end ? part.at + Math.min(end, part.seconds) : 0 };
+        } catch (e) {
+          if (signal.aborted || !one.signal.aborted) throw e;
+        } finally {
+          signal.removeEventListener('abort', cut);
+          S.video.removeEventListener('waiting', cut);
+        }
+      }
+    }
+
+    // media: серия сериала; kinds: чего не хватает ('intro', 'outro'); found(метка) зовётся по мере нахождения; tell(ход) говорит, что
+    // происходит: { state: 'listen', done, total (секунды звука), bytes } | 'wait' | 'paused', а в конце итог 'found' (left: сколько ещё
+    // серий до прыжка без кнопки) | 'similar' | 'none' | 'limit' | 'alone' | 'muxed'; again: забыть прошлые промахи сезона
+    const HEAR_RANK = ['alone', 'limit', 'none', 'similar', 'found'];
+    async function skipListen(media, kinds, duration, signal, found, tell, again) {
+      const key = skipKey(media), ep = media.episode;
+      const rec = (await skipThemes.get(key)) || {};
+      // время звука и видео идёт от одного начала; дорожка бывает короче видео, отрезки от этого не сдвигаются
+      let out = { state: 'alone' };
+      const rank = (state, left) => { if (HEAR_RANK.indexOf(state) >= HEAR_RANK.indexOf(out.state)) out = { state, left }; };
+      const give = (kind, x, theme) => {
+        if (!x.trusted) { rank('similar'); return; }
+        found({ kind, start: x.start, end: Math.min(x.end, duration), len: x.after ? duration : x.end, sure: theme.seen >= 3 });
+        rank('found', Math.max(0, 3 - theme.seen));
+      };
+      const todo = [];
+      for (const kind of kinds) {
+        const r = rec[kind] || (rec[kind] = { theme: null, at: 0, miss: 0, found: {} });
+        const old = r.found[ep];
+        if (again) r.miss = 0;
+        if (old && Math.abs(old.duration - duration) <= 3) give(kind, old, r.theme);
+        else if (r.miss < HEAR_MISSES) todo.push(kind);
+        else rank('none');
+      }
+      if (!todo.length) { tell(out); return; }
+      const master = media.sources[0].url, bad = new Set(), spent = { bytes: 0 };
+      const calm = () => hearCalm(signal, tell);
+      await calm();
+      const first = await hlsAudioPick(master, rec.name, bad, signal);
+      if (!first) { tell({ state: 'muxed' }); return; }   // нет отдельной дорожки, которую возьмёт декодер
+      rec.name = first.name;
+      const next = S.adapter.neighbor(media), tracks = { cur: first, other: null };
+      // секунда начала куска → { end: где кончается, loud: последний звук }
+      const loaded = { cur: new Map(), other: new Map() };
+      // сколько секунд звука слушаем на этой ступени и сколько из них уже есть
+      let total = 0;
+      const progress = () => {
+        const done = [...loaded.cur, ...loaded.other].reduce((a, [at, x]) => a + x.end - at, 0);
+        tell({ state: 'listen', done: Math.min(done, total), total, bytes: spent.bytes });
+      };
+      const listen = async () => { await calm(); progress(); };
+      const job = blobWorker(audioPrints + '\n(' + listenJob + ')(audioPrints());'), ctx = new W.OfflineAudioContext(1, 1, 8000);
+      const ask = (m) => new Promise((ok, fail) => {
+        job.worker.onmessage = (e) => ok(e.data);
+        job.worker.onerror = (e) => fail(new Error(e.message || 'Worker не запустился'));
+        job.worker.postMessage(m);
+      });
+      const drop = (side) => { loaded[side].clear(); job.worker.postMessage({ drop: side }); };
+      const pick = async (side, url, name) => { drop(side); tracks[side] = await hlsAudioPick(url, name, bad, signal); return tracks[side]; };
+      // false: кончился предел трафика
+      const load = async (side, [from, to], limit) => {
+        for (const part of tracks[side].parts) {
+          // огрызок в конце дорожки (сотые секунды) декодер не берёт
+          if (part.seconds < 0.1 || part.at + part.seconds <= from || part.at >= to || loaded[side].has(part.at)) continue;
+          if (spent.bytes >= limit) return false;
+          let x;
+          try { x = await hearPart(part, ctx, signal, spent, listen); } catch (e) {
+            if (e.name !== 'EncodingError') throw e;
+            bad.add(tracks[side].name);   // не тот кодек: берём следующую по весу дорожку
+            if (!await pick(side, side === 'cur' ? master : next.url, tracks.cur.name)) throw e;
+            return load(side, [from, to], limit);
+          }
+          loaded[side].set(part.at, { end: part.at + part.seconds, loud: x.loud });
+          job.worker.postMessage({ name: side, at: part.at, pcm: x.pcm }, [x.pcm.buffer]);
+          progress();
+        }
+        return true;
+      };
+      const covered = (side, t) => t <= 0 || t >= tracks[side].seconds || [...loaded[side]].some(([at, x]) => t >= at && t <= x.end);
+      // отрезок не упирается в край скачанного, то есть не обрезан
+      const whole = (side, from, to) => covered(side, from - HEAR_EDGE) && covered(side, to + HEAR_EDGE);
+      const uncut = (hit) => whole('cur', hit.from, hit.to) && (!hit.other || whole('other', ...hit.other));
+      let lost = false;   // соседняя серия не читается: в этой серии к ней не возвращаемся
+      const loadOther = async (kind, step, limit) => {
+        try {
+          if (!tracks.other && !await pick('other', next.url, tracks.cur.name)) throw new Error('у соседней серии нет дорожки');
+          return await load('other', hearZone(kind, step, tracks.other.seconds), limit);
+        } catch (e) {
+          if (signal.aborted) throw e;
+          log('соседняя серия:', e && e.message);
+          lost = true;
+          return false;
+        }
+      };
+      try {
+        for (const kind of todo) {
+          const r = rec[kind], limit = r.theme ? HEAR_LIMIT : HEAR_PAIR - (kind === 'intro' && todo.includes('outro') ? HEAR_KEEP : 0);
+          if (spent.bytes >= limit) { rank('limit'); continue; }   // до этого вида очередь не дошла: не промах
+          drop('cur'); drop('other');
+          // по ступеням, пока не найдётся целый отрезок; pair: сравнение с соседней серией, иначе поиск образца
+          const climb = async (pair) => {
+            let hit = null;
+            for (const [i, step] of HEAR_STEPS[kind].entries()) {
+              const [from, to] = hearZone(kind, step, tracks.cur.seconds);
+              total = (to - from) * (pair ? 2 : 1);
+              let all = await load('cur', hearZone(kind, step, tracks.cur.seconds), limit);
+              if (pair) all = await loadOther(kind, step, limit) && all;
+              const ready = loaded.cur.size && (!pair || loaded.other.size);
+              if (ready) hit = await ask(pair ? { eps: [ep, next.episode] } : { theme: r.theme, eps: [ep], wide: !all || i === HEAR_STEPS[kind].length - 1 });
+              if (!all || (hit && uncut(hit))) break;
+            }
+            return hit;
+          };
+          let hit = null;
+          if (r.theme) {
+            const at = kind === 'intro' ? r.at : tracks.cur.seconds - r.at;
+            total = 2 * HEAR_AROUND;
+            await load('cur', [at - HEAR_AROUND, at + HEAR_AROUND], limit);
+            if (loaded.cur.size) hit = await ask({ theme: r.theme, eps: [ep] });
+            if (!hit || !uncut(hit)) hit = await climb(false) || hit;
+          }
+          if (!hit && next && !lost) hit = await climb(true);
+          if (!hit) {
+            if (lost || (!next && !r.theme)) continue;   // сравнить было не с чем: не промах
+            r.miss++;
+            rank('none');
+          } else {
+            const end = tracks.cur.seconds;
+            // после титров ещё не тихо больше 5 с: следующую серию сами не включаем (len метки)
+            let after = false;
+            if (kind === 'outro') { const all = await load('cur', [hit.to, end], limit); after = !all || Math.max(...[...loaded.cur.values()].map((x) => x.loud)) - hit.to > 5; }
+            const x = { start: hit.from, end: hit.to, after, trusted: hit.trusted, duration };
+            r.theme = hit.theme; r.miss = 0; r.at = kind === 'intro' ? hit.from : end - hit.from; r.found[ep] = x;
+            signal.throwIfAborted();
+            give(kind, x, hit.theme);
+          }
+          await skipThemes.set(key, rec);
+        }
+        tell(out);
+      } finally { job.end(); }
+    }
+
+    // ---------- пропуск ----------
+    // raw: запись серии из базы; marks: метки под эту длительность; prev: время прошлого тика; mark и entry: в какой метке стоим и как
+    // в неё попали; kept: что вернули кнопкой; going: с какой серии уже уходим; ended: кому уже сообщили «просмотрено»;
+    // extra: длины серии сверх video.duration (аудиосписок, конец звука); tail: отмена их поиска (null: ещё не начинали);
+    // after: сцена после титров фильма (0…3, null: не знаем); noted: о ней уже сказали; ready: базу уже спросили; watched: сколько секунд
+    // посмотрели подряд; jumped: куда последний раз перемотали; heard: метки по звуку; hear: отмена их поиска (null: ещё не начинали);
+    // hearing: что сейчас с поиском (skip-listen.js); ep и user: номер серии и метки человека за сезон; hold: окно меток открыто, сами
+    // не прыгаем; view: окно меток перерисовывает себя
+    const AS = { id: null, asked: null, raw: null, marks: null, prev: null, mark: null, entry: '', kept: new Set(), going: null, busy: false, ended: null, extra: [], tail: null, after: null, noted: false, ready: false, watched: 0, jumped: null, heard: [], hear: null, hearing: null, serial: false, ep: '0.0', user: null, hold: false, view: () => {}, box: null, show: null, t: 0 };
+    const AS_DIM = 8000, AS_UNDO = 5000;
+    const skipUser = rikiIdb('riki-skip-user');   // правки человека; недельная замена skip.json их не трогает
+
+    function buildAutoSkip(art) {
+      AS.box = el('button', { class: 'up-as', type: 'button' });
+      AS.box.hidden = true;
+      AS.box.addEventListener('click', () => { AS.box.blur(); asPress(); });
+      overVideo(AS.box);
+      art.template.$player.appendChild(AS.box);
+      // отсчёт перед прыжком стоит на паузе, буферизации, пока видна панель (её будит движение мыши, wake.js) и пока курсор на плашке
+      art.on('control', asFlow);
+      for (const ev of ['play', 'pause', 'playing', 'waiting', 'canplay']) art.on('video:' + ev, asFlow);
+      art.on('video:seeking', () => { if (AS.show && AS.show.kind === 'wait') asHide(); });
+      // курсор считается, только если двигался: Chrome сам шлёт события элементу, появившемуся под неподвижным курсором
+      const over = (e) => {
+        const s = AS.show;
+        if (!s || s.kind !== 'wait') return;
+        const at = e.clientX + ' ' + e.clientY;
+        if (s.at == null) s.at = at; else if (s.at !== at) { s.over = true; asFlow(); }
+      };
+      AS.box.addEventListener('pointerenter', over);
+      AS.box.addEventListener('pointermove', over);
+      AS.box.addEventListener('pointerleave', () => { if (AS.show) { AS.show.over = false; AS.show.at = null; asFlow(); } });
+    }
+    function asHide() {
+      clearTimeout(AS.t);
+      AS.show = null;
+      if (AS.box) AS.box.hidden = true;
+    }
+    // убрать кнопку пропуска, когда её отрезок кончился; «Вернуть» и надпись живут свой срок
+    function asDrop() { if (AS.show && (AS.show.kind === 'skip' || AS.show.kind === 'wait')) asHide(); }
+    // kind 'skip': гаснет через 8 с (движение мыши возвращает, см. стили); 'undo': исчезает через 5 с; 'note': надпись на 8 с, не нажимается;
+    // 'wait': идёт отсчёт перед прыжком (run отменяет его), срок ведёт asFlow
+    function asShow(kind, label, run) {
+      const same = kind === 'skip' && AS.show && AS.show.kind === kind && AS.show.label === label;   // «Вернуть» после нового прыжка живёт свои 5 с
+      AS.show = { kind, label, run };
+      if (same) return;
+      clearTimeout(AS.t);
+      AS.box.textContent = label;
+      AS.box.classList.remove('up-as-dim', 'up-as-wait', 'up-as-still');
+      AS.box.disabled = kind === 'note';
+      AS.box.hidden = false;
+      if (kind === 'wait') return;
+      AS.t = setTimeout(() => { if (kind === 'skip') AS.box.classList.add('up-as-dim'); else asHide(); }, kind === 'undo' ? AS_UNDO : AS_DIM);
+    }
+    // предупредить и прыгнуть через lead секунд; нажатие или Enter: остаться, дальше обычная кнопка
+    function asCount(d, lead) {
+      const doing = d.act === 'next' ? d.label : d.label.startsWith('Пропустить') ? 'Пропускаю' + d.label.slice('Пропустить'.length) : 'Пропускаю титры';
+      asShow('wait', doing, () => { AS.kept.add(d.id); asShow('skip', d.label, () => asRun(d, false)); });
+      const fill = el('i');
+      fill.style.animationDuration = lead + 's';
+      AS.box.append(el('span', null, 'Отмена'), fill);
+      AS.box.classList.add('up-as-wait');
+      // left: сколько ещё ждать, since: с какого момента идёт (0: стоит)
+      Object.assign(AS.show, { id: d.id, left: lead * 1000, since: 0, still: null, over: false, at: null, go: () => { asHide(); asRun(d, true); } });
+      asFlow();
+    }
+    // единственное место, где решается «отсчёт стоит или идёт»; полоска в стилях стоит по тому же признаку
+    function asFlow() {
+      const s = AS.show;
+      if (!s || s.kind !== 'wait') return;
+      const v = S.video, still = v.paused || v.readyState < 3 || S.art.template.$player.classList.contains('art-control-show') || s.over;
+      if (still === s.still) return;
+      s.still = still;
+      AS.box.classList.toggle('up-as-still', still);
+      clearTimeout(AS.t);
+      if (still) { if (s.since) s.left -= performance.now() - s.since; s.since = 0; }
+      else { s.since = performance.now(); AS.t = setTimeout(s.go, Math.max(0, s.left)); }
+    }
+
+    function asPress() {
+      const s = AS.show;
+      asHide();
+      if (s) s.run();
+    }
+    // Enter: только по видимой кнопке
+    function asKey() {
+      const dim = AS.box && AS.box.classList.contains('up-as-dim') && !S.art.template.$player.classList.contains('art-control-show');
+      if (!AS.show || AS.show.kind === 'note' || dim || AS.hold || S.host.classList.contains('up-menu-open')) return false;
+      asPress();
+      return true;
+    }
+
+    // новое медиа (или перезагрузка того же): кнопка убрана, «начали внутри метки» снова считается началом.
+    // Пропуск выключен в настройках: медиа для него нет, поэтому нет ни базы, ни поиска, ни строки в «Улучшениях»
+    const asOn = () => store.get('skip', true);
+    function asReset(media) {
+      if (!asOn()) media = null;
+      asHide();
+      AS.prev = null; AS.mark = null; AS.marks = null; AS.jumped = null;
+      if (media && media.id === AS.id) return;
+      AS.id = media ? media.id : null;
+      AS.asked = null; AS.raw = null; AS.after = null; AS.noted = false; AS.going = null; AS.ended = null;
+      AS.kept.clear();
+      if (AS.tail) AS.tail.abort();
+      AS.tail = null; AS.extra = [];
+      if (AS.hear) AS.hear.abort();
+      AS.hear = null; AS.heard = []; AS.ready = false; AS.watched = 0; AS.hearing = null; AS.user = null;
+      AS.serial = !!media && media.episode > 0;
+      AS.ep = AS.serial ? media.season + '.' + media.episode : '0.0';
+      AS.view();
+    }
+
+    // другие длины этой серии: по аудиосписку, а если и он не подошёл, по концу звука. Один раз на серию, без повторов при ошибке
+    function asMeasure(media, duration) {
+      const list = S.engine && S.engine.audioList && S.engine.audioList();
+      if (!list) return;   // отдельной дорожки нет или она ещё не загружена
+      const stop = AS.tail = new AbortController();
+      AS.extra = [list.seconds]; AS.marks = null;
+      if (!skipShorter(AS.raw, [duration, list.seconds])) return;
+      tailEnd(media.imdb + '.' + AS.ep, duration, list, stop.signal).then((end) => {
+        if (!stop.signal.aborted && end) { AS.extra.push(end); AS.marks = null; }
+      }, (e) => { if (!stop.signal.aborted) log('конец звука:', e && e.message); });
+    }
+
+    // метки серии: база и звук со сдвигом сезона, поверх них правки человека
+    function asMarks(duration) {
+      return AS.marks || (AS.marks = withUser(withHeard(pickMarks(AS.raw, [duration, ...AS.extra]), AS.heard), AS.user, AS.ep, duration));
+    }
+
+    // чего в метках не хватает и что стоит искать по звуку
+    function asWanted() {
+      const prefs = { intro: store.get('skipIntro', 'auto'), outro: store.get('skipCredits', 'next') };
+      const own = (AS.user && AS.user.eps[AS.ep]) || {};
+      return Object.keys(prefs).filter((kind) => prefs[kind] !== 'off' && !own[kind] && !(AS.marks || []).some((m) => m.kind === kind && m.sure));
+    }
+
+    // чего нет в базе, то ищем по звуку соседней серии; сам один раз на серию, again: человек просит заново
+    function asHear(media, duration, again) {
+      const stop = AS.hear = new AbortController();
+      const kinds = asWanted();
+      if (!kinds.length) return;
+      const tell = (x) => { if (!stop.signal.aborted) { AS.hearing = x; AS.view(); } };
+      if (!S.adapter.neighbor) { tell({ state: 'alone' }); return; }
+      tell({ state: 'listen' });
+      const found = (mark) => { AS.heard = [...AS.heard.filter((h) => h.kind !== mark.kind), mark]; AS.marks = null; };
+      skipListen(media, kinds, duration, stop.signal, found, tell, again)
+        .catch((e) => { if (!stop.signal.aborted) { log('поиск по звуку:', e && e.message); tell({ state: 'error' }); } });
+    }
+
+    // правка человека: change меняет запись сезона, она сразу сохраняется и пересчитывает метки
+    function asEdit(change) {
+      const user = AS.user || (AS.user = { eps: {}, shift: {} });
+      change(user);
+      skipUser.set(skipKey(S.media), user).catch((e) => warn('метки пропуска не сохранились:', e && e.message));
+      asStay();
+      AS.view();
+    }
+    // метки или окно поменялись под текущим местом: внутрь отрезка сами не прыгаем
+    function asStay() { AS.marks = null; AS.mark = null; AS.jumped = S.video.currentTime; }
+
+    // фильм пошёл (или открыли окно меток): берём запись серии или фильма и правки, базу обновляем в простое
+    function asLoad() {
+      const media = S.media;
+      if (!media || !AS.id || AS.asked === media.id) return;
+      AS.asked = media.id;
+      const imdb = media.imdb, ep = AS.ep;   // без номера IMDb базы нет, остаются поиск по звуку и правки
+      const read = () => Promise.all([imdb ? skipGet(imdb, ep) : null, imdb && ep === '0.0' ? skipAfter(imdb) : null, skipUser.get(skipKey(media)).catch(() => null)])
+        .then(([raw, after, user]) => {
+          if (AS.id !== media.id) return;
+          AS.raw = raw; AS.after = after; AS.user = user || null; AS.ready = true; AS.marks = null;
+          AS.view();
+        });
+      read();
+      if (imdb) (W.requestIdleCallback || setTimeout)(() => { skipUpdate().then((fresh) => { if (fresh) read(); }); });
+    }
+
+    function asTick() {
+      const v = S.video, media = S.media;
+      if (!media || !S.started || v.seeking) return;
+      if (!!AS.id !== asOn()) { asReset(media); asLoad(); }   // выключатель тронули на ходу
+      if (!AS.id) return;
+      if (OM.on || S.art.template.$player.classList.contains('up-pull')) { asHide(); return; }   // «Как в оригинале» и жест перемотки не трогаем
+      const time = v.currentTime, was = AS.prev;
+      const how = was == null ? 'start' : time >= was && time - was < 3 ? 'play' : 'seek';
+      AS.prev = time;
+      if (how === 'seek') { AS.ended = null; AS.jumped = time; }   // вернулись пересматривать: место снова сохраняется
+      else if (how === 'play') AS.watched += time - was;
+      const serial = AS.serial;
+      if (!serial && !AS.raw && AS.after == null) return;
+      if (!(v.duration > 0 && v.duration < Infinity)) return;
+      if (!AS.tail && AS.raw) asMeasure(media, v.duration);
+      asMarks(v.duration);
+      if (serial && !AS.hear && AS.ready && AS.watched >= HEAR_AFTER) asHear(media, v.duration);
+      AS.view();
+      if (AS.after != null && !AS.noted && store.get('skipCredits', 'next') !== 'off') {
+        const note = afterNote({ marks: AS.marks, duration: v.duration, time, after: AS.after });
+        if (note) { AS.noted = true; asShow('note', note); }
+      }
+      const mark = AS.marks.find((m) => time >= m.start && time < m.end);
+      if (!mark) { AS.mark = null; asDrop(); return; }
+      // метки пересчитаны (нашлась длина): в тот же отрезок заново не «входим», иначе прыжок после своей перемотки
+      // метка могла появиться уже после перемотки внутрь неё: это всё равно перемотка
+      if (!AS.mark || mark.kind !== AS.mark.kind) AS.entry = AS.jumped != null && AS.jumped >= mark.start && AS.jumped < mark.end ? 'seek' : how; else if (how === 'seek') AS.entry = 'seek';
+      AS.mark = mark;
+      const d = skipDecide({
+        marks: AS.marks, duration: v.duration, time, entry: AS.entry, paused: v.paused, serial, hasNext: !!media.hasNext, after: AS.after, kept: AS.kept,
+        prefs: { intro: store.get('skipIntro', 'auto'), recap: store.get('skipRecap', 'auto'), outro: store.get('skipCredits', 'next'), autoNext: !!media.forward },
+      });
+      if (!d || AS.going === media.id) { asDrop(); return; }
+      // идущий отсчёт пауза не снимает (там d.auto уже ложь), перемотка внутрь отрезка снимает
+      if (AS.show && AS.show.kind === 'wait' && AS.show.id === d.id && AS.entry !== 'seek') return;
+      if (!d.auto || AS.hold) { asShow('skip', d.label, () => asRun(d, false)); return; }
+      const lead = skipLead(d, +store.get('skipWait', '3'), time, v.playbackRate || 1);
+      if (lead) asCount(d, lead); else asRun(d, true);
+    }
+
+    function asRun(d, auto) {
+      if (d.act === 'next') {
+        asHide();
+        AS.going = S.media.id; AS.busy = true;
+        markEnded();
+        goNext(0, auto ? 1 : 0).finally(() => { AS.busy = false; });
+        return;
+      }
+      const to = Math.min(d.to, S.video.duration - 0.5);
+      S.video.currentTime = to;
+      AS.prev = to; AS.mark = null;
+      if (auto) asShow('undo', 'Вернуть', () => { AS.kept.add(d.id); S.video.currentTime = d.from; });
+    }
+
+    // ---------- пропуск: окно меток ----------
+    // Окно того же вида, что у допов (shared/design/panel.css). Пока оно закрыто, здесь только проверка строки меню.
+    // Состояние одно, в AS (auto-skip.js): окно его читает, правки уходят через asEdit. Узлы строятся заново, только когда меняется
+    // состав меток; значения меняются на месте, чтобы не терялись щелчки, фокус и набранное в поле.
+    // open: какую метку правят ('вид номер') или 'add' (выбор новой); shape: состав построенного; fill: чем освежать значения
+    const SK = { btn: null, box: null, id: null, open: '', shape: '', fill: [] };
+    // вид -> [название, длина новой метки в секундах]
+    const SK_KINDS = { recap: ['Пересказ', 30], intro: ['Заставка', 60], outro: ['Титры', Infinity] };
+    const SK_FROM = { base: 'база', heard: 'по звуку', user: 'вручную' };
+    const SK_END = {
+      similar: 'Нашёл похожий кусок, проверю на следующей серии', none: 'Не нашёл: одинаковой заставки в соседних сериях нет',
+      alone: 'Сравнить не с чем', muxed: 'Звук вшит в видео, послушать нельзя', limit: 'Не нашёл в пределах трафика на серию',
+      error: 'Не получилось скачать звук',
+    };
+    const SK_BUSY = ['listen', 'wait', 'paused'], SK_AGAIN = ['none', 'alone', 'limit', 'error'];
+    const SK_LEAD = 3;   // щелчок по времени: перемотка на столько раньше него
+    const SK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 7-10 7zM19 5v14"/></svg>';
+
+    const skDuration = () => (S.video && S.video.duration > 0 && S.video.duration < Infinity ? S.video.duration : 0);
+    const skList = (kind) => (AS.marks || []).filter((m) => m.kind === kind);
+    const skTime = (t) => { const r = tenth(t), d = Math.round((r % 1) * 10); return fmt(r) + (d ? ',' + d : ''); };
+    const skShift = (s) => (s > 0 ? '+' : s < 0 ? '−' : '') + String(Math.abs(s)).replace('.', ',') + ' с';
+    const skNode = (tag, cls, text) => { const n = el(tag, cls ? { class: cls } : null); if (text != null) n.textContent = text; return n; };
+    function skButton(key, text, label, run, cls) {
+      const b = skNode('button', cls, text);
+      b.type = 'button';
+      b.dataset.f = key;
+      if (label) { b.title = label; b.setAttribute('aria-label', label); }
+      // после щелчка мышью фокус не держим: клавиши плеера работают дальше
+      b.addEventListener('click', (e) => { if (e.detail) b.blur(); run(e); });
+      return b;
+    }
+
+    // строка состояния: [текст, доля прослушанного | null]
+    function skStatus(duration) {
+      if (!AS.ready) return ['Смотрю в базе…'];
+      if (!duration) return ['Метки появятся после запуска фильма'];
+      const h = AS.hearing;
+      if (h && h.state === 'listen') {
+        if (!h.total) return ['Слушаю звук…', 0];
+        return [`Слушаю звук: ${Math.floor(h.done / 60)} из ${Math.round(h.total / 60)} мин · ${(h.bytes / 1e6).toFixed(1).replace('.', ',')} МБ`, h.done / h.total];
+      }
+      if (h && h.state === 'wait') return ['Жду, пока фильм загрузится'];
+      if (h && h.state === 'paused') return ['Поиск ждёт: фильм на паузе'];
+      if (AS.user && AS.user.eps[AS.ep]) return ['Исправлено вами'];
+      const from = (src) => (AS.marks || []).filter((m) => m.src === src && SK_KINDS[m.kind]);
+      if (h && h.state === 'found' && from('heard').length) {
+        return [h.left ? `Нашёл по звуку. До пропуска без кнопки: ещё ${h.left} ${h.left === 1 ? 'серия' : 'серии'}` : 'Нашёл по звуку'];
+      }
+      const base = from('base');
+      if (base.some((m) => m.sure)) return ['Метки из базы'];
+      if (base.length) return [base.some((m) => m.other) ? 'Метки из базы, но длина серии другая: только кнопка' : 'Метки из базы, не проверены: только кнопка'];
+      if (h) return [SK_END[h.state] || 'Нашёл по звуку'];
+      if (!AS.serial) return ['Меток нет'];
+      if (!asWanted().length) return ['Меток нет. Пропуск выключен в настройках'];
+      return [`Меток нет. Поиск по звуку начнётся через ${Math.max(0, Math.ceil(HEAR_AFTER - AS.watched))} с просмотра`];
+    }
+
+    // правка меток одного вида: change меняет список [начало, конец, было]
+    function skChange(kind, change) {
+      SK.err.textContent = '';
+      asEdit((user) => {
+        const list = skList(kind).map((m) => [m.start, m.end, m.was]);
+        change(list);
+        (user.eps[AS.ep] || (user.eps[AS.ep] = {}))[kind] = list;
+      });
+    }
+    // false: такие времена не годятся, причина написана в окне
+    function skSet(kind, i, start, end) {
+      const d = skDuration();
+      const why = Number.isNaN(start + end) ? 'Не понял время. Пример: 2:22,5' : start > d || end > d + 0.05 ? 'Это дальше конца серии'
+        : end - start < 1 ? 'Конец должен быть хотя бы на секунду позже начала' : '';
+      if (why) { SK.err.textContent = why; return false; }
+      skChange(kind, (list) => { list[i] = [tenth(start), tenth(Math.min(end, d)), list[i][2]]; });
+      return true;
+    }
+
+    // одна граница метки: −1 с, поле, +1 с, «Сейчас»
+    function skSide(kind, i, side) {
+      const at = side ? 1 : 0, name = side ? 'Конец' : 'Начало', row = skNode('div', 'up-sk-row'), key = kind + i + at;
+      const mark = () => skList(kind)[i];
+      const set = (t) => { const m = mark(), x = [m.start, m.end]; x[at] = t; return skSet(kind, i, x[0], x[1]); };
+      const step = (dir) => (e) => {
+        const m = mark(), d = e.shiftKey ? 0.1 : 1, t = (side ? m.end : m.start) + dir * d;
+        set(side ? Math.min(skDuration(), Math.max(m.start + 1, t)) : Math.max(0, Math.min(m.end - 1, t)));
+      };
+      const input = el('input', { type: 'text', 'data-f': key, 'aria-label': `${SK_KINDS[kind][0]}: ${name.toLowerCase()}`, spellcheck: 'false' });
+      input.addEventListener('change', () => { input.setAttribute('aria-invalid', String(!set(parseTime(input.value)))); });
+      SK.fill.push(() => {
+        const m = mark(), text = skTime(side ? m.end : m.start);
+        if (input.dataset.v === text) return;   // набранное, но ещё не принятое, не затираем
+        input.dataset.v = input.value = text;
+        input.removeAttribute('aria-invalid');
+      });
+      const word = name.toLowerCase();
+      row.append(skNode('span', null, name), skButton(key + '-', '−', `${name}: раньше на 1 с (с Shift на 0,1 с)`, step(-1)), input,
+        skButton(key + '+', '+', `${name}: позже на 1 с (с Shift на 0,1 с)`, step(1)),
+        skButton(key + 'now', 'Сейчас', `Взять текущее время фильма как ${word}`, () => set(here())));
+      return row;
+    }
+
+    function skItem(kind, i) {
+      const [name] = SK_KINDS[kind], id = kind + i, open = SK.open === kind + ' ' + i, mark = () => skList(kind)[i];
+      const item = skNode('div'), line = skNode('div', 'up-sk-line'), from = skNode('small'), times = skNode('span', 'up-sk-times');
+      // щелчок по строке раскрывает правку (одну за раз), по времени перематывает
+      const edit = skButton(id + 'e', '', '', () => { SK.open = open ? '' : kind + ' ' + i; SK.err.textContent = ''; skUpdate(); }, 'up-sk-name');
+      edit.append(skNode('b', null, name), from);
+      edit.setAttribute('aria-expanded', String(open));
+      edit.title = open ? 'Закончить править' : 'Править';
+      const seek = [false, true].map((side) => {
+        const t = () => (side ? mark().end : mark().start);
+        const b = skButton(id + 't' + +side, '', '', () => { S.art.currentTime = Math.max(0, t() - SK_LEAD); });
+        SK.fill.push(() => {
+          b.textContent = skTime(t());
+          b.title = `Перемотать: за ${SK_LEAD} с до ${side ? 'конца' : 'начала'}`;
+          b.setAttribute('aria-label', `${name}, ${side ? 'конец' : 'начало'} ${b.textContent}. ${b.title}`);
+        });
+        return b;
+      });
+      SK.fill.push(() => { const m = mark(); from.textContent = SK_FROM[m.src] + (m.moved ? ' · сдвиг' : ''); });
+      times.append(seek[0], skNode('span', null, '–'), seek[1]);
+      line.append(edit, times);
+      item.appendChild(line);
+      if (!open) return item;
+      const acts = skNode('div', 'up-sk-acts');
+      const remove = skButton(id + 'x', 'Убрать', 'Убрать метку', () => { SK.open = ''; skChange(kind, (list) => list.splice(i, 1)); });
+      // сдвиг: насколько правка разошлась с тем, что дал источник
+      const delta = () => { const m = mark(); return m.was ? [tenth(m.start - m.was[0]), tenth(m.end - m.was[1])] : [0, 0]; };
+      const season = skButton(id + 's', 'Для всего сезона', '', () => asEdit((user) => { user.shift[kind] = delta(); }));
+      SK.fill.push(() => {
+        const m = mark(), d = delta(), now = (AS.user && AS.user.shift[kind]) || [0, 0];
+        season.hidden = !AS.serial || m.src !== 'user' || (d[0] === now[0] && d[1] === now[1]);
+        season.title = `Начало ${skShift(d[0])}, конец ${skShift(d[1])} во всех сериях сезона`;
+      });
+      acts.append(remove, season);
+      item.append(skSide(kind, i, false), skSide(kind, i, true), acts);
+      return item;
+    }
+
+    // под списком: добавить, вернуть, сдвиг сезона
+    function skFoot() {
+      const foot = skNode('div', 'up-sk-foot'), add = skNode('div', 'up-sk-acts');
+      const kinds = Object.keys(SK_KINDS).filter((kind) => !skList(kind).length);
+      if (SK.open !== 'add') add.appendChild(skButton('add', 'Добавить метку', '', () => { SK.open = 'add'; skUpdate(); }));
+      else add.appendChild(skNode('span', null, 'С этого места:'));
+      for (const kind of SK.open === 'add' ? kinds : []) {
+        const [name, len] = SK_KINDS[kind];
+        add.appendChild(skButton('add' + kind, name, `Добавить метку «${name}» с этого места`, () => {
+          const d = skDuration(), start = tenth(here());
+          if (d - start < 1) { SK.err.textContent = 'До конца серии меньше секунды'; return; }
+          SK.open = kind + ' 0';
+          skChange(kind, (list) => list.push([start, tenth(Math.min(d, start + len))]));
+        }));
+      }
+      add.hidden = !kinds.length;
+      const back = skButton('back', 'Вернуть как было', 'Убрать ваши правки этой серии', () => { SK.open = ''; SK.err.textContent = ''; asEdit((user) => { delete user.eps[AS.ep]; }); });
+      const shift = skNode('div', 'up-sk-acts'), text = skNode('span');
+      shift.append(text, skButton('unshift', 'Убрать сдвиг', '', () => asEdit((user) => { user.shift = {}; })));
+      SK.fill.push(() => {
+        back.hidden = !(AS.user && AS.user.eps[AS.ep]);
+        const list = Object.entries((AS.user && AS.user.shift) || {});
+        shift.hidden = !list.length;
+        text.textContent = 'Сдвиг сезона: ' + list.map(([kind, d]) => `${SK_KINDS[kind][0].toLowerCase()} ${skShift(d[0])} и ${skShift(d[1])}`).join('; ');
+      });
+      foot.append(add, back, shift);
+      return foot;
+    }
+
+    // отрезки под полосой времени, пока окно открыто
+    function skSegments(marks, duration) {
+      // не в art-progress-highlight: Artplayer навязывает тамошним span свою ширину и сдвиг
+      const wrap = S.art.template.$player.querySelector('.art-control-progress-inner');
+      if (!wrap) return;
+      let box = wrap.querySelector('.up-segs');
+      if (!box) { box = el('div', { class: 'up-segs' }); wrap.appendChild(box); }
+      box.replaceChildren(...marks.map((m) => el('span', { style: `left:${m.start / duration * 100}%;width:${(m.end - m.start) / duration * 100}%` })));
+    }
+
+    function skUpdate() {
+      const d = skDuration(), ready = AS.ready && d > 0;
+      if (!S.art.controls.show) S.art.controls.show = true;   // полоса с отрезками видна, пока окно открыто
+      if (ready) asMarks(d);
+      const [status, part] = skStatus(d);
+      if (SK.status.textContent !== status) SK.status.textContent = status;
+      SK.meter.hidden = part == null;
+      if (part != null) SK.meter.firstChild.style.width = Math.round(part * 100) + '%';
+      const h = AS.hearing, busy = h && SK_BUSY.includes(h.state);
+      SK.search.hidden = !ready || !AS.serial || !S.adapter.neighbor || busy || !asWanted().length || !!(AS.hear && !(h && SK_AGAIN.includes(h.state)));
+      SK.search.textContent = AS.hear ? 'Поискать заново' : 'Поискать по звуку';
+      // верх окна только растёт, пока окно открыто: список под ним не прыгает при смене состояния
+      SK.top.style.minHeight = SK.top.offsetHeight + 'px';
+      const marks = ready ? AS.marks.filter((m) => SK_KINDS[m.kind]) : [];
+      const shape = [ready, SK.open, ...marks.map((m) => m.kind)].join();
+      if (shape !== SK.shape) {
+        const focus = SK.box.contains(D.activeElement) ? D.activeElement.dataset.f : null;
+        SK.shape = shape;
+        SK.fill = [];
+        const seen = {};
+        SK.list.replaceChildren(...marks.map((m) => skItem(m.kind, seen[m.kind] = (seen[m.kind] ?? -1) + 1)), ...(ready ? [skFoot()] : []));
+        if (focus) { const n = SK.box.querySelector(`[data-f="${focus}"]`) || SK.box; n.focus({ preventScroll: true }); }
+      }
+      for (const fill of SK.fill) fill();
+      if (ready) skSegments(marks, d);
+    }
+
+    function skSearch() {
+      const again = !!AS.hear;
+      if (again) AS.hear.abort();
+      AS.hearing = null;
+      asHear(S.media, skDuration(), again);
+      skUpdate();
+    }
+
+    const skOutside = (e) => { if (!SK.box.contains(e.target)) skClose(); };
+    function skOpen() {
+      if (!S.media) return;
+      asLoad();
+      const box = SK.box = el('div', { class: 'kf-pop up-ext up-sk open', role: 'dialog', 'aria-label': 'Пропуск', tabindex: '-1' });
+      const head = skNode('div', 'kf-head');
+      head.append(skNode('span', null, 'Пропуск'));
+      SK.status = el('div', { class: 'up-sk-status', role: 'status' });
+      SK.meter = el('div', { class: 'up-sk-meter', 'aria-hidden': 'true' }, '<i></i>');
+      SK.search = skButton('search', '', '', skSearch, 'up-sk-main');
+      SK.list = skNode('div', 'up-sk-list');
+      SK.top = skNode('div');
+      SK.top.append(SK.status, SK.meter, SK.search);
+      SK.err = el('div', { class: 'up-sk-err', role: 'alert' });
+      const set = el('a', { class: 'up-sk-set', href: R.url + '#riki/player/skip', target: '_blank', rel: 'noopener' }, 'Что пропускать, выключить');
+      box.append(head, SK.top, SK.list, SK.err, set);
+      overVideo(box);
+      for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape') skClose(); });
+      D.addEventListener('pointerdown', skOutside, true);
+      SK.id = AS.id; SK.open = ''; SK.shape = '';
+      AS.hold = true;
+      asHide();   // идущий отсчёт снимается: пока окно открыто, сами не прыгаем
+      S.host.classList.add('up-sk-open');
+      S.host.appendChild(box);
+      skUpdate();
+      box.focus({ preventScroll: true });
+    }
+    function skClose() {
+      if (!SK.box) return;
+      D.removeEventListener('pointerdown', skOutside, true);
+      SK.box.remove();
+      SK.box = null; SK.fill = [];
+      AS.hold = false;
+      S.host.classList.remove('up-sk-open');
+      const segs = S.host.querySelector('.up-segs');
+      if (segs) segs.remove();
+      if (SK.id === AS.id) asStay();   // то же видео: внутри отрезка после закрытия сами не прыгаем
+    }
+
+    // строка в «Улучшениях»: у сериалов и у фильмов, для которых есть метки
+    function skRow() {
+      const want = !!AS.id && (AS.serial || !!AS.raw);
+      if (!want) SK.btn.remove();
+      else if (!SK.btn.isConnected) moreAdd({ name: 'skip', index: 20, html: SK.btn });
+    }
+    function buildSkipPanel() {
+      SK.btn = el('div', { class: 'up-btn', 'aria-label': 'Пропуск', title: 'Заставка, пересказ и титры: метки и правка' }, SK_ICON);
+      SK.btn.addEventListener('click', (e) => { e.stopPropagation(); if (SK.box) skClose(); else skOpen(); });
+      AS.view = () => {
+        skRow();
+        if (!SK.box) return;
+        if (SK.id !== AS.id) skClose(); else skUpdate();
+      };
+    }
+
     // Числа отдаёт движок (progress()), здесь только показ. Таймер идёт, пока кружок на экране.
     const LI = { el: null, timer: 0, since: 0, moved: 0, got: 0, marks: [] };
     const LI_WAIT = 400, LI_TICK = 200, LI_QUIET = 3000;   // мс: короткие загрузки не мигают; без новых байтов столько — сервер молчит
@@ -5047,10 +6434,19 @@ function injectCss() {
     }
 
     // ---------- события плеера ----------
+    // серия досмотрена (конец видео или уход с титров): сайту сообщаем один раз
+    function markEnded() {
+      const m = S.media;
+      if (!m || AS.ended === m.id) return;
+      AS.ended = m.id;
+      if (S.adapter.onEnded) { try { S.adapter.onEnded(m); } catch (e) { warn('onEnded', e); } }
+    }
     function bindPlayerEvents(art) {
       const v = S.video;
       v.addEventListener('play', () => { S.played = true; S.wantPlay = true; if (S.cold) { S.cold = false; api.emit('started', { media: S.media }); } });   // до первого запуска колесо листает страницу
       art.on('video:timeupdate', () => flushPosition(false, 'time'));
+      art.on('video:timeupdate', asTick);
+      art.on('video:playing', asLoad);
       for (const ev of ['loadedmetadata', 'timeupdate', 'progress']) art.on('video:' + ev, drawStart);   // после самого Artplayer: он пишет 00:00
       art.on('video:pause', () => { if (S.started) flushPosition(true, 'pause'); });   // до первого воспроизведения позицию не шлём (родной тоже)
       v.addEventListener('pause', () => { S.wantPlay = false; });
@@ -5074,8 +6470,8 @@ function injectCss() {
       art.on('video:playing', () => { art.loading.show = false; });
       art.on('video:ended', () => {
         flushPosition(true, 'ended');
-        if (S.adapter.onEnded && S.media) { try { S.adapter.onEnded(S.media); } catch (e) { warn('onEnded', e); } }
-        if (S.media && S.media.hasNext && S.media.forward) goNext(0, 1);
+        markEnded();
+        if (!AS.busy && S.media && S.media.hasNext && S.media.forward) goNext(0, 1);   // busy: следующую уже включает пропуск титров
       });
       art.on('video:volumechange', () => { store.set('vol', v.volume); store.set('muted', v.muted); });
       art.on('video:loadedmetadata', () => { renderMarks(S.media); updateQualityLabel(); });
@@ -5449,6 +6845,7 @@ function injectCss() {
       };
       D.addEventListener('keydown', (e) => {
         if (e.altKey || e.metaKey || e.ctrlKey || e.isComposing || inField(e.target)) return;
+        if (e.target.closest && e.target.closest('.up-sk')) return;   // в окне меток клавиши нажимают его кнопки
         if (!S.armed || !S.video || !S.media) return;
         const k = e.key, c = e.code;
         const stop = () => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
@@ -5462,12 +6859,13 @@ function injectCss() {
         else if (c === 'KeyM') { stop(); S.video.muted = !S.video.muted; art.notice.show = S.video.muted ? 'Звук выключен' : 'Звук включён'; }
         else if (k === '<' || (c === 'Comma' && !e.shiftKey)) { stop(); stepRate(-1); }
         else if (k === '>' || (c === 'Period' && !e.shiftKey)) { stop(); stepRate(1); }
+        else if (k === 'Enter' && !e.repeat && !(e.target.closest && e.target.closest('button, a, [role="button"]')) && asKey()) stop();
         else if (c === 'KeyN') { stop(); goNext(0, 0); }
         else if (c === 'KeyP') { stop(); goNext(1, 0); }
         else if (c === 'KeyA') { stop(); cycleAudio(); }
         else if (c === 'KeyC') { stop(); toggleSubtitle(); }
         else if (c === 'KeyO' && store.get('origBtn', true) !== false) { stop(); if (!e.repeat) omPress(); }
-        else if (k === 'Escape') { if (host.classList.contains('up-menu-open')) { stop(); closeMenus(); } }
+        else if (k === 'Escape') { if (host.classList.contains('up-menu-open')) { stop(); closeMenus(); } else if (SK.box) { stop(); skClose(); } }
         else if (k === 'Home') { stop(); if (S.cover && S.cover.resumeAt > 0 && S.host.classList.contains('up-cv-on')) startOver(); else { art.currentTime = 0; art.notice.show = 'В начало'; } }
         else if (/^Digit[0-9]$/.test(c) && S.video.duration) { stop(); art.currentTime = S.video.duration * (+c.slice(5)) / 10; seekNote(blind() ? 'Перемотано' : c.slice(5) + '0%', art.currentTime); }
       }, true);
@@ -6070,6 +7468,7 @@ function injectCss() {
 
     function stop() {
       omDrop();
+      asReset(null);
       S.destroyed = true;
       try { netSave(); } catch (e) { /* уборка не зависит от записи памяти *∕ }
       uiStop();
@@ -6565,6 +7964,7 @@ function injectCss() {
   // Родную оболочку `.player-shell` мы только прячем (не удаляем: на ней висят обработчики сайта) и глушим `media-player.play()`.
   // По умолчанию адаптер ВКЛЮЧЁН (GM `kp-enabled`, сохранённое false уважается): улучшалки vx, frame и audio пока привязаны к разметке Vidstack и к нему не подключены.
   const kinopub = (() => {
+const rikiImdbId = (s) => (/imdb\.com\/title\/(tt\d+)/.exec(s || '') || [])[1] || null;
     const HOST = { test: (h) => R.isKinopub(h) };   // официальные домены и свой адрес из настроек
     const testHost = () => DEBUG && /^(localhost|127\.0\.0\.1)$/.test(W.location.hostname);   // стенд: localStorage up-debug=1
     const natKey = () => 'up-native:' + W.location.pathname;
@@ -6712,8 +8112,12 @@ function injectCss() {
       return D.readyState === 'loading' ? undefined : false;
     }
 
+    // номер IMDb со страницы фильма; null, пока ссылка не догрузилась
+    const readImdb = () => { const a = D.querySelector('a[href*="imdb.com/title/tt"]'); return rikiImdbId(a && a.href); };
+
     function toMedia(e, i) {
-      let anime;
+      let anime, imdb;
+      const serial = isSerial() && +e.season > 0;
       const t = e.title || '', et = e.episode_title || '';
       const prevEpisode = nearLabel(i, -1), nextEpisode = nearLabel(i, 1);
       const head = readHead();
@@ -6722,7 +8126,8 @@ function injectCss() {
         if (+e.season > 0) head.tags.unshift({ text: 'Сезон ' + e.season });
       }
       return {
-        head, id: String(e.media_id), film: String(e.id), get anime() { return (anime ??= readAnime()); }, title: t && et ? t + ' — ' + et : (t || et || 'Без названия'),
+        head, id: String(e.media_id), film: String(e.id), get anime() { return (anime ??= readAnime()); },
+        get imdb() { return (imdb ??= readImdb()); }, season: serial ? +e.season : 0, episode: serial ? +e.episode || i + 1 : 0, title: t && et ? t + ' — ' + et : (t || et || 'Без названия'),
         coverTitle: t || et || '', coverSub: isSerial() && (e.season != null || e.episode != null) ? 'Сезон ' + (e.season != null ? e.season : 1) + ' · Серия ' + (e.episode != null ? e.episode : 1) + (t && et ? ' — ' + et : '') : (t && et ? et : ''),
         poster: e.poster || e.thumb || '', duration: +e.duration || 0,
         sources: [{ type: 'hls', url: e.manifest }, { type: 'hls', engine: 'shaka', url: e.manifest, fallback: true }],
@@ -6919,6 +8324,11 @@ function injectCss() {
         const sn = G.seasons.length ? adjSeason(dir ? -1 : 1) : null;
         if (sn == null) return null;
         return enterSeason(sn, (a) => (dir ? a.length - 1 : 0));
+      },
+      // соседняя серия того же сезона для сравнения звука: следующая, у последней предыдущая
+      neighbor(media) {
+        const i = list.findIndex(same(media)), j = list[i + 1] ? i + 1 : i - 1, e = i >= 0 && list[j];
+        return e ? { episode: +e.episode || j + 1, url: e.manifest } : null;
       },
       async episodes(media, season) {
         const g = G, sn = season == null ? seasonNo : season;
@@ -8427,7 +9837,7 @@ fn hl(uv: vec2f, lod: f32) -> vec3f {
       width: 300px; max-height: calc(100% - var(--player-bottom-height, 84px) - 24px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
       padding: var(--rk-s-12); border: 0; border-radius: var(--rk-r-md);
       background: var(--rk-win); box-shadow: var(--rk-shadow-3); backdrop-filter: blur(12px);
-      color: #e6e2da; font: 13px/1.35 system-ui, -apple-system, sans-serif; text-align: left; text-shadow: none;
+      color: #e6e2da; font: 13px/1.35 var(--rk-ff, system-ui, sans-serif); text-align: left; text-shadow: none;
       display: none; cursor: default; user-select: none;
     }
     :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).open { display: block; }
@@ -8467,7 +9877,7 @@ fn hl(uv: vec2f, lod: f32) -> vec3f {
     /* короткое сообщение вверху кадра *∕
     :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) {
       position: absolute; top: 20px; left: 50%; z-index: 61; transform: translateX(-50%); padding: 7px 14px; border-radius: var(--rk-r-sm);
-      background: var(--rk-over); color: #fff; font: 600 14px/1.3 system-ui, -apple-system, sans-serif; pointer-events: none;
+      background: var(--rk-over); color: #fff; font: 600 14px/1.3 var(--rk-ff, system-ui, sans-serif); pointer-events: none;
     }
     #uniplayer :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) { z-index: 90; }
     .kf-pop .kf-head { margin-top: 4px; }

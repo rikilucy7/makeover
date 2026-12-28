@@ -5,6 +5,7 @@ const FILM_PAGE = /*@addr kp.viewStartIdRe*/;
 const CSS = `
 /*@include card.css*/
 /*@include similar.css*/
+/*@include episodes.css*/
 /*@include base.css*/
 /*@include filmmap.css*/
 /*@include ideas.css*/
@@ -95,7 +96,7 @@ try {
   if (m.films) {
     const all = summary(m.films);
     shows = all.shows;
-    const extra = await read(plusLib, m.plus, m.feel, m.made, all.kps, m.links, m.places).catch((x) => { console.warn(x); return null; });
+    const extra = await read(plusLib, m.plus, m.feel, m.made, all.kps, m.links, m.places, m.facts).catch((x) => { console.warn(x); return null; });
     db = attach(core(m.films, m.details, m.year, rule, ideas(extra), m.kind), graph, views);
   }
   postMessage({ id: m.id, r: m.op ? db[m.op](m.arg) : shows });
@@ -120,7 +121,7 @@ function inWorker(t, x, kind) {
       if (e.data.error) w[1](Object.assign(new Error(e.data.error), { bad: true })); else w[0](e.data.r);
     };
     timer = setTimeout(() => broken('Worker молчит'), 20000);
-    ask(null, null, { films: t.films, details: t.details, year: year(), kind, plus: x.plus, feel: x.feel, links: x.links, places: x.places, made: x.made }).then(
+    ask(null, null, { films: t.films, details: t.details, year: year(), kind, plus: x.plus, feel: x.feel, links: x.links, places: x.places, facts: x.facts, made: x.made }).then(
       (shows) => { clearTimeout(timer); ok({ ask, close, made: t.made, shows }); },
       (e) => { close(); fail(e); });
   });
@@ -131,7 +132,7 @@ async function inPage(t, x, kind) {
   try {
     const all = summary(t.films);
     shows = all.shows;
-    const extra = await rikiIdeasRead(rikiFilmPlus, x.plus, x.feel, x.made, all.kps, x.links, x.places).catch((e) => { console.warn(e); return null; });
+    const extra = await rikiIdeasRead(rikiFilmPlus, x.plus, x.feel, x.made, all.kps, x.links, x.places, x.facts).catch((e) => { console.warn(e); return null; });
     core = attach(rikiFilmCore(t.films, t.details, year(), filmsCutRule, rikiFilmIdeas(extra), kind), rikiMyGraph, rikiMyViews);
   } catch (e) { throw Object.assign(e, { bad: true }); }
   return { ask: async (op, arg) => { await idle(); return core[op](arg); }, close: () => { core = null; }, made: t.made, shows };
@@ -180,6 +181,15 @@ function compute(kp, kind) {
   });
   chain = next.catch(() => {});
   return next;
+}
+
+// ---------- страница фильма ----------
+// только по номеру: по названию ответ базы неуверенный. Ссылка в комментарии может вести на любой фильм — не берём
+function pageKp(main) {
+  const links = [...main.querySelectorAll('a[href*="kinopoisk.ru/film/"], a[href*="kinopoisk.ru/series/"]')];
+  const link = links.find((a) => a.closest('.kp-dl')) || links.find((a) => !a.closest('[class*="comment" i], [id*="comment" i]'));
+  const num = link && link.getAttribute('href').match(/kinopoisk\.ru\/(?:film|series)\/(\d+)/);
+  return num ? +num[1] : 0;
 }
 
 // ---------- ссылки и постеры ----------

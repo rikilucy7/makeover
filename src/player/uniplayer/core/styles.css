@@ -1,8 +1,9 @@
 //! стили плеера: кнопки, меню, полоса, обложка
 .up-root{position:relative;width:100%;height:100%;min-height:200px;background:#000;overflow:hidden;line-height:normal;text-align:left;
-  font:calc(14px * var(--up-ui,1))/1.3 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+  font:calc(14px * var(--up-ui,1))/1.3 var(--rk-ff);color:#fff;-webkit-font-smoothing:antialiased}
 .up-root{--rk-u:calc(1px * var(--up-ui,1));
 /*@include ../../../shared/design/tokens.css*/
+/*@include ../../../shared/design/head-font.css*/
 }
 .up-root *{box-sizing:border-box}
 /* тонкая рамка: на светлой странице светлая обложка почти того же цвета, и край плеера теряется. Рисуется внутри (вёрстку и размер видео не меняет,
@@ -113,7 +114,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-video-player.art-control-show .up-om-tag.up-om-stay{opacity:1;pointer-events:auto}
 /* «Как в оригинале» на кадре: справа посередине, вместе с остальными кнопками; без движения мыши прячется и на паузе. Подложка общая с кнопками 15 с, ниже */
 .up-root .up-orig{position:absolute;left:0;right:0;top:50%;height:0;z-index:42;display:flex;align-items:center;justify-content:flex-end;container-type:inline-size;pointer-events:none}
-.up-root .up-orig[hidden],.up-root.up-cv-on .up-orig,.up-root.up-narrow .up-orig,.up-root.up-menu-open .up-orig{display:none}
+.up-root .up-orig[hidden],.up-root.up-cv-on .up-orig,.up-root.up-narrow .up-orig,.up-root:is(.up-menu-open,.up-sk-open) .up-orig{display:none}
 .up-root .up-orig-in{position:relative;margin-right:.4em;padding:1.3em 1.5em;font-size:clamp(13px,1.3cqi,48px);color:#fff;text-shadow:0 0 2px rgba(0,0,0,.8),0 1px 5px rgba(0,0,0,.7);visibility:hidden;transition:visibility 0s linear var(--rk-t-base)}
 .up-root .up-orig-in::before,.up-root .up-orig-b{opacity:0;transition:opacity var(--rk-t-base) ease,transform var(--rk-t-fast) ease}
 .up-root .art-video-player:is(.art-control-show,.art-hover) .up-orig-in{visibility:visible;pointer-events:auto;transition:visibility 0s}
@@ -196,6 +197,39 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-btn:is(.is-on,.on)~.up-more-sw{background:var(--up-accent)}
 .up-root .up-btn:is(.is-on,.on)~.up-more-sw::after{background:var(--up-on-accent,#fff);transform:translateX(1.1em)}
 .up-root .up-menu.up-tight .up-more-row{padding-top:2px;padding-bottom:2px}
+/* окно «Пропуск» (core/skip-panel.js): то же окно, что у допов; выше их, чтобы не закрывать полосу с отрезками */
+/*@include ../../../shared/design/panel.css*/
+#uniplayer .kf-pop.up-sk{bottom:64px;max-height:min(calc(100% - 84px),640px);outline:none}
+.up-root .up-sk button:not(.up-back){font:inherit;color:#cbc5b9;padding:var(--rk-s-4) var(--rk-s-6);border:0;border-radius:var(--rk-r-xs);background:none;cursor:pointer}
+.up-root .up-sk button:not(.up-back):hover{background:rgba(255,255,255,.08);color:#fff}
+.up-root .up-sk [hidden]{display:none}
+.up-root .up-sk :is(button,input,a):focus-visible{outline:2px solid var(--up-accent);outline-offset:1px}
+.up-root .up-sk button.up-sk-main:not(.up-back){margin-top:var(--rk-s-8);padding:var(--rk-s-6) var(--rk-s-12);background:var(--up-accent);color:var(--up-on-accent,#000);font-weight:var(--rk-fw-medium)}
+.up-root .up-sk button.up-sk-main:not(.up-back):hover{background:var(--up-accent);color:var(--up-on-accent,#000);filter:brightness(1.08)}
+.up-root .up-sk-status{color:#b8b2a6}
+.up-root .up-sk-meter{height:2px;margin-top:var(--rk-s-8);border-radius:var(--rk-r-full);background:rgba(255,255,255,.12);overflow:hidden}
+.up-root .up-sk-meter i{display:block;height:100%;background:var(--up-accent)}
+.up-root .up-sk-list{margin-top:var(--rk-s-8);padding-top:var(--rk-s-4);border-top:1px solid rgba(255,255,255,.08);font-variant-numeric:tabular-nums}
+.up-root .up-sk-list:empty{display:none}
+.up-root .up-sk-line,.up-root .up-sk-times,.up-root .up-sk-row,.up-root .up-sk-acts{display:flex;align-items:center;gap:var(--rk-s-4)}
+.up-root .up-sk-line{margin-top:var(--rk-s-4)}
+.up-root .up-sk-times{gap:0}
+.up-root .up-sk button.up-sk-name:not(.up-back){flex:1;display:flex;align-items:baseline;gap:var(--rk-s-8);min-width:0;margin-left:calc(-1 * var(--rk-s-6));text-align:left;color:#e6e2da}
+.up-root .up-sk-name b{font-weight:var(--rk-fw-medium)}
+.up-root .up-sk-name small{color:#a8a297;font-size:var(--rk-fs-xs);white-space:nowrap}
+.up-root .up-sk-row{margin-top:var(--rk-s-4)}
+.up-root .up-sk-row>span{width:4.2em;color:#a8a297}
+.up-root .up-sk input{box-sizing:border-box;flex:1;min-width:0;width:0;padding:var(--rk-s-4) 0;border:0;border-bottom:1px solid rgba(255,255,255,.18);border-radius:0;background:none;color:#fff;font:inherit;font-variant-numeric:tabular-nums;text-align:center;user-select:text}
+.up-root .up-sk input[aria-invalid=true]{border-bottom-color:var(--up-accent)}
+.up-root .up-sk-acts{flex-wrap:wrap;margin:var(--rk-s-4) 0 0 calc(-1 * var(--rk-s-6));color:#a8a297}
+.up-root .up-sk-acts>span{padding-left:var(--rk-s-6)}
+.up-root .up-sk-foot{margin-top:var(--rk-s-8)}
+.up-root .up-sk-err:not(:empty){margin-top:var(--rk-s-8);color:var(--up-accent)}
+.up-root .up-sk-set{display:block;width:max-content;margin-top:var(--rk-s-8);color:#a8a297;text-decoration:none}
+.up-root .up-sk-set:hover{color:#fff}
+/* отрезки под полосой времени: её саму и толщину не трогаем */
+.up-root .up-segs{position:absolute;left:0;right:0;top:calc(100% + 2px);height:2px;pointer-events:none}
+.up-root .up-segs span{position:absolute;top:0;bottom:0;min-width:3px;border-radius:var(--rk-r-full);background:var(--up-accent);opacity:.75}
 .up-root.up-menu-open .art-bottom{opacity:1!important;visibility:visible!important;pointer-events:auto!important;transform:none!important}
 .up-root .up-title{position:absolute;top:0;left:0;right:0;z-index:61;padding:14px 18px;font-size:1.25em;font-weight:var(--rk-fw-medium);text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5);
   background:none;opacity:0;transition:opacity var(--rk-t-base);pointer-events:none;
@@ -236,7 +270,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-head-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:min(3.2em,var(--hk)*1.1);font-weight:var(--rk-fw-bold)}
 .up-root .up-head-orig{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:min(2.1em,var(--hk)*.8);font-weight:var(--rk-fw-bold);color:var(--up-accent)}
 /* светлая обложка: цвет тот же, тень как поверх фильма, иначе жёлтого на белом не видно */
-.up-root.up-cv-on.up-cv-light .up-head-orig{text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.6)}
+.up-root.up-cv-on.up-cv-light .up-head-orig{text-shadow:0 0 1px rgba(0,0,0,.75),0 1px 3px rgba(0,0,0,.45)}
 .up-root .up-head-tags{display:flex;flex-wrap:wrap;gap:var(--rk-s-4);padding-top:calc(6px * var(--up-ui,1))}
 /* плашки как на постерах Kinopub: тёмные, 20px, 10px/700, скругление 6; важное (4K, AC3) цветом плеера, возраст жёлтым */
 .up-root .up-tag{display:inline-flex;align-items:center;height:calc(22px * var(--up-ui,1));padding:0 var(--rk-s-6);border-radius:var(--rk-r-xs);
@@ -268,7 +302,7 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
   background:var(--rk-win);box-shadow:0 0 0 1px rgba(255,255,255,.08);z-index:70;font-size:1.1em}
 .up-root .up-msg button{margin-top:10px;padding:7px 14px;border:0;border-radius:var(--rk-r-xs);background:var(--up-accent);color:var(--up-on-accent);font:inherit;font-weight:var(--rk-fw-medium);cursor:pointer}
 .up-root .art-notice .art-notice-inner{border-radius:var(--rk-r-sm);background:var(--rk-win);padding:8px 14px;font-weight:var(--rk-fw-medium)}
-.up-root .art-subtitle{font-family:inherit}
+.up-root .art-subtitle{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}/* субтитры читают на ходу поверх кадра: нужен плотный шрифт */
 .up-root .art-subtitle .art-subtitle-line{font-weight:var(--rk-fw-medium)}
 .up-root .art-contextmenus{display:none!important}
 .up-root .art-mini-progress-bar,.up-root [class*="mini-progress"]{display:none!important}
@@ -329,7 +363,8 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-ep-now{font-size:clamp(20px,5cqi,100px);font-weight:var(--rk-fw-bold);cursor:text;user-select:text;-webkit-user-select:text;transition:opacity var(--rk-t-base) ease}
 /* соседняя серия под курсором загорается и подрастает, текущая в это время бледнеет: видно, куда переходишь */
 .up-root .up-ep-b{margin:0;padding:.4em 0;border:0;background:none;color:inherit;font:inherit;font-size:clamp(15px,3.6cqi,72px);font-weight:500;/* design: имена серий подобраны пользователем */text-align:left;text-shadow:inherit;cursor:pointer;
-  opacity:.6;transform-origin:0 50%;transition:opacity var(--rk-t-base) ease,transform var(--rk-t-base) ease}
+  opacity:var(--up-ep-dim,.7);transform-origin:0 50%;transition:opacity var(--rk-t-base) ease,transform var(--rk-t-base) ease}
+.up-root.up-cv-on.up-cv-light{--up-ep-dim:.8}   /* на светлой обложке тонкие буквы тонут в узоре */
 .up-root .up-ep-b:enabled:is(:hover,:focus-visible){opacity:1;transform:scale(1.12)}
 .up-root .up-ep:has(.up-ep-b:enabled:hover) .up-ep-now{opacity:.6}
 .up-root .up-ep-b:disabled{opacity:.35;cursor:default}
@@ -339,6 +374,21 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root.up-idle:not(.up-cv-on) .up-ep>*,.up-root .art-video-player:has(:is(.art-progress:hover,.art-control-volume:is(:hover,:active))) .up-ep>*{pointer-events:none}
 .up-root.up-cv-on .up-ep{color:var(--cv-title);text-shadow:var(--cv-ts)}
 .up-root.up-narrow .up-ep-b{display:none}
+/* пропуск заставок и титров (auto-skip.js): справа над панелью, выше двух строк субтитров */
+.up-root .up-as{position:absolute;right:calc(18px * var(--up-ui,1));bottom:max(19%, calc(var(--art-control-height) + var(--art-progress-height) + 14px * var(--up-ui,1)));z-index:60;
+  margin:0;padding:.7em 1.4em;border:0;border-radius:var(--rk-r-full);background:var(--up-accent);color:var(--up-on-accent,#000);font:inherit;font-size:clamp(var(--rk-fs-lg),1.3vw,34px);
+  font-weight:var(--rk-fw-bold);white-space:nowrap;cursor:pointer;box-shadow:var(--rk-shadow-2);transition:opacity var(--rk-t-base) ease,visibility 0s}
+.up-root .up-as-dim{opacity:0;visibility:hidden;transition:opacity var(--rk-t-base) ease,visibility 0s var(--rk-t-base)}
+.up-root .art-video-player.art-control-show .up-as-dim{opacity:1;visibility:visible;transition:opacity var(--rk-t-base) ease,visibility 0s}
+.up-root .up-as:disabled{background:rgba(9,8,7,.78);color:#fff;font-weight:var(--rk-fw-medium);cursor:default;pointer-events:none}
+/* отсчёт перед прыжком: та же плашка, полоска снизу и тихое «Отмена»; нажимается и чуть вокруг */
+.up-root .up-as-wait span{margin-left:.8em;font-weight:var(--rk-fw-medium);opacity:.6}
+.up-root .up-as-wait::after{content:"";position:absolute;inset:-12px}
+.up-root .up-as-wait i{position:absolute;left:1.4em;right:1.4em;bottom:.28em;height:2px;border-radius:var(--rk-r-full);background:currentColor;opacity:.55;transform-origin:left;animation:up-as-fill linear forwards}
+.up-root .up-as-still i{animation-play-state:paused}
+@keyframes up-as-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){.up-root .up-as-wait i{animation-timing-function:steps(3,end)}}
+.up-root.up-cv-on .up-as,.up-root:is(.up-menu-open,.up-sk-open) .up-as{display:none}
 /* стартовая обложка (до первого воспроизведения и пока грузится новая серия): тёмный фон или размытый постер, кнопка, название.
    Родной постер Artplayer (.art-poster) не показываем никогда. Обложка пропускает клики к видео (кроме кнопки). */
 .up-root .art-poster{display:none!important}
@@ -418,3 +468,4 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-cv-sub{margin-top:.35em;font-size:1em;color:var(--cv-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .up-root .up-cv-title:empty,.up-root .up-cv-sub:empty{display:none}
 .up-root.up-cv-on .up-title{opacity:0!important}
+

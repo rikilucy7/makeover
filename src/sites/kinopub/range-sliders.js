@@ -53,22 +53,13 @@
     html .kp-cell .form-select { padding-left: 0; }   /* значение под своей подписью */
 
     @media (min-width: 992px) {
-      /* верх: 4 селекта в одну строку */
-      .kp-filters-fields > .kp-list-card:first-child .kp-cell {
-        flex: 1 1 0 !important; max-width: none !important; width: auto !important;
-      }
-      .kp-filters-fields > .kp-list-card:first-child .row { flex-wrap: nowrap; }
-
-      /* низ: 3 бегунка + кнопки в одну строку */
-      .kp-filters-fields > .kp-list-card.tr-sliders .row { flex-wrap: nowrap; align-items: stretch; }
-      .kp-filters-fields > .kp-list-card.tr-sliders .kp-cell:not(.tr-actions) {
-        flex: 1 1 0 !important; max-width: none !important; width: auto !important;
-      }
+      /* одна сетка на оба ряда: 4 селекта, под ними 3 бегунка и кнопки */
+      .kp-filters-fields > .kp-list-card > .row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--rk-s-32); }
+      .kp-filters-fields > .kp-list-card > .row > .kp-cell { width: auto; max-width: none; padding-inline: 0; }
     }
 
     /* кнопки — в одну строку, одной высоты, по центру строки бегунков */
     .kp-cell.tr-actions {
-      flex: 0 0 auto !important; width: auto !important; max-width: none !important;
       display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important;
       align-items: center !important; gap: var(--rk-s-8); padding-top: 0 !important; padding-bottom: 0 !important;
     }
@@ -77,7 +68,8 @@
       width: auto !important; height: 40px; margin: 0 !important;
       padding: 0 16px !important; white-space: nowrap; line-height: 1;
     }
-    .tr-actions .tr-lucky, .tr-actions .tr-reset { width: 40px !important; padding: 0 !important; }
+    .tr-actions .btn:not(.tr-lucky, .tr-reset) { flex: 1 1 auto; }   /* «Найти» заполняет колонку, крестик стоит у правого края */
+    .tr-actions .tr-lucky, .tr-actions .tr-reset { flex: none; width: 40px !important; padding: 0 !important; }
     .tr-actions .btn .bi { margin: 0 !important; }
     .tr-actions .tr-lucky .bi, .tr-actions .tr-reset .bi { font-size: 1.1em; }
     .tr-actions .tr-reset.is-clean { opacity: .4; }
@@ -127,7 +119,7 @@
     .qp-chip {
       border: 1px solid rgba(127, 127, 127, .3); background: rgba(127, 127, 127, .12);
       color: inherit; border-radius: var(--rk-r-full); padding: 7px 13px;
-      font: 500 13px/1 system-ui, -apple-system, sans-serif; white-space: nowrap; cursor: pointer;
+      font: 500 13px/1 var(--rk-ff); white-space: nowrap; cursor: pointer;
       opacity: 0; transform: translate(-8px, -10px) rotate(-14deg) scale(.85); transform-origin: 0 50%;
       transition: transform var(--rk-t-base) cubic-bezier(.2, .9, .3, 1.35), opacity var(--rk-t-base) ease,
                   background .15s, border-color .15s;

@@ -344,10 +344,14 @@ const rikiIdeasUI = (ui) => {
 
   // ---------- о базе ----------
   const SOURCES = [
-    ['Wikidata', 'https://www.wikidata.org/', 'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', 'Фильмы и сериалы, жанры, люди, серии, места съёмок, часть тем.',
+    ['Wikidata', 'https://www.wikidata.org/', 'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', 'Фильмы и сериалы, жанры, люди, серии, места съёмок, часть тем, возраст по странам и первоисточники.',
       'Отдана в общественное достояние: можно всё, без условий.'],
-    ['Википедия, английская и русская', 'https://ru.wikipedia.org/', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 'Темы из категорий статей о фильмах. Авторы — участники Википедии.',
+    ['TVmaze', 'https://www.tvmaze.com/', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 'Оценки и названия серий на странице сериала.',
       'Можно брать, если назвать источник и отдать результат на той же лицензии.'],
+    ['Википедия, английская и русская', 'https://ru.wikipedia.org/', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 'Темы из категорий статей о фильмах и из статей-списков, в том числе сцены после титров. Авторы — участники Википедии.',
+      'Можно брать, если назвать источник и отдать результат на той же лицензии.'],
+    ['Données Québec: Classement des long-métrages', 'https://www.donneesquebec.ca/', 'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/',
+      'Пометки о содержимом фильмов (насилие, ужасы, грубый язык) от комиссии Квебека.', 'Отдана в общественное достояние: можно всё, без условий.'],
     ['OMDb.org', 'https://www.omdb.org/', 'CC BY 2.0 DE', 'https://creativecommons.org/licenses/by/2.0/de/', 'Категории и ключевые слова.',
       'Можно брать и переделывать, если назвать источник.'],
     ['Tag Genome 2021, MovieLens (GroupLens)', 'https://grouplens.org/datasets/movielens/tag-genome-2021/', 'CC BY-NC 3.0', 'https://creativecommons.org/licenses/by-nc/3.0/',
@@ -356,6 +360,10 @@ const rikiIdeasUI = (ui) => {
     ['Wikipedia Clickstream', 'https://dumps.wikimedia.org/other/clickstream/', 'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/',
       'Обезличенные переходы читателей между статьями Википедии: из них «Читатели Википедии переходят отсюда».',
       'Отдана в общественное достояние: можно всё, без условий.'],
+    ['IntroDB', 'https://introdb.app/', 'ODbL 1.0', 'https://opendatacommons.org/licenses/odbl/1-0/', 'Пропуск заставок в плеере: где начинаются заставка, пересказ и титры.',
+      'Contains data from IntroDB (introdb.app), available under the ODbL.'],
+    ['SkipDB', 'https://skipdb.tv/', 'ODbL 1.0', 'https://opendatacommons.org/licenses/odbl/1-0/', 'Пропуск заставок в плеере: те же метки для разных версий серии.',
+      'Contains data from SkipDB (skipdb.tv), available under the ODbL.'],
   ];
   function outer(text, url) {
     const a = el('a', '', text);

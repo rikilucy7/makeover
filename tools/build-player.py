@@ -4,7 +4,7 @@
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '3.17.3'
+VERSION = '3.18.0'
 NAME = 'Плеер'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player.user.js')   # адрес публикации: L.PUBLISH
 
@@ -75,6 +75,13 @@ schema = """{
         { key: 'hideTime', gm: 'hideTime', type: 'bool', def: false, live: true, label: 'Скрыть время и полосу', find: 'время, полоса, осталось, прошло, длительность', hint: 'Не видно, сколько прошло и сколько осталось. То же самое в плеере: щёлкните по времени, вернуть — «Показать время».' },
         { key: 'fps', gm: 'fps', type: 'bool', def: true, live: true, label: 'Сведения о видео в углу', find: 'скрыть, убрать, цифры, инфо, правый верхний угол, fps, гпу, сеть', hint: 'Кадры, качество, сеть и звук. Видны вместе с кнопками; щёлкните по ним, и они останутся. Жёлтая строка: кадры теряются. Выключено: в углу ничего нет.' },
       ] },
+      { id: 'skip', title: 'Пропуск', hint: 'Заставки и титры в сериалах. Метки: IntroDB (introdb.app) и SkipDB (skipdb.tv), лицензия ODbL. Где меток нет, плеер ищет заставку по звуку, сравнивая с соседней серией (до 40 МБ на серию, а когда заставка уже известна, до 15). Пока в точности метки нет уверенности, вместо прыжка появляется кнопка (Enter).', when: %s, items: [
+        { key: 'skip', gm: 'skip', type: 'bool', def: true, live: true, main: true, label: 'Пропуск заставок и титров', find: 'отключить, выключить, пропускать', hint: 'Выключено: ни прыжков, ни кнопок, ни строки «Пропуск» в плеере, и ничего не скачивается.' },
+        { key: 'skipIntro', gm: 'skipIntro', type: 'choice', def: 'auto', live: true, when: { on: 'skip', eq: true, why: 'Включите пропуск выше' }, label: 'Заставка', find: 'пропустить, опенинг, интро', options: [['auto', 'Пропускать автоматически'], ['button', 'Только показывать кнопку'], ['off', 'Не пропускать']] },
+        { key: 'skipRecap', gm: 'skipRecap', type: 'choice', def: 'auto', live: true, when: { on: 'skip', eq: true, why: 'Включите пропуск выше' }, label: 'Пересказ прошлых серий', find: 'пропустить, в прошлых сериях', options: [['auto', 'Пропускать автоматически'], ['button', 'Только показывать кнопку'], ['off', 'Не пропускать']] },
+        { key: 'skipCredits', gm: 'skipCredits', type: 'choice', def: 'next', live: true, when: { on: 'skip', eq: true, why: 'Включите пропуск выше' }, label: 'Титры', find: 'пропустить, следующая серия, сцена после титров', hint: 'В сериале включается следующая серия. Если после титров есть сцена, прыжок будет к ней, в фильмах тоже.', options: [['next', 'Пропускать автоматически'], ['button', 'Только показывать кнопку'], ['off', 'Не пропускать']] },
+        { key: 'skipWait', gm: 'skipWait', type: 'choice', def: '3', live: true, when: { on: 'skip', eq: true, why: 'Включите пропуск выше' }, label: 'Предупреждать перед пропуском', find: 'отсчёт, отменить пропуск', hint: 'Перед прыжком видно, что сейчас будет пропущено: можно отменить.', options: [['0', 'Сразу'], ['2', '2 секунды'], ['3', '3 секунды'], ['5', '5 секунд']] },
+      ] },
       { id: 'frame', title: 'Полосы и подсветка', items: [
         { key: 'frame', type: 'bool', def: true, live: true, label: 'Работать с полосами и подсветкой', hint: 'Выключено: кнопка и обработка исчезают целиком.' },
         { key: 'zoom', gm: 'settings', path: 'zoom', type: 'bool', def: %s, live: true, needs: 'frame', see: 'kf.zoom', main: true, label: 'Убирать чёрные полосы увеличением кадра', hint: 'Края фильма по бокам при этом обрезаются. На ходу: ⌥Z (Alt+Z).' },
@@ -103,7 +110,7 @@ schema = """{
         { key: 'kf.reset', type: 'view', see: true, label: 'Кнопка «Сбросить»' },
       ] },
     ],
-  }""" % (js(L.CONTRACT), L.KP_HOSTS, L.NATIVE_PAGES, js(fd['zoom']), frame, L.KP_WHEN, prewarm_kp, prewarm_kv, btn)
+  }""" % (js(L.CONTRACT), L.KP_HOSTS, L.NATIVE_PAGES, L.KP_WHEN, js(fd['zoom']), frame, L.KP_WHEN, prewarm_kp, prewarm_kv, btn)
 
 head = L.header(NAME, 'riki.player', VERSION,
   'Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: ' + L.PAGE,
