@@ -88,7 +88,7 @@
       picked.replaceChildren(...[['ban', 'Без'], ['only', 'Только']].flatMap(([id, text]) => (!s[id].length ? [] : [
         el('span', 'kpr-base-label', text),
         ...s[id].map((c) => {
-          const b = button('kpr-pill active', c + ' ×', () => change({ [id]: cut.get()[id].filter((x) => x !== c) }));
+          const b = button('kpr-pill active', [c, ' ', PILL_X()], () => change({ [id]: cut.get()[id].filter((x) => x !== c) }));
           b.setAttribute('aria-label', 'Убрать: ' + c);
           return b;
         })])));

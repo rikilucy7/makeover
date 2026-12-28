@@ -2,10 +2,6 @@
   // ======================================================================
   // Панель в плеере
   // ======================================================================
-  // Значок «audio-lines» из Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software
-  // for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
-  // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE.
-  const ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>';
   // ends: что значат 0 и 100 у ползунка силы, line: зачем его двигать. Те же слова в настройках (tools/build-player-sound.py)
   const FEATS = [
     { k: 'night', name: 'Ровная громкость (ночной режим)', hint: 'Громкое тише, а при силе от 40 и тихое громче. Тембр не меняется', ends: ['почти как в фильме', 'почти всё одной громкости'],

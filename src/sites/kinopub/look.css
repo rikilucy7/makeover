@@ -56,8 +56,17 @@ html .kp-poster.is-winner .kp-poster-img { box-shadow: 0 0 0 2px var(--kpr-gold)
 html .kp-poster .kp-poster-meta { padding: var(--rk-s-6) 0 0; }
 html .kp-poster .kp-poster-title { transition: color var(--rk-t-fast) var(--rk-ease); }
 html .kp-poster:is(:hover, :focus-visible) .kp-poster-title { color: var(--kp-accent); }
-/* рамка под курсором рисуется снаружи: в ленте ей нужно место, иначе край срезан */
-html .kp-strip--posters > .kp-strip-track { padding: 3px; margin: -3px; }
+/* рамка под курсором рисуется снаружи: в ленте ей нужно место, и прилипание прокрутки должно его оставлять, иначе край срезан */
+html .kp-strip--posters > .kp-strip-track { padding: 3px; margin: -3px; scroll-padding-inline: 3px; }
+/* стрелки ленты: по середине постера, а не ленты вместе с подписями, и целиком внутри неё */
+html .kp-strip--posters { anchor-scope: --kpr-poster; }
+html .kp-strip--posters > .kp-strip-track > :first-child .kp-poster-img { anchor-name: --kpr-poster; }
+html .kp-strip--posters > .kp-strip-arrow { top: anchor(--kpr-poster center, 50%); }
+html .kp-strip > .kp-strip-arrow { border: 0; background: var(--rk-over); color: var(--rk-on-over); box-shadow: none; transition: background-color var(--rk-t-fast) var(--rk-ease), color var(--rk-t-fast) var(--rk-ease); }
+html .kp-strip > .kp-strip-arrow:not([disabled]):is(:hover, :focus-visible) { background: var(--kpr-gold); color: var(--kpr-on-gold); }
+html .kp-strip > .kp-strip-arrow > .bi { display: flex; }   /* без строки текста: иначе рисунок выше середины */
+html .kp-strip > .kp-strip-arrow--prev { left: 8px; }
+html .kp-strip > .kp-strip-arrow--next { right: 8px; }
 
 /* --- подсказки поиска: строка текстом, а не flex, иначе пропадает пробел после подсвеченного слова --- */
 html .kp-typeahead a { display: block; padding-block: calc((var(--kp-tap) - 1lh) / 2); }

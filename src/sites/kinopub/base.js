@@ -66,13 +66,18 @@
     });
   }
   function link(cls, text, hash) {
-    const a = el('a', cls, text);
+    const a = el('a', cls);
+    a.append(...[text ?? ''].flat());
     a.href = keepKind(hash);
     follow(a, hash);
     return a;
   }
+  const BACK = () => [R.icon('left', 2.5, '.9em'), ' Все темы'];
+  const PILL_X = () => R.icon('cross', 2.5, '.75em');   // крестик после слова
+  // text: строка, узел или список из них
   const button = (cls, text, run) => {
-    const b = el('button', cls, text);
+    const b = el('button', cls);
+    b.append(...[text ?? ''].flat());
     b.type = 'button';
     b.addEventListener('click', (e) => { if (e.isTrusted) run(e); });
     return b;
@@ -365,7 +370,7 @@
       for (const v of picked) {
         const known = f.options.find((o) => o[0] === v);
         const text = known ? known[1] : v.replace(/^-/, 'по ').replace(/-$/, ' и позже').replace('-', '–');
-        const b = button('kpr-pill active', text + ' ×', () => set(f.id, picked.filter((x) => x !== v)));
+        const b = button('kpr-pill active', [text, ' ', PILL_X()], () => set(f.id, picked.filter((x) => x !== v)));
         b.setAttribute('aria-label', 'Убрать: ' + text);
         row.append(b);
       }
@@ -378,14 +383,14 @@
   }
   function listHead(s, r) {
     const head = el('div', 'kpr-base-listhead');
-    head.append(link('kpr-base-back', '← Все темы', BASE_HASH));
+    head.append(link('kpr-base-back', BACK(), BASE_HASH));
     if (baseKind() !== 'series') head.append(' · ', link('kpr-base-back', 'Показать на карте', toMap(s.pick)));
     const title = el('h2', 'kpr-base-title');
     const without = (kind, v) => hashOf({ ...s, pick: s.pick.filter((x) => x[0] !== kind || x[1] !== v) });
     for (const [kind, v, label] of r.subjects) {
       const part = el('span', 'kpr-base-subject', label);
       if (r.subjects.length > 1) {
-        const x = link('kpr-base-x', '×', without(kind, v));
+        const x = link('kpr-base-x', PILL_X(), without(kind, v));
         x.setAttribute('aria-label', 'Убрать: ' + v);
         part.append(x);
       }
@@ -398,7 +403,7 @@
       const near = el('div', 'kpr-base-near');
       near.append(el('span', 'kpr-base-label', 'Рядом'));
       for (const [kind, v, n] of r.near) {
-        const pair = el('span', 'kpr-base-pair'), add = link('kpr-base-plus', '+', with_(kind, v));
+        const pair = el('span', 'kpr-base-pair'), add = link('kpr-base-plus', R.icon('plus', 2.5, '.9em'), with_(kind, v));
         add.setAttribute('aria-label', 'Добавить: ' + v);
         add.title = 'Обе темы сразу';
         const name = link('kpr-base-neigh', `${v} · ${num(n)}`, to([kind, v]));
@@ -498,9 +503,9 @@
     if (turn !== drawn || !open || mine !== chart) return;
     if (!r) { go(toMap(), true); return; }   // в адресе незнакомое
     const row = el('div', 'kpr-base-chosen');
-    row.append(link('kpr-pill', '← Все темы', BASE_HASH));
+    row.append(link('kpr-pill', BACK(), BASE_HASH));
     for (const [kind, v] of r.subjects) {
-      const x = button('kpr-pill active', v + ' ×', () => go(hashOf({ ...s, pick: s.pick.filter((p) => p[0] !== kind || p[1] !== v) }), true));
+      const x = button('kpr-pill active', [v, ' ', PILL_X()], () => go(hashOf({ ...s, pick: s.pick.filter((p) => p[0] !== kind || p[1] !== v) }), true));
       x.setAttribute('aria-label', 'Убрать: ' + v);
       row.append(x);
     }
@@ -550,7 +555,7 @@
     return ideas.title(q) ? q : null;
   };
   const ideas = rikiIdeasUI({
-    link, follow, button, go, ask, note, num, filterBar, filmCard: (f, own) => filmCard(f, own),
+    link, follow, button, go, ask, note, num, BACK, filterBar, filmCard: (f, own) => filmCard(f, own),
     redraw: () => { wall = null; if (sieve) sieve.sync(); draw(); },
     unrate: () => { if (cut.get().rate) cut.set({ rate: '' }); },
     made: () => (wall && wall.made) || '',

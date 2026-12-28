@@ -1,6 +1,5 @@
 //! стили панели, холста и подсказок (текст шаблонной строки JS)
 /*@include ../../shared/design/panel.css*/
-    #uniplayer .vx-btn svg { fill: none; }
     .vx-pop .vx-head { margin-bottom: 6px; }
     html.vx-on media-player video, html.vx-on #uniplayer video { filter: none !important; }
     .vx-canvas { position: absolute; display: block; pointer-events: none; visibility: hidden; }
@@ -25,7 +24,7 @@
     .vx-now { display: flex; justify-content: space-between; align-items: baseline; gap: var(--rk-s-8); margin: 8px 0 2px; font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-bold); color: #fff; }
     .vx-now b { font-variant-numeric: tabular-nums; }
     .vx-reel { display: flex; align-items: flex-start; gap: var(--rk-s-6); }
-    .vx-arrow { flex: 0 0 46px; height: 76px; border: 0; border-radius: var(--rk-r-xs); padding: 0 0 6px; background: rgba(255, 255, 255, .16); color: #fff; font: 700 38px/1 system-ui, sans-serif; cursor: pointer; user-select: none; touch-action: none; }
+    .vx-arrow { flex: 0 0 46px; height: 76px; border: 0; border-radius: var(--rk-r-xs); display: grid; place-items: center; padding: 0; background: rgba(255, 255, 255, .16); color: #fff; cursor: pointer; user-select: none; touch-action: none; }
     .vx-arrow:hover { background: rgba(255, 255, 255, .28); }
     .vx-groups { display: flex; gap: var(--rk-s-2); margin: 6px 0; }
     .vx-groups button { flex: 1; border: 0; border-bottom: 2px solid transparent; padding: 4px 0; background: transparent; color: #a9aab3; font: inherit; font-size: var(--rk-fs-md); cursor: pointer; }

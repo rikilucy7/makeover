@@ -54,11 +54,6 @@
   const cardsOf = (id) => [...document.querySelectorAll(CARD)].filter((c) => !c.closest('#kpr-graveyard') && idOf(c) === id);
   const nativeBox = (card) => card.querySelector('input[data-kp-watching]');
 
-  function checkIcon() {
-    const s = graveIcon();
-    s.firstChild.setAttribute('d', 'M5 12.5l4.5 4.5L19 7.5');
-    return s;
-  }
   // вид пункта меню по карточке; у сериала (узнали позже) его нет
   function dressSeen(card) {
     const b = card.querySelector('.kpr-seen');

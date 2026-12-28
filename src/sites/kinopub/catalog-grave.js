@@ -65,7 +65,7 @@
     const a = el('a', 'dropdown-item kpr-grave-link');
     a.href = GRAVE_HASH;
     R.sheets.link(a, GRAVE_HASH);
-    a.append(graveIcon(), el('span', '', 'Кладбище'));
+    a.append(R.icon('grave'), el('span', '', 'Кладбище'));
     li.appendChild(a);
     const last = [...menu.children].filter((x) => x.querySelector(':scope > hr, :scope > .dropdown-divider')).pop();
     menu.insertBefore(li, last || null);

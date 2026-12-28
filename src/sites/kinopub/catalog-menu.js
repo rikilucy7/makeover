@@ -1,10 +1,8 @@
 //! Кнопка «⋯» на постере и меню над ней: «Как этот, но…» (переход в «Базу фильмов»), «Просмотрено», «Посмотреть позже», «Неинтересно». Узел один на страницу и переезжает
 //! в карточку под мышью или фокусом (в саму карточку, а не в постер: постер обрезает). Остался один пункт — вместо «⋯» его кнопка.
 //! Мышь: меню открывается наведением на «⋯», палец: первое касание открывает, второе выбирает.
-  const ACT_DOTS = 'M5 12h.01M12 12h.01M19 12h.01', ACT_NARROW = 128, ACT_LEAVE = 300, ACT_BOTTOM = 62;
+  const ACT_NARROW = 128, ACT_LEAVE = 300, ACT_BOTTOM = 70;   // нижний край меню: отступ «⋯» 28 + его высота 38 + 4
   const ACT_POSTER = '.kp-poster-img, .kp-item-row-poster';
-  const ACT_LIKE = 'M4 7h10M18 7h2M4 12h2M10 12h10M4 17h8M16 17h4M14 5v4M8 10v4M14 15v4';
-  const ACT_MAP = 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14';
   let act = null, actTimer = 0, actQuiet = false;   // { node, dots, menu, items: { like, seen, later, bury } }
   let likeOn = R.val('filmbase');
 
@@ -41,8 +39,7 @@
     if (!a) {
       a = el('a', 'btn btn-secondary kpr-llike');
       a.addEventListener('click', (e) => { if (!e.isTrusted || !likeHere(e)) return; e.preventDefault(); R.sheets.open(a.getAttribute('href')); });
-      a.append(graveIcon(), document.createTextNode('Как этот, но…'));
-      a.firstChild.firstChild.setAttribute('d', ACT_LIKE);
+      a.append(R.icon('fine'), document.createTextNode('Как этот, но…'));
       const before = m.querySelector('.kpr-lfilm') || m.querySelector('.kpr-wseen');
       if (stack) { if (before) before.after(a); else stack.prepend(a); } else (m.querySelector('.kp-head-orig') || h1).after(a);
     }
@@ -58,10 +55,10 @@
       known && buryHere() && 'bury'].filter(Boolean);
   };
 
-  function actButton(cls, label) {
+  function actButton(cls, label, icon) {
     const b = el('button', cls);
     b.type = 'button';
-    b.append(graveIcon(), el('span', 'kpr-lbl', label));
+    b.append(R.icon(icon), el('span', 'kpr-lbl', label));
     return b;
   }
   function actBuild() {
@@ -71,17 +68,14 @@
     dots.setAttribute('aria-label', 'Действия');
     dots.setAttribute('aria-haspopup', 'true');
     dots.setAttribute('aria-expanded', 'false');
-    dots.appendChild(graveIcon()).firstChild.setAttribute('d', ACT_DOTS);
+    dots.append(R.icon('dots', 3.5, 24));
     const like = el('a', 'kpr-item kpr-like');
-    like.append(graveIcon(), el('span', 'kpr-lbl', 'Как этот, но…'));
-    like.firstChild.firstChild.setAttribute('d', ACT_LIKE);
+    like.append(R.icon('fine'), el('span', 'kpr-lbl', 'Как этот, но…'));
     like.title = 'Как этот, но…';
     const map = el('a', 'kpr-item kpr-onmap');
-    map.append(graveIcon(), el('span', 'kpr-lbl', 'На карте'));
-    map.firstChild.firstChild.setAttribute('d', ACT_MAP);
+    map.append(R.icon('map'), el('span', 'kpr-lbl', 'На карте'));
     map.title = 'На карте';
-    const items = { like, map, seen: actButton('kpr-item kpr-seen', 'Просмотрено'), later: actButton('kpr-item kpr-later', WL_NEW), bury: actButton('kpr-item kpr-bury', 'Неинтересно') };
-    items.seen.firstChild.firstChild.setAttribute('d', 'M5 12.5l4.5 4.5L19 7.5');
+    const items = { like, map, seen: actButton('kpr-item kpr-seen', 'Просмотрено', 'check'), later: actButton('kpr-item kpr-later', WL_NEW, 'later'), bury: actButton('kpr-item kpr-bury', 'Неинтересно', 'grave') };
     items.bury.title = 'Неинтересно: убрать из всех списков';
     items.bury.setAttribute('aria-label', 'Неинтересно');
     node.append(dots, menu);

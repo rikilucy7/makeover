@@ -155,7 +155,7 @@
     // строка с выключателем в «Улучшениях»
     function awPaint() { if (AW.btn) AW.btn.classList.toggle('is-on', store.get('awayPause', false) === true); }
     function buildAwayRow() {
-      AW.btn = el('div', { class: 'up-btn', 'aria-label': 'Пауза при уходе', title: 'Ушли в другое окно: фильм встаёт на паузу. Вернулись: продолжается сам' }, ICON.away);
+      AW.btn = el('div', { class: 'up-btn', 'aria-label': 'Пауза при уходе', title: 'Ушли в другое окно: фильм встаёт на паузу. Вернулись: продолжается сам' }, rkIcon('away'));
       awPaint();
       moreAdd({ name: 'away', index: 30, html: AW.btn, plain: true, toggle: () => setAwayPause(store.get('awayPause', false) !== true) });
     }

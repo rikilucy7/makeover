@@ -24,13 +24,14 @@
       try { netSave(); } catch (e) { /* уход не зависит от записи памяти */ }   // замер скорости линии, пока движок жив
       aqFresh();                             // отдых видеокарты действует на фильм: загрузки страницы между фильмами больше нет
       bfReset();
+      subsDrop();
       const engine = S.engine;
       S.engine = null; S.engineType = null;
       if (engine) { try { S.dying = engine.destroy(); } catch (e) { warn('park', e); } }   // загрузка стоит, буфер освобождается
-      S.subId = null; S.currentAudio = null; S.fsPending = null;
+      S.currentAudio = null; S.fsPending = null;
       S.played = false; S.started = false; S.armed = false;
       if (art) {
-        try { art.subtitle.show = false; art.notice.show = ''; art.loading.show = false; } catch (e) { /* ignore */ }
+        try { art.notice.show = ''; art.loading.show = false; } catch (e) { /* ignore */ }
         showMessage(null);
       }
       msPark();

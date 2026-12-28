@@ -87,7 +87,7 @@
  *   Кнопки допов: api.addButton({ name, index, html, toggle }) кладёт строку в меню «Улучшения» (core/more.js) и возвращает её.
  *
  * Хоткеи без ⌥ (⌥ заняты другими скриптами): пробел/K, ←/→ ±5 с (Shift ±30), ↑/↓ громкость, F, M, </> скорость,
- * N / P следующая и предыдущая серия, A озвучка по кругу, C субтитры, 0..9 перемотка к N0 %. Колесо в правой нижней
+ * N / P следующая и предыдущая серия, A озвучка по кругу, C субтитры, G / H субтитры раньше / позже, 0..9 перемотка к N0 %. Колесо в правой нижней
  * четверти (настройка `wheel`), в полном экране над всем кадром: громкость.
  */
 (function () {
@@ -108,6 +108,8 @@
   const core = (() => {
     /*@include core/base.js*/
 
+    /*@include ../../shared/design/icons.js*/
+
     /*@include core/state.js*/
 
     /*@include core/look.js*/
@@ -120,6 +122,7 @@
 
     /*@include core/auto-abr.js*/
 
+    /*@include core/audio-shift.js*/
     /*@include core/engine-hls.js*/
 
     /*@include core/engine-native.js*/
@@ -135,6 +138,13 @@
     /*@include core/menu.js*/
 
     /*@include core/more.js*/
+
+    /*@include core/forms.js*/
+
+    /*@include core/cues.js*/
+
+    /*@include core/shifts.js*/
+
     /*@include core/sound-menu.js*/
 
     /*@include core/cover-texture.js*/
@@ -209,7 +219,7 @@
 
     /*@include core/soft.js*/
 
-    return { start, stop, msGuard, api, lib, setAccent: lookSet('accent'), setAccentOwn: lookSet('accentOwn'), setBar: lookSet('bar'), setWheel: lookSet('wheel'), state: S, nativeHere, setQuality, setAudio, goNext, headRefresh: () => renderHead(S.media), log, warn, el, setPauseHide, setHideTime, setOrigLook, setTimeLeft, setFps, setAwayPause, setOrigBtn, setCover, setCoverTheme, setCoverPat, setBarFrames, saveJournal, park, remount };
+    return { start, stop, msGuard, api, lib, setAccent: lookSet('accent'), setAccentOwn: lookSet('accentOwn'), setBar: lookSet('bar'), setWheel: lookSet('wheel'), state: S, nativeHere, setQuality, setAudio, goNext, headRefresh: () => renderHead(S.media), log, warn, el, setPauseHide, setHideTime, setOrigLook, setSubLook: paintSubs, setTimeLeft, setFps, setAwayPause, setOrigBtn, setCover, setCoverTheme, setCoverPat, setBarFrames, saveJournal, park, remount };
   })();
 
   // =====================================================================================================

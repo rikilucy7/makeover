@@ -16,9 +16,9 @@
       <div class="vx-now"${tip('eStyle')}><span data-now></span><b data-nowk></b></div>
       <div class="vx-groups">${XT_GROUPS.map((g, n) => `<button type="button" data-group="${n}">${g}</button>`).join('')}</div>
       <div class="vx-reel">
-        <button type="button" class="vx-arrow" data-step="-1" aria-label="Предыдущий стиль">‹</button>
+        <button type="button" class="vx-arrow" data-step="-1" aria-label="Предыдущий стиль">${rkIcon('left', 2.5)}</button>
         <div class="vx-strip">${XT_ORDER.map((i) => `<button type="button" class="vx-tile" data-style="${i}"><i></i><span>${i ? XT_STYLES[i].name : 'Нет'}</span></button>`).join('')}</div>
-        <button type="button" class="vx-arrow" data-step="1" aria-label="Следующий стиль">›</button>
+        <button type="button" class="vx-arrow" data-step="1" aria-label="Следующий стиль">${rkIcon('right', 2.5)}</button>
       </div>
     </div>
     <div data-force hidden>${slider('eStyleK', 'Сила', { dep: 'eStyle' })}</div>`;

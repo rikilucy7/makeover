@@ -35,7 +35,7 @@
 
   PANELS.nets = {
     btn: 'a-vxn', index: 12.5, title: 'Нейросети и зоны', see: 'zones',
-    icon: svg('<circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M6.5 7.3l4 3.4M6.5 16.7l4-3.4M13.5 10.7l4-3.4M13.5 13.3l4 3.4"/>'),
+    icon: rkIcon('nets'),
     reset: ['zn', 'znStr', 'znDbg', 'nnFire', 'nnBlik', 'nnText', 'nnFace', 'nnUL', 'nnBig', 'zb', 'zbStr', 'sr', 'srPct1', 'srPct2', 'srMix', 'srAuto', 'srSharp', 'srTiles', 'srSplit'],
     lit: () => S.on && ['zn', 'zb', 'nnFire', 'nnText', 'nnFace', 'sr'].some((k) => S[k]),
     bind: (pop) => { srPanelBind(pop); stillBind(pop); },

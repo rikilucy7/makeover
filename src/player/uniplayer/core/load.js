@@ -28,7 +28,7 @@
 
       const vol = +store.get('vol', 1);
       const art = new lib.art({
-        icons: { loading: loadingIcon(), state: ICON.play },
+        icons: { loading: loadingIcon(), state: rkIcon('play'), volume: rkIcon('vol', 2), volumeClose: rkIcon('volOff', 2), fullscreenOn: rkIcon('full', 2), fullscreenOff: rkIcon('fullOff', 2) },
         container: host,
         url: media.sources[0].url,
         type: 'up',
@@ -41,7 +41,6 @@
         fullscreenWeb: false, miniProgressBar: false, playsInline: true, lock: false, gesture: false, fastForward: false,
         autoPlayback: false, autoOrientation: false, airplay: true, theme: 'var(--up-accent)', lang: 'ru',
         moreVideoAttr: { crossOrigin: 'anonymous', preload: lazyMode() ? 'none' : 'metadata' },
-        subtitle: { url: '', type: 'srt', encoding: 'utf-8', escape: true, style: { fontSize: '22px' } },
         i18n: { ru: {
           Play: 'Играть', Pause: 'Пауза', Volume: 'Громкость', Mute: 'Без звука', Fullscreen: 'Во весь экран',
           'Exit Fullscreen': 'Выйти из полного экрана', 'PIP Mode': 'Картинка в картинке', 'Exit PIP Mode': 'Закрыть картинку в картинке',
@@ -148,6 +147,7 @@
       asReset(media);
       if (!S.media || S.media.id !== media.id) jbClear();
       bfReset();
+      subsClear();
       omDrop();   // серия, повтор, свежая ссылка: «Как было в оригинале» снимается, у нового потока настройки человека
       S.pending = null;
       retryLater(null);
@@ -188,8 +188,9 @@
       let audioLang = audio ? audio.id : (media.audioPref || null);   // audioPref: озвучка по имени из самого потока (HLS-группы)
       if (audio && audio.url) { url = audio.url; audioLang = null; }
       showMessage(null);
+      const audioShift = audioShiftOf(audioLang || (audio && audio.id));
       try {
-        await eng.load(S.video, { ...src, url }, { startTime: startAt, audio: audioLang, quality: S.quality, prewarm: !!opts.prewarm, hold: opts.prewarm === 'prepare' });
+        await eng.load(S.video, { ...src, url }, { startTime: startAt, audio: audioLang, audioShift, quality: S.quality, prewarm: !!opts.prewarm, hold: opts.prewarm === 'prepare' });
       } catch (e) {
         if (token !== S.loadToken) return;
         // прогрев не удался: молча вернуться к «ещё не грузили», ошибки и обновление ссылки разберёт обычный запуск
@@ -200,6 +201,8 @@
       S.coverGuard = false;
       if (!S.video.paused && S.video.readyState >= 3) hideCover();
       S.currentAudio = audio ? audio.id : (media.audioPref ? ((eng.audios().find((a) => a.id === media.audioPref || a.label === media.audioPref) || {}).id || eng.currentAudio()) : eng.currentAudio());
+      // озвучку по умолчанию движок называет только теперь
+      if (audioShiftOf(S.currentAudio) !== audioShift) sendAudioShift(audioShiftOf(S.currentAudio), true);
       if (media.subtitlesFromEngine && eng.subtitles) media.subtitles = eng.subtitles().map((x) => ({ ...x, format: 'vtt' }));
       if (S.rate && S.video.playbackRate !== S.rate && S.video.playbackRate !== 0) S.video.playbackRate = S.rate;
       refreshMenus();

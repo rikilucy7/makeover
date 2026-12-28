@@ -42,7 +42,7 @@
     if (!h.up) { btn.type = 'button'; btn.className = 'control-button ka-btn'; } else btn.className = 'ka-btn';
     btn.setAttribute('aria-label', 'Звук');
     btn.title = `Звук (${MOD}X вкл/выкл, ${MOD}N ровная громкость)`;
-    btn.innerHTML = ICON;
+    btn.innerHTML = rkIcon('sound');
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick']) btn.addEventListener(ev, (e) => e.stopPropagation());
     btn.addEventListener('click', (e) => { e.stopPropagation(); openPop(!ui.pop.classList.contains('open')); });
     if (!HOST.addButton(h, btn, 'ka', 11, toggleMaster)) return;

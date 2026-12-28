@@ -1,21 +1,7 @@
 //! кнопка и панель «Аниме»
   // ---- панель «Аниме» -----------------------------------------------------------------------------------------------------------------------
-  // значок: глаз с бликом, как рисуют в аниме
-  function anIcon() {
-    const el = (tag, attrs) => {
-      const x = document.createElementNS('http://www.w3.org/2000/svg', tag);
-      for (const k in attrs) x.setAttribute(k, attrs[k]);
-      return x;
-    };
-    const svgEl = el('svg', { viewBox: '0 0 24 24', width: '20', height: '20', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
-    svgEl.append(el('path', { d: 'M2.5 12.5C5 7.8 8.3 5.8 12 5.8s7 2 9.5 6.7c-2.500 3.8-5.8 5.7-9.5 5.7s-7-1.900-9.5-5.700z' }),
-      el('circle', { cx: '12', cy: '12', r: '4' }), el('circle', { cx: '13.6', cy: '10.4', r: '1.1', fill: 'currentColor', stroke: 'none' }),
-      el('path', { d: 'M5 7L3.5 5M19 7l1.500-2' }));
-    return svgEl;
-  }
-
   PANELS.anime = {
-    btn: 'a-vxa', index: 12.6, title: 'Аниме', see: 'anime', icon: anIcon,
+    btn: 'a-vxa', index: 12.6, title: 'Аниме', see: 'anime', icon: rkIcon('anime'),
     reset: ['aWhen', 'amode', 'asize'],
     lit: () => S.on && anMode() > 0,
     toggle: toggleAnime,

@@ -56,7 +56,8 @@ function rikiViewsMake() {
   }
 
   const button = (cls, text, run) => {
-    const b = el('button', cls, text);
+    const b = el('button', cls);
+    b.append(...[text ?? ''].flat());
     b.type = 'button';
     b.addEventListener('click', (e) => { if (e.isTrusted && api) run(e); });
     return b;
@@ -326,7 +327,7 @@ function rikiViewsMake() {
     top.append(h2, meta, more);
     box.classList.toggle('open', open);
     const arrow = (dir) => {
-      const b = button('kpr-vw-arrow ' + (dir < 0 ? 'prev' : 'next'), dir < 0 ? '‹' : '›', () => row.scrollBy({ left: dir * row.clientWidth * .85, behavior: still.matches ? 'auto' : 'smooth' }));
+      const b = button('kpr-vw-arrow ' + (dir < 0 ? 'prev' : 'next'), R.icon(dir < 0 ? 'left' : 'right', 2.5, 18), () => row.scrollBy({ left: dir * row.clientWidth * .85, behavior: still.matches ? 'auto' : 'smooth' }));
       b.setAttribute('aria-label', dir < 0 ? 'Листать назад' : 'Листать вперёд');
       b.tabIndex = -1;
       return b;
@@ -756,7 +757,7 @@ function rikiViewsMake() {
     if (!card) return;
     const { box, f } = card, n = nodeOf(f), held = box.contains(document.activeElement);
     api.card(box, n);
-    const x = button('kpr-mm-x', '×', () => closeCard(true));
+    const x = button('kpr-mm-x', R.icon('cross', 2, 18), () => closeCard(true));
     x.setAttribute('aria-label', 'Закрыть');
     box.prepend(x);
     const acts = box.querySelector('.kpr-mm-tip-acts'), from = acts.querySelector(':scope > .kpr-mm-from');

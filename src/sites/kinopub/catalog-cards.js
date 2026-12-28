@@ -61,7 +61,7 @@
     });
     tomb.href = GRAVE_HASH;
     R.sheets.link(tomb, GRAVE_HASH);
-    tomb.append(graveIcon(), el('span'));
+    tomb.append(R.icon('grave'), el('span'));
     return { toggle, tomb, box: null, at: null };
   }
   // рядом с вкладками; без них в шапке справа (перед кнопкой фильтра); на главной справа от заголовка первого раздела; иначе отдельной строкой
@@ -234,7 +234,7 @@
     if (b.dataset.dead !== state) {
       b.dataset.dead = state;
       b.textContent = '';
-      b.append(graveIcon(), document.createTextNode(state === '1' ? 'В кладбище, вернуть' : 'Неинтересно'));
+      b.append(R.icon('grave'), document.createTextNode(state === '1' ? 'В кладбище, вернуть' : 'Неинтересно'));
     }
   }
 

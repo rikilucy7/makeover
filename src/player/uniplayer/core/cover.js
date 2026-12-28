@@ -4,9 +4,9 @@
       const $p = art.template.$player;
       const cv = el('div', { class: 'up-cover' });
       const bg = el('div', { class: 'up-cv-bg' });
-      const btn = el('button', { type: 'button', class: 'up-cv-play', 'aria-label': 'Играть' }, ICON.play);
+      const btn = el('button', { type: 'button', class: 'up-cv-play', 'aria-label': 'Играть' }, rkIcon('play'));
       const re = el('button', { type: 'button', class: 'up-cv-re', 'aria-label': 'Начать сначала', tabindex: '0' },
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5h2v14h-2zM19 5.6v12.8a1 1 0 0 1-1.6.8l-8.6-6.4a1 1 0 0 1 0-1.6l8.6-6.4A1 1 0 0 1 19 5.6z"/></svg><span>Сначала</span>');
+        rkIcon('prev') + '<span>Сначала</span>');
       const act = el('div', { class: 'up-cv-act' });
       act.appendChild(btn); act.appendChild(re);
       const tx = el('div', { class: 'up-cv-text' });

@@ -3,7 +3,7 @@
 //! Состояние в хеше: #riki-base/tool=like&kp=301&k=dark,funny. ui даёт раздел (base.js): общие ссылки, кнопки и карточки.
 //! Строки из базы — только через textContent, ссылки — свои и на перечисленные источники.
 const rikiIdeasUI = (ui) => {
-  const { link, button, go, ask, note, num } = ui;
+  const { link, button, go, ask, note, num, BACK } = ui;
   // входы на стене: новые (карты) добавляются строкой
   const TOOLS = [
     { tool: 'mymap', hash: MY_HASH, icon: 'diagram-3', title: 'Моя карта', sub: 'ваши фильмы и связи между ними' },
@@ -51,7 +51,7 @@ const rikiIdeasUI = (ui) => {
   }
   function head(title, sub) {
     const h = el('div', 'kpr-base-listhead');
-    h.append(link('kpr-base-back', '← Все темы', BASE_HASH));
+    h.append(link('kpr-base-back', BACK(), BASE_HASH));
     if (title) h.append(el('h2', 'kpr-base-title', title));
     if (sub) h.append(el('p', 'kpr-idea-sub', sub));
     return h;

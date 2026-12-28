@@ -43,7 +43,7 @@
     if (!h.up) { btn.type = 'button'; btn.className = 'control-button kf-btn'; } else btn.className = 'kf-btn';
     btn.setAttribute('aria-label', 'Кадр: полосы и подсветка');
     btn.title = `Кадр: полосы и подсветка (${MOD}Z зум, ${MOD}A подсветка)`;
-    btn.innerHTML = ICON;
+    btn.innerHTML = rkIcon('frame');
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick']) btn.addEventListener(ev, (e) => e.stopPropagation());
     btn.addEventListener('click', (e) => { e.stopPropagation(); openPop(!ui.pop.classList.contains('open')); });
 

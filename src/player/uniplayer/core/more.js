@@ -4,7 +4,7 @@
     // через btn.remove(), пустую строку прячет CSS. Выключатель рисуется по классу самой кнопки (is-on / on), JS его не трогает
     function buildMore(art) {
       const list = S.moreList = el('div');
-      makeMenu(art, { name: 'more', index: 9, html: ICON.tune, tooltip: 'Улучшения', header: 'Улучшения', edge: true,
+      makeMenu(art, { name: 'more', index: 9, html: rkIcon('tune', 2), tooltip: 'Улучшения', header: 'Улучшения', edge: true,
         body: (menu) => menu.appendChild(list), onMount: () => S.menus.moreMenu.appendChild(list) });
     }
     // окно допа открылось вместо меню: сверху строка, которая возвращает к списку

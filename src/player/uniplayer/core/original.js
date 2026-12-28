@@ -1,6 +1,6 @@
 //! «Как было в оригинале»: отмотка назад, оригинальная озвучка и два ряда субтитров, потом всё возвращается
     // ---------- «Как было в оригинале» (кнопка и клавиша O; GM-ключи origBtn, origSec, origBack) ----------
-    // Режим временный: выбор озвучки и субтитров НЕ записывается (setAudio с temp, субтитры рисуем сами, Artplayer только прячем).
+    // Режим временный: выбор озвучки и субтитров НЕ записывается (setAudio с temp, свои два ряда из core/cues.js, обычные спрятаны).
     // Переключение: пауза, отмотка, дорожка, ждём буфер, пуск: два звука сразу не играют. Пока режим выключен, здесь нет ни
     // слушателей на кадр, ни таймеров, ни запросов. Любая загрузка видео (серия, повтор, обновление ссылки) и уход со страницы
     // снимают режим (omDrop). Ручной выбор озвучки или субтитров тоже: выбранное остаётся, остальное возвращается.
@@ -10,7 +10,7 @@
     // userSubs: в режиме человек сам выбрал субтитры, наши ряды убраны
     const OM = { on: false, phase: '', seq: 0, T: 0, from: 0, endAt: 0, stay: false, snap: null, plan: null, media: null, own: false, seekTo: -1,
       t: 0, poll: 0, ac: null, hold: null, play: false, userSubs: false, switched: true, changedAt: -1e9, audioSeq: 0, box: null, tag: null,
-      rows: [null, null], cues: [null, null], shown: ['', ''], load: 0 };
+      tracks: null };
 
     const OM_NAMES = { ru: 'русский', en: 'английский', fr: 'французский', de: 'немецкий', es: 'испанский', it: 'итальянский', ja: 'японский',
       ko: 'корейский', zh: 'китайский', uk: 'украинский', da: 'датский', sv: 'шведский', no: 'норвежский', pl: 'польский', tr: 'турецкий',
@@ -128,7 +128,7 @@
     const omEnabled = () => store.get('origBtn', true) !== false;
     const OM_SECS = [10, 20, 30, 60];
     const omSec = () => { const n = +store.get('origSec', 10); return [5, 15, ...OM_SECS].includes(n) ? n : 10; };
-    // показывать ли субтитры Artplayer (subtitles.js): в режиме на экране наши два ряда
+    // показывать ли обычные субтитры (subtitles.js): в режиме на экране наши два ряда
     const omSubsShown = () => !OM.on || OM.phase === 'back' || OM.userSubs;
     // панель на кадре справа: крупная кнопка (сколько секунд, задано в настройках) и под ней другие отмотки. Видна, пока двигается
     // мышь. Нечего включать или режим уже идёт (там своя метка с «Ещё») — её нет. Клавиша O работает всегда
@@ -149,25 +149,10 @@
       omVoice();
     }
     function omSettings(menu) {
-      const view = el('div', { class: 'up-om-view' });
-      const check = (name, key, on, after) => {
-        const row = el('label', { class: 'up-om-set' }), c = el('input', { type: 'checkbox' });
-        c.checked = on;
-        c.addEventListener('change', () => { store.set(key, c.checked); setOrigLook(); if (after) after(c.checked); });
-        row.append(el('span', null, name), c);
-        return row;
-      };
-      const slider = (name, key, value, min, max, step, text) => {
-        const row = el('label', { class: 'up-om-set' }), out = el('b', null, text(value));
-        const r = el('input', { type: 'range', min, max, step });
-        r.value = value;
-        r.addEventListener('input', () => { store.set(key, +r.value); out.textContent = text(+r.value); setOrigLook(); });
-        row.append(el('span', null, name), out, r);
-        return row;
-      };
-      const loud = slider('Сила', 'origVoice', omLoud(), 5, 100, 5, (n) => n + '%');
+      const view = el('div', { class: 'up-view' });
+      const loud = setSlider('Сила', 'origVoice', omLoud(), 5, 100, 5, (n) => n + '%', setOrigLook);
       const able = (on) => { loud.classList.toggle('up-off', !on); loud.querySelector('input').disabled = !on; };
-      const louder = check('Речь громче', 'origVoiceOn', omLouder(), able);
+      const louder = setCheck('Речь громче', 'origVoiceOn', omLouder(), (on) => { setOrigLook(); able(on); });
       able(omLouder());
       if (!W.__kaSnd) {
         able(false);
@@ -175,19 +160,12 @@
         louder.querySelector('input').disabled = true;
         loud.append(el('small', null, 'Нужен скрипт «Звук»: поставьте или включите его в Панели'));
       }
-      const go = el('button', { type: 'button' }, `Отмотать на ${omSec()} с и включить`);
+      const go = el('button', { type: 'button', class: 'up-set-main' }, `Отмотать на ${omSec()} с и включить`);
       go.addEventListener('click', () => { closeMenus(); omPress(); });
-      view.append(check('Субтитры оригинала', 'origTop', omTop()), check('Перевод под ними', 'origRu', omRu()), slider('Размер субтитров', 'origSubs', omSize(), 70, 250, 10, (n) => n + '%'), louder, loud, go);
+      view.append(setCheck('Субтитры оригинала', 'origTop', omTop(), setOrigLook), setCheck('Перевод под ними', 'origRu', omRu(), setOrigLook),
+        setSlider('Размер субтитров', 'origSubs', omSize(), 70, 250, 10, (n) => n + '%', setOrigLook), louder, loud, go);
       menu.appendChild(view);
-      omSample(view);
-    }
-    // пока настройки открыты, на кадре образец: размер видно сразу. Идут настоящие субтитры — образец не нужен
-    function omSample(view) {
-      if (OM.on) return;
-      const box = el('div', { class: 'up-om-subs up-om-sample' });
-      box.append(el('div', { class: 'up-om-orig' }, '<span>This is how it looks</span>'), el('div', { class: 'up-om-ru' }, '<span>Так это будет выглядеть</span>'));
-      S.art.template.$player.appendChild(box);   // во всю ширину кадра: размер букв считается от неё
-      const done = setInterval(() => { if (!view.closest('.up-open') || !box.isConnected) { clearInterval(done); box.remove(); } }, 150);
+      if (!OM.on) cueSample(view, 'up-om-subs up-om-sample', [['up-om-orig', 'This is how it looks'], ['up-om-ru', 'Так это будет выглядеть']]);
     }
 
     function omRefresh() {
@@ -205,7 +183,7 @@
       };
       const body = el('div', { class: 'up-orig-in' }), row = el('div', { class: 'up-orig-row' });
       row.append(...OM_SECS.filter((n) => n !== main).slice(0, 3).map((n) => mk(n, 'up-orig-b', n < 60 ? `−${n} с` : `−${n / 60} мин`)));
-      body.append(mk(main, 'up-orig-b up-orig-main', `${ICON.orig}<span>Как в оригинале<b>−${main} с</b></span>`), row);
+      body.append(mk(main, 'up-orig-b up-orig-main', `${rkIcon('orig')}<span>Как в оригинале<b>−${main} с</b></span>`), row);
       box.replaceChildren(body);
     }
     function buildOriginal(art) {
@@ -231,21 +209,21 @@
         if (!plan.ok) { art.notice.show = 'Нет ни оригинальной дорожки, ни субтитров'; return; }
         const T = here();
         Object.assign(OM, { on: true, plan, media: S.media, T, from: T, endAt: 0, stay: false, userSubs: false, switched: true, heard: S.currentAudio,
-          snap: { audio: S.currentAudio, audioId: S.media.audioId, sub: !!S.subId } });
+          snap: { audio: S.currentAudio, audioId: S.media.audioId } });
         omBind();
       } else if (OM.phase !== 'in' && !OM.stay) OM.T = Math.max(OM.T, v.currentTime);
       const back = OM.phase === 'back';   // нажали, пока возвращалась прежняя озвучка: ряды уже убраны, ставим заново
       if (back) OM.stay = false;
       const own = OM.userSubs;            // нажали после своего выбора субтитров: он остаётся тем, что вернуть, ряды ставим заново
-      if (own) { OM.snap.sub = !!S.subId; OM.userSubs = false; }
+      if (own) OM.userSubs = false;
       const base = again && OM.phase === 'in' ? OM.from : v.currentTime;
       const to = Math.max(0, base - sec);
       OM.from = Math.min(OM.from, to);
       OM.endAt = omCap(Math.max(OM.endAt, OM.T + 1.5));
-      art.subtitle.show = false;
       omSwitch('in', OM.plan.audio, to, true);
+      subsSync();
       omTag();
-      if (!again || back || own) { omCues(); omRefresh(); } else omMore();
+      if (!again || back || own) { omCues(); omRefresh(); }
       secNote(-sec, to);
     }
     // возврат не позже конца фильма: иначе у последних секунд он не наступает никогда
@@ -334,7 +312,7 @@
           if (AW.ac && AW.away) AW.ours = true;
           else if (MS.want !== 'pause') { const p = v.play(); if (p && p.catch) p.catch((e) => log('оригинал: пуск не дали', e && e.name)); }
         }
-        if (phase === 'back') omClear(); else { OM.phase = 'play'; omDraw(); }
+        if (phase === 'back') omClear(); else { OM.phase = 'play'; omShow(); }
       }
       if (!stop) { finish(false); return; }
       S.host.classList.add('up-om-wait');
@@ -348,13 +326,13 @@
       const play = OM.phase === 'in' ? OM.play : !v.paused;
       omHide();
       if (OM.media) OM.media.audioId = snap.audioId;
-      if (!OM.userSubs) S.art.subtitle.show = snap.sub;
       omSwitch('back', snap.audio, null, play);
+      subsSync();
     }
 
     function omHideSubs() {
       if (OM.box) OM.box.remove();
-      OM.box = null; OM.rows = [null, null]; OM.cues = [null, null]; OM.shown = ['', '']; OM.load++;
+      OM.box = null; OM.tracks = null;
     }
     function omHide() {
       omHideSubs();
@@ -370,6 +348,7 @@
       OM.on = false; OM.phase = ''; OM.media = null; OM.plan = null; OM.snap = null; OM.seekTo = -1; OM.userSubs = false;
       omVoice();
       if (S.host) S.host.classList.remove('up-om-wait');
+      subsSync();
       omRefresh();
     }
     // keep = 'subs' | 'audio': человек выбирает сам (его выбор остаётся, остальное возвращается). Без keep: снять немедленно и без
@@ -379,6 +358,7 @@
       const snap = OM.snap;
       if (keep === 'subs') {
         OM.userSubs = true;
+        subsSync();
         if (OM.phase === 'back') return;
         OM.T = 0;                          // дальше человек смотрит по-своему: место сохраняем там, где он есть
         if (OM.stay) omHideSubs();         // «остаться в оригинале»: озвучка остаётся, меняются только субтитры
@@ -390,14 +370,13 @@
         OM.T = 0;
         omHide();
         if (OM.media) OM.media.audioId = id;
-        if (!OM.userSubs) S.art.subtitle.show = snap.sub;
         snap.audio = id; snap.audioId = id;
         omSwitch('back', id, null, play, true);
+        subsSync();
         return;
       }
       if (OM.media) OM.media.audioId = snap.audioId;
       if (OM.media === S.media && keep !== 'audio') S.currentAudio = snap.audio;
-      if (S.art && !OM.userSubs) S.art.subtitle.show = snap.sub;
       omClear();
     }
     // место для сохранения: в режиме фильм отмотан назад, а досмотрено было дальше
@@ -414,8 +393,6 @@
       }, { signal: ac.signal });
       OM.poll = setInterval(() => {
         if (!OM.on || OM.phase !== 'play') return;
-        omDraw();
-        omMore();
         if (!OM.stay && store.get('origBack', true) !== false && !v.seeking && (v.ended || v.currentTime >= OM.endAt)) omBack();
       }, OM_TICK);
     }
@@ -440,128 +417,24 @@
       S.art.template.$player.appendChild(box);
     }
 
-    // ----- два ряда субтитров -----
-    // разбор по строкам: без выражений, которые на кривом файле работают квадратичное время
-    function omParse(text) {
-      const out = [], seen = new Set();
-      const sec = (s) => s.split(':').reduce((a, x) => a * 60 + parseFloat(x.replace(',', '.')), 0);
-      const lines = String(text).slice(0, 4000000).split(/\r\n?|\n/);
-      for (let i = 0; i < lines.length; i++) {
-        const l = lines[i];
-        if (l.length > 200 || l.indexOf('-->') < 0) continue;
-        const m = /((?:\d{1,3}:)?\d{1,3}:\d{1,2}[.,]\d{1,3})\s*-->\s*((?:\d{1,3}:)?\d{1,3}:\d{1,2}[.,]\d{1,3})/.exec(l);
-        let body = '';
-        while (i + 1 < lines.length && lines[i + 1].indexOf('-->') < 0 && lines[i + 1].trim()) {
-          i++;
-          if (body.length < 1000) body += (body ? '\n' : '') + lines[i].slice(0, 1000);
-        }
-        body = body.trim();
-        if (!m || !body) continue;
-        const key = m[1] + m[2] + body;
-        if (seen.has(key)) continue;          // куски HLS повторяют реплику на стыке
-        seen.add(key);
-        out.push({ a: sec(m[1]), b: sec(m[2]), text: body });
-      }
-      return out.sort((x, y) => x.a - y.a);
-    }
-    async function omFetch(u) {
-      const r = await W.fetch(u, /^blob:/.test(u) ? undefined : { credentials: 'same-origin' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const buf = await r.arrayBuffer();
-      if (buf.byteLength > 5000000) throw new Error('файл субтитров слишком большой');
-      let text;
-      try { text = new W.TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { text = new W.TextDecoder('windows-1251').decode(buf); }
-      return omParse(text);
-    }
-    function omFailed(r, i, e) {
-      warn('оригинал: субтитры не загрузились', e && e.message);
-      if (!r.failed && OM.on && OM.rows[i] === r) S.art.notice.show = (i ? 'Русские субтитры' : 'Субтитры оригинала') + ' не загрузились';
-      r.failed = true;
-    }
-    function omMerge(r, i, list) {
-      for (const c of list) {
-        const key = c.a + ' ' + c.b + ' ' + c.text;
-        if (!r.keys.has(key)) { r.keys.add(key); r.cues.push(c); }
-      }
-      r.cues.sort((x, y) => x.a - y.a);
-      OM.cues[i] = r.cues;
-      // реплика, шедшая в момент нажатия: договорить её в оригинале (не дольше 6 с)
-      const cur = r.cues.find((x) => x.a <= OM.T && x.b > OM.T);
-      if (cur) OM.endAt = omCap(Math.max(OM.endAt, Math.min(cur.b + 0.4, OM.T + 6)));
-    }
+    // ----- два ряда субтитров (core/cues.js) -----
     function omCues() {
-      const load = ++OM.load;
-      OM.cues = [null, null]; OM.shown = ['', ''];
-      OM.rows = [OM.plan.top, OM.plan.ru].map((s) => (s ? { s, segs: null, got: new Set(), keys: new Set(), cues: [], busy: false, failed: false } : null));
-      OM.rows.forEach(async (r, i) => {
-        if (!r) return;
-        try {
-          if (r.s.segments) {
-            const l = await r.s.segments();
-            if (load !== OM.load) return;
-            if (l.segs) { r.segs = l.segs; omMore(); return; }
-            omMerge(r, i, omParse(l.text));
-          } else {
-            const u = r.s.resolve ? await r.s.resolve() : absUrl(r.s.url);
-            try {
-              const c = await omFetch(u);
-              if (load === OM.load) omMerge(r, i, c);
-            } finally { if (r.s.resolve && /^blob:/.test(u)) URL.revokeObjectURL(u); }
-          }
-        } catch (e) { if (load === OM.load) omFailed(r, i, e); }
+      omHideSubs();
+      OM.tracks = [OM.plan.top, OM.plan.ru].map((sub, i) => {
+        if (!sub) return null;
+        const tracks = () => OM.tracks && OM.on;
+        const tr = cueTrack(sub, () => { if (tracks()) S.art.notice.show = (i ? 'Русские субтитры' : 'Субтитры оригинала') + ' не загрузились'; }, () => { if (tracks()) omFinish(tr); });
+        cueLoad(tr).catch((e) => { warn('оригинал: субтитры не загрузились', e && e.message); if (tr.onFail && !tr.failed) tr.onFail(e); });
+        return tr;
       });
     }
-    // субтитры HLS идут кусками: берём только те, что вокруг нужного места, по пять, ближайшие первыми; дальше по мере просмотра
-    function omMore() {
-      const load = OM.load;
-      OM.rows.forEach(async (r, i) => {
-        if (!r || !r.segs || r.busy) return;
-        const now = S.video.currentTime, lo = now - 15, hi = Math.max(now + 60, Math.min(OM.endAt, now + 90) + 10);
-        const need = r.segs.filter((g) => !r.got.has(g) && g.b > lo && g.a < hi).sort((x, y) => Math.abs(x.a - now) - Math.abs(y.a - now)).slice(0, 5);
-        if (!need.length) return;
-        r.busy = true;
-        await Promise.all(need.map(async (g) => {
-          r.got.add(g);
-          try { const c = await omFetch(g.u); if (load === OM.load) omMerge(r, i, c); } catch (e) { if (load === OM.load) omFailed(r, i, e); }
-        }));
-        r.busy = false;
-        if (load === OM.load) omMore();
-      });
+    // реплика, шедшая в момент нажатия: договорить её в оригинале (не дольше 6 с)
+    function omFinish(tr) {
+      const at = OM.T - tr.shift, cur = tr.cues.find((x) => x.a <= at && x.b > at);
+      if (cur) OM.endAt = omCap(Math.max(OM.endAt, Math.min(cur.b + tr.shift + 0.4, OM.T + 6)));
     }
-    // текст реплики без HTML: переносы строк и курсив, всё остальное выбрасывается
-    const OM_ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', lrm: '', rlm: '' };
-    function omText(into, text) {
-      let italic = false;
-      for (const part of text.replace(/\{\\[^{}]*\}/g, '').split(/(<[^<>]*>)/)) {
-        if (!part) continue;
-        if (part[0] === '<' && part.endsWith('>')) { if (/^<\s*i(\s|>|\.)/i.test(part)) italic = true; else if (/^<\s*\/\s*i\s*>/i.test(part)) italic = false; continue; }
-        const plain = part.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, c) => {
-          if (c[0] !== '#') return OM_ENT[c.toLowerCase()] !== undefined ? OM_ENT[c.toLowerCase()] : m;
-          const n = c[1] === 'x' || c[1] === 'X' ? parseInt(c.slice(2), 16) : +c.slice(1);
-          return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
-        });
-        plain.split('\n').forEach((line, i) => {
-          if (i) into.appendChild(el('br'));
-          if (!line) return;
-          if (italic) { const x = el('i'); x.textContent = line; into.appendChild(x); } else into.appendChild(D.createTextNode(line));
-        });
-      }
-    }
-    function omDraw() {
-      if (!OM.on || OM.phase === 'back' || OM.userSubs) return;
-      if (!OM.box) {
-        OM.box = el('div', { class: 'up-om-subs' });
-        OM.box.append(el('div', { class: 'up-om-orig' }), el('div', { class: 'up-om-ru' }));
-        OM.shown = ['', ''];
-        S.art.template.$player.appendChild(OM.box);
-      }
-      const t = S.video.currentTime;
-      OM.cues.forEach((list, i) => {
-        const text = list ? list.filter((c) => c.a <= t && c.b > t).map((c) => c.text).join('\n') : '';
-        if (text === OM.shown[i]) return;
-        OM.shown[i] = text;
-        const row = OM.box.children[i];
-        row.textContent = '';
-        if (text) { const span = el('span'); omText(span, text); row.appendChild(span); }
-      });
+    function omShow() {
+      if (!OM.on || OM.phase === 'back' || OM.userSubs || !OM.tracks) return;
+      if (!OM.box) OM.box = cueBox('up-om-subs', [{ cls: 'up-om-orig', tr: OM.tracks[0] }, { cls: 'up-om-ru', tr: OM.tracks[1] }]);
+      else cueTick();
     }

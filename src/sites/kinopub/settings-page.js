@@ -48,8 +48,8 @@
   const keys = (s) => (MAC ? String(s).replace(/ или Ctrl\+\w+/g, '') : String(s).replace(/⌘\w+ или (?=Ctrl\+)/g, ''));
   const el = (tag, cls, txt) => { const n = D.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = keys(txt); return n; };
   const btn = (cls, txt, f) => { const b = el('button', cls, txt); b.type = 'button'; b.addEventListener('click', f); return b; };
-  const glyph = (d) => el('span', '', d);
-  const ICONS = { undo: '↺' };
+  const glyph = (name) => R.icon(name, 2, 20);
+  const ICONS = { undo: 'undo' };
   const peers = {}, opened = new Set();   // соседних скриптов здесь нет: ни «глаза», ни переходов между вкладками
   const open = () => {}, hear = () => {}, fresh = () => {};
   const blockedAt = (id) => { const text = R.why(index[id].it.key); return text ? { text } : null; };

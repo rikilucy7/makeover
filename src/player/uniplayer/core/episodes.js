@@ -47,7 +47,7 @@
           }
           menu.append(row);
         },
-        items: () => (EP.note ? [{ id: null, label: EP.note }] : EP.data.items.map((e) => ({ ...e, extra: e.seen ? '✓' : e.at > 0 ? 'с ' + fmt(e.at) : '' }))),
+        items: () => (EP.note ? [{ id: null, label: EP.note }] : EP.data.items.map((e) => ({ ...e, extra: !e.seen && e.at > 0 ? 'с ' + fmt(e.at) : '' }))),
         pick: (id) => { if (id !== null) switchEpisode((m) => S.adapter.openEpisode(m, EP.season, id), 'Серия не открылась'); },
       });
     }

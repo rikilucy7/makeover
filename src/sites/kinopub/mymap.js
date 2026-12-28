@@ -71,8 +71,12 @@
   function leave() { if (S) { S.touched = true; writeHash(); } }
 
   // ---------- лист ----------
+  // подписи отметки в карточке фильма
+  const markText = (n) => (n.src ? ['Я это не смотрел'] : [R.icon('check', 2.5), ' Смотрел']);
+  const seenText = (n) => (n.src ? [R.icon('check', 2.5), ' Вы это смотрели'] : ['Вы не смотрели']);
   const button = (cls, text, run) => {
-    const b = el('button', cls, text);
+    const b = el('button', cls);
+    b.append(...[text ?? ''].flat());
     b.type = 'button';
     b.addEventListener('click', (e) => { if (e.isTrusted && S) run(e); });
     return b;
@@ -84,7 +88,8 @@
   }
   function build() {
     const box = el('div', 'kp-page kp-page--wide kpr-mm'), head = el('div', 'kpr-mm-head');
-    const back = el('a', 'kpr-mm-back', '← База фильмов'), h1 = el('h1', '', TITLE);
+    const back = el('a', 'kpr-mm-back'), h1 = el('h1', '', TITLE);
+    back.append(R.icon('left', 2.5, '.9em'), ' База фильмов');
     back.href = BASE_HASH;
     R.sheets.link(back, BASE_HASH);
     h1.tabIndex = -1;
@@ -116,8 +121,8 @@
     toasts.setAttribute('role', 'status');
     hit.hidden = check.hidden = tip.hidden = true;
     const tool = (label, title, run) => { const b = button('kpr-mm-btn', label, run); b.title = title; b.setAttribute('aria-label', title); return b; };
-    tools.append(tool('+', 'Приблизить', () => flyTo(S.view.x, S.view.y, S.view.z * 1.6)), tool('−', 'Отдалить', () => flyTo(S.view.x, S.view.y, S.view.z / 1.6)),
-      tool('⤢', 'Вся карта', () => { S.touched = false; fit(true); }));
+    tools.append(tool(R.icon('plus', 2, 18), 'Приблизить', () => flyTo(S.view.x, S.view.y, S.view.z * 1.6)), tool(R.icon('minus', 2, 18), 'Отдалить', () => flyTo(S.view.x, S.view.y, S.view.z / 1.6)),
+      tool(R.icon('full', 2, 18), 'Вся карта', () => { S.touched = false; fit(true); }));
     const best = button('kpr-mm-best', 'Главный непросмотренный', nextBest);
     for (const [cls, text] of [['site', 'отмечен на Kinopub'], ['local', 'только на карте'], ['grey', 'не видели']]) { const s = el('span'); s.append(el('i', cls), text); legend.append(s); }
     stage.append(canvas, note, status, hit, check, tip, legend, best, tools, toasts);
@@ -672,7 +677,7 @@
     const open = newTab(el('a', 'btn btn-secondary btn-sm', 'Открыть'));
     open.href = searchHref(film);
     open.addEventListener('click', leave);
-    const mark = button('btn btn-sm ' + (n.src ? 'btn-secondary' : 'btn-primary'), n.src ? 'Я это не смотрел' : '✓ Смотрел', () => toggle(n));
+    const mark = button('btn btn-sm ' + (n.src ? 'btn-secondary' : 'btn-primary'), markText(n), () => toggle(n));
     let choice = null;
     if (!n.src) {
       const box = el('input');
@@ -690,7 +695,9 @@
     pic.append(img);
     // первым делом: смотрел человек этот фильм или карта его предлагает
     const seen = el('div', 'kpr-mm-seen' + (n.src ? ' kpr-mm-seen--on' : ''));
-    seen.append(el('b', '', n.src ? '✓ Вы это смотрели' : 'Вы не смотрели'));
+    const word = el('b');
+    word.append(...seenText(n));
+    seen.append(word);
     if (n.src) seen.append(el('span', 'kpr-mm-sub kpr-mm-site kpr-mm-site--' + (n.site || 0), stateOf(n)));
     if (n.src && n.as) seen.append(el('span', 'kpr-mm-sub kpr-mm-as', 'На Kinopub: ' + n.as.filter(Boolean).join(', ')));
     // строка сайта есть всегда: ответ не сдвигает кнопки под курсором
@@ -715,11 +722,11 @@
     const { tip } = S.ui, seen = tip.querySelector('.kpr-mm-seen'), mark = tip.querySelector('.kpr-mm-tip-acts > button');
     if (!seen || !mark) return;
     seen.classList.toggle('kpr-mm-seen--on', !!n.src);
-    seen.querySelector('b').textContent = n.src ? '✓ Вы это смотрели' : 'Вы не смотрели';
+    seen.querySelector('b').replaceChildren(...seenText(n));
     seen.querySelector('.kpr-mm-onsite').textContent = siteLine(n);
     const state = seen.querySelector('.kpr-mm-site');
     if (state) state.textContent = stateOf(n);
-    mark.textContent = n.src ? 'Я это не смотрел' : '✓ Смотрел';
+    mark.replaceChildren(...markText(n));
     mark.classList.toggle('btn-primary', !n.src);
     mark.classList.toggle('btn-secondary', !!n.src);
     const choice = tip.querySelector('.kpr-mm-local'), open = tip.querySelector('.kpr-mm-tip-acts > a');
@@ -757,7 +764,7 @@
     // щелчок отмечает тот фильм, у которого галочка нарисована, даже если наведение уже сменилось
     check.dataset.kp = n.kp;
     check.classList.toggle('on', !!n.src);
-    check.textContent = '✓';
+    if (!check.firstChild) check.append(R.icon('check', 2.5, 16));
     check.title = n.src ? 'Я это не смотрел (V)' : 'Смотрел (V)';
     check.setAttribute('aria-label', n.src ? 'Я это не смотрел' : 'Смотрел');
     // у мелкой точки галочка стоит в стороне: щелчок по фильму не должен его отмечать
@@ -934,7 +941,7 @@
     if (!name) return;
     const head = el('div', 'kpr-mm-side-head'), body = el('div', 'kpr-mm-side-body');
     head.append(el('h2', '', name === 'quick' ? 'Что вы смотрели?' : name === 'sum' ? 'Что из этого следует' : name === 'path' ? 'Путь между фильмами' : name === 'backup' ? 'Копия' : 'Фильтры'));
-    const x = button('kpr-mm-x', '×', () => panel(''));
+    const x = button('kpr-mm-x', R.icon('cross', 2, 18), () => panel(''));
     x.setAttribute('aria-label', 'Закрыть');
     head.append(x);
     side.append(head, body);
@@ -944,11 +951,12 @@
 
   // «Что вы смотрели?»
   function quickCard(f) {
-    const b = el('button', 'kpr-mm-pick'), pic = el('span', 'kpr-mm-pick-pic'), img = posterImg();
+    const b = el('button', 'kpr-mm-pick'), pic = el('span', 'kpr-mm-pick-pic'), img = posterImg(), tick = el('i');
+    tick.append(R.icon('check', 2.5, 16));
     b.type = 'button';
     img.loading = 'lazy';
     img.src = posterSrc(f.kp);
-    pic.append(el('span', 'kpr-mm-pick-name', f.ru || f.orig), img, el('i', '', '✓'));
+    pic.append(el('span', 'kpr-mm-pick-name', f.ru || f.orig), img, tick);
     b.append(pic, el('span', 'kpr-mm-pick-title', f.ru || f.orig), el('span', 'kpr-mm-sub', f.year));
     b.dataset.kp = f.kp;
     const paint = () => b.setAttribute('aria-pressed', !!(S.byKp.get(f.kp) || {}).src || S.chosen.has(f.kp));

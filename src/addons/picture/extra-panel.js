@@ -1,6 +1,5 @@
 //! кнопка и панель «Экстра»
   // значок: стопка слоёв
-  const XT_ICON = svg('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/>');
 
   // набор ставит только ключи «Экстра» (глубину только со скачанной моделью); перед первым набором запоминаем своё
   function xtPreset(vals) {
@@ -27,7 +26,7 @@
   }
 
   PANELS.extra = {
-    btn: 'a-vxx', index: 12.05, title: 'Экстра', see: 'extra', icon: XT_ICON,
+    btn: 'a-vxx', index: 12.05, title: 'Экстра', see: 'extra', icon: rkIcon('extra'),
     reset: [...XT_KEYS, 'eGrabC', 'eSaved'],
     lit: () => S.on && S.eOn && (S.ePlans > 0 || S.eEye + S.eHdr + S.eDense + S.eApart + S.eTone > 0 || (!!S.eGrabC && S.eGrab > 0) || (S.eStyle > 0 && S.eStyleK > 0)),
     bind(pop) {

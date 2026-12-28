@@ -71,7 +71,7 @@
     b.dataset.state = state;
     const text = f.serial ? 'Сериал просмотрен' : on ? 'Просмотрено' : 'Отметить просмотренным';
     b.textContent = '';
-    b.appendChild(checkIcon());
+    b.appendChild(R.icon('check'));
     b.appendChild(document.createTextNode(text));
     if (tag !== 'BUTTON') return;
     b.setAttribute('aria-pressed', String(on));

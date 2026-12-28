@@ -3,7 +3,7 @@
 
   PANELS.hfx = {
     btn: 'a-vxe', index: 12.3, title: 'Эффекты HDR', see: 'film',
-    icon: svg('<circle cx="12" cy="12" r="3"/><path d="M1.5 12h5M17.5 12h5M12 5v1.5M12 17.5V19M7.4 7.4l1 1M15.6 15.6l1 1M16.6 7.4l-1 1M8.4 15.6l-1 1"/>'),
+    icon: rkIcon('hfx'),
     reset: ['xBloom', 'xBloomV', 'xStreak', 'xStreakV', 'xStreakL', 'xAfter', 'xAfterL', 'xHeat', 'xHeatV', 'xDirt', 'xDirtV', 'xRays', 'xRaysV', 'xRaysL', 'hdrPre', 'hdrMask', 'hdrRing'],
     lit: () => hdrLit() && HFX_ON.some((k) => S[k]),
     build: () => `${headHtml('Эффекты HDR')}

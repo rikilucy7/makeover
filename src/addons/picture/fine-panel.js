@@ -4,7 +4,7 @@
     // Значок «sliders-vertical» из Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software
     // for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
     // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE.
-    icon: svg('<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>'),
+    icon: rkIcon('fine'),
     reset: ['radius', 'sharpMode', 'fineOn', 'fine', 'chroma', 'chromaK', 'deband', 'scalerK', 'snap', 'pf', 'bypass'],
     build: () => `${headHtml('Тонкая настройка')}
       <div class="vx-note">Эти настройки меняют картинку мало. Если разницы не видно, оставьте как есть.</div>

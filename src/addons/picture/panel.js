@@ -2,7 +2,6 @@
   // ======================================================================
   // Основа панелей
   // ======================================================================
-  const svg = (body) => '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
 
   // id -> { btn: имя кнопки, index, title, key: подсказка клавиши, icon, build() -> html, bind(pop), sync(pop), lit(), err(), reset: ключи }
   // toggle: выключатель в «Улучшениях»
@@ -131,7 +130,7 @@
     if (!h.up) { btn.type = 'button'; btn.className = 'control-button vx-btn'; } else btn.className = 'vx-btn';
     btn.setAttribute('aria-label', p.title);
     btn.title = p.title + (p.key ? ` (${MOD}${p.key} вкл/выкл)` : '');
-    if (typeof p.icon === 'function') btn.append(p.icon()); else btn.innerHTML = p.icon;
+    btn.innerHTML = p.icon;
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick']) btn.addEventListener(ev, (e) => e.stopPropagation());
     btn.addEventListener('click', (e) => { e.stopPropagation(); openPanel(openId === id ? null : id); });
     return btn;
@@ -251,7 +250,7 @@
 
   PANELS.main = {
     btn: 'a-vx', index: 12, title: 'Картинка', key: 'E', see: 'main', toggle: toggleMain,
-    icon: svg('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'),
+    icon: rkIcon('picture'),
     // в «Авто» ручные бегунки спрятаны, и «Сбросить» их не трогает
     get reset() {
       const own = S.pilot ? ['pilotK', 'pilotLook', 'pilotOff'] : ['pilotK', 'auto', 'detail', 'sharp', 'shadows', 'vibr', 'vibrance', 'ml', 'volume', 'tone', 'bgamma', 'bcontrast', 'bsat'];

@@ -40,7 +40,9 @@
         markEnded();
         if (!AS.busy && S.media && S.media.hasNext && S.media.forward) goNext(0, 1);   // busy: следующую уже включает пропуск титров
       });
-      art.on('video:volumechange', () => { store.set('vol', v.volume); store.set('muted', v.muted); });
+      const quiet = () => S.host.classList.toggle('up-vol-low', v.volume < 0.5);   // значок громкости: одна волна или две
+      quiet();
+      art.on('video:volumechange', () => { store.set('vol', v.volume); store.set('muted', v.muted); quiet(); });
       art.on('video:loadedmetadata', () => { renderMarks(S.media); updateQualityLabel(); });
       art.on('fullscreen', (on) => {
         applyZoom();

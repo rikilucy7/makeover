@@ -19,7 +19,7 @@
         name: 'showtime', position: 'left', index: 36, html: '',
         mounted: ($el) => {
           $el.classList.add('art-control-showtime');
-          $el.innerHTML = ICON.eye + '<span>Показать время</span>';
+          $el.innerHTML = rkIcon('eye', 1.9, '1.35em') + '<span>Показать время</span>';
           $el.title = 'Вернуть полосу, время и сколько осталось';
           $el.addEventListener('click', (e) => { e.stopPropagation(); setHideTime(false); });
         },

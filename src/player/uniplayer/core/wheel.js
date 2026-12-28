@@ -6,7 +6,7 @@
     // Поэтому слушаем колесо на всей странице, даже вне плеера.
     const WHEEL_GAP = 300;
     function bindWheel(host, vol) {
-      const box = el('div', { class: 'up-wz', 'aria-hidden': 'true' }, '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9z"/><path class="up-wz-a" d="M16.5 8.5a5 5 0 0 1 0 7"/></svg><span class="up-wz-l"><i></i></span><span class="up-wz-n"></span>');
+      const box = el('div', { class: 'up-wz', 'aria-hidden': 'true' }, rkIcon('vol', 2) + '<span class="up-wz-l"><i></i></span><span class="up-wz-n"></span>');
       S.art.template.$player.appendChild(box);
       const num = box.querySelector('.up-wz-n');
       const isFs = () => { const f = D.fullscreenElement; return !!f && (f.contains(host) || host.contains(f)); };

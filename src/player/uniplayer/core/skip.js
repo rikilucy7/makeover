@@ -47,7 +47,7 @@
         b.addEventListener('click', () => { if (!pulled) skipBy(art, dir * SKIP_SEC); pulled = false; b.blur(); });
         return b;
       };
-      wrap.append(mk('Назад', 'влево', ICON.skipBack, -1), el('span', { class: 'up-skip-gap' }), mk('Вперёд', 'вправо', ICON.skipFwd, 1), big);
+      wrap.append(mk('Назад', 'влево', rkIcon('skipBack'), -1), el('span', { class: 'up-skip-gap' }), mk('Вперёд', 'вправо', rkIcon('skipFwd'), 1), big);
       overVideo(wrap);
       player.appendChild(wrap);
       S.skipEl = wrap;

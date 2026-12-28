@@ -5,7 +5,6 @@
 //! Память 'later:<логин>' = { f, n, m: { фильм: [лежит 1 | 0, когда] } }: только то, что попалось на глаза; сам скрипт папки не обходит.
   const WL_TTL = 30 * 86400000, WL_MAX = 500, WL_NEW = 'Посмотреть позже';
   const WL_NAME = /^(посмотреть позже|смотреть позже|позже|буду смотреть)$/i;
-  const WL_OFF = 'M7 4h10v16l-5-4-5 4zM12 7v5M9.5 9.5h5', WL_ON = 'M7 4h10v16l-5-4-5 4z';
   let watchLaterOn = R.val('later'), wlUser = null, wlMenu = null;
   const wlBorn = new WeakMap();   // пункт меню, карточка или страница папки -> когда получены их данные
 
@@ -243,11 +242,7 @@
   document.addEventListener('kp-softnav:before', () => wlClose());
 
   // ---------- пункт меню, значок на постере, кнопка на странице фильма ----------
-  function wlSvg(on) {
-    const s = graveIcon();
-    s.firstChild.setAttribute('d', on ? WL_ON : WL_OFF);
-    return s;
-  }
+  const wlSvg = (on) => R.icon(on ? 'laterOn' : 'later');
   // пункт меню на этой карточке
   function wlDress(card) {
     const b = card.querySelector('.kpr-later');
@@ -255,7 +250,7 @@
     const id = idOf(card), d = wlRead(), on = wlMem(id), wait = wlBusy(id), state = [id, +on, +wait, d ? d.n : ''].join();
     if (b.dataset.state === state) return;
     b.dataset.state = state;
-    b.firstChild.firstChild.setAttribute('d', on ? WL_ON : WL_OFF);
+    b.firstChild.replaceWith(wlSvg(on));
     b.lastChild.textContent = d ? d.n : WL_NEW;
     b.classList.toggle('kpr-wait', wait);
     b.setAttribute('aria-busy', String(wait));

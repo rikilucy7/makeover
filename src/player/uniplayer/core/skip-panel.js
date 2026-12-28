@@ -15,7 +15,6 @@
     };
     const SK_BUSY = ['listen', 'wait', 'paused'], SK_AGAIN = ['none', 'alone', 'limit', 'error'];
     const SK_LEAD = 3;   // щелчок по времени: перемотка на столько раньше него
-    const SK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 7-10 7zM19 5v14"/></svg>';
 
     const skDuration = () => (S.video && S.video.duration > 0 && S.video.duration < Infinity ? S.video.duration : 0);
     const skList = (kind) => (AS.marks || []).filter((m) => m.kind === kind);
@@ -258,7 +257,7 @@
       else if (!SK.btn.isConnected) moreAdd({ name: 'skip', index: 20, html: SK.btn });
     }
     function buildSkipPanel() {
-      SK.btn = el('div', { class: 'up-btn', 'aria-label': 'Пропуск', title: 'Заставка, пересказ и титры: метки и правка' }, SK_ICON);
+      SK.btn = el('div', { class: 'up-btn', 'aria-label': 'Пропуск', title: 'Заставка, пересказ и титры: метки и правка' }, rkIcon('skip'));
       SK.btn.addEventListener('click', (e) => { e.stopPropagation(); if (SK.box) skClose(); else skOpen(); });
       AS.view = () => {
         skRow();

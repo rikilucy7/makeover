@@ -874,7 +874,8 @@ void main() {
   const onVisible = () => { if (D.hidden) { if (frame) cancelAnimationFrame(frame); frame = 0; stopMotion(); } else request(); };
 
   const button = (label, title, run) => {
-    const b = el('button', 'kpr-map-btn', label);
+    const b = el('button', 'kpr-map-btn');
+    b.append(label);
     b.type = 'button';
     b.title = title;
     b.setAttribute('aria-label', title);
@@ -885,8 +886,8 @@ void main() {
   const colors = button('Цвета', 'Что означают цвета', () => { colors.setAttribute('aria-pressed', legend.classList.toggle('open')); request(); });
   colors.setAttribute('aria-pressed', false);
   colors.classList.add('kpr-map-colors');   // на телефоне легенды нет, как и раньше
-  tools.append(colors, button('Куда-нибудь', 'Лететь в случайное место карты', somewhere), button('+', 'Приблизить', () => flyTo(view.x, view.y, view.z * 2)),
-    button('−', 'Отдалить', () => flyTo(view.x, view.y, view.z / 2)), button('⤢', 'Вся карта', home));
+  tools.append(colors, button('Куда-нибудь', 'Лететь в случайное место карты', somewhere), button(R.icon('plus', 2, 18), 'Приблизить', () => flyTo(view.x, view.y, view.z * 2)),
+    button(R.icon('minus', 2, 18), 'Отдалить', () => flyTo(view.x, view.y, view.z / 2)), button(R.icon('full', 2, 18), 'Вся карта', home));
 
   // ---------- наружу ----------
   let ready = null, wanted = null;

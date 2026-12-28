@@ -91,6 +91,8 @@
   /*@include styles.css*/
   `);
 
+  /*@include ../../shared/design/icons.js*/
+
   /*@include panel.js*/
 
   /*@include style-strip.js*/

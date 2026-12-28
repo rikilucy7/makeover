@@ -10,14 +10,15 @@
       buildJumpBack(art);
       buildBarFrames(art);
       buildEpisodeBar(art);
+      buildSubs();
       buildOriginal(art);
       // кнопки серий слева
       const addSimple = (name, index, html, tooltip, click) => art.controls.add({
         name, position: 'left', index, html: '', tooltip,
         mounted: ($el) => { const b = el('div', { class: 'up-btn' }, html); $el.appendChild(b); b.addEventListener('click', (ev) => { ev.stopPropagation(); click(); }); S.menus[name] = b; },
       });
-      addSimple('prev', 8, ICON.prev, 'Предыдущая серия (P)', () => goNext(1, 0));
-      addSimple('next', 12, ICON.next, 'Следующая серия (N)', () => goNext(0, 0));
+      addSimple('prev', 8, rkIcon('prev', 2, '1.6em'), 'Предыдущая серия (P)', () => goNext(1, 0));
+      addSimple('next', 12, rkIcon('next', 2, '1.6em'), 'Следующая серия (N)', () => goNext(0, 0));
       // меню справа
       buildEpisodes(art);
       makeMenu(art, {
@@ -25,7 +26,7 @@
         items: () => RATES.map((r) => ({ id: r, label: r === 1 ? 'Обычная' : r + '×', cur: S.rate === r })),
         pick: (r) => setRate(r),
       });
-      makeMenu(art, { name: 'audio', index: 7, html: ICON.mic, tooltip: 'Озвучка (A) и субтитры (C)', onOpen: () => { S.soundView = ''; }, body: soundMenu });
+      makeMenu(art, { name: 'audio', index: 7, html: rkIcon('mic', 2), tooltip: 'Озвучка (A) и субтитры (C)', onOpen: () => { S.soundView = ''; }, body: soundMenu });
       makeMenu(art, {
         name: 'quality', index: 6, html: '<span class="up-q"></span>', tooltip: 'Качество', cls: 'art-control-up-text', header: 'Качество', live: true,
         items: () => {
@@ -68,9 +69,7 @@
     function refreshMenus() {
       omRefresh();
       if (!S.menus.audio) return;
-      // выбирать нечего: одна озвучка, нет субтитров и «Как в оригинале» выключено
-      const any = audioItems().length > 1 || !!(S.media && S.media.subtitles || []).length || omEnabled();
-      S.menus.audio.parentElement.style.display = any ? '' : 'none';
+      S.menus.audio.parentElement.style.display = S.media ? '' : 'none';   // свой файл субтитров можно открыть всегда
       updateQualityLabel();
       const sp = S.host.querySelector('.up-sp'); if (sp) sp.textContent = S.rate + '×';
     }
@@ -116,6 +115,7 @@
         loadMedia(media, { startAt: t, autoplay: play });
         }
       } else if (S.engine) {
+        sendAudioShift(audioShiftOf(id), true);   // раньше дорожки: новый голос пойдёт уже со своим сдвигом
         S.engine.setAudio(id);
       }
       const label = (audioItems().find((x) => x.id === id) || {}).label || id;

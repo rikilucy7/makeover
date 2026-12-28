@@ -1046,11 +1046,7 @@ ${calls}
 .udar-foot{margin-top:10px;color:#8f9097;font-size:var(--rk-fs-xs);white-space:pre-line}
 .udar-note{position:absolute;top:14px;right:16px;z-index:85;max-width:min(60%,420px);padding:4px 9px;border-radius:var(--rk-r-xs);background:rgba(18,17,14,.55);color:rgba(255,255,255,.72);font:12px/1.35 var(--rk-ff,system-ui,sans-serif);pointer-events:none}`;
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
-  function icon() {
-    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24');
-    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('fill', 'currentColor');
-    p.setAttribute('d', 'M12 1.5l1.9 6.2 5.2-3.9-2.6 6 6.5.7-6 2.7 4.6 4.6-6.3-1.3L14.6 23 12 17.2 8.6 22.6l.4-6.4-6.3 2L6.600 13.500 1 11.300l6.300-1.300L4 4.300l5.700 3.300z'); s.appendChild(p); return s;
-  }
+  /*@include ../../shared/design/icons.js*/
   function buildPop() {
     const pop = el('div', 'udar-pop up-ext');
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'touchstart']) pop.addEventListener(ev, (e) => e.stopPropagation());
@@ -1089,7 +1085,7 @@ ${calls}
     if (ui && ui.root === h.root && ui.btn.isConnected) { return; }
     unmountUi();
     if (!document.querySelector('style[data-udar]')) { const s = el('style'); s.dataset.udar = '1'; s.textContent = CSS; (document.head || document.documentElement).append(s); }
-    const btn = el('div', 'udar-btn up-btn'); btn.append(icon()); btn.setAttribute('aria-label', 'Удар'); btn.title = `Удар (${navigator.platform.startsWith('Mac') ? '⌥' : 'Alt+'}U вкл/выкл)`;
+    const btn = el('div', 'udar-btn up-btn'); btn.innerHTML = rkIcon('udar'); btn.setAttribute('aria-label', 'Удар'); btn.title = `Удар (${navigator.platform.startsWith('Mac') ? '⌥' : 'Alt+'}U вкл/выкл)`;
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick']) btn.addEventListener(ev, (e) => e.stopPropagation());
     btn.addEventListener('click', (e) => { e.stopPropagation(); openPop(!ui.pop.classList.contains('open')); });
     if (!h.up.addButton) return;

@@ -54,6 +54,8 @@
     /*@include styles.css*/
   `);
 
+  /*@include ../../shared/design/icons.js*/
+
   /*@include panel.js*/
 
   /*@include host.js*/

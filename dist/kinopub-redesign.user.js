@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kinopub: редизайн
 // @namespace    rikilucy7.kinopub.redesign
-// @version      1.25.2
+// @version      1.25.3
 // @description  Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, скрытие просмотренного и неинтересного, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1250,7 +1250,7 @@ main>.wide{max-width:1360px}
 
 // ---------------------------------------------------------------------- настройки этого скрипта
 let KPSEC, KPSHARED, DUSK_HOURS;
-const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.25.2" }, {
+const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.25.3" }, {
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: { set: 'shared/kinopub.hosts', why: 'Укажите адрес Kinopub' },
     shared: KPSHARED = [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1411,8 +1411,17 @@ html .kp-poster.is-winner .kp-poster-img { box-shadow: 0 0 0 2px var(--kpr-gold)
 html .kp-poster .kp-poster-meta { padding: var(--rk-s-6) 0 0; }
 html .kp-poster .kp-poster-title { transition: color var(--rk-t-fast) var(--rk-ease); }
 html .kp-poster:is(:hover, :focus-visible) .kp-poster-title { color: var(--kp-accent); }
-/* рамка под курсором рисуется снаружи: в ленте ей нужно место, иначе край срезан *∕
-html .kp-strip--posters > .kp-strip-track { padding: 3px; margin: -3px; }
+/* рамка под курсором рисуется снаружи: в ленте ей нужно место, и прилипание прокрутки должно его оставлять, иначе край срезан *∕
+html .kp-strip--posters > .kp-strip-track { padding: 3px; margin: -3px; scroll-padding-inline: 3px; }
+/* стрелки ленты: по середине постера, а не ленты вместе с подписями, и целиком внутри неё *∕
+html .kp-strip--posters { anchor-scope: --kpr-poster; }
+html .kp-strip--posters > .kp-strip-track > :first-child .kp-poster-img { anchor-name: --kpr-poster; }
+html .kp-strip--posters > .kp-strip-arrow { top: anchor(--kpr-poster center, 50%); }
+html .kp-strip > .kp-strip-arrow { border: 0; background: var(--rk-over); color: var(--rk-on-over); box-shadow: none; transition: background-color var(--rk-t-fast) var(--rk-ease), color var(--rk-t-fast) var(--rk-ease); }
+html .kp-strip > .kp-strip-arrow:not([disabled]):is(:hover, :focus-visible) { background: var(--kpr-gold); color: var(--kpr-on-gold); }
+html .kp-strip > .kp-strip-arrow > .bi { display: flex; }   /* без строки текста: иначе рисунок выше середины *∕
+html .kp-strip > .kp-strip-arrow--prev { left: 8px; }
+html .kp-strip > .kp-strip-arrow--next { right: 8px; }
 
 /* --- подсказки поиска: строка текстом, а не flex, иначе пропадает пробел после подсвеченного слова --- *∕
 html .kp-typeahead a { display: block; padding-block: calc((var(--kp-tap) - 1lh) / 2); }
@@ -1638,48 +1647,144 @@ MODULES.menu = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue
 MODULES.icons = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_addValueChangeListener, GM_registerMenuCommand, GM_unregisterMenuCommand) {
 (function () {
   'use strict';
-  // Рисунки: Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software for any
-  // purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
-  // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE. Свои: аниме (ворота тории), спорт.
-  const ring = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
-  const box = (x, y, w, h, r = 2) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`;
-  // класс значка сайта -> линии
-  const ICONS = {
-    'stars': 'M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.800-1.900a2 2 0 0 0 1.300-1.300z',
-    'bookshelf': 'M16 6l4 14M12 6v14M8 8v12M4 4v16',
-    'film': 'M20.2 6 3 11l-.9-2.400c-.3-1.100.3-2.200 1.300-2.500l13.500-4c1.100-.3 2.200.3 2.500 1.300zM6.200 5.300l3.100 3.900M12.400 3.400l3.100 4M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
-    'tv': box(2, 7, 20, 14) + 'M17 2l-5 5-5-5',
-    'brush': 'M2.500 4.500c5 1.600 14 1.600 19 0M5 10.500h14M7.500 6v15M16.500 6v15M12 6v4.500',
-    'music-note-beamed': 'M9 18V5l12-2v13' + ring(6, 18, 3) + ring(18, 16, 3),
-    'binoculars': ring(12, 12, 9) + 'M3 12h18M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18',
-    'compass': ring(12, 12, 9) + 'M15.500 8.500l-2 5-5 2 2-5z',
-    'camera-video': 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3',
-    'trophy': ring(12, 12, 9) + 'M3 12h18M12 3v18M5.600 5.600c3.500 3.500 3.500 9.300 0 12.800M18.400 5.600c-3.500 3.500-3.500 9.300 0 12.800',
-    'eye': ring(12, 12, 9) + 'M10 8.500l5.500 3.500-5.500 3.500z',
-    'bookmark': 'M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z',
-    'clock-history': 'M3 12a9 9 0 1 0 9-9a9.750 9.750 0 0 0-6.740 2.740L3 8M3 3v5h5M12 7v5l4 2',
-    'bell': 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.300 21a1.940 1.940 0 0 0 3.400 0',
-    'collection': 'M7 2h10M5 6h14' + box(3, 10, 18, 12),
-    'award': 'M6 9H4.500a2.500 2.500 0 0 1 0-5H6M18 9h1.500a2.500 2.500 0 0 0 0-5H18M5 22h14M10 14.700V17c0 .6-.5 1-1 1.200C7.900 18.800 7 20.200 7 22M14 14.700V17c0 .6.5 1 1 1.200c1.100.6 2 2 2 3.800M18 2H6v7a6 6 0 0 0 12 0z',
-    'journal-text': box(5, 3, 14, 18) + 'M9 8h6M9 12h6M9 16h3',
-    'book': 'M12 7v14M3 18V4h5a4 4 0 0 1 4 4a4 4 0 0 1 4-4h5v14h-6a3 3 0 0 0-3 3a3 3 0 0 0-3-3z',
-    'gem': 'M6 3h12l4 6-10 12L2 9zM2 9h20M12 21L8 9l3-6M12 21l4-12-3-6',
-    'envelope': box(2, 4, 20, 16) + 'M22 7l-10 6L2 7',
-    'telegram': 'M22 2l-7 20-4-9-9-4zM22 2L11 13',
-    'speedometer2': 'M12 14l4-4M3.340 19a10 10 0 1 1 17.320 0',
-    'activity': 'M22 12h-4l-3 9L9 3l-3 9H2',
-    'megaphone': box(3, 8, 18, 4, 1) + 'M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.500 8a2.500 2.500 0 0 1 0-5C10 3 11.500 5.500 12 8c.5-2.500 2-5 4.500-5a2.500 2.500 0 0 1 0 5',
-    'collection-play': box(3, 3, 7, 7, 1) + box(14, 3, 7, 7, 1) + box(3, 14, 7, 7, 1) + box(14, 14, 7, 7, 1),
-    'chat-dots': 'M7.900 20A9 9 0 1 0 4 16.100L2 22z',
-    'layout-sidebar': box(3, 3, 18, 18) + 'M9 3v18',
-    'layout-sidebar-inset': box(3, 3, 18, 18) + 'M9 3v18M16 9l-3 3 3 3',
+  // Часть рисунков из Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software
+  // for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+  // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE. Остальные свои
+  const rkLine = (d) => `<path d="${d}"/>`, rkFill = (d) => `<path fill="currentColor" d="${d}"/>`;
+  const rkRing = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`, rkDot = (x, y, r) => `<circle fill="currentColor" cx="${x}" cy="${y}" r="${r}"/>`;
+  const rkBox = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
+  // стрелка по кругу и надпись внутри; dir: -1 назад, 1 вперёд
+  const rkTurn = (dir, text) => rkLine(dir < 0 ? 'M11.5 4a8.8 8.8 0 1 1-8.3 8.8M14.6 1L11.3 4l3.3 3' : 'M12.5 4a8.8 8.8 0 1 0 8.3 8.8M9.4 1l3.3 3-3.3 3')
+    + `<text x="12" y="15.7" text-anchor="middle" fill="currentColor" stroke="none" font-size="8.4" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">${text}</text>`;
+  const RK_SPEAKER = rkFill('M11.5 4.5L7 8.5H4a1.5 1.5 0 0 0-1.5 1.5v4A1.5 1.5 0 0 0 4 15.5h3l4.5 4z');
+  const RK_ICON = {
+    // ---------- полоса и обложка плеера ----------
+    play: '<path fill="currentColor" stroke="none" transform="translate(-.083)" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/>',
+    prev: rkLine('M5 5v14') + rkFill('M19.5 5.5v13L9.5 12z'),
+    next: rkLine('M19 5v14') + rkFill('M4.5 5.5v13l10-6.5z'),
+    // дальняя волна гаснет, когда тише половины (up-vol-low)
+    vol: RK_SPEAKER + rkLine('M15.3 9a4.3 4.3 0 0 1 0 6') + '<path class="up-vol-far" d="M18.4 5.8a8.8 8.8 0 0 1 0 12.4"/>',
+    volOff: RK_SPEAKER + rkLine('M16 9.5l5 5M21 9.5l-5 5'),
+    full: rkLine('M14.5 3.5h6v6M20.5 3.5l-6.5 6.5M9.5 20.5h-6v-6M3.5 20.5l6.5-6.5'),
+    fullOff: rkLine('M20 10h-6V4M14 10l6.5-6.5M4 14h6v6M10 14l-6.5 6.5'),
+    mic: rkLine('M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3'),
+    tune: rkLine('M20 7h-9M14 17H5') + rkRing(17, 17, 3) + rkRing(7, 7, 3),
+    skipBack: rkTurn(-1, 15), skipFwd: rkTurn(1, 15), orig: rkTurn(-1, 'ор'),
+    // ---------- меню «Улучшения» ----------
+    sound: rkLine('M3 10.5v3M7.5 7v10M12 3v18M16.5 7v10M21 10.5v3'),
+    picture: rkRing(12, 12, 9.5) + rkLine('M14.3 8l5.5 9.5M9.7 8h10.9M7.4 12l5.5-9.5M9.7 16L4.2 6.5M14.3 16H3.4M16.6 12l-5.5 9.5'),
+    extra: rkLine('M10.5 4.5l1.8 5a2.5 2.5 0 0 0 1.5 1.5l5 1.8-5 1.8a2.5 2.5 0 0 0-1.5 1.5l-1.8 5-1.8-5a2.5 2.5 0 0 0-1.5-1.5l-5-1.8 5-1.8a2.5 2.5 0 0 0 1.5-1.5z')
+      + '<path fill="currentColor" stroke="none" d="M19 1.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/>',
+    fine: rkLine('M5 3v9M5 17v4M12 3v3M12 11v10M19 3v11M19 19v2') + rkDot(5, 14.5, 2.5) + rkDot(12, 8.5, 2.5) + rkDot(19, 16.5, 2.5),
+    hdr: rkDot(12, 12, 4.2) + rkLine('M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8'),
+    hfx: rkLine('M1.5 12h21M18 5.5l1-1M5 19.5l1-1M18 18.5l1 1M5 4.5l1 1') + rkFill('M12 4.5l1.7 5.8L17.5 12l-3.8 1.7L12 19.5l-1.7-5.8L6.5 12l3.8-1.7z'),
+    smooth: rkDot(16, 12, 5.5) + rkLine('M2 12h5M4.5 7.5h5M4.5 16.5h5'),
+    nets: rkDot(12, 12, 3) + rkRing(4.5, 5, 2) + rkRing(19.5, 5, 2) + rkRing(4.5, 19, 2) + rkRing(19.5, 19, 2) + rkLine('M6 6.4l3.7 3.5M18 6.4l-3.7 3.5M6 17.6l3.7-3.5M18 17.6l-3.7-3.5'),
+    anime: rkLine('M2.5 4.5c5 1.6 14 1.6 19 0M5 10.5h14M7.5 6v15M16.5 6v15M12 6v4.5'),
+    frame: rkBox(2.5, 4, 19, 16, 2.5) + '<path fill="currentColor" stroke="none" d="M2.5 9V6.5A2.5 2.5 0 0 1 5 4h14a2.5 2.5 0 0 1 2.5 2.5V9zM2.5 15v2.5A2.5 2.5 0 0 0 5 20h14a2.5 2.5 0 0 0 2.5-2.5V15z"/>',
+    udar: rkFill('M13.5 2L4.5 13.5H11L9.5 22l10-12.5H13z'),
+    skip: rkLine('M3 13.5a9 9 0 0 1 17.5-2.5M21 5.5V11h-5.5') + rkDot(12, 17, 2.5),
+    away: rkBox(2.5, 4, 19, 16, 2.5) + '<path stroke-width="2.6" d="M9.7 9.3v5.4M14.3 9.3v5.4"/>',
+    // ---------- общие ----------
+    check: rkLine('M4.5 12.5l5 5 10-11'), left: rkLine('M15 5l-7 7 7 7'), right: rkLine('M9 5l7 7-7 7'),
+    eye: rkLine('M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z') + rkDot(12, 12, 3),
   };
-  const svg = (d) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'><path d='${d}'/></svg>`)}")`;
-  const AT = 'html :is(.kp-nav-link, .ks-pin, .kp-topbar .dropdown-menu)';
-  GM_addStyle(`${AT} .bi:is(${Object.keys(ICONS).map((k) => '.bi-' + k).join()})::before {
-      content: ""; display: block; width: 1.25em; height: 1.25em; margin: -.125em; background: currentColor; mask: var(--kpr-i) center / contain no-repeat;
+  const rkIcon = (name, line = 1.75, size = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${line}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RK_ICON[name]}</svg>`;
+
+  const RK_SQUARE = rkBox(3.5, 3.5, 17, 17, 3), RK_CIRCLE = rkRing(12, 12, 9.2), RK_THUMB = 'M7 10.5l4-7.5a2.2 2.2 0 0 1 2.5 2.7L12.9 9h5.6a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.1 20H7z', RK_WRIST = rkLine('M3 10.5V20');
+  Object.assign(RK_ICON, {
+    // ---------- разделы ----------
+    stars: rkLine('M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3z'),
+    shelf: rkLine('M16 6l4 14M12 6v14M8 8v12M4 4v16'),
+    clapper: rkLine('M20.2 6L3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3zM6.2 5.3l3.1 3.9M12.4 3.4l3.1 4M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'),
+    tv: rkBox(2, 7, 20, 14, 2) + rkLine('M17 2l-5 5-5-5'),
+    note: rkLine('M9 18V5l12-2v13') + rkRing(6, 18, 3) + rkRing(18, 16, 3),
+    globe: rkRing(12, 12, 9) + rkLine('M3 12h18M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18'),
+    compass: rkRing(12, 12, 9) + rkLine('M15.5 8.5l-2 5-5 2 2-5z'),
+    ball: rkRing(12, 12, 9) + rkLine('M3 12h18M12 3v18M5.6 5.6c3.5 3.5 3.5 9.3 0 12.8M18.4 5.6c-3.5 3.5-3.5 9.3 0 12.8'),
+    watch: rkRing(12, 12, 9) + rkLine('M10 8.5l5.5 3.5-5.5 3.5z'),
+    bookmark: rkLine('M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z'),
+    history: rkLine('M3 12a9 9 0 1 0 9-9a9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2'),
+    bell: rkLine('M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0'),
+    stack: rkLine('M7 2h10M5 6h14') + rkBox(3, 10, 18, 12, 2),
+    trophy: rkLine('M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M5 22h14M10 14.7V17c0 .6-.5 1-1 1.2C7.9 18.8 7 20.2 7 22M14 14.7V17c0 .6.5 1 1 1.2c1.1.6 2 2 2 3.8M18 2H6v7a6 6 0 0 0 12 0z'),
+    page: rkBox(5, 3, 14, 18, 2) + rkLine('M9 8h6M9 12h6M9 16h3'),
+    book: rkLine('M12 7v14M3 18V4h5a4 4 0 0 1 4 4a4 4 0 0 1 4-4h5v14h-6a3 3 0 0 0-3 3a3 3 0 0 0-3-3z'),
+    gem: rkLine('M6 3h12l4 6-10 12L2 9zM2 9h20M12 21L8 9l3-6M12 21l4-12-3-6'),
+    mail: rkBox(2, 4, 20, 16, 2) + rkLine('M22 7l-10 6L2 7'),
+    plane: rkLine('M22 2l-7 20-4-9-9-4zM22 2L11 13'),
+    gauge: rkLine('M12 14l4-4M3.34 19a10 10 0 1 1 17.32 0'),
+    pulse: rkLine('M22 12h-4l-3 9L9 3l-3 9H2'),
+    gift: rkBox(3, 8, 18, 4, 1) + rkLine('M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 11.5 5.5 12 8c.5-2.5 2-5 4.5-5a2.5 2.5 0 0 1 0 5'),
+    grid: rkBox(3, 3, 7, 7, 1) + rkBox(14, 3, 7, 7, 1) + rkBox(3, 14, 7, 7, 1) + rkBox(14, 14, 7, 7, 1),
+    side: rkBox(3, 3, 18, 18, 2) + rkLine('M9 3v18'), sideIn: rkBox(3, 3, 18, 18, 2) + rkLine('M9 3v18M16 9l-3 3 3 3'),
+    // ---------- действия ----------
+    thumbUp: rkLine(RK_THUMB) + RK_WRIST, thumbFill: rkFill(RK_THUMB) + RK_WRIST, thumbDown: `<g transform="rotate(180 12 12)">${rkLine(RK_THUMB)}${RK_WRIST}</g>`,
+    square: RK_SQUARE, checkBox: RK_SQUARE + rkLine('M8 12.3l3 3 5-6'), checkRing: RK_CIRCLE + rkLine('M8 12.3l3 3 5-6'), plusBox: RK_SQUARE + rkLine('M12 8v8M8 12h8'),
+    plus: rkLine('M12 4.5v15M4.5 12h15'), minus: rkLine('M4.5 12h15'), cross: rkLine('M5.5 5.5l13 13M18.5 5.5l-13 13'), down: rkLine('M5 9l7 7 7-7'), dots: rkLine('M5 12h.01M12 12h.01M19 12h.01'),
+    eyeOff: rkLine('M4 4l16 16M9.5 5.8A10 10 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a17 17 0 0 1-3 3.7M6 7.5A17 17 0 0 0 2 12s3.6 6.5 10 6.5a10 10 0 0 0 4.5-1'),
+    trash: rkLine('M4 6.5h16M9 6.5v-2A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5v2M6 6.5l.9 12.7A2 2 0 0 0 8.9 21h6.2a2 2 0 0 0 2-1.8L18 6.5M10 11v5.5M14 11v5.5'),
+    pencil: rkLine('M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19zM14 6.5l3.5 3.5'),
+    search: rkRing(10.5, 10.5, 7) + rkLine('M15.7 15.7L21 21'), menu: rkLine('M4 6.5h16M4 12h16M4 17.5h10'),
+    undo: rkLine('M4 9h10.5a5.5 5.5 0 0 1 0 11H9M8.5 4.5L4 9l4.5 4.5'), exit: rkLine('M14 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8M10 12h11M17 8l4 4-4 4'),
+    later: rkLine('M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2zM12 7v6M9 10h6'), laterOn: rkFill('M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z'),
+    bookmarkCheck: rkLine('M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2zM8.5 10l2.5 2.5 4.5-5'),
+    grave: rkLine('M6 21V10a6 6 0 0 1 12 0v11M4 21h16M12 8.5v7M9.5 11h5'), map: rkLine('M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14'),
+    // ---------- предметы ----------
+    person: rkDot(12, 8, 4) + rkLine('M4.5 20.5a7.5 7.5 0 0 1 15 0'), personRing: RK_CIRCLE + rkDot(12, 9.8, 3) + rkLine('M6.3 19a6.2 6.2 0 0 1 11.4 0'),
+    cup: rkFill('M7 3h10v6.5a5 5 0 0 1-10 0z') + rkLine('M7 5H3.5v1.5A3.5 3.5 0 0 0 7 10M17 5h3.5v1.5A3.5 3.5 0 0 1 17 10M12 14.5V18M8 21h8M9.5 18h5'),
+    clock: RK_CIRCLE + rkLine('M12 7v5l3.5 2'), chat: rkLine('M7.9 20A9 9 0 1 0 4 16.1L2 22z'),
+    gear: rkLine('M12 2.5l2.3 2.7 3.5-.5.5 3.5 3 1.9-1.6 3.2 1 3.4-3.4 1.1-1.5 3.2-3.4-1-3 1.9-2.1-2.8-3.5-.1.1-3.6L1.7 13l2.1-2.9-.7-3.5 3.5-.7L8.3 2.8z') + rkDot(12, 12, 3),
+    cc: rkBox(2.5, 5, 19, 14, 3) + rkLine('M10.5 10.3a2.3 2.3 0 1 0 0 3.4M17 10.3a2.3 2.3 0 1 0 0 3.4'), hd: rkBox(2.5, 5, 19, 14, 3) + rkLine('M6.5 9v6M10.5 9v6M6.5 12h4M13.7 9v6h1a3 3 0 0 0 0-6z'),
+    receipt: rkLine('M5 3l2.3 1.5L9.7 3 12 4.5 14.3 3l2.4 1.5L19 3v18l-2.3-1.5-2.4 1.5-2.3-1.5L9.7 21l-2.4-1.5L5 21zM9 9.5h6M9 14h4'),
+    phone: rkBox(6, 2.5, 12, 19, 2.5) + rkLine('M10.5 18h3'), mouse: rkBox(6, 2.5, 12, 19, 6) + rkLine('M12 6.5v4'),
+    dice: RK_SQUARE + rkDot(8.2, 8.2, .5) + rkDot(15.8, 8.2, .5) + rkDot(12, 12, .5) + rkDot(8.2, 15.8, .5) + rkDot(15.8, 15.8, .5),
+    bug: rkBox(7, 8, 10, 12.5, 5) + rkLine('M9 8a3 3 0 0 1 6 0M7 12H3M21 12h-4M7.5 16.5L4 19M16.5 16.5L20 19M8 9.5L4.5 6.5M16 9.5l3.5-3M12 12v8.5'),
+    palette: rkLine('M12 21a9 9 0 1 1 9-9c0 2.5-2 3.5-4 3.5h-1.8a1.8 1.8 0 0 0-1.3 3c.9 1 .1 2.5-1.9 2.5z') + rkDot(7.5, 12, .6) + rkDot(9.5, 7.8, .6) + rkDot(14.5, 7.8, .6),
+    pin: rkLine('M19.5 10c0 5-7.5 11.5-7.5 11.5S4.5 15 4.5 10a7.5 7.5 0 0 1 15 0z') + rkDot(12, 10, 2),
+    hourglass: rkLine('M5.5 3h13M5.5 21h13M7 3v3.5c0 3 5 4 5 5.5s-5 2.5-5 5.5V21M17 3v3.5c0 3-5 4-5 5.5s5 2.5 5 5.5V21') + rkFill('M9 21c0-2 1.5-3 3-3s3 1 3 3z'),
+    image: rkBox(3, 4, 18, 16, 2.5) + rkDot(8.5, 9.5, 1.2) + rkLine('M3.5 17.5l5-4 3.5 2.5 4-5 5 5.5'),
+    // ---------- темы ----------
+    sunset: rkLine('M12 3v3.5M4.2 8.2l2 2M19.8 8.2l-2 2M2 17.5h20M7 21h10') + rkFill('M7.5 17.5a4.5 4.5 0 0 1 9 0z'),
+    moon: rkFill('M20.5 14A8.7 8.7 0 0 1 10 3.5a8.7 8.7 0 1 0 10.5 10.5z'), half: RK_CIRCLE + rkFill('M12 2.8a9.2 9.2 0 0 1 0 18.4z'),
+  });
+
+  // класс значка сайта -> имя в наборе
+  const ICONS = {
+    'stars': 'stars', 'bookshelf': 'shelf', 'film': 'clapper', 'tv': 'tv', 'music-note-beamed': 'note', 'compass': 'compass', 'bookmark': 'bookmark', 'bookmark-check': 'bookmarkCheck',
+    'clock-history': 'history', 'bell': 'bell', 'collection': 'stack', 'collection-play': 'grid', 'grid': 'grid', 'award': 'trophy', 'journal-text': 'page', 'book': 'book', 'gem': 'gem',
+    'envelope': 'mail', 'telegram': 'plane', 'speedometer2': 'gauge', 'activity': 'pulse', 'megaphone': 'gift', 'gift': 'gift', 'chat-dots': 'chat', 'chat': 'chat',
+    'layout-sidebar': 'side', 'layout-sidebar-inset': 'sideIn',
+    'brush': 'palette', 'palette': 'palette', 'mic': 'mic', 'binoculars': 'globe', 'camera-video': 'mic', 'trophy': 'cup', 'trophy-fill': 'cup', 'eye': 'eye', 'eye-fill': 'eye', 'eye-slash': 'eyeOff',
+    'hand-thumbs-up': 'thumbUp', 'hand-thumbs-up-fill': 'thumbFill', 'hand-thumbs-down': 'thumbDown',
+    'check-lg': 'check', 'check-square': 'checkBox', 'square': 'square', 'check2-circle': 'checkRing', 'plus-lg': 'plus', 'plus-square': 'plusBox', 'x-lg': 'cross',
+    'chevron-left': 'left', 'chevron-right': 'right', 'chevron-down': 'down', 'trash': 'trash', 'pencil': 'pencil', 'search': 'search', 'list': 'menu', 'gear': 'gear',
+    'sliders2': 'tune', 'sliders': 'fine', 'arrow-counterclockwise': 'undo', 'box-arrow-right': 'exit', 'person': 'person', 'person-circle': 'personRing', 'clock': 'clock',
+    'badge-cc': 'cc', 'badge-hd': 'hd', 'receipt': 'receipt', 'phone': 'phone', 'mouse': 'mouse', 'dice-5': 'dice', 'bug': 'bug', 'geo-alt': 'pin', 'hourglass-split': 'hourglass',
+    'image': 'image', 'lightning': 'udar', 'pause-btn': 'away', 'sun': 'hdr', 'sunset': 'sunset', 'moon-stars': 'moon', 'circle-half': 'half',
+  };
+  // те же классы в меню и вкладках: там это разделы (кисть = аниме, глаз = «Я смотрю»)
+  const MENU = { 'brush': 'anime', 'eye': 'watch', 'trophy': 'ball' };
+
+  const url = (name, color = '#000', line) => `url("data:image/svg+xml,${encodeURIComponent(rkIcon(name, line).replaceAll('currentColor', color))}")`;
+  const rules = (at, map) => Object.entries(map).map(([k, name]) => `${at} .bi-${k} { --kpr-i: ${url(name)}; }`).join('\n');
+  GM_addStyle(`html .bi:is(${Object.keys(ICONS).map((k) => '.bi-' + k).join()})::before {
+      content: ""; display: inline-block; width: 1.25em; height: 1.25em; margin: -.125em; background: currentColor; mask: var(--kpr-i) center / contain no-repeat;
     }
-    ` + Object.entries(ICONS).map(([k, d]) => `${AT} .bi-${k} { --kpr-i: ${svg(d)}; }`).join('\n'));
+    html :is(.kp-nav-link, .ks-pin, .dropdown-menu) .bi::before { display: block; }
+    html .btn-close { --bs-btn-close-bg: ${url('cross', '#000', 2.5)}; }
+    ${rules('html', ICONS)}
+    ${rules('html :is(.kp-nav-link, .kp-tab, .kp-topbar .dropdown-menu)', MENU)}`);
+
+  // узел <svg>; размер по буквам рядом
+  R.icon = (name, line, size = '1.1em') => {
+    const t = document.createElement('template');
+    t.innerHTML = rkIcon(name, line, size);
+    const svg = document.importNode(t.content, true).firstChild;
+    svg.classList.add('kpr-gi');
+    return svg;
+  };
+  R.iconUrl = url;
 })();
 
 };
@@ -1983,15 +2088,6 @@ function episodeModel(show, site, today) {
   const watchedHere = () => watchedOn && !OWN_LISTS.test(location.pathname) && !filmId();
 
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-  function graveIcon() {
-    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
-    s.setAttribute('viewBox', '0 0 24 24');
-    s.setAttribute('aria-hidden', 'true');
-    s.setAttribute('class', 'kpr-gi');
-    p.setAttribute('d', 'M6 21V10a6 6 0 0 1 12 0v11M4 21h16M12 8.5v7M9.5 11h5');
-    s.appendChild(p);
-    return s;
-  }
 
   // ---------- кладбище ----------
   let dead = new Map();   // id -> запись: только похороненные сейчас
@@ -2086,7 +2182,7 @@ function episodeModel(show, site, today) {
     });
     tomb.href = GRAVE_HASH;
     R.sheets.link(tomb, GRAVE_HASH);
-    tomb.append(graveIcon(), el('span'));
+    tomb.append(R.icon('grave'), el('span'));
     return { toggle, tomb, box: null, at: null };
   }
   // рядом с вкладками; без них в шапке справа (перед кнопкой фильтра); на главной справа от заголовка первого раздела; иначе отдельной строкой
@@ -2259,7 +2355,7 @@ function episodeModel(show, site, today) {
     if (b.dataset.dead !== state) {
       b.dataset.dead = state;
       b.textContent = '';
-      b.append(graveIcon(), document.createTextNode(state === '1' ? 'В кладбище, вернуть' : 'Неинтересно'));
+      b.append(R.icon('grave'), document.createTextNode(state === '1' ? 'В кладбище, вернуть' : 'Неинтересно'));
     }
   }
 
@@ -2447,11 +2543,6 @@ function episodeModel(show, site, today) {
   const cardsOf = (id) => [...document.querySelectorAll(CARD)].filter((c) => !c.closest('#kpr-graveyard') && idOf(c) === id);
   const nativeBox = (card) => card.querySelector('input[data-kp-watching]');
 
-  function checkIcon() {
-    const s = graveIcon();
-    s.firstChild.setAttribute('d', 'M5 12.5l4.5 4.5L19 7.5');
-    return s;
-  }
   // вид пункта меню по карточке; у сериала (узнали позже) его нет
   function dressSeen(card) {
     const b = card.querySelector('.kpr-seen');
@@ -2718,7 +2809,7 @@ function episodeModel(show, site, today) {
     b.dataset.state = state;
     const text = f.serial ? 'Сериал просмотрен' : on ? 'Просмотрено' : 'Отметить просмотренным';
     b.textContent = '';
-    b.appendChild(checkIcon());
+    b.appendChild(R.icon('check'));
     b.appendChild(document.createTextNode(text));
     if (tag !== 'BUTTON') return;
     b.setAttribute('aria-pressed', String(on));
@@ -2766,7 +2857,6 @@ function episodeModel(show, site, today) {
 
   const WL_TTL = 30 * 86400000, WL_MAX = 500, WL_NEW = 'Посмотреть позже';
   const WL_NAME = /^(посмотреть позже|смотреть позже|позже|буду смотреть)$/i;
-  const WL_OFF = 'M7 4h10v16l-5-4-5 4zM12 7v5M9.5 9.5h5', WL_ON = 'M7 4h10v16l-5-4-5 4z';
   let watchLaterOn = R.val('later'), wlUser = null, wlMenu = null;
   const wlBorn = new WeakMap();   // пункт меню, карточка или страница папки -> когда получены их данные
 
@@ -3004,11 +3094,7 @@ function episodeModel(show, site, today) {
   document.addEventListener('kp-softnav:before', () => wlClose());
 
   // ---------- пункт меню, значок на постере, кнопка на странице фильма ----------
-  function wlSvg(on) {
-    const s = graveIcon();
-    s.firstChild.setAttribute('d', on ? WL_ON : WL_OFF);
-    return s;
-  }
+  const wlSvg = (on) => R.icon(on ? 'laterOn' : 'later');
   // пункт меню на этой карточке
   function wlDress(card) {
     const b = card.querySelector('.kpr-later');
@@ -3016,7 +3102,7 @@ function episodeModel(show, site, today) {
     const id = idOf(card), d = wlRead(), on = wlMem(id), wait = wlBusy(id), state = [id, +on, +wait, d ? d.n : ''].join();
     if (b.dataset.state === state) return;
     b.dataset.state = state;
-    b.firstChild.firstChild.setAttribute('d', on ? WL_ON : WL_OFF);
+    b.firstChild.replaceWith(wlSvg(on));
     b.lastChild.textContent = d ? d.n : WL_NEW;
     b.classList.toggle('kpr-wait', wait);
     b.setAttribute('aria-busy', String(wait));
@@ -3113,10 +3199,8 @@ function episodeModel(show, site, today) {
     wlPaint(id);
   }
 
-  const ACT_DOTS = 'M5 12h.01M12 12h.01M19 12h.01', ACT_NARROW = 128, ACT_LEAVE = 300, ACT_BOTTOM = 62;
+  const ACT_NARROW = 128, ACT_LEAVE = 300, ACT_BOTTOM = 70;   // нижний край меню: отступ «⋯» 28 + его высота 38 + 4
   const ACT_POSTER = '.kp-poster-img, .kp-item-row-poster';
-  const ACT_LIKE = 'M4 7h10M18 7h2M4 12h2M10 12h10M4 17h8M16 17h4M14 5v4M8 10v4M14 15v4';
-  const ACT_MAP = 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14';
   let act = null, actTimer = 0, actQuiet = false;   // { node, dots, menu, items: { like, seen, later, bury } }
   let likeOn = R.val('filmbase');
 
@@ -3153,8 +3237,7 @@ function episodeModel(show, site, today) {
     if (!a) {
       a = el('a', 'btn btn-secondary kpr-llike');
       a.addEventListener('click', (e) => { if (!e.isTrusted || !likeHere(e)) return; e.preventDefault(); R.sheets.open(a.getAttribute('href')); });
-      a.append(graveIcon(), document.createTextNode('Как этот, но…'));
-      a.firstChild.firstChild.setAttribute('d', ACT_LIKE);
+      a.append(R.icon('fine'), document.createTextNode('Как этот, но…'));
       const before = m.querySelector('.kpr-lfilm') || m.querySelector('.kpr-wseen');
       if (stack) { if (before) before.after(a); else stack.prepend(a); } else (m.querySelector('.kp-head-orig') || h1).after(a);
     }
@@ -3170,10 +3253,10 @@ function episodeModel(show, site, today) {
       known && buryHere() && 'bury'].filter(Boolean);
   };
 
-  function actButton(cls, label) {
+  function actButton(cls, label, icon) {
     const b = el('button', cls);
     b.type = 'button';
-    b.append(graveIcon(), el('span', 'kpr-lbl', label));
+    b.append(R.icon(icon), el('span', 'kpr-lbl', label));
     return b;
   }
   function actBuild() {
@@ -3183,17 +3266,14 @@ function episodeModel(show, site, today) {
     dots.setAttribute('aria-label', 'Действия');
     dots.setAttribute('aria-haspopup', 'true');
     dots.setAttribute('aria-expanded', 'false');
-    dots.appendChild(graveIcon()).firstChild.setAttribute('d', ACT_DOTS);
+    dots.append(R.icon('dots', 3.5, 24));
     const like = el('a', 'kpr-item kpr-like');
-    like.append(graveIcon(), el('span', 'kpr-lbl', 'Как этот, но…'));
-    like.firstChild.firstChild.setAttribute('d', ACT_LIKE);
+    like.append(R.icon('fine'), el('span', 'kpr-lbl', 'Как этот, но…'));
     like.title = 'Как этот, но…';
     const map = el('a', 'kpr-item kpr-onmap');
-    map.append(graveIcon(), el('span', 'kpr-lbl', 'На карте'));
-    map.firstChild.firstChild.setAttribute('d', ACT_MAP);
+    map.append(R.icon('map'), el('span', 'kpr-lbl', 'На карте'));
     map.title = 'На карте';
-    const items = { like, map, seen: actButton('kpr-item kpr-seen', 'Просмотрено'), later: actButton('kpr-item kpr-later', WL_NEW), bury: actButton('kpr-item kpr-bury', 'Неинтересно') };
-    items.seen.firstChild.firstChild.setAttribute('d', 'M5 12.5l4.5 4.5L19 7.5');
+    const items = { like, map, seen: actButton('kpr-item kpr-seen', 'Просмотрено', 'check'), later: actButton('kpr-item kpr-later', WL_NEW, 'later'), bury: actButton('kpr-item kpr-bury', 'Неинтересно', 'grave') };
     items.bury.title = 'Неинтересно: убрать из всех списков';
     items.bury.setAttribute('aria-label', 'Неинтересно');
     node.append(dots, menu);
@@ -3564,7 +3644,7 @@ function episodeModel(show, site, today) {
     const a = el('a', 'dropdown-item kpr-grave-link');
     a.href = GRAVE_HASH;
     R.sheets.link(a, GRAVE_HASH);
-    a.append(graveIcon(), el('span', '', 'Кладбище'));
+    a.append(R.icon('grave'), el('span', '', 'Кладбище'));
     li.appendChild(a);
     const last = [...menu.children].filter((x) => x.querySelector(':scope > hr, :scope > .dropdown-divider')).pop();
     menu.insertBefore(li, last || null);
@@ -3585,7 +3665,7 @@ function episodeModel(show, site, today) {
   // ---------- запуск ----------
   GM_addStyle(`
     [data-riki-hide] { display: none !important; }
-    .kpr-gi { width: 1.1em; height: 1.1em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .kpr-gi { flex: none; }
     .kpr-dust { position: fixed; z-index: 1080; pointer-events: none; }
     .kpr-out { opacity: 0 !important; transform: scale(.94); transition: opacity var(--rk-t-base) ease, transform var(--rk-t-base) ease !important; pointer-events: none; }
     /* постер: «⋯» в правом нижнем углу над оценками, меню над ней. Коробка узла лежит поверх постера и мышь не ловит *∕
@@ -3596,8 +3676,8 @@ function episodeModel(show, site, today) {
     @media (hover: none) { :is(.kp-poster, .kp-item-row):hover > .kpr-act:not(.kpr-open, .kpr-busy) { opacity: 0; } }
     .kpr-dots, .kpr-act.kpr-solo .kpr-item { display: flex; align-items: center; justify-content: center; gap: 0; min-height: 0; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: var(--rk-over); color: var(--rk-on-over); font-size: var(--rk-fs-lg); cursor: pointer; pointer-events: auto; }
     .kpr-dots, .kpr-menu { position: absolute; right: 4px; bottom: 28px; }
-    .kpr-dots > svg { stroke-width: 3; }
-    .kpr-dots:hover, .kpr-open > .kpr-dots { background: var(--rk-over-hi); color: #fff; }
+    .kpr-act > .kpr-dots { width: 38px; height: 38px; background: var(--kpr-gold); color: var(--kpr-on-gold); box-shadow: var(--rk-shadow-2); }
+    .kpr-act > .kpr-dots:hover, .kpr-open > .kpr-dots { background: #e8c27c; }
     .kpr-menu { display: flex; flex-direction: column; box-sizing: border-box; max-width: calc(100% - 8px); padding: 4px; pointer-events: auto; opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity var(--rk-t-fast) ease, transform var(--rk-t-fast) ease, visibility 0s var(--rk-t-fast); }
     .kpr-open > .kpr-menu { opacity: 1; visibility: visible; transform: none; transition: opacity var(--rk-t-fast) ease, transform var(--rk-t-fast) ease; }
     .kpr-menu::after { content: ""; position: absolute; top: 100%; right: -1px; left: -1px; height: 6px; }   /* мостик к «⋯»: щелчок в промежутке не открывает фильм *∕
@@ -3661,7 +3741,7 @@ function episodeModel(show, site, today) {
     .kpr-toast button { flex: none; }
     .kpr-toast span { overflow: hidden; min-width: 0; max-width: 46ch; text-overflow: ellipsis; white-space: nowrap; }
     /* «Просмотрено» в плеере, в шапке *∕
-    html[data-kpr-watched] .up-root .up-head-tags::before { content: "✓ Просмотрено"; display: inline-flex; align-items: center; height: calc(22px * var(--up-ui, 1)); padding: 0 var(--rk-s-6); border-radius: var(--rk-r-xs); background: var(--rk-over); color: var(--rk-on-over); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); line-height: 1; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; text-shadow: none; }
+    html[data-kpr-watched] .up-root .up-head-tags::before { content: "Просмотрено"; display: inline-flex; align-items: center; height: calc(22px * var(--up-ui, 1)); padding: 0 var(--rk-s-6) 0 1.7em; border-radius: var(--rk-r-xs); background: ${R.iconUrl('check', '#f3efe7', 2.5)} .4em 50% / 1.1em no-repeat var(--rk-over); color: var(--rk-on-over); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); line-height: 1; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; text-shadow: none; }
     .kpr-film, .kpr-wseen, .kpr-lfilm, .kpr-llike { display: inline-flex; align-items: center; justify-content: center; gap: var(--rk-s-8); }
     .kp-stack > :is(.kpr-wseen, .kpr-lfilm, .kpr-llike) { width: 100%; }
     span.kpr-wseen { pointer-events: none; }
@@ -8691,7 +8771,8 @@ void main() {
   const onVisible = () => { if (D.hidden) { if (frame) cancelAnimationFrame(frame); frame = 0; stopMotion(); } else request(); };
 
   const button = (label, title, run) => {
-    const b = el('button', 'kpr-map-btn', label);
+    const b = el('button', 'kpr-map-btn');
+    b.append(label);
     b.type = 'button';
     b.title = title;
     b.setAttribute('aria-label', title);
@@ -8702,8 +8783,8 @@ void main() {
   const colors = button('Цвета', 'Что означают цвета', () => { colors.setAttribute('aria-pressed', legend.classList.toggle('open')); request(); });
   colors.setAttribute('aria-pressed', false);
   colors.classList.add('kpr-map-colors');   // на телефоне легенды нет, как и раньше
-  tools.append(colors, button('Куда-нибудь', 'Лететь в случайное место карты', somewhere), button('+', 'Приблизить', () => flyTo(view.x, view.y, view.z * 2)),
-    button('−', 'Отдалить', () => flyTo(view.x, view.y, view.z / 2)), button('⤢', 'Вся карта', home));
+  tools.append(colors, button('Куда-нибудь', 'Лететь в случайное место карты', somewhere), button(R.icon('plus', 2, 18), 'Приблизить', () => flyTo(view.x, view.y, view.z * 2)),
+    button(R.icon('minus', 2, 18), 'Отдалить', () => flyTo(view.x, view.y, view.z / 2)), button(R.icon('full', 2, 18), 'Вся карта', home));
 
   // ---------- наружу ----------
   let ready = null, wanted = null;
@@ -8829,7 +8910,7 @@ void main() {
 };
 
 const rikiIdeasUI = (ui) => {
-  const { link, button, go, ask, note, num } = ui;
+  const { link, button, go, ask, note, num, BACK } = ui;
   // входы на стене: новые (карты) добавляются строкой
   const TOOLS = [
     { tool: 'mymap', hash: MY_HASH, icon: 'diagram-3', title: 'Моя карта', sub: 'ваши фильмы и связи между ними' },
@@ -8877,7 +8958,7 @@ const rikiIdeasUI = (ui) => {
   }
   function head(title, sub) {
     const h = el('div', 'kpr-base-listhead');
-    h.append(link('kpr-base-back', '← Все темы', BASE_HASH));
+    h.append(link('kpr-base-back', BACK(), BASE_HASH));
     if (title) h.append(el('h2', 'kpr-base-title', title));
     if (sub) h.append(el('p', 'kpr-idea-sub', sub));
     return h;
@@ -10907,8 +10988,12 @@ function rikiMyLayout(nodes, o) {
   function leave() { if (S) { S.touched = true; writeHash(); } }
 
   // ---------- лист ----------
+  // подписи отметки в карточке фильма
+  const markText = (n) => (n.src ? ['Я это не смотрел'] : [R.icon('check', 2.5), ' Смотрел']);
+  const seenText = (n) => (n.src ? [R.icon('check', 2.5), ' Вы это смотрели'] : ['Вы не смотрели']);
   const button = (cls, text, run) => {
-    const b = el('button', cls, text);
+    const b = el('button', cls);
+    b.append(...[text ?? ''].flat());
     b.type = 'button';
     b.addEventListener('click', (e) => { if (e.isTrusted && S) run(e); });
     return b;
@@ -10920,7 +11005,8 @@ function rikiMyLayout(nodes, o) {
   }
   function build() {
     const box = el('div', 'kp-page kp-page--wide kpr-mm'), head = el('div', 'kpr-mm-head');
-    const back = el('a', 'kpr-mm-back', '← База фильмов'), h1 = el('h1', '', TITLE);
+    const back = el('a', 'kpr-mm-back'), h1 = el('h1', '', TITLE);
+    back.append(R.icon('left', 2.5, '.9em'), ' База фильмов');
     back.href = BASE_HASH;
     R.sheets.link(back, BASE_HASH);
     h1.tabIndex = -1;
@@ -10952,8 +11038,8 @@ function rikiMyLayout(nodes, o) {
     toasts.setAttribute('role', 'status');
     hit.hidden = check.hidden = tip.hidden = true;
     const tool = (label, title, run) => { const b = button('kpr-mm-btn', label, run); b.title = title; b.setAttribute('aria-label', title); return b; };
-    tools.append(tool('+', 'Приблизить', () => flyTo(S.view.x, S.view.y, S.view.z * 1.6)), tool('−', 'Отдалить', () => flyTo(S.view.x, S.view.y, S.view.z / 1.6)),
-      tool('⤢', 'Вся карта', () => { S.touched = false; fit(true); }));
+    tools.append(tool(R.icon('plus', 2, 18), 'Приблизить', () => flyTo(S.view.x, S.view.y, S.view.z * 1.6)), tool(R.icon('minus', 2, 18), 'Отдалить', () => flyTo(S.view.x, S.view.y, S.view.z / 1.6)),
+      tool(R.icon('full', 2, 18), 'Вся карта', () => { S.touched = false; fit(true); }));
     const best = button('kpr-mm-best', 'Главный непросмотренный', nextBest);
     for (const [cls, text] of [['site', 'отмечен на Kinopub'], ['local', 'только на карте'], ['grey', 'не видели']]) { const s = el('span'); s.append(el('i', cls), text); legend.append(s); }
     stage.append(canvas, note, status, hit, check, tip, legend, best, tools, toasts);
@@ -11508,7 +11594,7 @@ function rikiMyLayout(nodes, o) {
     const open = newTab(el('a', 'btn btn-secondary btn-sm', 'Открыть'));
     open.href = searchHref(film);
     open.addEventListener('click', leave);
-    const mark = button('btn btn-sm ' + (n.src ? 'btn-secondary' : 'btn-primary'), n.src ? 'Я это не смотрел' : '✓ Смотрел', () => toggle(n));
+    const mark = button('btn btn-sm ' + (n.src ? 'btn-secondary' : 'btn-primary'), markText(n), () => toggle(n));
     let choice = null;
     if (!n.src) {
       const box = el('input');
@@ -11526,7 +11612,9 @@ function rikiMyLayout(nodes, o) {
     pic.append(img);
     // первым делом: смотрел человек этот фильм или карта его предлагает
     const seen = el('div', 'kpr-mm-seen' + (n.src ? ' kpr-mm-seen--on' : ''));
-    seen.append(el('b', '', n.src ? '✓ Вы это смотрели' : 'Вы не смотрели'));
+    const word = el('b');
+    word.append(...seenText(n));
+    seen.append(word);
     if (n.src) seen.append(el('span', 'kpr-mm-sub kpr-mm-site kpr-mm-site--' + (n.site || 0), stateOf(n)));
     if (n.src && n.as) seen.append(el('span', 'kpr-mm-sub kpr-mm-as', 'На Kinopub: ' + n.as.filter(Boolean).join(', ')));
     // строка сайта есть всегда: ответ не сдвигает кнопки под курсором
@@ -11551,11 +11639,11 @@ function rikiMyLayout(nodes, o) {
     const { tip } = S.ui, seen = tip.querySelector('.kpr-mm-seen'), mark = tip.querySelector('.kpr-mm-tip-acts > button');
     if (!seen || !mark) return;
     seen.classList.toggle('kpr-mm-seen--on', !!n.src);
-    seen.querySelector('b').textContent = n.src ? '✓ Вы это смотрели' : 'Вы не смотрели';
+    seen.querySelector('b').replaceChildren(...seenText(n));
     seen.querySelector('.kpr-mm-onsite').textContent = siteLine(n);
     const state = seen.querySelector('.kpr-mm-site');
     if (state) state.textContent = stateOf(n);
-    mark.textContent = n.src ? 'Я это не смотрел' : '✓ Смотрел';
+    mark.replaceChildren(...markText(n));
     mark.classList.toggle('btn-primary', !n.src);
     mark.classList.toggle('btn-secondary', !!n.src);
     const choice = tip.querySelector('.kpr-mm-local'), open = tip.querySelector('.kpr-mm-tip-acts > a');
@@ -11593,7 +11681,7 @@ function rikiMyLayout(nodes, o) {
     // щелчок отмечает тот фильм, у которого галочка нарисована, даже если наведение уже сменилось
     check.dataset.kp = n.kp;
     check.classList.toggle('on', !!n.src);
-    check.textContent = '✓';
+    if (!check.firstChild) check.append(R.icon('check', 2.5, 16));
     check.title = n.src ? 'Я это не смотрел (V)' : 'Смотрел (V)';
     check.setAttribute('aria-label', n.src ? 'Я это не смотрел' : 'Смотрел');
     // у мелкой точки галочка стоит в стороне: щелчок по фильму не должен его отмечать
@@ -11770,7 +11858,7 @@ function rikiMyLayout(nodes, o) {
     if (!name) return;
     const head = el('div', 'kpr-mm-side-head'), body = el('div', 'kpr-mm-side-body');
     head.append(el('h2', '', name === 'quick' ? 'Что вы смотрели?' : name === 'sum' ? 'Что из этого следует' : name === 'path' ? 'Путь между фильмами' : name === 'backup' ? 'Копия' : 'Фильтры'));
-    const x = button('kpr-mm-x', '×', () => panel(''));
+    const x = button('kpr-mm-x', R.icon('cross', 2, 18), () => panel(''));
     x.setAttribute('aria-label', 'Закрыть');
     head.append(x);
     side.append(head, body);
@@ -11780,11 +11868,12 @@ function rikiMyLayout(nodes, o) {
 
   // «Что вы смотрели?»
   function quickCard(f) {
-    const b = el('button', 'kpr-mm-pick'), pic = el('span', 'kpr-mm-pick-pic'), img = posterImg();
+    const b = el('button', 'kpr-mm-pick'), pic = el('span', 'kpr-mm-pick-pic'), img = posterImg(), tick = el('i');
+    tick.append(R.icon('check', 2.5, 16));
     b.type = 'button';
     img.loading = 'lazy';
     img.src = posterSrc(f.kp);
-    pic.append(el('span', 'kpr-mm-pick-name', f.ru || f.orig), img, el('i', '', '✓'));
+    pic.append(el('span', 'kpr-mm-pick-name', f.ru || f.orig), img, tick);
     b.append(pic, el('span', 'kpr-mm-pick-title', f.ru || f.orig), el('span', 'kpr-mm-sub', f.year));
     b.dataset.kp = f.kp;
     const paint = () => b.setAttribute('aria-pressed', !!(S.byKp.get(f.kp) || {}).src || S.chosen.has(f.kp));
@@ -12320,13 +12409,18 @@ function rikiMyLayout(nodes, o) {
     });
   }
   function link(cls, text, hash) {
-    const a = el('a', cls, text);
+    const a = el('a', cls);
+    a.append(...[text ?? ''].flat());
     a.href = keepKind(hash);
     follow(a, hash);
     return a;
   }
+  const BACK = () => [R.icon('left', 2.5, '.9em'), ' Все темы'];
+  const PILL_X = () => R.icon('cross', 2.5, '.75em');   // крестик после слова
+  // text: строка, узел или список из них
   const button = (cls, text, run) => {
-    const b = el('button', cls, text);
+    const b = el('button', cls);
+    b.append(...[text ?? ''].flat());
     b.type = 'button';
     b.addEventListener('click', (e) => { if (e.isTrusted) run(e); });
     return b;
@@ -12619,7 +12713,7 @@ function rikiMyLayout(nodes, o) {
       for (const v of picked) {
         const known = f.options.find((o) => o[0] === v);
         const text = known ? known[1] : v.replace(/^-/, 'по ').replace(/-$/, ' и позже').replace('-', '–');
-        const b = button('kpr-pill active', text + ' ×', () => set(f.id, picked.filter((x) => x !== v)));
+        const b = button('kpr-pill active', [text, ' ', PILL_X()], () => set(f.id, picked.filter((x) => x !== v)));
         b.setAttribute('aria-label', 'Убрать: ' + text);
         row.append(b);
       }
@@ -12632,14 +12726,14 @@ function rikiMyLayout(nodes, o) {
   }
   function listHead(s, r) {
     const head = el('div', 'kpr-base-listhead');
-    head.append(link('kpr-base-back', '← Все темы', BASE_HASH));
+    head.append(link('kpr-base-back', BACK(), BASE_HASH));
     if (baseKind() !== 'series') head.append(' · ', link('kpr-base-back', 'Показать на карте', toMap(s.pick)));
     const title = el('h2', 'kpr-base-title');
     const without = (kind, v) => hashOf({ ...s, pick: s.pick.filter((x) => x[0] !== kind || x[1] !== v) });
     for (const [kind, v, label] of r.subjects) {
       const part = el('span', 'kpr-base-subject', label);
       if (r.subjects.length > 1) {
-        const x = link('kpr-base-x', '×', without(kind, v));
+        const x = link('kpr-base-x', PILL_X(), without(kind, v));
         x.setAttribute('aria-label', 'Убрать: ' + v);
         part.append(x);
       }
@@ -12652,7 +12746,7 @@ function rikiMyLayout(nodes, o) {
       const near = el('div', 'kpr-base-near');
       near.append(el('span', 'kpr-base-label', 'Рядом'));
       for (const [kind, v, n] of r.near) {
-        const pair = el('span', 'kpr-base-pair'), add = link('kpr-base-plus', '+', with_(kind, v));
+        const pair = el('span', 'kpr-base-pair'), add = link('kpr-base-plus', R.icon('plus', 2.5, '.9em'), with_(kind, v));
         add.setAttribute('aria-label', 'Добавить: ' + v);
         add.title = 'Обе темы сразу';
         const name = link('kpr-base-neigh', `${v} · ${num(n)}`, to([kind, v]));
@@ -12752,9 +12846,9 @@ function rikiMyLayout(nodes, o) {
     if (turn !== drawn || !open || mine !== chart) return;
     if (!r) { go(toMap(), true); return; }   // в адресе незнакомое
     const row = el('div', 'kpr-base-chosen');
-    row.append(link('kpr-pill', '← Все темы', BASE_HASH));
+    row.append(link('kpr-pill', BACK(), BASE_HASH));
     for (const [kind, v] of r.subjects) {
-      const x = button('kpr-pill active', v + ' ×', () => go(hashOf({ ...s, pick: s.pick.filter((p) => p[0] !== kind || p[1] !== v) }), true));
+      const x = button('kpr-pill active', [v, ' ', PILL_X()], () => go(hashOf({ ...s, pick: s.pick.filter((p) => p[0] !== kind || p[1] !== v) }), true));
       x.setAttribute('aria-label', 'Убрать: ' + v);
       row.append(x);
     }
@@ -12883,7 +12977,7 @@ function rikiMyLayout(nodes, o) {
       picked.replaceChildren(...[['ban', 'Без'], ['only', 'Только']].flatMap(([id, text]) => (!s[id].length ? [] : [
         el('span', 'kpr-base-label', text),
         ...s[id].map((c) => {
-          const b = button('kpr-pill active', c + ' ×', () => change({ [id]: cut.get()[id].filter((x) => x !== c) }));
+          const b = button('kpr-pill active', [c, ' ', PILL_X()], () => change({ [id]: cut.get()[id].filter((x) => x !== c) }));
           b.setAttribute('aria-label', 'Убрать: ' + c);
           return b;
         })])));
@@ -12987,7 +13081,7 @@ function rikiMyLayout(nodes, o) {
     return ideas.title(q) ? q : null;
   };
   const ideas = rikiIdeasUI({
-    link, follow, button, go, ask, note, num, filterBar, filmCard: (f, own) => filmCard(f, own),
+    link, follow, button, go, ask, note, num, BACK, filterBar, filmCard: (f, own) => filmCard(f, own),
     redraw: () => { wall = null; if (sieve) sieve.sync(); draw(); },
     unrate: () => { if (cut.get().rate) cut.set({ rate: '' }); },
     made: () => (wall && wall.made) || '',
@@ -13375,7 +13469,8 @@ function rikiViewsMake() {
   }
 
   const button = (cls, text, run) => {
-    const b = el('button', cls, text);
+    const b = el('button', cls);
+    b.append(...[text ?? ''].flat());
     b.type = 'button';
     b.addEventListener('click', (e) => { if (e.isTrusted && api) run(e); });
     return b;
@@ -13645,7 +13740,7 @@ function rikiViewsMake() {
     top.append(h2, meta, more);
     box.classList.toggle('open', open);
     const arrow = (dir) => {
-      const b = button('kpr-vw-arrow ' + (dir < 0 ? 'prev' : 'next'), dir < 0 ? '‹' : '›', () => row.scrollBy({ left: dir * row.clientWidth * .85, behavior: still.matches ? 'auto' : 'smooth' }));
+      const b = button('kpr-vw-arrow ' + (dir < 0 ? 'prev' : 'next'), R.icon(dir < 0 ? 'left' : 'right', 2.5, 18), () => row.scrollBy({ left: dir * row.clientWidth * .85, behavior: still.matches ? 'auto' : 'smooth' }));
       b.setAttribute('aria-label', dir < 0 ? 'Листать назад' : 'Листать вперёд');
       b.tabIndex = -1;
       return b;
@@ -14075,7 +14170,7 @@ function rikiViewsMake() {
     if (!card) return;
     const { box, f } = card, n = nodeOf(f), held = box.contains(document.activeElement);
     api.card(box, n);
-    const x = button('kpr-mm-x', '×', () => closeCard(true));
+    const x = button('kpr-mm-x', R.icon('cross', 2, 18), () => closeCard(true));
     x.setAttribute('aria-label', 'Закрыть');
     box.prepend(x);
     const acts = box.querySelector('.kpr-mm-tip-acts'), from = acts.querySelector(':scope > .kpr-mm-from');
@@ -14194,7 +14289,7 @@ function rikiViewsMake() {
 (function () {
   'use strict';
 
-  const HASH = '#riki-news', NAME = 'Что нового', DAYS = [{"d": "2026-12-28", "cards": [{"in": "Kinopub", "icon": "sunset", "t": "Тема «Закат»: сайт темнеет вместе с днём", "d": "Днём светло, к вечеру сайт шагами темнеет и становится тёмным. Во сколько начинать и заканчивать, задаёте бегунком. А любая тема теперь включается одним щелчком.", "how": "Наведите на кнопку темы в шапке → «Закат»"}, {"in": "Плеер", "icon": "image", "t": "Видно, куда перематываете", "d": "Ведёте по полосе, а над временем крупный кадр этого места фильма. В первые минуты кадры ещё догружаются и могут появляться с задержкой.", "how": "Наведите на полосу перемотки. Выключить: настройки Плеера → «Кадр над полосой»"}, {"in": "Плеер", "icon": "arrow-counterclockwise", "t": "Случайно перемотали? Вернётесь в одно нажатие", "d": "Промахнулись по полосе и улетели в другое место фильма: появится кнопка «Вернуться», а на прежнем месте встанет булавка. А если открыто меню, щелчок по полосе только закроет его.", "how": "Появляется само после прыжка дальше минуты"}, {"in": "Плеер", "icon": "collection-play", "t": "Сериалы идут подряд, без заставок", "d": "Заставка и «в прошлых сериях» перепрыгиваются сами, на титрах включается следующая серия или сцена после них. За три секунды до прыжка видно «Отмена». Где время неточное, вместо прыжка будет кнопка.", "how": "Выключить или поправить время: ползунки в плеере → «Пропуск»"}, {"in": "Kinopub", "icon": "tv", "t": "Оценки всех серий на одном графике", "d": "Сразу видно лучшую серию и ту, на которой вы сейчас. Щёлкните по столбику, и серия откроется.", "how": "Страница сериала, под списком серий"}, {"in": "Kinopub", "icon": "film", "t": "Больше о фильме до просмотра", "d": "Возраст по странам, по какой книге снят, есть ли насилие или ужасы и стоит ли ждать сцену после титров.", "how": "Страница фильма → таблица «Информация»"}, {"in": "Kinopub", "icon": "bookmark-check", "t": "Починили закладки за сам Kinopub", "d": "Жмёте на папку, а фильм в неё не попадает, и сайт молчит. Помогало только обновить страницу. Это ошибка самого сайта, была ещё до наших скриптов. Теперь скрипт замечает отказ и сразу повторяет запрос.", "how": "Работает само: папки, «Посмотреть позже», оценки и «Просмотрено»"}, {"in": "Kinopub", "icon": "palette", "t": "Весь сайт в новом виде", "d": "Золото на почти чёрном, днём золото на тёплом светлом. Рамок и коробок больше нет, между постерами воздух, в меню новые значки.", "how": "Уже включено, на всём сайте"}, {"in": "Плеер", "icon": "sliders", "t": "Пять кнопок вместо одиннадцати", "d": "Звук, картинка, кадр и остальное собраны в одном меню с выключателями. Озвучка и субтитры теперь в одном окне.", "how": "Справа внизу плеера: ползунки и микрофон"}, {"in": "Картинка", "icon": "stars", "t": "Аниме само становится чётче", "d": "Включили аниме, и нейросеть для чёткости запускается сама. На обычных фильмах ничего не меняется.", "how": "Выключить: ползунки в плеере → «Аниме»", "panel": "player-picture"}], "small": ["Фильм сам встаёт на паузу, когда уходите в другое окно: включается в плеере, «Улучшения» → «Пауза при уходе»", "Подборки, «Новые эпизоды», история и главная открываются сразу, без перезагрузки сайта", "Новый шрифт на всём сайте и в плеере", "В «Базе фильмов» 200 новых тем и фильтры по возрасту и «без насилия»", "Отметили фильм просмотренным, и постер осыпается золотой пылью", "Новая озвучка включается сразу, без куска старого голоса", "Обложка до запуска с золотым узором. Рисунок меняется в настройках Плеера", "Субтитры названы словами, редкие языки убраны под «Другие языки»", "Рядом со временем видно, когда фильм закончится: «до 23:51 (22 мин)»"]}, {"d": "2026-12-27", "cards": [{"in": "Плеер", "icon": "lightning", "t": "Зажмите «15 секунд» и тяните", "d": "Крупная цифра растёт от 20 секунд до 10 минут. Отпустили, и фильм перемотан. Потянули обратно: отмена. Обычный щелчок работает как раньше.", "how": "Правую кнопку тяните вправо, левую влево"}, {"in": "Плеер", "icon": "tv", "t": "Соседние серии по названиям", "d": "Слева внизу видно предыдущую, текущую и следующую серию. Щёлкните по соседней, и она включится.", "how": "Сериал → проведите мышью по видео"}, {"in": "Плеер", "icon": "sliders", "t": "Полоса, по которой легко попасть", "d": "Под курсором она толстеет, и вести по ней ровно не нужно. Время над полосой крупное, видно с дивана.", "how": "Наведите на полосу внизу плеера"}, {"in": "Плеер", "icon": "collection-play", "t": "Все серии прямо в плеере", "d": "Список серий по сезонам: щёлкните по любой, и она включится. Просмотренные отмечены галочкой.", "how": "Сериал → кнопка «Серии» внизу плеера"}, {"in": "Kinopub", "icon": "tv", "t": "Сериалы в «Базе фильмов»", "beta": true, "d": "Больше 11 тысяч сериалов по темам, а под каждым сериалом есть похожие.", "how": "Меню слева → «База фильмов» → «Сериалы»", "open": "#riki-base"}, {"in": "Плеер", "icon": "image", "t": "Кадр, где вы остановились", "d": "Не досмотрели фильм: под кнопкой «Продолжить» виден тот самый кадр. Хранится неделю.", "how": "Сам появится на странице фильма"}, {"in": "Плеер", "icon": "mouse", "t": "Кнопки не выскакивают зря", "d": "Случайно задели мышь, и поверх фильма ничего не вылезет. Чтобы появились кнопки, проведите курсором чуть дальше.", "how": "Расстояние меняется в настройках Плеера → «Управление»", "panel": "player"}, {"in": "Плеер", "icon": "hourglass-split", "t": "Видно, что грузится", "d": "Под кружком загрузки написано, сколько скачано, какая скорость и сколько ещё ждать.", "how": "Само, когда фильм грузится дольше обычного"}, {"in": "Kinopub", "icon": "geo-alt", "t": "Где снято", "beta": true, "d": "Выберите страну или город, и база покажет, что там снимали.", "how": "«База фильмов» → «Все фильмы» → фильтр «Где снято»", "open": "#riki-base"}], "small": ["Кнопки «15 секунд» и «Как в оригинале» крупнее и без рамок", "На весь экран можно развернуть и до запуска видео", "Сведения о видео в углу крупнее. Скрыть совсем: настройки Плеера → «Управление»", "Ползунок громкости внизу плеера крупный, попасть по нему легко", "Нижняя панель проще: значки соседних серий и «Картинка в картинке» спрятаны. Вернуть: настройки Плеера → «Кнопки в плеере»", "«Следующая серия» больше не прыгает на вторую", "Если сервер не отдаёт видео, плеер пробует снова сам и показывает, когда следующая попытка", "Кнопки паузы внизу плеера больше нет: щёлкните по видео или нажмите пробел. Вернуть можно в настройках Плеера → «Кнопки в плеере»", "Название фильма в плеере крупнее, его можно скопировать", "Внизу списков видны соседние страницы и последняя, а по «…» можно ввести номер", "«Плавность» проще: два режима вместо кучи настроек"]}, {"d": "2026-12-26", "cards": [{"in": "Плеер", "icon": "arrow-counterclockwise", "t": "Как было в оригинале", "d": "Отматывает на 10–60 секунд и включает оригинальную озвучку с субтитрами. Потом сам возвращает всё как было.", "how": "Крупные кнопки справа на кадре или клавиша O"}, {"in": "Плеер", "icon": "eye-slash", "t": "Скрыть время", "d": "Убирает полосу и оставшееся время, чтобы не знать, скоро ли конец.", "how": "Щёлкните по времени внизу плеера"}, {"in": "Картинка", "icon": "brush", "t": "Аниме чётче", "d": "Нейросеть чистит линии и убирает мыло в аниме и мультфильмах.", "how": "Кнопка «Аниме» внизу плеера, режим A или B"}, {"in": "Картинка", "icon": "sliders", "t": "Картинка сама под сцену", "d": "«Авто» смотрит на кадр и подбирает свет, цвет и чёткость. Характер на выбор: «Чисто», «Кино» или «Дерзко».", "how": "«Улучшения» в плеере → «Картинка» → «Авто»"}, {"in": "Картинка", "icon": "film", "t": "24 киношных стиля", "d": "От «Плёнки» до «Нуара». Наведите на стиль, и он сразу виден на вашем фильме.", "how": "В настройках: «Дополнительные возможности» → «Экстра», потом «Улучшения» в плеере → «Экстра»", "panel": "player-picture"}, {"in": "Kinopub", "icon": "check-lg", "t": "Просмотрено в один щелчок", "d": "Отметьте фильм прямо на постере, а кнопка в каталоге уберёт всё, что вы уже видели.", "how": "Галочка на постере и «Скрыть просмотренное» вверху каталога"}, {"in": "Kinopub", "icon": "trash", "t": "Неинтересно", "d": "Фильм больше не попадается в списках. Передумали: верните его из «Кладбища».", "how": "Кнопка «⋯» на постере", "open": "#riki-graveyard", "btn": "Кладбище"}, {"in": "Kinopub", "icon": "collection", "t": "База фильмов", "beta": true, "d": "Почти 39 тысяч фильмов по темам и настроению, карта кино и карта того, что вы посмотрели.", "how": "Меню слева", "open": "#riki-base"}], "small": ["Год выхода виден прямо под постером", "«Посмотреть позже» на постере: фильм ложится в вашу папку закладок", "Под фильмом больше похожих", "Качество «Авто» быстрее доходит до 4K"]}, {"d": "2026-12-25", "cards": [{"in": "Плеер", "icon": "pause-btn", "t": "Пауза, когда вы отвлеклись", "d": "Ушли в другое окно, фильм встал. Вернулись, и он пошёл дальше.", "how": "Включается в настройках Плеера", "panel": "player"}], "small": []}, {"d": "2026-12-24", "cards": [{"in": "Kinopub", "icon": "lightning", "t": "Фильмы открываются сразу", "d": "Без перезагрузки страницы: щёлкнули по постеру, и плеер уже готов."}, {"in": "Плеер", "icon": "badge-hd", "t": "Качество само до 4K", "d": "«Авто» включает лучшее качество, которое тянут интернет и компьютер."}], "small": ["Короче меню слева: редкие разделы убраны под аватарку", "Пять новых рисунков обложки плеера"]}];
+  const HASH = '#riki-news', NAME = 'Что нового', DAYS = [{"d": "2026-12-28", "cards": [{"in": "Плеер", "icon": "badge-cc", "t": "Субтитры под себя", "d": "Выбираете размер, цвет, фон и высоту. Спешат или отстают: сдвиньте, и плеер запомнит это для фильма или сериала. Можно открыть и свой файл .srt, .vtt или .ass: просто бросьте его на плеер.", "how": "Плеер → значок микрофона → «Вид и сдвиг субтитров». Сдвиг клавишами: G раньше, H позже"}, {"in": "Плеер", "icon": "mic", "t": "Голос не совпадает с губами? Сдвиньте звук", "d": "Маленькими шагами, до секунды в обе стороны. Запоминается для этого фильма и озвучки.", "how": "Плеер → значок микрофона → «Сдвиг звука». Строка есть там, где плеер это умеет"}, {"in": "Kinopub", "icon": "palette", "t": "Все значки в одном стиле", "d": "Меню, постеры, карты и плеер теперь нарисованы одной рукой. Заодно три точки на постере стали золотыми и крупнее, а стрелки лент встали ровно посередине постеров."}, {"in": "Kinopub", "icon": "sunset", "t": "Тема «Закат»: сайт темнеет вместе с днём", "d": "Днём светло, к вечеру сайт шагами темнеет и становится тёмным. Во сколько начинать и заканчивать, задаёте бегунком. А любая тема теперь включается одним щелчком.", "how": "Наведите на кнопку темы в шапке → «Закат»"}, {"in": "Плеер", "icon": "image", "t": "Видно, куда перематываете", "d": "Ведёте по полосе, а над временем крупный кадр этого места фильма. В первые минуты кадры ещё догружаются и могут появляться с задержкой.", "how": "Наведите на полосу перемотки. Выключить: настройки Плеера → «Кадр над полосой»"}, {"in": "Плеер", "icon": "arrow-counterclockwise", "t": "Случайно перемотали? Вернётесь в одно нажатие", "d": "Промахнулись по полосе и улетели в другое место фильма: появится кнопка «Вернуться», а на прежнем месте встанет булавка. А если открыто меню, щелчок по полосе только закроет его.", "how": "Появляется само после прыжка дальше минуты"}, {"in": "Плеер", "icon": "collection-play", "t": "Сериалы идут подряд, без заставок", "d": "Заставка и «в прошлых сериях» перепрыгиваются сами, на титрах включается следующая серия или сцена после них. За три секунды до прыжка видно «Отмена». Где время неточное, вместо прыжка будет кнопка.", "how": "Выключить или поправить время: ползунки в плеере → «Пропуск»"}, {"in": "Kinopub", "icon": "tv", "t": "Оценки всех серий на одном графике", "d": "Сразу видно лучшую серию и ту, на которой вы сейчас. Щёлкните по столбику, и серия откроется.", "how": "Страница сериала, под списком серий"}, {"in": "Kinopub", "icon": "film", "t": "Больше о фильме до просмотра", "d": "Возраст по странам, по какой книге снят, есть ли насилие или ужасы и стоит ли ждать сцену после титров.", "how": "Страница фильма → таблица «Информация»"}, {"in": "Kinopub", "icon": "bookmark-check", "t": "Починили закладки за сам Kinopub", "d": "Жмёте на папку, а фильм в неё не попадает, и сайт молчит. Помогало только обновить страницу. Это ошибка самого сайта, была ещё до наших скриптов. Теперь скрипт замечает отказ и сразу повторяет запрос.", "how": "Работает само: папки, «Посмотреть позже», оценки и «Просмотрено»"}, {"in": "Kinopub", "icon": "palette", "t": "Весь сайт в новом виде", "d": "Золото на почти чёрном, днём золото на тёплом светлом. Рамок и коробок больше нет, между постерами воздух, в меню новые значки.", "how": "Уже включено, на всём сайте"}, {"in": "Плеер", "icon": "sliders", "t": "Пять кнопок вместо одиннадцати", "d": "Звук, картинка, кадр и остальное собраны в одном меню с выключателями. Озвучка и субтитры теперь в одном окне.", "how": "Справа внизу плеера: ползунки и микрофон"}, {"in": "Картинка", "icon": "stars", "t": "Аниме само становится чётче", "d": "Включили аниме, и нейросеть для чёткости запускается сама. На обычных фильмах ничего не меняется.", "how": "Выключить: ползунки в плеере → «Аниме»", "panel": "player-picture"}], "small": ["Фильм сам встаёт на паузу, когда уходите в другое окно: включается в плеере, «Улучшения» → «Пауза при уходе»", "Подборки, «Новые эпизоды», история и главная открываются сразу, без перезагрузки сайта", "Новый шрифт на всём сайте и в плеере", "В «Базе фильмов» 200 новых тем и фильтры по возрасту и «без насилия»", "Отметили фильм просмотренным, и постер осыпается золотой пылью", "Новая озвучка включается сразу, без куска старого голоса", "Обложка до запуска с золотым узором. Рисунок меняется в настройках Плеера", "Субтитры названы словами, редкие языки убраны под «Другие языки»", "Рядом со временем видно, когда фильм закончится: «до 23:51 (22 мин)»"]}, {"d": "2026-12-27", "cards": [{"in": "Плеер", "icon": "lightning", "t": "Зажмите «15 секунд» и тяните", "d": "Крупная цифра растёт от 20 секунд до 10 минут. Отпустили, и фильм перемотан. Потянули обратно: отмена. Обычный щелчок работает как раньше.", "how": "Правую кнопку тяните вправо, левую влево"}, {"in": "Плеер", "icon": "tv", "t": "Соседние серии по названиям", "d": "Слева внизу видно предыдущую, текущую и следующую серию. Щёлкните по соседней, и она включится.", "how": "Сериал → проведите мышью по видео"}, {"in": "Плеер", "icon": "sliders", "t": "Полоса, по которой легко попасть", "d": "Под курсором она толстеет, и вести по ней ровно не нужно. Время над полосой крупное, видно с дивана.", "how": "Наведите на полосу внизу плеера"}, {"in": "Плеер", "icon": "collection-play", "t": "Все серии прямо в плеере", "d": "Список серий по сезонам: щёлкните по любой, и она включится. Просмотренные отмечены галочкой.", "how": "Сериал → кнопка «Серии» внизу плеера"}, {"in": "Kinopub", "icon": "tv", "t": "Сериалы в «Базе фильмов»", "beta": true, "d": "Больше 11 тысяч сериалов по темам, а под каждым сериалом есть похожие.", "how": "Меню слева → «База фильмов» → «Сериалы»", "open": "#riki-base"}, {"in": "Плеер", "icon": "image", "t": "Кадр, где вы остановились", "d": "Не досмотрели фильм: под кнопкой «Продолжить» виден тот самый кадр. Хранится неделю.", "how": "Сам появится на странице фильма"}, {"in": "Плеер", "icon": "mouse", "t": "Кнопки не выскакивают зря", "d": "Случайно задели мышь, и поверх фильма ничего не вылезет. Чтобы появились кнопки, проведите курсором чуть дальше.", "how": "Расстояние меняется в настройках Плеера → «Управление»", "panel": "player"}, {"in": "Плеер", "icon": "hourglass-split", "t": "Видно, что грузится", "d": "Под кружком загрузки написано, сколько скачано, какая скорость и сколько ещё ждать.", "how": "Само, когда фильм грузится дольше обычного"}, {"in": "Kinopub", "icon": "geo-alt", "t": "Где снято", "beta": true, "d": "Выберите страну или город, и база покажет, что там снимали.", "how": "«База фильмов» → «Все фильмы» → фильтр «Где снято»", "open": "#riki-base"}], "small": ["Кнопки «15 секунд» и «Как в оригинале» крупнее и без рамок", "На весь экран можно развернуть и до запуска видео", "Сведения о видео в углу крупнее. Скрыть совсем: настройки Плеера → «Управление»", "Ползунок громкости внизу плеера крупный, попасть по нему легко", "Нижняя панель проще: значки соседних серий и «Картинка в картинке» спрятаны. Вернуть: настройки Плеера → «Кнопки в плеере»", "«Следующая серия» больше не прыгает на вторую", "Если сервер не отдаёт видео, плеер пробует снова сам и показывает, когда следующая попытка", "Кнопки паузы внизу плеера больше нет: щёлкните по видео или нажмите пробел. Вернуть можно в настройках Плеера → «Кнопки в плеере»", "Название фильма в плеере крупнее, его можно скопировать", "Внизу списков видны соседние страницы и последняя, а по «…» можно ввести номер", "«Плавность» проще: два режима вместо кучи настроек"]}, {"d": "2026-12-26", "cards": [{"in": "Плеер", "icon": "arrow-counterclockwise", "t": "Как было в оригинале", "d": "Отматывает на 10–60 секунд и включает оригинальную озвучку с субтитрами. Потом сам возвращает всё как было.", "how": "Крупные кнопки справа на кадре или клавиша O"}, {"in": "Плеер", "icon": "eye-slash", "t": "Скрыть время", "d": "Убирает полосу и оставшееся время, чтобы не знать, скоро ли конец.", "how": "Щёлкните по времени внизу плеера"}, {"in": "Картинка", "icon": "brush", "t": "Аниме чётче", "d": "Нейросеть чистит линии и убирает мыло в аниме и мультфильмах.", "how": "Кнопка «Аниме» внизу плеера, режим A или B"}, {"in": "Картинка", "icon": "sliders", "t": "Картинка сама под сцену", "d": "«Авто» смотрит на кадр и подбирает свет, цвет и чёткость. Характер на выбор: «Чисто», «Кино» или «Дерзко».", "how": "«Улучшения» в плеере → «Картинка» → «Авто»"}, {"in": "Картинка", "icon": "film", "t": "24 киношных стиля", "d": "От «Плёнки» до «Нуара». Наведите на стиль, и он сразу виден на вашем фильме.", "how": "В настройках: «Дополнительные возможности» → «Экстра», потом «Улучшения» в плеере → «Экстра»", "panel": "player-picture"}, {"in": "Kinopub", "icon": "check-lg", "t": "Просмотрено в один щелчок", "d": "Отметьте фильм прямо на постере, а кнопка в каталоге уберёт всё, что вы уже видели.", "how": "Галочка на постере и «Скрыть просмотренное» вверху каталога"}, {"in": "Kinopub", "icon": "trash", "t": "Неинтересно", "d": "Фильм больше не попадается в списках. Передумали: верните его из «Кладбища».", "how": "Кнопка «⋯» на постере", "open": "#riki-graveyard", "btn": "Кладбище"}, {"in": "Kinopub", "icon": "collection", "t": "База фильмов", "beta": true, "d": "Почти 39 тысяч фильмов по темам и настроению, карта кино и карта того, что вы посмотрели.", "how": "Меню слева", "open": "#riki-base"}], "small": ["Год выхода виден прямо под постером", "«Посмотреть позже» на постере: фильм ложится в вашу папку закладок", "Под фильмом больше похожих", "Качество «Авто» быстрее доходит до 4K"]}, {"d": "2026-12-25", "cards": [{"in": "Плеер", "icon": "pause-btn", "t": "Пауза, когда вы отвлеклись", "d": "Ушли в другое окно, фильм встал. Вернулись, и он пошёл дальше.", "how": "Включается в настройках Плеера", "panel": "player"}], "small": []}, {"d": "2026-12-24", "cards": [{"in": "Kinopub", "icon": "lightning", "t": "Фильмы открываются сразу", "d": "Без перезагрузки страницы: щёлкнули по постеру, и плеер уже готов."}, {"in": "Плеер", "icon": "badge-hd", "t": "Качество само до 4K", "d": "«Авто» включает лучшее качество, которое тянут интернет и компьютер."}], "small": ["Короче меню слева: редкие разделы убраны под аватарку", "Пять новых рисунков обложки плеера"]}];
   const LATEST = DAYS[0].d + '/' + DAYS[0].cards.length;
   let host = null;
 
@@ -14332,8 +14427,8 @@ MODULES.settings = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteV
   const keys = (s) => (MAC ? String(s).replace(/ или Ctrl\+\w+/g, '') : String(s).replace(/⌘\w+ или (?=Ctrl\+)/g, ''));
   const el = (tag, cls, txt) => { const n = D.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = keys(txt); return n; };
   const btn = (cls, txt, f) => { const b = el('button', cls, txt); b.type = 'button'; b.addEventListener('click', f); return b; };
-  const glyph = (d) => el('span', '', d);
-  const ICONS = { undo: '↺' };
+  const glyph = (name) => R.icon(name, 2, 20);
+  const ICONS = { undo: 'undo' };
   const peers = {}, opened = new Set();   // соседних скриптов здесь нет: ни «глаза», ни переходов между вкладками
   const open = () => {}, hear = () => {}, fresh = () => {};
   const blockedAt = (id) => { const text = R.why(index[id].it.key); return text ? { text } : null; };

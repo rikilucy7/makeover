@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.6.4
+// @version      1.6.5
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1319,7 +1319,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.6.4" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.6.5" }, {
     id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -8867,7 +8867,6 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
       background: var(--rk-over); color: #fff; font: 600 14px/1.3 var(--rk-ff, system-ui, sans-serif); pointer-events: none;
     }
     #uniplayer :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) { z-index: 90; }
-    #uniplayer .vx-btn svg { fill: none; }
     .vx-pop .vx-head { margin-bottom: 6px; }
     html.vx-on media-player video, html.vx-on #uniplayer video { filter: none !important; }
     .vx-canvas { position: absolute; display: block; pointer-events: none; visibility: hidden; }
@@ -8892,7 +8891,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     .vx-now { display: flex; justify-content: space-between; align-items: baseline; gap: var(--rk-s-8); margin: 8px 0 2px; font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-bold); color: #fff; }
     .vx-now b { font-variant-numeric: tabular-nums; }
     .vx-reel { display: flex; align-items: flex-start; gap: var(--rk-s-6); }
-    .vx-arrow { flex: 0 0 46px; height: 76px; border: 0; border-radius: var(--rk-r-xs); padding: 0 0 6px; background: rgba(255, 255, 255, .16); color: #fff; font: 700 38px/1 system-ui, sans-serif; cursor: pointer; user-select: none; touch-action: none; }
+    .vx-arrow { flex: 0 0 46px; height: 76px; border: 0; border-radius: var(--rk-r-xs); display: grid; place-items: center; padding: 0; background: rgba(255, 255, 255, .16); color: #fff; cursor: pointer; user-select: none; touch-action: none; }
     .vx-arrow:hover { background: rgba(255, 255, 255, .28); }
     .vx-groups { display: flex; gap: var(--rk-s-2); margin: 6px 0; }
     .vx-groups button { flex: 1; border: 0; border-bottom: 2px solid transparent; padding: 4px 0; background: transparent; color: #a9aab3; font: inherit; font-size: var(--rk-fs-md); cursor: pointer; }
@@ -8937,10 +8936,53 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
 .vx-pr input[type=range] { grid-column: 1 / -1; }
   `);
 
+  // Часть рисунков из Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software
+  // for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+  // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE. Остальные свои
+  const rkLine = (d) => `<path d="${d}"/>`, rkFill = (d) => `<path fill="currentColor" d="${d}"/>`;
+  const rkRing = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`, rkDot = (x, y, r) => `<circle fill="currentColor" cx="${x}" cy="${y}" r="${r}"/>`;
+  const rkBox = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
+  // стрелка по кругу и надпись внутри; dir: -1 назад, 1 вперёд
+  const rkTurn = (dir, text) => rkLine(dir < 0 ? 'M11.5 4a8.8 8.8 0 1 1-8.3 8.8M14.6 1L11.3 4l3.3 3' : 'M12.5 4a8.8 8.8 0 1 0 8.3 8.8M9.4 1l3.3 3-3.3 3')
+    + `<text x="12" y="15.7" text-anchor="middle" fill="currentColor" stroke="none" font-size="8.4" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">${text}</text>`;
+  const RK_SPEAKER = rkFill('M11.5 4.5L7 8.5H4a1.5 1.5 0 0 0-1.5 1.5v4A1.5 1.5 0 0 0 4 15.5h3l4.5 4z');
+  const RK_ICON = {
+    // ---------- полоса и обложка плеера ----------
+    play: '<path fill="currentColor" stroke="none" transform="translate(-.083)" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/>',
+    prev: rkLine('M5 5v14') + rkFill('M19.5 5.5v13L9.5 12z'),
+    next: rkLine('M19 5v14') + rkFill('M4.5 5.5v13l10-6.5z'),
+    // дальняя волна гаснет, когда тише половины (up-vol-low)
+    vol: RK_SPEAKER + rkLine('M15.3 9a4.3 4.3 0 0 1 0 6') + '<path class="up-vol-far" d="M18.4 5.8a8.8 8.8 0 0 1 0 12.4"/>',
+    volOff: RK_SPEAKER + rkLine('M16 9.5l5 5M21 9.5l-5 5'),
+    full: rkLine('M14.5 3.5h6v6M20.5 3.5l-6.5 6.5M9.5 20.5h-6v-6M3.5 20.5l6.5-6.5'),
+    fullOff: rkLine('M20 10h-6V4M14 10l6.5-6.5M4 14h6v6M10 14l-6.5 6.5'),
+    mic: rkLine('M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3'),
+    tune: rkLine('M20 7h-9M14 17H5') + rkRing(17, 17, 3) + rkRing(7, 7, 3),
+    skipBack: rkTurn(-1, 15), skipFwd: rkTurn(1, 15), orig: rkTurn(-1, 'ор'),
+    // ---------- меню «Улучшения» ----------
+    sound: rkLine('M3 10.5v3M7.5 7v10M12 3v18M16.5 7v10M21 10.5v3'),
+    picture: rkRing(12, 12, 9.5) + rkLine('M14.3 8l5.5 9.5M9.7 8h10.9M7.4 12l5.5-9.5M9.7 16L4.2 6.5M14.3 16H3.4M16.6 12l-5.5 9.5'),
+    extra: rkLine('M10.5 4.5l1.8 5a2.5 2.5 0 0 0 1.5 1.5l5 1.8-5 1.8a2.5 2.5 0 0 0-1.5 1.5l-1.8 5-1.8-5a2.5 2.5 0 0 0-1.5-1.5l-5-1.8 5-1.8a2.5 2.5 0 0 0 1.5-1.5z')
+      + '<path fill="currentColor" stroke="none" d="M19 1.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/>',
+    fine: rkLine('M5 3v9M5 17v4M12 3v3M12 11v10M19 3v11M19 19v2') + rkDot(5, 14.5, 2.5) + rkDot(12, 8.5, 2.5) + rkDot(19, 16.5, 2.5),
+    hdr: rkDot(12, 12, 4.2) + rkLine('M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8'),
+    hfx: rkLine('M1.5 12h21M18 5.5l1-1M5 19.5l1-1M18 18.5l1 1M5 4.5l1 1') + rkFill('M12 4.5l1.7 5.8L17.5 12l-3.8 1.7L12 19.5l-1.7-5.8L6.5 12l3.8-1.7z'),
+    smooth: rkDot(16, 12, 5.5) + rkLine('M2 12h5M4.5 7.5h5M4.5 16.5h5'),
+    nets: rkDot(12, 12, 3) + rkRing(4.5, 5, 2) + rkRing(19.5, 5, 2) + rkRing(4.5, 19, 2) + rkRing(19.5, 19, 2) + rkLine('M6 6.4l3.7 3.5M18 6.4l-3.7 3.5M6 17.6l3.7-3.5M18 17.6l-3.7-3.5'),
+    anime: rkLine('M2.5 4.5c5 1.6 14 1.6 19 0M5 10.5h14M7.5 6v15M16.5 6v15M12 6v4.5'),
+    frame: rkBox(2.5, 4, 19, 16, 2.5) + '<path fill="currentColor" stroke="none" d="M2.5 9V6.5A2.5 2.5 0 0 1 5 4h14a2.5 2.5 0 0 1 2.5 2.5V9zM2.5 15v2.5A2.5 2.5 0 0 0 5 20h14a2.5 2.5 0 0 0 2.5-2.5V15z"/>',
+    udar: rkFill('M13.5 2L4.5 13.5H11L9.5 22l10-12.5H13z'),
+    skip: rkLine('M3 13.5a9 9 0 0 1 17.5-2.5M21 5.5V11h-5.5') + rkDot(12, 17, 2.5),
+    away: rkBox(2.5, 4, 19, 16, 2.5) + '<path stroke-width="2.6" d="M9.7 9.3v5.4M14.3 9.3v5.4"/>',
+    // ---------- общие ----------
+    check: rkLine('M4.5 12.5l5 5 10-11'), left: rkLine('M15 5l-7 7 7 7'), right: rkLine('M9 5l7 7-7 7'),
+    eye: rkLine('M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z') + rkDot(12, 12, 3),
+  };
+  const rkIcon = (name, line = 1.75, size = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${line}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RK_ICON[name]}</svg>`;
+
   // ======================================================================
   // Основа панелей
   // ======================================================================
-  const svg = (body) => '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
 
   // id -> { btn: имя кнопки, index, title, key: подсказка клавиши, icon, build() -> html, bind(pop), sync(pop), lit(), err(), reset: ключи }
   // toggle: выключатель в «Улучшениях»
@@ -9069,7 +9111,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (!h.up) { btn.type = 'button'; btn.className = 'control-button vx-btn'; } else btn.className = 'vx-btn';
     btn.setAttribute('aria-label', p.title);
     btn.title = p.title + (p.key ? ` (${MOD}${p.key} вкл/выкл)` : '');
-    if (typeof p.icon === 'function') btn.append(p.icon()); else btn.innerHTML = p.icon;
+    btn.innerHTML = p.icon;
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick']) btn.addEventListener(ev, (e) => e.stopPropagation());
     btn.addEventListener('click', (e) => { e.stopPropagation(); openPanel(openId === id ? null : id); });
     return btn;
@@ -9189,7 +9231,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
 
   PANELS.main = {
     btn: 'a-vx', index: 12, title: 'Картинка', key: 'E', see: 'main', toggle: toggleMain,
-    icon: svg('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'),
+    icon: rkIcon('picture'),
     // в «Авто» ручные бегунки спрятаны, и «Сбросить» их не трогает
     get reset() {
       const own = S.pilot ? ['pilotK', 'pilotLook', 'pilotOff'] : ['pilotK', 'auto', 'detail', 'sharp', 'shadows', 'vibr', 'vibrance', 'ml', 'volume', 'tone', 'bgamma', 'bcontrast', 'bsat'];
@@ -9291,9 +9333,9 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
       <div class="vx-now"${tip('eStyle')}><span data-now></span><b data-nowk></b></div>
       <div class="vx-groups">${XT_GROUPS.map((g, n) => `<button type="button" data-group="${n}">${g}</button>`).join('')}</div>
       <div class="vx-reel">
-        <button type="button" class="vx-arrow" data-step="-1" aria-label="Предыдущий стиль">‹</button>
+        <button type="button" class="vx-arrow" data-step="-1" aria-label="Предыдущий стиль">${rkIcon('left', 2.5)}</button>
         <div class="vx-strip">${XT_ORDER.map((i) => `<button type="button" class="vx-tile" data-style="${i}"><i></i><span>${i ? XT_STYLES[i].name : 'Нет'}</span></button>`).join('')}</div>
-        <button type="button" class="vx-arrow" data-step="1" aria-label="Следующий стиль">›</button>
+        <button type="button" class="vx-arrow" data-step="1" aria-label="Следующий стиль">${rkIcon('right', 2.5)}</button>
       </div>
     </div>
     <div data-force hidden>${slider('eStyleK', 'Сила', { dep: 'eStyle' })}</div>`;
@@ -9509,7 +9551,6 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   }
 
   // значок: стопка слоёв
-  const XT_ICON = svg('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/>');
 
   // набор ставит только ключи «Экстра» (глубину только со скачанной моделью); перед первым набором запоминаем своё
   function xtPreset(vals) {
@@ -9536,7 +9577,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   }
 
   PANELS.extra = {
-    btn: 'a-vxx', index: 12.05, title: 'Экстра', see: 'extra', icon: XT_ICON,
+    btn: 'a-vxx', index: 12.05, title: 'Экстра', see: 'extra', icon: rkIcon('extra'),
     reset: [...XT_KEYS, 'eGrabC', 'eSaved'],
     lit: () => S.on && S.eOn && (S.ePlans > 0 || S.eEye + S.eHdr + S.eDense + S.eApart + S.eTone > 0 || (!!S.eGrabC && S.eGrab > 0) || (S.eStyle > 0 && S.eStyleK > 0)),
     bind(pop) {
@@ -9588,7 +9629,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     // Значок «sliders-vertical» из Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software
     // for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
     // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE.
-    icon: svg('<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>'),
+    icon: rkIcon('fine'),
     reset: ['radius', 'sharpMode', 'fineOn', 'fine', 'chroma', 'chromaK', 'deband', 'scalerK', 'snap', 'pf', 'bypass'],
     build: () => `${headHtml('Тонкая настройка')}
       <div class="vx-note">Эти настройки меняют картинку мало. Если разницы не видно, оставьте как есть.</div>
@@ -9621,7 +9662,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
 
   PANELS.hdr = {
     btn: 'a-vxh', index: 12.2, title: 'HDR', key: 'H', see: 'hdr',
-    icon: svg('<rect x="1.5" y="6" width="21" height="12" rx="2.5"/><text x="12" y="14.8" text-anchor="middle" font-size="7.5" font-weight="700" fill="currentColor" stroke="none">HDR</text>'),
+    icon: rkIcon('hdr'),
     reset: ['hdrStr', 'hdrFire', 'hdrGlow', 'hdrCeil', 'hdrIdle', 'hdrZone', 'hdrCs', 'hdrSnd', 'hdrSplit'],
     lit: hdrLit,
     toggle: toggleHdr,
@@ -9667,7 +9708,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
 
   PANELS.hfx = {
     btn: 'a-vxe', index: 12.3, title: 'Эффекты HDR', see: 'film',
-    icon: svg('<circle cx="12" cy="12" r="3"/><path d="M1.5 12h5M17.5 12h5M12 5v1.5M12 17.5V19M7.4 7.4l1 1M15.6 15.6l1 1M16.6 7.4l-1 1M8.4 15.6l-1 1"/>'),
+    icon: rkIcon('hfx'),
     reset: ['xBloom', 'xBloomV', 'xStreak', 'xStreakV', 'xStreakL', 'xAfter', 'xAfterL', 'xHeat', 'xHeatV', 'xDirt', 'xDirtV', 'xRays', 'xRaysV', 'xRaysL', 'hdrPre', 'hdrMask', 'hdrRing'],
     lit: () => hdrLit() && HFX_ON.some((k) => S[k]),
     build: () => `${headHtml('Эффекты HDR')}
@@ -10252,7 +10293,7 @@ if (fr.rfOn) {
 
   PANELS.smooth = {
     btn: 'a-vxf', index: 12.4, title: 'Плавность', key: 'M', see: 'smooth',
-    icon: svg('<rect x="2" y="7" width="5" height="10" rx="1"/><rect x="9.5" y="7" width="5" height="10" rx="1" stroke-dasharray="2 2"/><rect x="17" y="7" width="5" height="10" rx="1"/>'),
+    icon: rkIcon('smooth'),
     reset: ['frcFps', 'frcDbg', 'frcClean', 'frcVec', 'frcChaos', 'frcHalf', 'frcAdj', 'rfDs', 'tlPred', 'tlPct', 'tlMode', 'tlF32'],
     lit: () => S.on && S.frc > 0 && !frcErr(),
     toggle: toggleSmooth,
@@ -12599,7 +12640,7 @@ fn axis(sv: f32, nb: f32, d: f32) -> f32 {
 
   PANELS.nets = {
     btn: 'a-vxn', index: 12.5, title: 'Нейросети и зоны', see: 'zones',
-    icon: svg('<circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M6.5 7.3l4 3.4M6.5 16.7l4-3.4M13.5 10.7l4-3.4M13.5 13.3l4 3.4"/>'),
+    icon: rkIcon('nets'),
     reset: ['zn', 'znStr', 'znDbg', 'nnFire', 'nnBlik', 'nnText', 'nnFace', 'nnUL', 'nnBig', 'zb', 'zbStr', 'sr', 'srPct1', 'srPct2', 'srMix', 'srAuto', 'srSharp', 'srTiles', 'srSplit'],
     lit: () => S.on && ['zn', 'zb', 'nnFire', 'nnText', 'nnFace', 'sr'].some((k) => S[k]),
     bind: (pop) => { srPanelBind(pop); stillBind(pop); },
@@ -14301,22 +14342,8 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     return [SR_NETS[S.sr].name, Math.round(srPctNow(s)) + ' % кадра', s.sr.msN ? anMsText(s.sr.ms) : ''].filter(Boolean).join(' · ');
   }
   // ---- панель «Аниме» -----------------------------------------------------------------------------------------------------------------------
-  // значок: глаз с бликом, как рисуют в аниме
-  function anIcon() {
-    const el = (tag, attrs) => {
-      const x = document.createElementNS('http://www.w3.org/2000/svg', tag);
-      for (const k in attrs) x.setAttribute(k, attrs[k]);
-      return x;
-    };
-    const svgEl = el('svg', { viewBox: '0 0 24 24', width: '20', height: '20', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
-    svgEl.append(el('path', { d: 'M2.5 12.5C5 7.8 8.3 5.8 12 5.8s7 2 9.5 6.7c-2.500 3.8-5.8 5.7-9.5 5.7s-7-1.900-9.5-5.700z' }),
-      el('circle', { cx: '12', cy: '12', r: '4' }), el('circle', { cx: '13.6', cy: '10.4', r: '1.1', fill: 'currentColor', stroke: 'none' }),
-      el('path', { d: 'M5 7L3.5 5M19 7l1.500-2' }));
-    return svgEl;
-  }
-
   PANELS.anime = {
-    btn: 'a-vxa', index: 12.6, title: 'Аниме', see: 'anime', icon: anIcon,
+    btn: 'a-vxa', index: 12.6, title: 'Аниме', see: 'anime', icon: rkIcon('anime'),
     reset: ['aWhen', 'amode', 'asize'],
     lit: () => S.on && anMode() > 0,
     toggle: toggleAnime,

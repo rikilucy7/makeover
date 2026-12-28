@@ -25,7 +25,7 @@
           const fill = (p, it) => {
             if (p.t.data !== it.label) p.t.data = it.label;
             const x = it.extra || '';
-            if (p.x.textContent !== x) p.x.textContent = x;
+            if (it.seen) { if (!p.x.firstElementChild) p.x.innerHTML = rkIcon('check', 2.5, '1.1em'); } else if (p.x.textContent !== x) p.x.textContent = x;
             const mark = it.mark || null, cls = 'up-need ' + (mark ? mark.cls : '');
             if (p.k.className !== cls) p.k.className = cls;
             if (p.k.textContent !== (mark ? mark.text : '')) p.k.textContent = mark ? mark.text : '';

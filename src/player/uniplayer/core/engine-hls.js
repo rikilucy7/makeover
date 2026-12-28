@@ -1,7 +1,7 @@
 //! движок hls.js (Kinopub) и субтитры из HLS-плейлиста
     // hls.js: основной движок для HLS (Kinopub). Озвучки идут отдельными группами EXT-X-MEDIA TYPE=AUDIO (у каждого качества своя группа
     // с теми же названиями): выбор запоминаем по NAME, hls.js сам переносит его в группу нового качества. Субтитры (TYPE=SUBTITLES)
-    // hls.js не грузит и не рисует: список отдаём ядру, текст собирает resolveHlsVtt() и показывает Artplayer.
+    // hls.js не грузит и не рисует: список отдаём ядру, куски берёт и показывает cues.js.
     // Обрыв сети. hls.js сам ограничивается несколькими повторами, а потом уходит на другой уровень и снимает ручной выбор (1080p -> авто до 2160p,
     // проверено на 1.7.5). Нам нужно другое: качество, кроме «авто», не меняется никогда, повторы идут, пока сеть не вернётся.
     const GONE = (r) => !!r && (r.code === 401 || r.code === 403 || r.code === 404 || r.code === 410);   // ссылка протухла: повторять нечего, нужна свежая
@@ -37,6 +37,7 @@
       let video = null;
       let mode = 'auto';      // 'best' | 'auto' | число (nominal)
       let curAudio = null;    // NAME выбранной озвучки
+      let shiftAudio = null;  // сдвиг звука (audio-shift.js)
       let mediaRetry = 0, mediaAt = 0, netTimer = 0, broken = '';   // broken: чья загрузка сорвалась ('main', 'audio', '?')
       let now = {}, got = 0;            // now: { main, audio }: { f: кусок, done: скачан }
       let ahead = null;
@@ -139,6 +140,7 @@
             if (Hls.DefaultConfig && Hls.DefaultConfig.errorController) cfg.errorController = keepLevel(Hls.DefaultConfig.errorController, () => mode !== 'auto', sidestep);
             const h = new Hls(cfg);
             hls = h;
+            shiftAudio = audioShift(Hls, h, o.audioShift);
             // восстановление перезагружает <video>: браузер ставит паузу и сбрасывает скорость, позвать play() обязаны мы
             const recover = h.recoverMediaError;
             h.recoverMediaError = function () {
@@ -267,6 +269,8 @@
           // flushImmediate: старый голос стираем сразу и ждём новый, а не доигрываем накачанное
           try { if (tr && hls.setAudioOption) hls.setAudioOption({ name: tr.name, lang: tr.lang, flushImmediate: true }); else hls.audioTrack = t.tid; } catch (e) { hls.audioTrack = t.tid; }
         },
+        // sec: -1…1, «+» звук позже. При старте то же задаёт o.audioShift у load
+        setAudioShift(sec) { if (hls) shiftAudio(sec); },
         setQuality(q) {
           if (!hls || q === mode) return;      // повторный клик по тому же пункту не сбрасывает буфер
           mode = q; detour = -1;
@@ -328,7 +332,7 @@
         // субтитры из master: [{id, label, lang, forced, url}]
         subtitles() {
           if (!hls) return [];
-          return (hls.subtitleTracks || []).map((t, i) => ({ id: 'hls-subtitles-' + i, label: t.name || t.lang || ('Субтитры ' + (i + 1)), lang: t.lang, forced: !!t.forced, url: t.url && t.url[0] || t.url, resolve: () => resolveHlsVtt(Array.isArray(t.url) ? t.url[0] : t.url), segments: () => hlsVttList(Array.isArray(t.url) ? t.url[0] : t.url) }));
+          return (hls.subtitleTracks || []).map((t, i) => ({ id: 'hls-subtitles-' + i, label: t.name || t.lang || ('Субтитры ' + (i + 1)), lang: t.lang, forced: !!t.forced, url: t.url && t.url[0] || t.url, segments: () => hlsVttList(Array.isArray(t.url) ? t.url[0] : t.url) }));
         },
         // перемотка до первого кадра: hls.js помнит точку старта и сам вернул бы на неё, поэтому перезапуск с новой
         startFrom(t) {
@@ -344,7 +348,7 @@
       return eng;
     }
 
-    // для «Как было в оригинале»: {segs: [{u, a, b}]} (куски с их местом в фильме) или {text}, если это сам файл
+    // плейлист субтитров: {segs: [{u, a, b}]} (куски с их местом в фильме) или {text}, если это сам файл
     async function hlsVttList(playlistUrl) {
       const r = await W.fetch(playlistUrl, { mode: 'cors', credentials: 'omit' });
       if (!r.ok) throw new Error('subs playlist ' + r.status);
@@ -360,22 +364,4 @@
       if (!segs.length) throw new Error('subs: нет сегментов');
       segs[segs.length - 1].b = Infinity;   // длина в плейлисте бывает неверной: последний кусок нужен и после неё
       return { segs };
-    }
-
-    // HLS-плейлист субтитров (сегменты .vtt) -> один WebVTT blob: Artplayer рисует его сам
-    async function resolveHlsVtt(playlistUrl) {
-      const r = await W.fetch(playlistUrl, { mode: 'cors', credentials: 'omit' });
-      if (!r.ok) throw new Error('subs playlist ' + r.status);
-      const text = await r.text();
-      if (!/^\s*#EXTM3U/.test(text)) return text.trim().startsWith('WEBVTT') ? URL.createObjectURL(new Blob([text], { type: 'text/vtt' })) : playlistUrl;
-      const segs = text.split(/\r?\n/).filter((l) => l && !l.startsWith('#')).map((l) => new URL(l.trim(), playlistUrl).href);
-      if (!segs.length) throw new Error('subs: нет сегментов');
-      const parts = await Promise.all(segs.map(async (u) => { const x = await W.fetch(u, { mode: 'cors', credentials: 'omit' }); if (!x.ok) throw new Error('vtt ' + x.status); return x.text(); }));
-      let out = 'WEBVTT\n';
-      parts.forEach((t) => {
-        t = t.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
-        const i = t.indexOf('\n\n');                       // заголовок (WEBVTT, X-TIMESTAMP-MAP) до первой пустой строки
-        out += '\n' + (/^WEBVTT/.test(t) ? (i < 0 ? '' : t.slice(i + 2)) : t) + '\n';
-      });
-      return URL.createObjectURL(new Blob([out], { type: 'text/vtt' }));
     }

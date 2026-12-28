@@ -25,15 +25,6 @@
   const watchedHere = () => watchedOn && !OWN_LISTS.test(location.pathname) && !filmId();
 
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-  function graveIcon() {
-    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
-    s.setAttribute('viewBox', '0 0 24 24');
-    s.setAttribute('aria-hidden', 'true');
-    s.setAttribute('class', 'kpr-gi');
-    p.setAttribute('d', 'M6 21V10a6 6 0 0 1 12 0v11M4 21h16M12 8.5v7M9.5 11h5');
-    s.appendChild(p);
-    return s;
-  }
 
   /*@include catalog-store.js*/
 
@@ -58,7 +49,7 @@
   // ---------- запуск ----------
   GM_addStyle(`
     [data-riki-hide] { display: none !important; }
-    .kpr-gi { width: 1.1em; height: 1.1em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .kpr-gi { flex: none; }
     .kpr-dust { position: fixed; z-index: 1080; pointer-events: none; }
     .kpr-out { opacity: 0 !important; transform: scale(.94); transition: opacity var(--rk-t-base) ease, transform var(--rk-t-base) ease !important; pointer-events: none; }
     /* постер: «⋯» в правом нижнем углу над оценками, меню над ней. Коробка узла лежит поверх постера и мышь не ловит */
@@ -69,8 +60,8 @@
     @media (hover: none) { :is(.kp-poster, .kp-item-row):hover > .kpr-act:not(.kpr-open, .kpr-busy) { opacity: 0; } }
     .kpr-dots, .kpr-act.kpr-solo .kpr-item { display: flex; align-items: center; justify-content: center; gap: 0; min-height: 0; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: var(--rk-over); color: var(--rk-on-over); font-size: var(--rk-fs-lg); cursor: pointer; pointer-events: auto; }
     .kpr-dots, .kpr-menu { position: absolute; right: 4px; bottom: 28px; }
-    .kpr-dots > svg { stroke-width: 3; }
-    .kpr-dots:hover, .kpr-open > .kpr-dots { background: var(--rk-over-hi); color: #fff; }
+    .kpr-act > .kpr-dots { width: 38px; height: 38px; background: var(--kpr-gold); color: var(--kpr-on-gold); box-shadow: var(--rk-shadow-2); }
+    .kpr-act > .kpr-dots:hover, .kpr-open > .kpr-dots { background: #e8c27c; }
     .kpr-menu { display: flex; flex-direction: column; box-sizing: border-box; max-width: calc(100% - 8px); padding: 4px; pointer-events: auto; opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity var(--rk-t-fast) ease, transform var(--rk-t-fast) ease, visibility 0s var(--rk-t-fast); }
     .kpr-open > .kpr-menu { opacity: 1; visibility: visible; transform: none; transition: opacity var(--rk-t-fast) ease, transform var(--rk-t-fast) ease; }
     .kpr-menu::after { content: ""; position: absolute; top: 100%; right: -1px; left: -1px; height: 6px; }   /* мостик к «⋯»: щелчок в промежутке не открывает фильм */
@@ -134,7 +125,7 @@
     .kpr-toast button { flex: none; }
     .kpr-toast span { overflow: hidden; min-width: 0; max-width: 46ch; text-overflow: ellipsis; white-space: nowrap; }
     /* «Просмотрено» в плеере, в шапке */
-    html[data-kpr-watched] .up-root .up-head-tags::before { content: "✓ Просмотрено"; display: inline-flex; align-items: center; height: calc(22px * var(--up-ui, 1)); padding: 0 var(--rk-s-6); border-radius: var(--rk-r-xs); background: var(--rk-over); color: var(--rk-on-over); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); line-height: 1; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; text-shadow: none; }
+    html[data-kpr-watched] .up-root .up-head-tags::before { content: "Просмотрено"; display: inline-flex; align-items: center; height: calc(22px * var(--up-ui, 1)); padding: 0 var(--rk-s-6) 0 1.7em; border-radius: var(--rk-r-xs); background: ${R.iconUrl('check', '#f3efe7', 2.5)} .4em 50% / 1.1em no-repeat var(--rk-over); color: var(--rk-on-over); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); line-height: 1; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; text-shadow: none; }
     .kpr-film, .kpr-wseen, .kpr-lfilm, .kpr-llike { display: inline-flex; align-items: center; justify-content: center; gap: var(--rk-s-8); }
     .kp-stack > :is(.kpr-wseen, .kpr-lfilm, .kpr-llike) { width: 100%; }
     span.kpr-wseen { pointer-events: none; }
