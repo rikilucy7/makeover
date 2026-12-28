@@ -6,9 +6,9 @@
   const GOLD = '#d9ae62', ON_GOLD = '#17120a';
   const theme = (accent, rgb, hover, active, on) => `--kp-accent: ${accent} !important; --kp-accent-rgb: ${rgb} !important;
       --kp-accent-hover: ${hover} !important; --kp-accent-active: ${active} !important; --kp-on-accent: ${on} !important;
-      --kp-accent-2: ${accent} !important; --kp-accent-2-rgb: ${rgb} !important; --kp-accent-2-hover: ${hover} !important;
-      --bs-link-color: ${accent} !important; --bs-link-color-rgb: ${rgb} !important; --bs-link-hover-color: ${hover} !important; --bs-primary: ${accent} !important; --bs-primary-rgb: ${rgb} !important;
-      --bs-info: ${accent} !important; --bs-info-rgb: ${rgb} !important;`;
+      --kp-accent-2: var(--kp-accent) !important; --kp-accent-2-rgb: var(--kp-accent-rgb) !important; --kp-accent-2-hover: var(--kp-accent-hover) !important;
+      --bs-link-color: var(--kp-accent) !important; --bs-link-color-rgb: var(--kp-accent-rgb) !important; --bs-link-hover-color: var(--kp-accent-hover) !important; --bs-primary: var(--kp-accent) !important; --bs-primary-rgb: var(--kp-accent-rgb) !important;
+      --bs-info: var(--kp-accent) !important; --bs-info-rgb: var(--kp-accent-rgb) !important;`;
   // значки Bootstrap вшиты картинками, цвет переменной им не передать
   const icon = (body) => `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='${body}%3c/svg%3e")`;
   const dot = (r, c) => icon(`-4 -4 8 8'%3e%3ccircle r='${r}' fill='%23${c.slice(1)}'/%3e`);

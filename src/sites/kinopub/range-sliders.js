@@ -11,7 +11,6 @@
   'use strict';
 
   const ACCENT = 'var(--kp-accent)';
-  const THUMB = 18; // px — диаметр ползунка
 
   // свои границы бегунков вместо сайтовых (null — как на сайте)
   const LIMITS = {
@@ -75,35 +74,7 @@
     .tr-actions .tr-lucky .bi, .tr-actions .tr-reset .bi { font-size: 1.1em; }
     .tr-actions .tr-reset.is-clean { opacity: .4; }
 
-    .tr-wrap { position: relative; height: 26px; margin-top: 10px; user-select: none; }
-    .tr-track, .tr-fill {
-      position: absolute; top: 50%; height: 4px; margin-top: -2px;
-      border-radius: var(--rk-r-full); pointer-events: none;
-    }
-    .tr-track { left: 0; right: 0; background: rgba(127, 127, 127, .25); }
-    .tr-fill  { background: ${ACCENT}; }
-
-    .tr-wrap input[type=range] {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      margin: 0; padding: 0; background: transparent; outline: none;
-      pointer-events: none; -webkit-appearance: none; appearance: none;
-    }
-    .tr-wrap input[type=range]::-webkit-slider-runnable-track { background: transparent; height: 100%; }
-    .tr-wrap input[type=range]::-moz-range-track { background: transparent; }
-
-    .tr-wrap input[type=range]::-webkit-slider-thumb {
-      -webkit-appearance: none; pointer-events: auto;
-      width: ${THUMB}px; height: ${THUMB}px; margin-top: ${(26 - THUMB) / 2}px;
-      border-radius: 50%; background: ${ACCENT}; border: 0;
-      box-shadow: var(--rk-shadow-1); cursor: grab;
-    }
-    .tr-wrap input[type=range]::-moz-range-thumb {
-      pointer-events: auto;
-      width: ${THUMB - 6}px; height: ${THUMB - 6}px;
-      border-radius: 50%; background: ${ACCENT}; border: 0;
-      box-shadow: var(--rk-shadow-1); cursor: grab;
-    }
-    .tr-wrap input[type=range]:active::-webkit-slider-thumb { cursor: grabbing; transform: scale(1.1); }
+    .tr-wrap { margin-top: 10px; }   /* сам бегунок в dual-range.js */
 
     /* --- быстрый выбор: панель с «веером» вариантов --- */
     .qp {
@@ -177,28 +148,7 @@
     let initB = isFinite(startB) && startB >= min ? clamp(startB) : max;
     if (initA > initB) { initA = min; initB = max; }
 
-    // --- разметка ---
-    const wrap = document.createElement('div');
-    wrap.className = 'tr-wrap';
-
-    const track = document.createElement('div');
-    track.className = 'tr-track';
-    const fill = document.createElement('div');
-    fill.className = 'tr-fill';
-
-    const mkRange = (v) => {
-      const r = document.createElement('input');
-      r.type = 'range';
-      r.min = min; r.max = max; r.step = step; r.value = v;
-      r.tabIndex = -1;
-      return r;
-    };
-    const rA = mkRange(initA);
-    const rB = mkRange(initB);
-
-    wrap.append(track, fill, rA, rB);
     row.style.display = 'none';
-    row.after(wrap);
 
     let hint = cell.querySelector('.kp-cell-hint');
     if (!hint) {
@@ -209,34 +159,20 @@
     hint.classList.add('tr-hint');
     hint.removeAttribute('title');
 
-    // --- отрисовка ---
-    function draw(src) {
-      let a = +rA.value, b = +rB.value;
-      if (a > b) {                      // ползунки не перескакивают друг через друга
-        if (src === rA) { a = b; rA.value = a; }
-        else { b = a; rB.value = b; }
-      }
-
-      // центр ползунка: THUMB/2 + p·(ширина − THUMB)
-      const pa = (a - min) / (max - min);
-      const pb = (b - min) / (max - min);
-      const half = THUMB / 2;
-      fill.style.left = `calc(${pa * 100}% + ${half - pa * THUMB}px)`;
-      fill.style.width = `calc(${(pb - pa) * 100}% - ${(pb - pa) * THUMB}px)`;
-
-      // если левый упёрся в правый край — он сверху, иначе его не вытащить
-      rA.style.zIndex = pa > 0.95 ? 5 : 3;
-      rB.style.zIndex = 4;
-
-      const full = a <= min && b >= max;
-      hint.textContent = `${fmt(a)} — ${fmt(b)}`;
-      hint.classList.toggle('tr-active', !full);
-      return { a, b, full };
-    }
+    // --- бегунок ---
+    const isFull = (a, b) => a <= min && b >= max;
+    const range = R.dualRange({
+      min, max, step, a: initA, b: initB, change: () => commit(),  // в поля пишем только при отпускании — на случай если сайт сабмитит по change
+      draw(a, b) {
+        hint.textContent = `${fmt(a)} — ${fmt(b)}`;
+        hint.classList.toggle('tr-active', !isFull(a, b));
+      },
+    });
+    row.after(range.el);
 
     // --- запись в поля сайта ---
     function commit() {
-      const { a, b, full } = draw();
+      const [a, b] = range.paint(), full = isFull(a, b);
       setVal(from, a > min ? fmt(a) : '');
       setVal(to, b < max ? fmt(b) : '');
       // если сайт сам не собрал скрытое поле — собираем в его формате «a;b»
@@ -244,13 +180,8 @@
       else if (!out.value) out.value = `${fmt(a)};${fmt(b)}`;
     }
 
-    rA.addEventListener('input', () => draw(rA));
-    rB.addEventListener('input', () => draw(rB));
-    rA.addEventListener('change', commit);  // в поля пишем только при отпускании —
-    rB.addEventListener('change', commit);  // на случай если сайт сабмитит по change
-
-    wrap.addEventListener('dblclick', () => {
-      rA.value = min; rB.value = max;
+    range.el.addEventListener('dblclick', () => {
+      range.set(min, max);
       commit();
     });
 
@@ -260,15 +191,11 @@
     });
 
     // ручной ввод → бегунок
-    const fromFields = () => {
-      rA.value = from.value !== '' ? from.value : min;
-      rB.value = to.value !== '' ? to.value : max;
-      draw();
-    };
+    const fromFields = () => range.set(from.value !== '' ? from.value : min, to.value !== '' ? to.value : max);
     from.addEventListener('input', fromFields);
     to.addEventListener('input', fromFields);
 
-    draw();
+    range.paint();
 
     // сайт подсунул значение вне нашего диапазона (напр. «1912;1933») —
     // сразу перезаписываем, иначе оно невидимо уйдёт в поиск

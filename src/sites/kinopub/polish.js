@@ -174,7 +174,7 @@
   // зажигала на нём рамку. После клика мышью фокус снимаем; у нажатия с клавиатуры detail = 0, там он остаётся.
   window.addEventListener('click', (e) => {
     if (!e.detail || !e.target.closest) return;
-    const el = e.target.closest(':is(.kp-sidebar, .kp-tabbar) :is(a, button), .tl-toggle');
+    const el = e.target.closest(':is(.kp-sidebar, .kp-tabbar) :is(a, button), .tl-theme button');
     if (el && el === document.activeElement) el.blur();
   });
 })();

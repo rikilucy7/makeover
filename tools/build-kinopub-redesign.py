@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import rikilib as L
 from rikilib import read, body, rep, js
 
-VERSION = '1.24.4'
+VERSION = '1.25.0'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))
@@ -25,6 +25,7 @@ film = read('sites/kinopub/softnav-film.js')   # разбор страницы �
 softnav = film + '\n' + softnav
 csrf = read('sites/kinopub/csrf-page.js')
 polish = read('sites/kinopub/polish.js')
+dual = read('sites/kinopub/dual-range.js')   # двойной бегунок: фильтры и часы темы
 design = L.head_font(read('sites/kinopub/design.js'))   # шкала размеров, теней и движения для всех остальных
 pager = read('sites/kinopub/pager.js')
 accent = read('sites/kinopub/accent.js')
@@ -43,7 +44,7 @@ similar += '\n' + '\n'.join(read('sites/kinopub/%s.js' % n) for n in ('mymap-vie
 # --- проверки допущений сборки ---
 for nm, src in (('csrf', csrf), ('softnav', softnav), ('jump', jump)):
     assert 'GM_' not in src and 'unsafeWindow' not in src, nm + ' зависит от GM: в мир страницы его так не вынести'
-for nm, src in (('sidebar', sidebar), ('light', light), ('colors', colors), ('durations', durations), ('sliders', sliders), ('menu', menu), ('icons', icons), ('accent', accent), ('catalog', catalog), ('settings', settings), ('sheets', sheets)):
+for nm, src in (('sidebar', sidebar), ('light', light), ('colors', colors), ('durations', durations), ('sliders', sliders), ('menu', menu), ('icons', icons), ('accent', accent), ('catalog', catalog), ('settings', settings), ('sheets', sheets), ('range', dual)):
     assert 'unsafeWindow' not in src and 'GM_xmlhttpRequest' not in src, nm
 # «Что нового»: карточки из news.json и подпись автора
 news = json.loads(read('sites/kinopub/news.json'))
@@ -54,64 +55,8 @@ similar += '\n' + news_js
 assert 'unsafeWindow' not in similar
 assert 'document.body' in sliders   # бегункам нужен body: запускаем после DOMContentLoaded
 
-# --- тема: режим общий у кнопки и страницы настроек (ключ th.mode) ---
-# Старый отдельный light-theme рядом: он возвращает свой data-bs-theme сразу после любой чужой записи. Два таких наблюдателя с разными
-# режимами зациклили бы вкладку, поэтому, пока он включён, темой управляет он, а мы молчим (yieldTo). Узнаём его по стилю с `html.tl-light`.
-light = rep(light, "  let btn = null;", "  let yielded = false, writes = [];\n  let btn = null;")
-light = rep(light, "  GM_addStyle(`\n", "  const OURS = '/* kinopub-redesign: тема */';\n  const foreign = () => [...document.querySelectorAll('style')].some((s) => s.textContent.includes('html.tl-light {') && !s.textContent.includes(OURS));\n  if (foreign()) yielded = true;\n  else GM_addStyle(OURS + `\n")
-light = rep(light, "  function apply(animate) {\n", """  // старый скрипт рядом (или кто-то ещё упорно ставит свою тему): отдаём управление, свою кнопку убираем
-  function yieldTo() {
-    if (yielded) return;
-    yielded = true;
-    watcher.disconnect();
-    if (btn) { btn.remove(); btn = null; }
-    html.classList.toggle('tl-light', html.getAttribute('data-bs-theme') === 'light');
-    adopt();
-  }
-  // режим старого скрипта (подпись его кнопки) запоминаем, пока свой не выбирали: после его выключения тема не изменится
-  function adopt() {
-    const old = document.querySelector('.tl-toggle'), own = GM_getValue('mode', null);
-    if (!old || (own !== null && own !== GM_getValue('adopted', null))) return;
-    const m = MODES.find((k) => LABELS[k] === old.getAttribute('aria-label'));
-    if (m && m !== own) { mode = m; GM_setValue('adopted', m); GM_setValue('mode', m); }
-  }
-
-  function apply(animate) {
-    if (yielded) return;
-""")
-light = rep(light, "  new MutationObserver(() => {\n    const want = isLight() ? 'light' : 'dark';\n    if (html.getAttribute('data-bs-theme') !== want) html.setAttribute('data-bs-theme', want);\n  }).observe(html, { attributes: true, attributeFilter: ['data-bs-theme'] });",
-"""  const watcher = new MutationObserver(() => {
-    const want = isLight() ? 'light' : 'dark';
-    if (html.getAttribute('data-bs-theme') === want) return;
-    const now = performance.now();
-    writes = writes.filter((t) => now - t < 2000); writes.push(now);
-    if (foreign() || writes.length > 5) return yieldTo();
-    html.setAttribute('data-bs-theme', want);
-  });
-  if (!yielded) watcher.observe(html, { attributes: true, attributeFilter: ['data-bs-theme'] });""")
-light = rep(light, "  function setMode(m) {\n    mode = m;\n    GM_setValue('mode', mode);\n    apply(true);\n  }\n",
-"""  function setMode(m) {
-    mode = m;
-    GM_setValue('mode', mode);
-    R.changed();
-    apply(true);
-  }
-  R.on('mode', (m) => { if (m !== mode) { mode = m; apply(true); } });
-  R.on('themeBtn', (v) => { if (v) mountButton(); else if (btn) { btn.remove(); btn = null; } });
-""")
-light = rep(light, "  function mountButton() {\n    if (document.querySelector('.tl-toggle')) return;\n",
-"""  function mountButton() {
-    if (!yielded && foreign()) yieldTo();   // старый скрипт запустился позже нас с той же темой: наблюдатель этого не видел
-    if (yielded) { setTimeout(adopt, 0); return; }
-    if (!R.val('themeBtn') || document.querySelector('.tl-toggle')) return;
-""")
-light = rep(light, "    const avatar = bar.querySelector('.dropdown');\n    bar.insertBefore(btn, avatar || null);\n",
-"""    let avatar = bar.querySelector('.dropdown');
-    while (avatar && avatar.parentNode !== bar) avatar = avatar.parentNode;   // меню может лежать глубже
-    bar.insertBefore(btn, avatar || null);
-""")
-light = rep(light, "  if (document.readyState === 'loading') {\n", "  document.addEventListener('kp-softnav:load', mountButton);   // шапку softnav не трогает, это на случай, если сайт её перерисовал\n  if (document.readyState === 'loading') {\n")
-
+# «Закат»: часы через полчаса, -1 = автоматически (когда систему видели меняющей тему)
+DUSK_HOURS = [[-1, 'Автоматически']] + [[m, '%02d:%02d' % divmod(m, 60)] for m in range(0, 1440, 30)]
 schema = """{
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: %s,
     shared: KPSHARED = [%s],
@@ -146,7 +91,9 @@ schema = """{
         { key: 'years', type: 'bool', def: true, needs: 'durations', label: 'Год выхода под постером', find: 'год, дата', hint: 'Перед оригинальным названием. У новых для скрипта фильмов появляется не сразу: год один раз берётся со страницы фильма.' },
       ] },
       { title: 'Вид', items: [
-        { key: 'mode', gm: 'th.mode', type: 'choice', def: 'auto', live: true, label: 'Тема сайта', options: [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']] },
+        { key: 'mode', gm: 'th.mode', type: 'choice', def: 'auto', live: true, label: 'Тема сайта', options: [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная'], ['sunset', '«Закат» (опыт)']] },
+        { key: 'duskLight', gm: 'th.duskLight', type: 'choice', def: -1, live: true, when: { on: 'mode', eq: 'sunset', why: 'Для темы «Закат»' }, label: 'Светлая с', find: 'закат, расписание темы', options: DUSK_HOURS = %s, hint: 'За день «Закат» шагами темнеет. Если задан хотя бы один час, тема идёт только по часам.' },
+        { key: 'duskDark', gm: 'th.duskDark', type: 'choice', def: -1, live: true, when: { on: 'mode', eq: 'sunset', why: 'Для темы «Закат»' }, label: 'Тёмная с', find: 'закат, расписание темы', options: DUSK_HOURS, hint: '«Автоматически»: когда компьютер в прошлый раз сменил тему при открытом Kinopub. Пока такого не было, часы примерные: 10:00 и 22:00.' },
         { key: 'themeBtn', type: 'bool', def: true, live: true, label: 'Кнопка темы в шапке' },
         { key: 'colors', type: 'bool', def: true, label: 'Строгие цвета в обеих темах', hint: 'Почти чёрный фон в тёмной, больше контраста в светлой.' },
         { key: 'sidebar', type: 'bool', def: true, label: 'Узкое меню слева', hint: 'Раскрывается, когда наводите курсор.' },
@@ -157,7 +104,7 @@ schema = """{
         { key: 'clear', type: 'action', label: 'Собрать длительности и годы заново', hint: 'Если на постерах неверные длительности, годы или оценки.', button: 'Собрать', run() { const g = R.gm('dur.'), k = g.GM_listValues().filter((x) => x.startsWith('v2:') || x.startsWith('years')); k.forEach((x) => g.GM_deleteValue(x)); return 'Готово: длительности и годы соберутся заново'; } },
       ] },
     ],
-  }""" % (L.KP_WHEN, L.KP_HOSTS)
+  }""" % (L.KP_WHEN, L.KP_HOSTS, js(DUSK_HOURS))
 
 head = L.header('Kinopub: редизайн', 'rikilucy7.kinopub.redesign', VERSION,
   'Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, скрытие просмотренного и неинтересного, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: ' + L.PAGE,
@@ -191,8 +138,9 @@ run('similar', 'sm.');   // похожие под фильмом и раздел
 run('settings', 'ui.');
 // второй вход, когда меню под аватаркой нет (узкое окно, не вошли)
 GM_registerMenuCommand('Настройки оформления Kinopub', () => { if (R.openSettings) R.openSettings(); });
+run('range');   // общий бегунок: раньше темы и фильтров
 run('light', 'th.');   // до цветов: цвета перекрывают его светлую палитру
-if (R.val('colors')) run('colors', 'col.');
+run('colors', 'col.');   // палитры «Заката» нужны и без «Строгих цветов»
 run('polish', 'pl.');
 run('pager', 'pg.');
 run('accent', 'ac.');   // цвет сайта и плеера, действует и без «Строгих цветов»
@@ -227,5 +175,5 @@ beta = []
 if L.BETA:
     beta = [('beta', read('sites/kinopub/beta-mark.js'))]
     runner += "run('beta', 'beta.');\n"
-L.write('kinopub-redesign.user.js', L.bundle(head, comment, schema, beta + [('design', design), ('menu', menu), ('icons', icons), ('sheets', sheets), ('catalog', catalog), ('similar', similar), ('settings', settings), ('light', light), ('colors', colors), ('polish', polish), ('pager', pager), ('accent', accent), ('sidebar', sidebar), ('durations', durations), ('sliders', sliders)], runner,
-        early=L.early_exit(), prelude='if (R.page) return;\n', pre='let KPSEC, KPSHARED;\n'))
+L.write('kinopub-redesign.user.js', L.bundle(head, comment, schema, beta + [('design', design), ('menu', menu), ('icons', icons), ('sheets', sheets), ('catalog', catalog), ('similar', similar), ('settings', settings), ('range', dual), ('light', light), ('colors', colors), ('polish', polish), ('pager', pager), ('accent', accent), ('sidebar', sidebar), ('durations', durations), ('sliders', sliders)], runner,
+        early=L.early_exit(), prelude='if (R.page) return;\n', pre='let KPSEC, KPSHARED, DUSK_HOURS;\n'))

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kinopub: редизайн
 // @namespace    rikilucy7.kinopub.redesign
-// @version      1.24.4
+// @version      1.25.0
 // @description  Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, скрытие просмотренного и неинтересного, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1249,8 +1249,8 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-let KPSEC, KPSHARED;
-const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.24.4" }, {
+let KPSEC, KPSHARED, DUSK_HOURS;
+const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.25.0" }, {
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: { set: 'shared/kinopub.hosts', why: 'Укажите адрес Kinopub' },
     shared: KPSHARED = [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1287,7 +1287,9 @@ const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "
         { key: 'years', type: 'bool', def: true, needs: 'durations', label: 'Год выхода под постером', find: 'год, дата', hint: 'Перед оригинальным названием. У новых для скрипта фильмов появляется не сразу: год один раз берётся со страницы фильма.' },
       ] },
       { title: 'Вид', items: [
-        { key: 'mode', gm: 'th.mode', type: 'choice', def: 'auto', live: true, label: 'Тема сайта', options: [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']] },
+        { key: 'mode', gm: 'th.mode', type: 'choice', def: 'auto', live: true, label: 'Тема сайта', options: [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная'], ['sunset', '«Закат» (опыт)']] },
+        { key: 'duskLight', gm: 'th.duskLight', type: 'choice', def: -1, live: true, when: { on: 'mode', eq: 'sunset', why: 'Для темы «Закат»' }, label: 'Светлая с', find: 'закат, расписание темы', options: DUSK_HOURS = [[-1, "Автоматически"], [0, "00:00"], [30, "00:30"], [60, "01:00"], [90, "01:30"], [120, "02:00"], [150, "02:30"], [180, "03:00"], [210, "03:30"], [240, "04:00"], [270, "04:30"], [300, "05:00"], [330, "05:30"], [360, "06:00"], [390, "06:30"], [420, "07:00"], [450, "07:30"], [480, "08:00"], [510, "08:30"], [540, "09:00"], [570, "09:30"], [600, "10:00"], [630, "10:30"], [660, "11:00"], [690, "11:30"], [720, "12:00"], [750, "12:30"], [780, "13:00"], [810, "13:30"], [840, "14:00"], [870, "14:30"], [900, "15:00"], [930, "15:30"], [960, "16:00"], [990, "16:30"], [1020, "17:00"], [1050, "17:30"], [1080, "18:00"], [1110, "18:30"], [1140, "19:00"], [1170, "19:30"], [1200, "20:00"], [1230, "20:30"], [1260, "21:00"], [1290, "21:30"], [1320, "22:00"], [1350, "22:30"], [1380, "23:00"], [1410, "23:30"]], hint: 'За день «Закат» шагами темнеет. Если задан хотя бы один час, тема идёт только по часам.' },
+        { key: 'duskDark', gm: 'th.duskDark', type: 'choice', def: -1, live: true, when: { on: 'mode', eq: 'sunset', why: 'Для темы «Закат»' }, label: 'Тёмная с', find: 'закат, расписание темы', options: DUSK_HOURS, hint: '«Автоматически»: когда компьютер в прошлый раз сменил тему при открытом Kinopub. Пока такого не было, часы примерные: 10:00 и 22:00.' },
         { key: 'themeBtn', type: 'bool', def: true, live: true, label: 'Кнопка темы в шапке' },
         { key: 'colors', type: 'bool', def: true, label: 'Строгие цвета в обеих темах', hint: 'Почти чёрный фон в тёмной, больше контраста в светлой.' },
         { key: 'sidebar', type: 'bool', def: true, label: 'Узкое меню слева', hint: 'Раскрывается, когда наводите курсор.' },
@@ -8707,7 +8709,7 @@ void main() {
     fadeFrom = 0;   // открытие без перехода
     cut.on(recut);
     sizer.observe(root);
-    themer.observe(D.documentElement, { attributes: true, attributeFilter: ['data-bs-theme', 'class'] });
+    themer.observe(D.documentElement, { attributes: true, attributeFilter: ['data-bs-theme', 'data-kpr-dusk', 'class'] });
     window.addEventListener('resize', onResize);
     D.addEventListener('visibilitychange', onVisible);
   }
@@ -12151,7 +12153,7 @@ function rikiMyLayout(nodes, o) {
     S.sizer = new ResizeObserver(() => { if (S === me) size(); });
     S.sizer.observe(stage);
     S.themer = new MutationObserver(() => { if (S === me) theme(); });
-    S.themer.observe(D.documentElement, { attributes: true, attributeFilter: ['data-bs-theme', 'class'] });
+    S.themer.observe(D.documentElement, { attributes: true, attributeFilter: ['data-bs-theme', 'data-kpr-dusk', 'class'] });
     S.onResize = () => { if (S === me) size(); };
     S.onVisible = () => {
       if (D.hidden) { if (S.frame) cancelAnimationFrame(S.frame); S.frame = 0; S.fly = S.glide = null; keep(); return; }
@@ -14178,7 +14180,7 @@ function rikiViewsMake() {
 (function () {
   'use strict';
 
-  const HASH = '#riki-news', NAME = 'Что нового', DAYS = [{"d": "2026-12-28", "cards": [{"in": "Плеер", "icon": "collection-play", "t": "Сериалы идут подряд, без заставок", "d": "Заставка и «в прошлых сериях» перепрыгиваются сами, на титрах включается следующая серия или сцена после них. За три секунды до прыжка видно «Отмена». Где время неточное, вместо прыжка будет кнопка.", "how": "Выключить или поправить время: ползунки в плеере → «Пропуск»"}, {"in": "Kinopub", "icon": "tv", "t": "Оценки всех серий на одном графике", "d": "Сразу видно лучшую серию и ту, на которой вы сейчас. Щёлкните по столбику, и серия откроется.", "how": "Страница сериала, под списком серий"}, {"in": "Kinopub", "icon": "film", "t": "Больше о фильме до просмотра", "d": "Возраст по странам, по какой книге снят, есть ли насилие или ужасы и стоит ли ждать сцену после титров.", "how": "Страница фильма → таблица «Информация»"}, {"in": "Kinopub", "icon": "bookmark-check", "t": "Починили закладки за сам Kinopub", "d": "Жмёте на папку, а фильм в неё не попадает, и сайт молчит. Помогало только обновить страницу. Это ошибка самого сайта, была ещё до наших скриптов. Теперь скрипт замечает отказ и сразу повторяет запрос.", "how": "Работает само: папки, «Посмотреть позже», оценки и «Просмотрено»"}, {"in": "Kinopub", "icon": "palette", "t": "Весь сайт в новом виде", "d": "Золото на почти чёрном, днём золото на тёплом светлом. Рамок и коробок больше нет, между постерами воздух, в меню новые значки.", "how": "Уже включено, на всём сайте"}, {"in": "Плеер", "icon": "sliders", "t": "Пять кнопок вместо одиннадцати", "d": "Звук, картинка, кадр и остальное собраны в одном меню с выключателями. Озвучка и субтитры теперь в одном окне.", "how": "Справа внизу плеера: ползунки и микрофон"}, {"in": "Картинка", "icon": "stars", "t": "Аниме само становится чётче", "d": "Включили аниме, и нейросеть для чёткости запускается сама. На обычных фильмах ничего не меняется.", "how": "Выключить: ползунки в плеере → «Аниме»", "panel": "player-picture"}], "small": ["Подборки, «Новые эпизоды», история и главная открываются сразу, без перезагрузки сайта", "Новый шрифт на всём сайте и в плеере", "В «Базе фильмов» 200 новых тем и фильтры по возрасту и «без насилия»", "Отметили фильм просмотренным, и постер осыпается золотой пылью", "Новая озвучка включается сразу, без куска старого голоса", "Обложка до запуска с золотым узором. Рисунок меняется в настройках Плеера", "Субтитры названы словами, редкие языки убраны под «Другие языки»", "Рядом со временем видно, когда фильм закончится: «до 23:51 (22 мин)»"]}, {"d": "2026-12-27", "cards": [{"in": "Плеер", "icon": "lightning", "t": "Зажмите «15 секунд» и тяните", "d": "Крупная цифра растёт от 20 секунд до 10 минут. Отпустили, и фильм перемотан. Потянули обратно: отмена. Обычный щелчок работает как раньше.", "how": "Правую кнопку тяните вправо, левую влево"}, {"in": "Плеер", "icon": "tv", "t": "Соседние серии по названиям", "d": "Слева внизу видно предыдущую, текущую и следующую серию. Щёлкните по соседней, и она включится.", "how": "Сериал → проведите мышью по видео"}, {"in": "Плеер", "icon": "sliders", "t": "Полоса, по которой легко попасть", "d": "Под курсором она толстеет, и вести по ней ровно не нужно. Время над полосой крупное, видно с дивана.", "how": "Наведите на полосу внизу плеера"}, {"in": "Плеер", "icon": "collection-play", "t": "Все серии прямо в плеере", "d": "Список серий по сезонам: щёлкните по любой, и она включится. Просмотренные отмечены галочкой.", "how": "Сериал → кнопка «Серии» внизу плеера"}, {"in": "Kinopub", "icon": "tv", "t": "Сериалы в «Базе фильмов»", "beta": true, "d": "Больше 11 тысяч сериалов по темам, а под каждым сериалом есть похожие.", "how": "Меню слева → «База фильмов» → «Сериалы»", "open": "#riki-base"}, {"in": "Плеер", "icon": "image", "t": "Кадр, где вы остановились", "d": "Не досмотрели фильм: под кнопкой «Продолжить» виден тот самый кадр. Хранится неделю.", "how": "Сам появится на странице фильма"}, {"in": "Плеер", "icon": "mouse", "t": "Кнопки не выскакивают зря", "d": "Случайно задели мышь, и поверх фильма ничего не вылезет. Чтобы появились кнопки, проведите курсором чуть дальше.", "how": "Расстояние меняется в настройках Плеера → «Управление»", "panel": "player"}, {"in": "Плеер", "icon": "hourglass-split", "t": "Видно, что грузится", "d": "Под кружком загрузки написано, сколько скачано, какая скорость и сколько ещё ждать.", "how": "Само, когда фильм грузится дольше обычного"}, {"in": "Kinopub", "icon": "geo-alt", "t": "Где снято", "beta": true, "d": "Выберите страну или город, и база покажет, что там снимали.", "how": "«База фильмов» → «Все фильмы» → фильтр «Где снято»", "open": "#riki-base"}], "small": ["Кнопки «15 секунд» и «Как в оригинале» крупнее и без рамок", "На весь экран можно развернуть и до запуска видео", "Сведения о видео в углу крупнее. Скрыть совсем: настройки Плеера → «Управление»", "Ползунок громкости внизу плеера крупный, попасть по нему легко", "Нижняя панель проще: значки соседних серий и «Картинка в картинке» спрятаны. Вернуть: настройки Плеера → «Кнопки в плеере»", "«Следующая серия» больше не прыгает на вторую", "Если сервер не отдаёт видео, плеер пробует снова сам и показывает, когда следующая попытка", "Кнопки паузы внизу плеера больше нет: щёлкните по видео или нажмите пробел. Вернуть можно в настройках Плеера → «Кнопки в плеере»", "Название фильма в плеере крупнее, его можно скопировать", "Внизу списков видны соседние страницы и последняя, а по «…» можно ввести номер", "«Плавность» проще: два режима вместо кучи настроек"]}, {"d": "2026-12-26", "cards": [{"in": "Плеер", "icon": "arrow-counterclockwise", "t": "Как было в оригинале", "d": "Отматывает на 10–60 секунд и включает оригинальную озвучку с субтитрами. Потом сам возвращает всё как было.", "how": "Крупные кнопки справа на кадре или клавиша O"}, {"in": "Плеер", "icon": "eye-slash", "t": "Скрыть время", "d": "Убирает полосу и оставшееся время, чтобы не знать, скоро ли конец.", "how": "Щёлкните по времени внизу плеера"}, {"in": "Картинка", "icon": "brush", "t": "Аниме чётче", "d": "Нейросеть чистит линии и убирает мыло в аниме и мультфильмах.", "how": "Кнопка «Аниме» внизу плеера, режим A или B"}, {"in": "Картинка", "icon": "sliders", "t": "Картинка сама под сцену", "d": "«Авто» смотрит на кадр и подбирает свет, цвет и чёткость. Характер на выбор: «Чисто», «Кино» или «Дерзко».", "how": "«Улучшения» в плеере → «Картинка» → «Авто»"}, {"in": "Картинка", "icon": "film", "t": "24 киношных стиля", "d": "От «Плёнки» до «Нуара». Наведите на стиль, и он сразу виден на вашем фильме.", "how": "В настройках: «Дополнительные возможности» → «Экстра», потом «Улучшения» в плеере → «Экстра»", "panel": "player-picture"}, {"in": "Kinopub", "icon": "check-lg", "t": "Просмотрено в один щелчок", "d": "Отметьте фильм прямо на постере, а кнопка в каталоге уберёт всё, что вы уже видели.", "how": "Галочка на постере и «Скрыть просмотренное» вверху каталога"}, {"in": "Kinopub", "icon": "trash", "t": "Неинтересно", "d": "Фильм больше не попадается в списках. Передумали: верните его из «Кладбища».", "how": "Кнопка «⋯» на постере", "open": "#riki-graveyard", "btn": "Кладбище"}, {"in": "Kinopub", "icon": "collection", "t": "База фильмов", "beta": true, "d": "Почти 39 тысяч фильмов по темам и настроению, карта кино и карта того, что вы посмотрели.", "how": "Меню слева", "open": "#riki-base"}], "small": ["Год выхода виден прямо под постером", "«Посмотреть позже» на постере: фильм ложится в вашу папку закладок", "Под фильмом больше похожих", "Качество «Авто» быстрее доходит до 4K"]}, {"d": "2026-12-25", "cards": [{"in": "Плеер", "icon": "pause-btn", "t": "Пауза, когда вы отвлеклись", "d": "Ушли в другое окно, фильм встал. Вернулись, и он пошёл дальше.", "how": "Включается в настройках Плеера", "panel": "player"}], "small": []}, {"d": "2026-12-24", "cards": [{"in": "Kinopub", "icon": "lightning", "t": "Фильмы открываются сразу", "d": "Без перезагрузки страницы: щёлкнули по постеру, и плеер уже готов."}, {"in": "Плеер", "icon": "badge-hd", "t": "Качество само до 4K", "d": "«Авто» включает лучшее качество, которое тянут интернет и компьютер."}], "small": ["Короче меню слева: редкие разделы убраны под аватарку", "Пять новых рисунков обложки плеера"]}];
+  const HASH = '#riki-news', NAME = 'Что нового', DAYS = [{"d": "2026-12-28", "cards": [{"in": "Kinopub", "icon": "sunset", "t": "Тема «Закат»: сайт темнеет вместе с днём", "d": "Днём светло, к вечеру сайт шагами темнеет и становится тёмным. Во сколько начинать и заканчивать, задаёте бегунком. А любая тема теперь включается одним щелчком.", "how": "Наведите на кнопку темы в шапке → «Закат»"}, {"in": "Плеер", "icon": "collection-play", "t": "Сериалы идут подряд, без заставок", "d": "Заставка и «в прошлых сериях» перепрыгиваются сами, на титрах включается следующая серия или сцена после них. За три секунды до прыжка видно «Отмена». Где время неточное, вместо прыжка будет кнопка.", "how": "Выключить или поправить время: ползунки в плеере → «Пропуск»"}, {"in": "Kinopub", "icon": "tv", "t": "Оценки всех серий на одном графике", "d": "Сразу видно лучшую серию и ту, на которой вы сейчас. Щёлкните по столбику, и серия откроется.", "how": "Страница сериала, под списком серий"}, {"in": "Kinopub", "icon": "film", "t": "Больше о фильме до просмотра", "d": "Возраст по странам, по какой книге снят, есть ли насилие или ужасы и стоит ли ждать сцену после титров.", "how": "Страница фильма → таблица «Информация»"}, {"in": "Kinopub", "icon": "bookmark-check", "t": "Починили закладки за сам Kinopub", "d": "Жмёте на папку, а фильм в неё не попадает, и сайт молчит. Помогало только обновить страницу. Это ошибка самого сайта, была ещё до наших скриптов. Теперь скрипт замечает отказ и сразу повторяет запрос.", "how": "Работает само: папки, «Посмотреть позже», оценки и «Просмотрено»"}, {"in": "Kinopub", "icon": "palette", "t": "Весь сайт в новом виде", "d": "Золото на почти чёрном, днём золото на тёплом светлом. Рамок и коробок больше нет, между постерами воздух, в меню новые значки.", "how": "Уже включено, на всём сайте"}, {"in": "Плеер", "icon": "sliders", "t": "Пять кнопок вместо одиннадцати", "d": "Звук, картинка, кадр и остальное собраны в одном меню с выключателями. Озвучка и субтитры теперь в одном окне.", "how": "Справа внизу плеера: ползунки и микрофон"}, {"in": "Картинка", "icon": "stars", "t": "Аниме само становится чётче", "d": "Включили аниме, и нейросеть для чёткости запускается сама. На обычных фильмах ничего не меняется.", "how": "Выключить: ползунки в плеере → «Аниме»", "panel": "player-picture"}], "small": ["Подборки, «Новые эпизоды», история и главная открываются сразу, без перезагрузки сайта", "Новый шрифт на всём сайте и в плеере", "В «Базе фильмов» 200 новых тем и фильтры по возрасту и «без насилия»", "Отметили фильм просмотренным, и постер осыпается золотой пылью", "Новая озвучка включается сразу, без куска старого голоса", "Обложка до запуска с золотым узором. Рисунок меняется в настройках Плеера", "Субтитры названы словами, редкие языки убраны под «Другие языки»", "Рядом со временем видно, когда фильм закончится: «до 23:51 (22 мин)»"]}, {"d": "2026-12-27", "cards": [{"in": "Плеер", "icon": "lightning", "t": "Зажмите «15 секунд» и тяните", "d": "Крупная цифра растёт от 20 секунд до 10 минут. Отпустили, и фильм перемотан. Потянули обратно: отмена. Обычный щелчок работает как раньше.", "how": "Правую кнопку тяните вправо, левую влево"}, {"in": "Плеер", "icon": "tv", "t": "Соседние серии по названиям", "d": "Слева внизу видно предыдущую, текущую и следующую серию. Щёлкните по соседней, и она включится.", "how": "Сериал → проведите мышью по видео"}, {"in": "Плеер", "icon": "sliders", "t": "Полоса, по которой легко попасть", "d": "Под курсором она толстеет, и вести по ней ровно не нужно. Время над полосой крупное, видно с дивана.", "how": "Наведите на полосу внизу плеера"}, {"in": "Плеер", "icon": "collection-play", "t": "Все серии прямо в плеере", "d": "Список серий по сезонам: щёлкните по любой, и она включится. Просмотренные отмечены галочкой.", "how": "Сериал → кнопка «Серии» внизу плеера"}, {"in": "Kinopub", "icon": "tv", "t": "Сериалы в «Базе фильмов»", "beta": true, "d": "Больше 11 тысяч сериалов по темам, а под каждым сериалом есть похожие.", "how": "Меню слева → «База фильмов» → «Сериалы»", "open": "#riki-base"}, {"in": "Плеер", "icon": "image", "t": "Кадр, где вы остановились", "d": "Не досмотрели фильм: под кнопкой «Продолжить» виден тот самый кадр. Хранится неделю.", "how": "Сам появится на странице фильма"}, {"in": "Плеер", "icon": "mouse", "t": "Кнопки не выскакивают зря", "d": "Случайно задели мышь, и поверх фильма ничего не вылезет. Чтобы появились кнопки, проведите курсором чуть дальше.", "how": "Расстояние меняется в настройках Плеера → «Управление»", "panel": "player"}, {"in": "Плеер", "icon": "hourglass-split", "t": "Видно, что грузится", "d": "Под кружком загрузки написано, сколько скачано, какая скорость и сколько ещё ждать.", "how": "Само, когда фильм грузится дольше обычного"}, {"in": "Kinopub", "icon": "geo-alt", "t": "Где снято", "beta": true, "d": "Выберите страну или город, и база покажет, что там снимали.", "how": "«База фильмов» → «Все фильмы» → фильтр «Где снято»", "open": "#riki-base"}], "small": ["Кнопки «15 секунд» и «Как в оригинале» крупнее и без рамок", "На весь экран можно развернуть и до запуска видео", "Сведения о видео в углу крупнее. Скрыть совсем: настройки Плеера → «Управление»", "Ползунок громкости внизу плеера крупный, попасть по нему легко", "Нижняя панель проще: значки соседних серий и «Картинка в картинке» спрятаны. Вернуть: настройки Плеера → «Кнопки в плеере»", "«Следующая серия» больше не прыгает на вторую", "Если сервер не отдаёт видео, плеер пробует снова сам и показывает, когда следующая попытка", "Кнопки паузы внизу плеера больше нет: щёлкните по видео или нажмите пробел. Вернуть можно в настройках Плеера → «Кнопки в плеере»", "Название фильма в плеере крупнее, его можно скопировать", "Внизу списков видны соседние страницы и последняя, а по «…» можно ввести номер", "«Плавность» проще: два режима вместо кучи настроек"]}, {"d": "2026-12-26", "cards": [{"in": "Плеер", "icon": "arrow-counterclockwise", "t": "Как было в оригинале", "d": "Отматывает на 10–60 секунд и включает оригинальную озвучку с субтитрами. Потом сам возвращает всё как было.", "how": "Крупные кнопки справа на кадре или клавиша O"}, {"in": "Плеер", "icon": "eye-slash", "t": "Скрыть время", "d": "Убирает полосу и оставшееся время, чтобы не знать, скоро ли конец.", "how": "Щёлкните по времени внизу плеера"}, {"in": "Картинка", "icon": "brush", "t": "Аниме чётче", "d": "Нейросеть чистит линии и убирает мыло в аниме и мультфильмах.", "how": "Кнопка «Аниме» внизу плеера, режим A или B"}, {"in": "Картинка", "icon": "sliders", "t": "Картинка сама под сцену", "d": "«Авто» смотрит на кадр и подбирает свет, цвет и чёткость. Характер на выбор: «Чисто», «Кино» или «Дерзко».", "how": "«Улучшения» в плеере → «Картинка» → «Авто»"}, {"in": "Картинка", "icon": "film", "t": "24 киношных стиля", "d": "От «Плёнки» до «Нуара». Наведите на стиль, и он сразу виден на вашем фильме.", "how": "В настройках: «Дополнительные возможности» → «Экстра», потом «Улучшения» в плеере → «Экстра»", "panel": "player-picture"}, {"in": "Kinopub", "icon": "check-lg", "t": "Просмотрено в один щелчок", "d": "Отметьте фильм прямо на постере, а кнопка в каталоге уберёт всё, что вы уже видели.", "how": "Галочка на постере и «Скрыть просмотренное» вверху каталога"}, {"in": "Kinopub", "icon": "trash", "t": "Неинтересно", "d": "Фильм больше не попадается в списках. Передумали: верните его из «Кладбища».", "how": "Кнопка «⋯» на постере", "open": "#riki-graveyard", "btn": "Кладбище"}, {"in": "Kinopub", "icon": "collection", "t": "База фильмов", "beta": true, "d": "Почти 39 тысяч фильмов по темам и настроению, карта кино и карта того, что вы посмотрели.", "how": "Меню слева", "open": "#riki-base"}], "small": ["Год выхода виден прямо под постером", "«Посмотреть позже» на постере: фильм ложится в вашу папку закладок", "Под фильмом больше похожих", "Качество «Авто» быстрее доходит до 4K"]}, {"d": "2026-12-25", "cards": [{"in": "Плеер", "icon": "pause-btn", "t": "Пауза, когда вы отвлеклись", "d": "Ушли в другое окно, фильм встал. Вернулись, и он пошёл дальше.", "how": "Включается в настройках Плеера", "panel": "player"}], "small": []}, {"d": "2026-12-24", "cards": [{"in": "Kinopub", "icon": "lightning", "t": "Фильмы открываются сразу", "d": "Без перезагрузки страницы: щёлкнули по постеру, и плеер уже готов."}, {"in": "Плеер", "icon": "badge-hd", "t": "Качество само до 4K", "d": "«Авто» включает лучшее качество, которое тянут интернет и компьютер."}], "small": ["Короче меню слева: редкие разделы убраны под аватарку", "Пять новых рисунков обложки плеера"]}];
   const LATEST = DAYS[0].d + '/' + DAYS[0].cards.length;
   let host = null;
 
@@ -14622,28 +14624,126 @@ a.b{display:inline-flex;align-items:center;margin-top:1.8em;color:inherit;text-d
 
 };
 
+// ---------------------------------------------------------------------- модуль: range
+MODULES.range = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_addValueChangeListener, GM_registerMenuCommand, GM_unregisterMenuCommand) {
+(function () {
+  'use strict';
+
+  const THUMB = 18; // px — диаметр ползунка
+  const ACCENT = 'var(--kp-accent)';
+
+  GM_addStyle(`
+    .tr-wrap { position: relative; height: 26px; user-select: none; }
+    .tr-track, .tr-fill {
+      position: absolute; top: 50%; height: 4px; margin-top: -2px;
+      border-radius: var(--rk-r-full); pointer-events: none;
+    }
+    .tr-track { left: 0; right: 0; background: rgba(127, 127, 127, .25); }
+    .tr-fill  { background: ${ACCENT}; }
+
+    .tr-wrap input[type=range] {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      margin: 0; padding: 0; background: transparent; outline: none;
+      pointer-events: none; -webkit-appearance: none; appearance: none;
+    }
+    .tr-wrap input[type=range]::-webkit-slider-runnable-track { background: transparent; height: 100%; }
+    .tr-wrap input[type=range]::-moz-range-track { background: transparent; }
+
+    .tr-wrap input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; pointer-events: auto;
+      width: ${THUMB}px; height: ${THUMB}px; margin-top: ${(26 - THUMB) / 2}px;
+      border-radius: 50%; background: ${ACCENT}; border: 0;
+      box-shadow: var(--rk-shadow-1); cursor: grab;
+    }
+    .tr-wrap input[type=range]::-moz-range-thumb {
+      pointer-events: auto;
+      width: ${THUMB - 6}px; height: ${THUMB - 6}px;
+      border-radius: 50%; background: ${ACCENT}; border: 0;
+      box-shadow: var(--rk-shadow-1); cursor: grab;
+    }
+    .tr-wrap input[type=range]:active::-webkit-slider-thumb { cursor: grabbing; transform: scale(1.1); }
+    .tr-wrap input[type=range]:not([tabindex="-1"]):focus-visible::-webkit-slider-thumb { outline: 2px solid ${ACCENT}; outline-offset: 2px; }
+  `);
+
+  // место значения на дорожке: центр ползунка = THUMB/2 + p·(ширина − THUMB)
+  const place = (p) => `calc(${p * 100}% + ${THUMB / 2 - p * THUMB}px)`;
+
+  // gap: сколько самое меньшее между ручками; draw(a, b) на каждое движение, change() на отпускании
+  R.dualRange = ({ min, max, step, a, b, gap = 0, draw, change }) => {
+    const el = document.createElement('div');
+    el.className = 'tr-wrap';
+    const track = document.createElement('div');
+    track.className = 'tr-track';
+    const fill = document.createElement('div');
+    fill.className = 'tr-fill';
+
+    const mkRange = (v) => {
+      const r = document.createElement('input');
+      r.type = 'range';
+      r.min = min; r.max = max; r.step = step; r.value = v;
+      r.tabIndex = -1;
+      return r;
+    };
+    const from = mkRange(a), to = mkRange(b);
+    el.append(track, fill, from, to);
+
+    const at = (v) => (v - min) / (max - min);
+    function paint(src) {
+      let x = +from.value, y = +to.value;
+      if (y - x < gap) {                  // ползунки не перескакивают друг через друга
+        if (src === from) { x = y - gap; from.value = x; }
+        else { y = x + gap; to.value = y; }
+      }
+      const pa = at(x), pb = at(y);
+      fill.style.left = place(pa);
+      fill.style.width = `calc(${(pb - pa) * 100}% - ${(pb - pa) * THUMB}px)`;
+      // если левый упёрся в правый край — он сверху, иначе его не вытащить
+      from.style.zIndex = pa > 0.95 ? 5 : 3;
+      to.style.zIndex = 4;
+      draw(x, y);
+      return [x, y];
+    }
+    for (const r of [from, to]) {
+      r.addEventListener('input', () => paint(r));
+      r.addEventListener('change', () => change());
+    }
+
+    return {
+      el, from, to, paint,
+      set(x, y) { from.value = x; to.value = y; return paint(); },
+      left: (v) => place(at(v)),
+    };
+  };
+})();
+
+};
+
 // ---------------------------------------------------------------------- модуль: light
 MODULES.light = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_addValueChangeListener, GM_registerMenuCommand, GM_unregisterMenuCommand) {
 (function () {
   'use strict';
 
   const html = document.documentElement;
-  const MODES = ['auto', 'light', 'dark'];
-  const ICONS = { auto: 'bi-circle-half', light: 'bi-sun', dark: 'bi-moon-stars' };
-  const LABELS = { auto: 'Тема: как в системе', light: 'Тема: светлая', dark: 'Тема: тёмная' };
+  const MODES = ['auto', 'light', 'dark', 'sunset'];
+  const ICONS = { auto: 'bi-circle-half', light: 'bi-sun', dark: 'bi-moon-stars', sunset: 'bi-sunset' };
+  const LABELS = { auto: 'Тема: как в системе', light: 'Тема: светлая', dark: 'Тема: тёмная', sunset: 'Тема: «Закат» (опыт)' };
+  // метка своего стиля: по ней отличаем себя от старого отдельного скрипта темы и узнаём вторую копию
+  const OURS = '/* kinopub-redesign: тема *∕';
 
   let mode = GM_getValue('mode', 'auto');
   if (!MODES.includes(mode)) mode = 'auto';
   const sysDark = window.matchMedia('(prefers-color-scheme: dark)');
+  let box = null, btn = null;   // кнопка с меню в шапке (появится после загрузки DOM)
+  let closeT = 0, clockT = 0, stepT = 0;
+  // Старый отдельный light-theme рядом: он возвращает свой data-bs-theme сразу после любой чужой записи. Два таких наблюдателя с разными
+  // режимами зациклили бы вкладку, поэтому, пока он включён, темой управляет он, а мы молчим (yieldTo). Узнаём его по стилю с `html.tl-light`.
   let yielded = false, writes = [];
-  let btn = null;  // кнопка в шапке (появится после загрузки DOM)
+  const foreign = () => [...document.querySelectorAll('style')].some((s) => s.textContent.includes('html.tl-light {') && !s.textContent.includes(OURS));
 
   // ======================================================================
   // Светлая палитра: подменяем токены сайта (--kp-*), всё остальное
   // на сайте и в моих скриптах перекрашивается само
   // ======================================================================
-  const OURS = '/* kinopub-redesign: тема *∕';
-  const foreign = () => [...document.querySelectorAll('style')].some((s) => s.textContent.includes('html.tl-light {') && !s.textContent.includes(OURS));
   if (foreign()) yielded = true;
   else GM_addStyle(OURS + `
     html.tl-light {
@@ -14690,10 +14790,9 @@ MODULES.light = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
 
     /* --- места, где у сайта цвета вписаны напрямую (под тёмный фон) --- *∕
     html.tl-light .kp-item-row {
-      background: #fff; border-color: rgba(16, 24, 40, .07);
+      background: var(--kp-surface); border-color: rgba(16, 24, 40, .07);
       box-shadow: var(--rk-shadow-1);
     }
-    html.tl-light .kp-cover,
     html.tl-light .kp-profile-avatar { box-shadow: var(--rk-shadow-1); }
 
     /* плашки поверх постеров и кадров остаются тёмными — текст на них светлый *∕
@@ -14713,28 +14812,95 @@ MODULES.light = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
     }
     html.tl-light .tooltip { --bs-tooltip-bg: #1c2230; --bs-tooltip-color: #fff; }
 
-    /* --- плавный переход при переключении (только в момент клика) --- *∕
-    html.tl-anim, html.tl-anim *, html.tl-anim *::before, html.tl-anim *::after {
-      transition: background-color var(--rk-t-base) ease, border-color var(--rk-t-base) ease, color var(--rk-t-base) ease, box-shadow var(--rk-t-base) ease !important;
+    /* --- плавный переход при смене темы (только в момент смены) --- *∕
+    @media (prefers-reduced-motion: no-preference) {
+      html.tl-anim, html.tl-anim *, html.tl-anim *::before, html.tl-anim *::after {
+        transition: background-color var(--rk-t-base) ease, border-color var(--rk-t-base) ease, color var(--rk-t-base) ease, box-shadow var(--rk-t-base) ease !important;
+      }
     }
 
-    /* --- кнопка в шапке --- *∕
-    .tl-toggle { position: relative; }
-    .tl-toggle .bi { transition: transform var(--rk-t-base) cubic-bezier(.2, .9, .3, 1.3); }
-    .tl-toggle.tl-spin .bi { transform: rotate(-90deg) scale(.6); }
+    /* --- кнопка в шапке и выезжающие из неё варианты --- *∕
+    .tl-theme { position: relative; display: flex; flex: none; }
+    .tl-menu {
+      position: absolute; z-index: 1050; top: 100%; right: 0; display: flex; gap: var(--rk-s-2); padding: var(--rk-s-4);
+      border: 1px solid var(--kp-line); border-radius: var(--rk-r-sm); background: var(--kp-surface); box-shadow: var(--rk-shadow-2);
+      visibility: hidden; opacity: 0; transform: translateY(calc(-1 * var(--rk-s-8)));
+      transition: opacity var(--rk-t-fast) var(--rk-ease), transform var(--rk-t-fast) var(--rk-ease), visibility 0s var(--rk-t-fast);
+    }
+    .tl-open > .tl-menu { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+    .tl-menu > .kp-iconbtn[aria-pressed="true"] { background: var(--kpr-on-bg); color: var(--kpr-on-fg); }
+    .tl-clock {
+      position: absolute; top: 100%; right: -1px; width: min(300px, calc(100vw - 16px)); padding: var(--rk-s-12);
+      border: 1px solid var(--kp-line); border-radius: var(--rk-r-md); background: var(--kp-surface); box-shadow: var(--rk-shadow-2);
+      color: var(--kp-text); font-size: var(--rk-fs-xs); line-height: 1.4; font-variant-numeric: tabular-nums; cursor: default;
+      visibility: hidden; opacity: 0; transform: translateY(calc(-1 * var(--rk-s-8)));
+      transition: opacity var(--rk-t-fast) var(--rk-ease), transform var(--rk-t-fast) var(--rk-ease), visibility 0s var(--rk-t-fast);
+    }
+    .tl-open.tl-clocked .tl-clock { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+    .tl-times, .tl-caps, .tl-foot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--rk-s-8); }
+    .tl-times b { font-size: var(--rk-fs-2xl); font-weight: var(--rk-fw-head); }
+    .tl-times small, .tl-caps, .tl-steps, .tl-foot { color: var(--kp-text-2); font-size: var(--rk-fs-xs); }
+    .tl-clock .tr-wrap { margin-top: var(--rk-s-8); }
+    .tl-mark, .tl-now { position: absolute; top: 50%; width: 2px; margin-left: -1px; pointer-events: none; }
+    .tl-mark { z-index: 1; height: 10px; margin-top: -5px; background: var(--kp-text-2); }
+    .tl-now { z-index: 2; height: 20px; margin-top: -10px; background: var(--kp-text); }
+    .tl-steps { margin-top: var(--rk-s-8); }
+    .tl-foot { align-items: center; min-height: var(--rk-h-sm); margin-top: var(--rk-s-4); }
+    .tl-reset { flex: none; padding: var(--rk-s-4) var(--rk-s-8); border: 0; border-radius: var(--rk-r-sm); background: var(--kp-surface-2); color: var(--kp-text); font: inherit; cursor: pointer; }
+    .tl-reset:is(:hover, :focus-visible) { background: var(--kp-surface-3); }
+    .tl-clock [hidden] { display: none; }
+    @media (prefers-reduced-motion: reduce) { .tl-menu, .tl-clock { transform: none; transition: none; } }
   `);
+
+  // ======================================================================
+  // «Закат»: светлая шагами переходит в тёмную, каждый раз проходя половину оставшегося времени
+  // ======================================================================
+  // шаг 0 (светлая) .. 4 (тёмная). now, from (светлая с), to (тёмная с) в минутах суток; dark: что говорит система, null = решают только часы
+  function duskStep(now, from, to, dark) {
+    if (dark === true) return 4;
+    const mod = (m) => ((m % 1440) + 1440) % 1440, day = mod(to - from) || 1440, t = mod(now - from);
+    if (t < day) return t * 2 < day ? 0 : t * 4 < day * 3 ? 1 : t * 8 < day * 7 ? 2 : 3;
+    if (dark === null) return 4;
+    // ночь по часам, а система светлая: она припозднилась с тёмной (держим шаг 3) или уже посветлела
+    return t - day < 1440 - t ? 3 : 0;
+  }
+  let preview = null;   // часы под бегунком, пока ручку не отпустили
+  let clock = null;     // блок часов в меню тем: { range, from, to, now, steps, mark[], nowMark, note, reset }
+  // часы: заданные руками или время, когда система переключалась в прошлый раз
+  function hours() {
+    const [light, dark] = preview || [GM_getValue('duskLight', -1), GM_getValue('duskDark', -1)];
+    const atLight = GM_getValue('sysLightAt', -1), atDark = GM_getValue('sysDarkAt', -1);   // -1: такого переключения ещё не видели
+    return {
+      from: light >= 0 ? light : atLight >= 0 ? atLight : 600, to: dark >= 0 ? dark : atDark >= 0 ? atDark : 1320,
+      bySystem: light < 0 && dark < 0, seenLight: atLight >= 0, seenDark: atDark >= 0,
+    };
+  }
+  const minutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
+  function dusk() {
+    const { from, to, bySystem } = hours(), now = minutes();
+    const step = duskStep(now, from, to, bySystem ? sysDark.matches : null);
+    // минуты до ближайшей границы: начала шагов, начала ночи и её середины
+    const day = ((to - from + 1440) % 1440) || 1440;
+    const next = Math.min(...[0, day / 2, day * .75, day * .875, day, (day + 1440) / 2].map((b) => (from + b - now + 2880) % 1440 || 1440));
+    return { step, next };
+  }
 
   // ======================================================================
   // Применение темы
   // ======================================================================
-  const isLight = () => mode === 'light' || (mode === 'auto' && !sysDark.matches);
+  let step = 0;
+  const isLight = () => mode === 'light' || (mode === 'auto' && !sysDark.matches) || (mode === 'sunset' && step < 2);
+  // идёт фильм: плавная смена цветов дёргала бы его
+  const watching = () => !!document.fullscreenElement || [...document.querySelectorAll('video')].some((v) => !v.paused && !v.ended);
 
   // старый скрипт рядом (или кто-то ещё упорно ставит свою тему): отдаём управление, свою кнопку убираем
   function yieldTo() {
     if (yielded) return;
     yielded = true;
     watcher.disconnect();
-    if (btn) { btn.remove(); btn = null; }
+    clearTimeout(stepT);
+    dropButton();
+    html.removeAttribute('data-kpr-dusk');
     html.classList.toggle('tl-light', html.getAttribute('data-bs-theme') === 'light');
     adopt();
   }
@@ -14748,17 +14914,26 @@ MODULES.light = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
 
   function apply(animate) {
     if (yielded) return;
-    if (animate) {
+    clearTimeout(stepT);
+    step = 0;
+    if (mode === 'sunset') {
+      const d = dusk();
+      step = d.step;
+      stepT = setTimeout(() => apply(true), d.next * 60000 + 500);
+    }
+    const light = isLight(), mid = step > 0 && step < 4 ? String(step) : null;
+    if (animate && (light !== html.classList.contains('tl-light') || mid !== html.getAttribute('data-kpr-dusk')) && !watching()) {
       html.classList.add('tl-anim');
       setTimeout(() => html.classList.remove('tl-anim'), 400);
     }
-    const light = isLight();
     html.classList.toggle('tl-light', light);
+    if (mid) html.setAttribute('data-kpr-dusk', mid); else html.removeAttribute('data-kpr-dusk');
     html.setAttribute('data-bs-theme', light ? 'light' : 'dark');
     updateButton();
+    if (!preview) paintClock();
   }
 
-  apply(false);  // сразу, до отрисовки — без вспышки тёмной темы
+  apply(false);  // сразу, до отрисовки — без вспышки чужой темы
 
   // если сайт сам вернёт data-bs-theme="dark" — возвращаем как надо
   const watcher = new MutationObserver(() => {
@@ -14771,8 +14946,13 @@ MODULES.light = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
   });
   if (!yielded) watcher.observe(html, { attributes: true, attributeFilter: ['data-bs-theme'] });
 
-  // в «авто» следим за macOS: мак переключился — сайт тоже
-  sysDark.addEventListener('change', () => { if (mode === 'auto') apply(true); });
+  // мак переключился: время запоминаем в любом режиме (по нему считает «Закат»), «как в системе» и «Закат» сразу меняются
+  sysDark.addEventListener('change', () => {
+    GM_setValue(sysDark.matches ? 'sysDarkAt' : 'sysLightAt', Math.floor(minutes()));
+    if (mode === 'auto' || mode === 'sunset') apply(true);
+  });
+  // во сне и в фоне таймер опаздывает
+  document.addEventListener('visibilitychange', () => { if (mode === 'sunset' && !document.hidden) apply(true); });
 
   function setMode(m) {
     mode = m;
@@ -14781,16 +14961,176 @@ MODULES.light = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
     apply(true);
   }
   R.on('mode', (m) => { if (m !== mode) { mode = m; apply(true); } });
-  R.on('themeBtn', (v) => { if (v) mountButton(); else if (btn) { btn.remove(); btn = null; } });
+  R.on('duskLight', () => apply(true));
+  R.on('duskDark', () => apply(true));
+  R.on('themeBtn', (v) => { if (v) mountButton(); else dropButton(); });
 
   // ======================================================================
-  // Кнопка в шапке: авто → светлая → тёмная → авто
+  // Кнопка в шапке: варианты выезжают при наведении, щелчке, касании и фокусе с клавиатуры
   // ======================================================================
   function updateButton() {
-    if (!btn) return;
-    const i = btn.querySelector('i');
-    i.className = 'bi ' + ICONS[mode];
+    if (!box) return;
+    btn.firstChild.className = 'bi ' + ICONS[mode];
     btn.setAttribute('aria-label', LABELS[mode]);
+    btn.title = LABELS[mode];
+    for (const b of box.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+  }
+
+  // ----- часы «Заката»: выезжают под значками -----
+  const GAP = 120;   // меньше двух часов между ручками не бывает
+  const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.floor(m % 60)).padStart(2, '0');
+  function elem(tag, cls, text) {
+    const n = document.createElement(tag);
+    n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  }
+
+  // числа и отметки по паре часов
+  function drawHours(a, b) {
+    if (!clock) return;
+    const day = ((b - a + 1440) % 1440) || 1440;   // из настроек день может идти и через полночь
+    const { range, mark, nowMark } = clock, at = [.5, .75, .875].map((p) => (a + day * p) % 1440);
+    clock.from.textContent = hm(a);
+    clock.to.textContent = hm(b || 1440);
+    at.forEach((m, i) => { mark[i].style.left = range.left(m); });
+    clock.steps.textContent = 'Шаги: ' + at.map(hm).join(' · ');
+    const now = minutes();
+    clock.now.textContent = 'сейчас ' + hm(now);
+    nowMark.style.left = range.left(now);
+    range.from.setAttribute('aria-valuetext', hm(a));
+    range.to.setAttribute('aria-valuetext', hm(b));
+  }
+  // откуда взялись часы: пока система при нас не меняла тему, они примерные
+  function noteOf({ bySystem, seenLight, seenDark }) {
+    if (!bySystem) return 'Часы заданы вручную';
+    if (seenLight && seenDark) return 'Как система сменила тему в прошлый раз';
+    if (seenLight || seenDark) return seenDark ? '«Тёмная с» по системе, «Светлая с» примерно' : '«Светлая с» по системе, «Тёмная с» примерно';
+    return 'Часы примерные: смены темы в системе ещё не было';
+  }
+  // ручки по тому, что записано: в настройках можно задать и обратный порядок, тогда показываем ближайшее допустимое
+  function paintClock() {
+    if (!clock) return;
+    const h = hours(), a = Math.min(h.from, 1440 - GAP), b = Math.max(h.to || 1440, a + GAP);
+    clock.range.set(a, b);
+    drawHours(h.from, h.to);   // подписи точные: ручки стоят по получасам, а система могла переключиться в 18:40
+    clock.note.textContent = noteOf(h);
+    clock.reset.hidden = h.bySystem;
+  }
+  // часы в настройки: обе стороны сразу, -1 = как в системе
+  function saveHours(light, dark) {
+    preview = [light, dark];   // пока пишутся два ключа, тема не видит половину пары
+    GM_setValue('duskLight', light);
+    GM_setValue('duskDark', dark);
+    preview = null;
+    R.changed();
+    apply(true);
+  }
+
+  function buildClock() {
+    const wrap = elem('div', 'tl-clock');
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', 'Часы темы «Закат»');
+    const times = elem('div', 'tl-times'), from = elem('b', ''), to = elem('b', ''), now = elem('small', '');
+    times.append(from, now, to);
+    const caps = elem('div', 'tl-caps');
+    caps.append(elem('span', '', 'Светлая с'), elem('span', '', 'Тёмная с'));
+    const range = R.dualRange({
+      min: 0, max: 1440, step: 30, a: 600, b: 1320, gap: GAP,
+      draw(a, b) {
+        if (!preview) return;   // ручки не трогают: подписи ставит paintClock
+        preview = [a, b % 1440];
+        drawHours(a, b);
+        apply(true);
+      },
+      change() { const [a, b] = preview || [+range.from.value, +range.to.value % 1440]; saveHours(a, b); },
+    });
+    [[range.from, 'Светлая с'], [range.to, 'Тёмная с']].forEach(([r, name]) => {
+      r.removeAttribute('tabindex');
+      r.setAttribute('aria-label', name);
+      // до обработчика бегунка: с этого движения часы берутся из-под ручек
+      r.addEventListener('input', () => { preview = [+range.from.value, +range.to.value % 1440]; }, true);
+    });
+    const mark = [1, 2, 3].map(() => elem('i', 'tl-mark')), nowMark = elem('i', 'tl-now');
+    range.el.prepend(...mark, nowMark);
+    const scale = elem('div', 'tl-caps');
+    scale.append(elem('span', '', '00:00'), elem('span', '', '12:00'), elem('span', '', '24:00'));
+    const steps = elem('div', 'tl-steps'), note = elem('span', 'tl-note'), reset = elem('button', 'tl-reset', 'Автоматически');
+    reset.type = 'button';
+    reset.addEventListener('click', () => saveHours(-1, -1));
+    const foot = elem('div', 'tl-foot');
+    foot.append(note, reset);
+    wrap.append(times, caps, range.el, scale, steps, foot);
+    clock = { range, from, to, now, steps, mark, nowMark, note, reset };
+    return wrap;
+  }
+  // часы видны только у «Заката». Прячутся не сразу: путь от его значка к дальней ручке идёт через соседние
+  function clockFor(m, wait) {
+    clearTimeout(clockT);
+    if (m === 'sunset') showClock();
+    else if (!dragging) clockT = setTimeout(() => box && box.classList.remove('tl-clocked'), wait);
+  }
+  function showClock() {
+    paintClock();
+    // под правым краем меню; на узком экране сдвигаем, чтобы левый край не уехал
+    const panel = box.querySelector('.tl-clock'), edge = box.querySelector('.tl-menu').getBoundingClientRect().right + 1;
+    panel.style.right = -1 - Math.max(0, panel.offsetWidth + 8 - edge) + 'px';
+    box.classList.add('tl-clocked');
+  }
+
+  // ----- открытие и закрытие -----
+  let dragging = false;
+  // уход курсора: пока тянут ручку или внутри фокус с клавиатуры, меню остаётся
+  const leave = () => { clearTimeout(closeT); closeT = setTimeout(() => { if (!dragging && !box.querySelector(':focus-visible')) show(false); }, 300); };
+  function drop(e) {
+    if (!dragging) return;
+    dragging = false;
+    removeEventListener('pointerup', drop, true);
+    removeEventListener('pointercancel', drop, true);
+    if (!box || e.pointerType === 'touch') return;
+    const held = document.activeElement;
+    // стрелки снова у страницы; после события change, оно приходит следом за отпусканием
+    if (held && box.contains(held)) setTimeout(() => held.blur(), 0);
+    if (!box.contains(document.elementFromPoint(e.clientX, e.clientY))) leave();
+  }
+  function grab(e) {
+    if (e.target.type !== 'range') return;
+    dragging = true;
+    clearTimeout(closeT);
+    addEventListener('pointerup', drop, true);
+    addEventListener('pointercancel', drop, true);
+  }
+
+  const outside = (e) => { if (!box.contains(e.target)) show(false); };
+  function escape(e) {
+    if (e.key !== 'Escape') return;
+    e.preventDefault(); e.stopPropagation();
+    if (box.contains(document.activeElement)) btn.focus();
+    show(false);
+  }
+  function show(on) {
+    clearTimeout(closeT);
+    box.classList.toggle('tl-open', on);
+    if (!on) clockFor(null, 0);
+    btn.setAttribute('aria-expanded', String(on));
+    const listen = on ? 'addEventListener' : 'removeEventListener';
+    document[listen]('pointerdown', outside, true);
+    document[listen]('keydown', escape, true);
+  }
+  function dropButton() {
+    if (!box) return;
+    show(false);
+    box.remove();
+    box = btn = clock = null;
+  }
+
+  function iconButton(cls, icon) {
+    const b = document.createElement('button'), i = document.createElement('i');
+    b.type = 'button';
+    b.className = cls;
+    i.className = 'bi ' + icon;
+    b.appendChild(i);
+    return b;
   }
 
   function mountButton() {
@@ -14800,23 +15140,44 @@ MODULES.light = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
     const bar = document.querySelector('.kp-topbar .ms-auto');
     if (!bar) return;
 
-    btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'kp-iconbtn tl-toggle';
-    const i = document.createElement('i');
-    btn.appendChild(i);
+    dropButton();   // сайт перерисовал шапку: прежняя кнопка осталась вне страницы
+    box = document.createElement('div');
+    box.className = 'tl-theme';
+    btn = iconButton('kp-iconbtn tl-toggle', ICONS[mode]);
+    btn.setAttribute('aria-expanded', 'false');
+    btn.addEventListener('click', () => show(true));
 
-    btn.addEventListener('click', () => {
-      btn.classList.add('tl-spin');
-      setTimeout(() => {
-        setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
-        btn.classList.remove('tl-spin');
-      }, 150);
-    });
+    const menu = document.createElement('div');
+    menu.className = 'tl-menu';
+    menu.setAttribute('role', 'group');
+    menu.setAttribute('aria-label', 'Тема сайта');
+    for (const m of MODES) {
+      const b = iconButton('kp-iconbtn', ICONS[m]);
+      b.dataset.mode = m;
+      b.setAttribute('aria-label', LABELS[m]);
+      b.title = LABELS[m];
+      b.addEventListener('click', () => { setMode(m); clockFor(m, 0); });
+      // наведение и фокус только показывают часы, режим включает щелчок
+      b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') clockFor(m, 200); });
+      b.addEventListener('focus', () => { if (b.matches(':focus-visible')) clockFor(m, 0); });
+      menu.appendChild(b);
+    }
+    const panel = buildClock();
+    panel.addEventListener('pointerenter', () => clearTimeout(clockT));
+    menu.appendChild(panel);
+    box.append(btn, menu);
+
+    // касание тоже шлёт pointerleave, сразу после щелчка: такие уходы не считаем
+    box.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') show(true); });
+    box.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') leave(); });
+    box.addEventListener('pointerdown', grab);
+    box.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible') && !box.contains(e.relatedTarget)) show(true); });
+    // relatedTarget пуст, когда фокус после щелчка просто снят: тогда закрывают уход курсора и щелчок мимо
+    box.addEventListener('focusout', (e) => { if (e.relatedTarget && !box.contains(e.relatedTarget)) show(false); });
 
     let avatar = bar.querySelector('.dropdown');
     while (avatar && avatar.parentNode !== bar) avatar = avatar.parentNode;   // меню может лежать глубже
-    bar.insertBefore(btn, avatar || null);
+    bar.insertBefore(box, avatar || null);
     updateButton();
   }
 
@@ -14826,13 +15187,6 @@ MODULES.light = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
   } else {
     mountButton();
   }
-
-  // ======================================================================
-  // Меню Tampermonkey — на всякий случай
-  // ======================================================================
-  GM_registerMenuCommand('🌗 Тема: как в системе', () => setMode('auto'));
-  GM_registerMenuCommand('☀️ Тема: светлая', () => setMode('light'));
-  GM_registerMenuCommand('🌙 Тема: тёмная', () => setMode('dark'));
 })();
 };
 
@@ -14840,6 +15194,29 @@ MODULES.light = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
 MODULES.colors = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, GM_addValueChangeListener, GM_registerMenuCommand, GM_unregisterMenuCommand) {
 (function () {
   'use strict';
+
+  // «Закат»: ступени между светлой и тёмной (шаг 1 на светлой стороне, 2 и 3 на тёмной), только переменные; действуют и без «Строгих цветов».
+  // Фон почти нейтральный: тёплый на этих ступенях выглядит коричневым. Серую середину перепрыгиваем: на ней не читаются ни тёмные, ни светлые буквы. Текст не ниже 4,5:1 на bg, surface и surface-2
+  const dusk = (n, [bg, s1, s2, s3], [text, text2, text3], line, shadow, [accent, rgb, hover, active], warn, danger, poster) => `
+html:root:root[data-kpr-dusk="${n}"][data-bs-theme] {
+  --kp-bg: ${bg} !important; --kp-surface: ${s1} !important; --kp-surface-2: ${s2} !important; --kp-surface-3: ${s3} !important;
+  --kp-text: ${text} !important; --kp-text-2: ${text2} !important; --kp-text-3: ${text3} !important; --kp-line: ${line} !important; --kp-shadow: ${shadow} !important;
+  --kp-accent: ${accent} !important; --kp-accent-rgb: ${rgb} !important; --kp-accent-hover: ${hover} !important; --kp-accent-active: ${active} !important;
+  --kp-warn: ${warn} !important; --kp-danger: ${danger} !important; --kpr-poster: ${poster};
+}`;
+  GM_addStyle(dusk(1, ['#d1cfcc', '#dcdad8', '#c7c5c1', '#bbb9b4'], ['#171613', '#3a3833', '#4b4944'], 'rgba(0, 0, 0, .14)', '0 10px 28px rgba(0, 0, 0, .16)',
+      ['#65440b', '101, 68, 11', '#4d3408', '#3f2a06'], '#6e4306', '#9e1614', .86)
+    + dusk(2, ['#2c2b2a', '#343332', '#3e3d3b', '#4c4a47'], ['#e7e4df', '#c3c0ba', '#b2afa8'], 'rgba(255, 255, 255, .11)', '0 12px 32px rgba(0, 0, 0, .35)',
+      ['#ebbe6f', '235, 190, 111', '#f5d08c', '#d9ae62'], '#f3bd5c', '#fda19a', .8)
+    + dusk(3, ['#181716', '#1f1f1d', '#282725', '#353431'], ['#e5e3dd', '#afaca5', '#9b9891'], 'rgba(255, 255, 255, .09)', '0 12px 32px rgba(0, 0, 0, .48)',
+      ['#dcae66', '220, 174, 102', '#e8c27c', '#c4994e'], '#e9b452', '#f47b74', .9));
+  // Постеры: сквозь картинку чуть виден фон, под курсором она прежняя. На чёрном так не слепит, на средних тонах постер не смотрится наклейкой:
+  // без этого чёрное в нём чернее страницы. Сила у каждой палитры своя (--kpr-poster), просмотренным ту же переменную ставит durations.js
+  GM_addStyle(`
+html :is(.kp-poster:not(.is-watched) .kp-poster-img, .kp-item-row:not(.is-watched) .kp-item-row-poster) img, html img.kp-cover { opacity: var(--kpr-poster, 1); transition: opacity var(--rk-t-fast) var(--rk-ease); }
+html :is(.kp-poster, .kp-item-row, .kp-cover):is(:hover, :focus-within, :focus-visible) { --kpr-poster: 1; }
+html img.kp-cover { box-shadow: var(--rk-shadow-1); }`);
+  if (!R.val('colors')) return;
 
   GM_addStyle(`
 /* ===== ТЁМНАЯ ===== *∕
@@ -14854,6 +15231,7 @@ html[data-bs-theme="dark"]:root {
   --kp-text-3: #8b857a !important;
   --kp-overlay: rgba(0, 0, 0, .72) !important;
   --kp-shadow: 0 12px 32px rgba(0, 0, 0, .6) !important;
+  --kpr-poster: .92;
 }
 /* ===== СВЕТЛАЯ ===== *∕
 html[data-bs-theme="light"]:root {
@@ -14868,9 +15246,10 @@ html[data-bs-theme="light"]:root {
   --kp-warn: #8f5a00 !important;
   --kp-danger: #c62828 !important;
   --kp-shadow: 0 10px 28px rgba(0, 0, 0, .13) !important;
+  --kpr-poster: .95;
 }
 /* жёлтый текст на белом не читался *∕
-html[data-bs-theme="light"] .kp-topbar .text-warning { color: #8f5a00 !important; }
+html[data-bs-theme="light"] .kp-topbar .text-warning { color: var(--kp-warn) !important; }
 
 /* ===== ОБЩЕЕ: плашки на постерах без синевы ===== *∕
 .kp-rating-pill, .kp-flag:not(.kp-flag-accent) {
@@ -15104,7 +15483,7 @@ MODULES.polish = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
   // зажигала на нём рамку. После клика мышью фокус снимаем; у нажатия с клавиатуры detail = 0, там он остаётся.
   window.addEventListener('click', (e) => {
     if (!e.detail || !e.target.closest) return;
-    const el = e.target.closest(':is(.kp-sidebar, .kp-tabbar) :is(a, button), .tl-toggle');
+    const el = e.target.closest(':is(.kp-sidebar, .kp-tabbar) :is(a, button), .tl-theme button');
     if (el && el === document.activeElement) el.blur();
   });
 })();
@@ -15180,9 +15559,9 @@ MODULES.accent = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
   const GOLD = '#d9ae62', ON_GOLD = '#17120a';
   const theme = (accent, rgb, hover, active, on) => `--kp-accent: ${accent} !important; --kp-accent-rgb: ${rgb} !important;
       --kp-accent-hover: ${hover} !important; --kp-accent-active: ${active} !important; --kp-on-accent: ${on} !important;
-      --kp-accent-2: ${accent} !important; --kp-accent-2-rgb: ${rgb} !important; --kp-accent-2-hover: ${hover} !important;
-      --bs-link-color: ${accent} !important; --bs-link-color-rgb: ${rgb} !important; --bs-link-hover-color: ${hover} !important; --bs-primary: ${accent} !important; --bs-primary-rgb: ${rgb} !important;
-      --bs-info: ${accent} !important; --bs-info-rgb: ${rgb} !important;`;
+      --kp-accent-2: var(--kp-accent) !important; --kp-accent-2-rgb: var(--kp-accent-rgb) !important; --kp-accent-2-hover: var(--kp-accent-hover) !important;
+      --bs-link-color: var(--kp-accent) !important; --bs-link-color-rgb: var(--kp-accent-rgb) !important; --bs-link-hover-color: var(--kp-accent-hover) !important; --bs-primary: var(--kp-accent) !important; --bs-primary-rgb: var(--kp-accent-rgb) !important;
+      --bs-info: var(--kp-accent) !important; --bs-info-rgb: var(--kp-accent-rgb) !important;`;
   // значки Bootstrap вшиты картинками, цвет переменной им не передать
   const icon = (body) => `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='${body}%3c/svg%3e")`;
   const dot = (r, c) => icon(`-4 -4 8 8'%3e%3ccircle r='${r}' fill='%23${c.slice(1)}'/%3e`);
@@ -15590,7 +15969,7 @@ const rikiImdbId = (s) => (/imdb\.com\/title\/(tt\d+)/.exec(s || '') || [])[1] |
     .kp-item-row-poster .kp-watched { display: none !important; }
     /* сайт приглушает постеры просмотренного (opacity .55) — возвращаем нормальную яркость *∕
     .kp-poster.is-watched .kp-poster-img img,
-    .kp-item-row.is-watched .kp-item-row-poster img { opacity: 1 !important; }
+    .kp-item-row.is-watched .kp-item-row-poster img { opacity: var(--kpr-poster, 1) !important; }
     .rikilucy7-watched {
       position: absolute; top: 0; right: 0; z-index: 4;
       width: 26px; height: 26px;
@@ -15983,7 +16362,6 @@ MODULES.sliders = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
   'use strict';
 
   const ACCENT = 'var(--kp-accent)';
-  const THUMB = 18; // px — диаметр ползунка
 
   // свои границы бегунков вместо сайтовых (null — как на сайте)
   const LIMITS = {
@@ -16047,35 +16425,7 @@ MODULES.sliders = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
     .tr-actions .tr-lucky .bi, .tr-actions .tr-reset .bi { font-size: 1.1em; }
     .tr-actions .tr-reset.is-clean { opacity: .4; }
 
-    .tr-wrap { position: relative; height: 26px; margin-top: 10px; user-select: none; }
-    .tr-track, .tr-fill {
-      position: absolute; top: 50%; height: 4px; margin-top: -2px;
-      border-radius: var(--rk-r-full); pointer-events: none;
-    }
-    .tr-track { left: 0; right: 0; background: rgba(127, 127, 127, .25); }
-    .tr-fill  { background: ${ACCENT}; }
-
-    .tr-wrap input[type=range] {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      margin: 0; padding: 0; background: transparent; outline: none;
-      pointer-events: none; -webkit-appearance: none; appearance: none;
-    }
-    .tr-wrap input[type=range]::-webkit-slider-runnable-track { background: transparent; height: 100%; }
-    .tr-wrap input[type=range]::-moz-range-track { background: transparent; }
-
-    .tr-wrap input[type=range]::-webkit-slider-thumb {
-      -webkit-appearance: none; pointer-events: auto;
-      width: ${THUMB}px; height: ${THUMB}px; margin-top: ${(26 - THUMB) / 2}px;
-      border-radius: 50%; background: ${ACCENT}; border: 0;
-      box-shadow: var(--rk-shadow-1); cursor: grab;
-    }
-    .tr-wrap input[type=range]::-moz-range-thumb {
-      pointer-events: auto;
-      width: ${THUMB - 6}px; height: ${THUMB - 6}px;
-      border-radius: 50%; background: ${ACCENT}; border: 0;
-      box-shadow: var(--rk-shadow-1); cursor: grab;
-    }
-    .tr-wrap input[type=range]:active::-webkit-slider-thumb { cursor: grabbing; transform: scale(1.1); }
+    .tr-wrap { margin-top: 10px; }   /* сам бегунок в dual-range.js *∕
 
     /* --- быстрый выбор: панель с «веером» вариантов --- *∕
     .qp {
@@ -16149,28 +16499,7 @@ MODULES.sliders = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
     let initB = isFinite(startB) && startB >= min ? clamp(startB) : max;
     if (initA > initB) { initA = min; initB = max; }
 
-    // --- разметка ---
-    const wrap = document.createElement('div');
-    wrap.className = 'tr-wrap';
-
-    const track = document.createElement('div');
-    track.className = 'tr-track';
-    const fill = document.createElement('div');
-    fill.className = 'tr-fill';
-
-    const mkRange = (v) => {
-      const r = document.createElement('input');
-      r.type = 'range';
-      r.min = min; r.max = max; r.step = step; r.value = v;
-      r.tabIndex = -1;
-      return r;
-    };
-    const rA = mkRange(initA);
-    const rB = mkRange(initB);
-
-    wrap.append(track, fill, rA, rB);
     row.style.display = 'none';
-    row.after(wrap);
 
     let hint = cell.querySelector('.kp-cell-hint');
     if (!hint) {
@@ -16181,34 +16510,20 @@ MODULES.sliders = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
     hint.classList.add('tr-hint');
     hint.removeAttribute('title');
 
-    // --- отрисовка ---
-    function draw(src) {
-      let a = +rA.value, b = +rB.value;
-      if (a > b) {                      // ползунки не перескакивают друг через друга
-        if (src === rA) { a = b; rA.value = a; }
-        else { b = a; rB.value = b; }
-      }
-
-      // центр ползунка: THUMB/2 + p·(ширина − THUMB)
-      const pa = (a - min) / (max - min);
-      const pb = (b - min) / (max - min);
-      const half = THUMB / 2;
-      fill.style.left = `calc(${pa * 100}% + ${half - pa * THUMB}px)`;
-      fill.style.width = `calc(${(pb - pa) * 100}% - ${(pb - pa) * THUMB}px)`;
-
-      // если левый упёрся в правый край — он сверху, иначе его не вытащить
-      rA.style.zIndex = pa > 0.95 ? 5 : 3;
-      rB.style.zIndex = 4;
-
-      const full = a <= min && b >= max;
-      hint.textContent = `${fmt(a)} — ${fmt(b)}`;
-      hint.classList.toggle('tr-active', !full);
-      return { a, b, full };
-    }
+    // --- бегунок ---
+    const isFull = (a, b) => a <= min && b >= max;
+    const range = R.dualRange({
+      min, max, step, a: initA, b: initB, change: () => commit(),  // в поля пишем только при отпускании — на случай если сайт сабмитит по change
+      draw(a, b) {
+        hint.textContent = `${fmt(a)} — ${fmt(b)}`;
+        hint.classList.toggle('tr-active', !isFull(a, b));
+      },
+    });
+    row.after(range.el);
 
     // --- запись в поля сайта ---
     function commit() {
-      const { a, b, full } = draw();
+      const [a, b] = range.paint(), full = isFull(a, b);
       setVal(from, a > min ? fmt(a) : '');
       setVal(to, b < max ? fmt(b) : '');
       // если сайт сам не собрал скрытое поле — собираем в его формате «a;b»
@@ -16216,13 +16531,8 @@ MODULES.sliders = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
       else if (!out.value) out.value = `${fmt(a)};${fmt(b)}`;
     }
 
-    rA.addEventListener('input', () => draw(rA));
-    rB.addEventListener('input', () => draw(rB));
-    rA.addEventListener('change', commit);  // в поля пишем только при отпускании —
-    rB.addEventListener('change', commit);  // на случай если сайт сабмитит по change
-
-    wrap.addEventListener('dblclick', () => {
-      rA.value = min; rB.value = max;
+    range.el.addEventListener('dblclick', () => {
+      range.set(min, max);
       commit();
     });
 
@@ -16232,15 +16542,11 @@ MODULES.sliders = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
     });
 
     // ручной ввод → бегунок
-    const fromFields = () => {
-      rA.value = from.value !== '' ? from.value : min;
-      rB.value = to.value !== '' ? to.value : max;
-      draw();
-    };
+    const fromFields = () => range.set(from.value !== '' ? from.value : min, to.value !== '' ? to.value : max);
     from.addEventListener('input', fromFields);
     to.addEventListener('input', fromFields);
 
-    draw();
+    range.paint();
 
     // сайт подсунул значение вне нашего диапазона (напр. «1912;1933») —
     // сразу перезаписываем, иначе оно невидимо уйдёт в поиск
@@ -16442,8 +16748,9 @@ run('similar', 'sm.');   // похожие под фильмом и раздел
 run('settings', 'ui.');
 // второй вход, когда меню под аватаркой нет (узкое окно, не вошли)
 GM_registerMenuCommand('Настройки оформления Kinopub', () => { if (R.openSettings) R.openSettings(); });
+run('range');   // общий бегунок: раньше темы и фильтров
 run('light', 'th.');   // до цветов: цвета перекрывают его светлую палитру
-if (R.val('colors')) run('colors', 'col.');
+run('colors', 'col.');   // палитры «Заката» нужны и без «Строгих цветов»
 run('polish', 'pl.');
 run('pager', 'pg.');
 run('accent', 'ac.');   // цвет сайта и плеера, действует и без «Строгих цветов»

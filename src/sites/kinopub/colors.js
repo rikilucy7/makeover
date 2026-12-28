@@ -14,6 +14,29 @@
 (function () {
   'use strict';
 
+  // «Закат»: ступени между светлой и тёмной (шаг 1 на светлой стороне, 2 и 3 на тёмной), только переменные; действуют и без «Строгих цветов».
+  // Фон почти нейтральный: тёплый на этих ступенях выглядит коричневым. Серую середину перепрыгиваем: на ней не читаются ни тёмные, ни светлые буквы. Текст не ниже 4,5:1 на bg, surface и surface-2
+  const dusk = (n, [bg, s1, s2, s3], [text, text2, text3], line, shadow, [accent, rgb, hover, active], warn, danger, poster) => `
+html:root:root[data-kpr-dusk="${n}"][data-bs-theme] {
+  --kp-bg: ${bg} !important; --kp-surface: ${s1} !important; --kp-surface-2: ${s2} !important; --kp-surface-3: ${s3} !important;
+  --kp-text: ${text} !important; --kp-text-2: ${text2} !important; --kp-text-3: ${text3} !important; --kp-line: ${line} !important; --kp-shadow: ${shadow} !important;
+  --kp-accent: ${accent} !important; --kp-accent-rgb: ${rgb} !important; --kp-accent-hover: ${hover} !important; --kp-accent-active: ${active} !important;
+  --kp-warn: ${warn} !important; --kp-danger: ${danger} !important; --kpr-poster: ${poster};
+}`;
+  GM_addStyle(dusk(1, ['#d1cfcc', '#dcdad8', '#c7c5c1', '#bbb9b4'], ['#171613', '#3a3833', '#4b4944'], 'rgba(0, 0, 0, .14)', '0 10px 28px rgba(0, 0, 0, .16)',
+      ['#65440b', '101, 68, 11', '#4d3408', '#3f2a06'], '#6e4306', '#9e1614', .86)
+    + dusk(2, ['#2c2b2a', '#343332', '#3e3d3b', '#4c4a47'], ['#e7e4df', '#c3c0ba', '#b2afa8'], 'rgba(255, 255, 255, .11)', '0 12px 32px rgba(0, 0, 0, .35)',
+      ['#ebbe6f', '235, 190, 111', '#f5d08c', '#d9ae62'], '#f3bd5c', '#fda19a', .8)
+    + dusk(3, ['#181716', '#1f1f1d', '#282725', '#353431'], ['#e5e3dd', '#afaca5', '#9b9891'], 'rgba(255, 255, 255, .09)', '0 12px 32px rgba(0, 0, 0, .48)',
+      ['#dcae66', '220, 174, 102', '#e8c27c', '#c4994e'], '#e9b452', '#f47b74', .9));
+  // Постеры: сквозь картинку чуть виден фон, под курсором она прежняя. На чёрном так не слепит, на средних тонах постер не смотрится наклейкой:
+  // без этого чёрное в нём чернее страницы. Сила у каждой палитры своя (--kpr-poster), просмотренным ту же переменную ставит durations.js
+  GM_addStyle(`
+html :is(.kp-poster:not(.is-watched) .kp-poster-img, .kp-item-row:not(.is-watched) .kp-item-row-poster) img, html img.kp-cover { opacity: var(--kpr-poster, 1); transition: opacity var(--rk-t-fast) var(--rk-ease); }
+html :is(.kp-poster, .kp-item-row, .kp-cover):is(:hover, :focus-within, :focus-visible) { --kpr-poster: 1; }
+html img.kp-cover { box-shadow: var(--rk-shadow-1); }`);
+  if (!R.val('colors')) return;
+
   GM_addStyle(`
 /* ===== ТЁМНАЯ ===== */
 html[data-bs-theme="dark"]:root {
@@ -27,6 +50,7 @@ html[data-bs-theme="dark"]:root {
   --kp-text-3: #8b857a !important;
   --kp-overlay: rgba(0, 0, 0, .72) !important;
   --kp-shadow: 0 12px 32px rgba(0, 0, 0, .6) !important;
+  --kpr-poster: .92;
 }
 /* ===== СВЕТЛАЯ ===== */
 html[data-bs-theme="light"]:root {
@@ -41,9 +65,10 @@ html[data-bs-theme="light"]:root {
   --kp-warn: #8f5a00 !important;
   --kp-danger: #c62828 !important;
   --kp-shadow: 0 10px 28px rgba(0, 0, 0, .13) !important;
+  --kpr-poster: .95;
 }
 /* жёлтый текст на белом не читался */
-html[data-bs-theme="light"] .kp-topbar .text-warning { color: #8f5a00 !important; }
+html[data-bs-theme="light"] .kp-topbar .text-warning { color: var(--kp-warn) !important; }
 
 /* ===== ОБЩЕЕ: плашки на постерах без синевы ===== */
 .kp-rating-pill, .kp-flag:not(.kp-flag-accent) {

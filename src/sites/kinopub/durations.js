@@ -147,7 +147,7 @@
     .kp-item-row-poster .kp-watched { display: none !important; }
     /* сайт приглушает постеры просмотренного (opacity .55) — возвращаем нормальную яркость */
     .kp-poster.is-watched .kp-poster-img img,
-    .kp-item-row.is-watched .kp-item-row-poster img { opacity: 1 !important; }
+    .kp-item-row.is-watched .kp-item-row-poster img { opacity: var(--kpr-poster, 1) !important; }
     .rikilucy7-watched {
       position: absolute; top: 0; right: 0; z-index: 4;
       width: 26px; height: 26px;

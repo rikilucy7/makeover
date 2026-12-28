@@ -906,7 +906,7 @@ void main() {
     fadeFrom = 0;   // открытие без перехода
     cut.on(recut);
     sizer.observe(root);
-    themer.observe(D.documentElement, { attributes: true, attributeFilter: ['data-bs-theme', 'class'] });
+    themer.observe(D.documentElement, { attributes: true, attributeFilter: ['data-bs-theme', 'data-kpr-dusk', 'class'] });
     window.addEventListener('resize', onResize);
     D.addEventListener('visibilitychange', onVisible);
   }

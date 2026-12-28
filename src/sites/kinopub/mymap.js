@@ -1331,7 +1331,7 @@
     S.sizer = new ResizeObserver(() => { if (S === me) size(); });
     S.sizer.observe(stage);
     S.themer = new MutationObserver(() => { if (S === me) theme(); });
-    S.themer.observe(D.documentElement, { attributes: true, attributeFilter: ['data-bs-theme', 'class'] });
+    S.themer.observe(D.documentElement, { attributes: true, attributeFilter: ['data-bs-theme', 'data-kpr-dusk', 'class'] });
     S.onResize = () => { if (S === me) size(); };
     S.onVisible = () => {
       if (D.hidden) { if (S.frame) cancelAnimationFrame(S.frame); S.frame = 0; S.fly = S.glide = null; keep(); return; }
