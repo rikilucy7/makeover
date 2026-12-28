@@ -14,7 +14,7 @@
   const PLAYER = '.up-root, .kp-player';
   const GRAVE_HASH = '#riki-graveyard';
   // свои списки пользователя: там ничего не прячем
-  const OWN_LISTS = /^\/(history|favorites|watchlist|media\/new-serial-episodes)(\/|$)/;
+  const OWN_LISTS = /^\/(history|favorites|watchlist|myserials|media\/new-serial-episodes)(\/|$)/;
 
   let watchedOn = R.val('watched'), buryOn = R.val('bury'), seenOn = R.val('seen');
   let hideWatched = GM_getValue('hideWatched', false) === true;

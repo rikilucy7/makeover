@@ -62,7 +62,7 @@ def _codes():
         'kp.viewStartRe': r'/^%s\d+/' % view,
         'kp.viewStartIdRe': r'/^%s(\d+)/' % view,
         'kp.viewIdRe': r'/%s(\d+)/' % view,
-        'kp.filmRe': r'/^%s\d+(\/[^\/]*)?\/?$/' % view,
+        'kp.filmRe': r'/^%s\d+(\/s\d+e\d+)?(\/[^\/]*)?\/?$/' % view,
         'kp.softList': '[\n' + ''.join('    /%s/,\n' % s for s in SOFT) + '  ]',
     }
     for sec, host in KV['sections'].items():

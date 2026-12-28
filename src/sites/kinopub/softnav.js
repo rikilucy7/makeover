@@ -39,7 +39,8 @@
   const isSoftPath = (p) => SOFT.some((re) => re.test(p));
   // остальные виды страниц, известные по ui.js и меню сайта; действий среди этих адресов нет (/wish/delete, /device/remove не подходят).
   // «Мои подборки» только точным путём: под /selection/ есть и действия
-  const KNOWN = [/^\/selection\/my\/?$/, /^\/(wish|device(\/user)?|notification\/list|subtitle\/view(\/\d+)?)\/?$/, /^\/kinoblog\/view\/\d+(\/[^\/]*)?\/?$/];
+  const KNOWN = [/^\/$/, /^\/selection\/my\/?$/, /^\/(myserials|device\/user|notification\/list)\/?$/, /^\/(users|plugin)\/[^\/]+\/?$/,
+    /^\/wish(\/(index|perform|completed|rejected|view\/\d+))?\/?$/, /^\/subtitle(\/index|\/view(\/\d+)?)?\/?$/, /^\/kinoblog\/view\/\d+(\/[^\/]*)?\/?$/];
   const isPagePath = (p) => isSoftPath(p) || KNOWN.some((re) => re.test(p));
   // скрипты, общие для всего сайта
   const STOCK = /\/(jquery|yii|bootstrap|ui)([.-][^\/]*)?\.js$/i;
@@ -459,7 +460,7 @@
     q.blur();
   }
 
-  // kind: 'push' (клик, форма) | 'pop' (назад/вперёд); y — позиция прокрутки для 'pop'
+  // kind: 'push' (клик, форма) | 'replace' (вместо текущей записи истории) | 'pop' (назад/вперёд); y — позиция прокрутки для 'pop'
   async function go(href, kind, y) {
     const my = ++seq;
     busy = true;
@@ -481,7 +482,7 @@
     const hard = (to, text) => {
       busy = false;
       why(text);
-      if (moved || kind === 'pop') location.replace(to); else location.href = to;
+      if (moved || kind !== 'push') location.replace(to); else location.href = to;
     };
     try {
       if (wantFilm && !canFilm(new URL(href, location.href).pathname)) throw new Error(html.getAttribute('data-kpr-soft') || 'фильм без плеера');
@@ -512,8 +513,8 @@
       document.dispatchEvent(new CustomEvent('kp-softnav:before', { detail: { url: final.href, kind, page } }));
       // иначе при «назад» браузер сам прокручивает ещё старую страницу; перед перезагрузкой режим возвращается
       if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-      if (kind === 'push') {
-        if (final.href === location.href) history.replaceState(mark(), '', final.href);
+      if (kind !== 'pop') {
+        if (kind === 'replace' || final.href === location.href) history.replaceState(mark(), '', final.href);
         else history.pushState(mark(), '', final.href);
         moved = true;
       }
@@ -584,6 +585,7 @@
   function softTarget(href) {
     let u; try { u = new URL(href, location.href); } catch (er) { return ''; }
     if (u.origin !== location.origin || u.hash || !/^https?:$/.test(u.protocol)) return '';
+    if (u.searchParams.has('ui')) return '';   // переключатель вида сайта, а не страница
     const filmLink = kpFilm.isFilm(u.pathname);
     if (!filmLink && !isPagePath(u.pathname)) return '';
     if (!canLeave() || (filmLink && !canFilm(u.pathname))) return '';
@@ -602,6 +604,13 @@
     go(to, 'push');
   };
   window.addEventListener('click', onClick);
+  // переход для другого модуля (search-jump); отменённое событие = взяли на себя
+  document.addEventListener('kp-softnav:replace', (e) => {
+    const to = softTarget(e.detail);
+    if (!to) return;
+    e.preventDefault();
+    go(to, 'replace');
+  });
   // плашки на плеере (жанр, год): плеер не выпускает их щелчки наружу, поэтому они берутся на перехвате
   document.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('.up-root')) onClick(e); }, true);
   // Enter по выбранной подсказке поиска: ui.js уходит сам через location.href, перехватываем раньше него
@@ -622,6 +631,7 @@
   document.addEventListener('submit', (e) => {
     const f = e.target;
     if (e.defaultPrevented || !(f instanceof HTMLFormElement) || (f.method || 'get').toLowerCase() !== 'get' || (f.target && f.target !== '_self')) return;
+    if (f.hasAttribute('data-kp-comment-form')) return;   // отправляет ui.js, а method у формы не указан
     const sub = e.submitter;
     if (sub && (sub.name || sub.hasAttribute('formaction') || sub.hasAttribute('formmethod') || sub.hasAttribute('formtarget'))) return;   // «Мне повезёт» и т.п.
     if (!canLeave()) return;

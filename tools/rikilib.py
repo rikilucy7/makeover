@@ -378,8 +378,8 @@ def check_soft():
     """Каждый путь из @match проходит какую-нибудь регулярку SOFT, и каждая регулярка находит свой путь в @match."""
     res = [re.compile(x) for x in A.SOFT]
     assert len(res) >= 9, len(res)
-    examples = SOFT_PAGES + ['favorites/view', 'selection/top', 'selection/views', 'selection/categories', 'selection/subscribe', 'selection/view/5/name',
-                             'history/index/u', 'history/search', 'watchlist/u', 'kinoblog/index', 'kinoblog/search', 'media/new-serial-episodes', 'item/search']
+    examples = SOFT_PAGES + ['favorites/view', 'selection/index', 'selection/top', 'selection/views', 'selection/categories', 'selection/subscribe', 'selection/view/5/name',
+                             'history/index', 'history/index/u', 'history/search', 'watchlist/u', 'kinoblog/index', 'kinoblog/search', 'kinoblog/section/x', 'media/new-serial-episodes', 'item/search']
     paths = ['/' + x for x in examples]
     matched = [glob.split('://*')[1] for glob in soft_matches()]
     for p in paths:

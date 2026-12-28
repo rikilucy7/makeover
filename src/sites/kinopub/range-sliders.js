@@ -71,6 +71,7 @@
     .tr-actions .btn:not(.tr-lucky, .tr-reset) { flex: 1 1 auto; }   /* «Найти» заполняет колонку, крестик стоит у правого края */
     .tr-actions .tr-lucky, .tr-actions .tr-reset { flex: none; width: 40px !important; padding: 0 !important; }
     .tr-actions .btn .bi { margin: 0 !important; }
+    .tr-actions .tr-reset { display: inline-flex; align-items: center; justify-content: center; }
     .tr-actions .tr-lucky .bi, .tr-actions .tr-reset .bi { font-size: 1.1em; }
     .tr-actions .tr-reset.is-clean { opacity: .4; }
 
@@ -310,15 +311,14 @@
     }
 
     // сброс: открываем ту же страницу без параметров
-    const reset = document.createElement('button');
-    reset.type = 'button';
+    const reset = document.createElement('a');
+    reset.href = location.pathname;
     reset.className = 'btn btn-secondary tr-reset';
     reset.setAttribute('aria-label', 'Сбросить фильтры');
     const ri = document.createElement('i');
     ri.className = 'bi bi-x-lg';
     reset.appendChild(ri);
     if (!location.search) reset.classList.add('is-clean'); // фильтров нет — кнопка приглушена
-    reset.addEventListener('click', () => { location.href = location.pathname; });
 
     // чтобы Chrome не возвращал старые значения полей при F5
     const form = root.closest('form');

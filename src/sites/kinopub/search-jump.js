@@ -158,7 +158,10 @@
     if (found.size === 0) return false; // пока пусто — ждём
     done = true;
     const href = pick(found);
-    if (href) location.replace(new URL(href, location.href));
+    if (href) {
+      const to = new URL(href, location.href).href;
+      if (document.dispatchEvent(new CustomEvent('kp-softnav:replace', { detail: to, cancelable: true }))) location.replace(to);
+    }
     return true;
   }
 
