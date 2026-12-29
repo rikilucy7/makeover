@@ -13,23 +13,37 @@
           const abandon = this._abandonRulesCheck;                     // аварийный спуск посреди куска: при запасе не нужен
           if (P.calm && typeof abandon === 'function') this._abandonRulesCheck = (x) => { if (this.aqBuf() < P.calm) abandon(x); };
         }
+        // секунды показа впереди: буфер hls.js и то, что за ним лежит на диске (far.js)
         aqBuf() {
           const h = this.hls, m = h && h.media, b = m && h.mainForwardBufferInfo;
-          return b ? b.len / Math.max(0.25, Math.abs(m.playbackRate || 1)) : 0;
+          return b ? (b.len + (h.farMore ? h.farMore() : 0)) / Math.max(0.25, Math.abs(m.playbackRate || 1)) : 0;
+        }
+        // скорость меряет far.js по всей линии (lineSample), поэтому замеры hls.js по одному куску выключены; с диска не считается и время ответа
+        muted(f, disk) {
+          const b = this.bwEstimator;
+          b.sample = () => {};
+          if (disk) b.sampleTTFB = b.sample;
+          try { f(); } finally { delete b.sample; delete b.sampleTTFB; }
         }
         onFragLoaded(e, d) {
-          super.onFragLoaded(e, d);
-          if (this.aq && d.frag.type === 'main' && d.frag.sn !== 'initSegment') {
-            const t = d.frag.stats && d.frag.stats.loading;
-            this.aq.at = performance.now();
-            this.aq.ttfb = t && t.first > t.start ? t.first - t.start : 0;
-            try { this.aq.host = new URL(d.frag.url).hostname; } catch (x) { this.aq.host = ''; }
-          }
-          const f = d.frag, s = f && f.stats, a = this.aq;
-          // короче 30 мс это кэш браузера (перемотка назад): такой «разгон» завысил бы оценку, а настоящей сети он не нужен
-          if (!P.regain || !a || !s || f.type !== 'main' || f.sn === 'initSegment' || !(s.loaded > 100000) || s.loading.end - s.loading.start < 30) return;
-          const est = this.hls.bandwidthEstimate, v = s.loaded * 8000 / Math.max(20, s.loading.end - s.loading.first);
-          if (!(v > est * 1.5)) { a.fast.length = 0; return; }
+          const s = d.frag.stats;
+          this.muted(() => super.onFragLoaded(e, d), s.far);
+          if (!s.far) this.answered(d.frag, s);
+        }
+        onFragBuffered(e, d) { this.muted(() => super.onFragBuffered(e, d), d.frag.stats.far); }
+        // кусок пришёл из сети: когда, как быстро ответил сервер и какой
+        answered(f, s) {
+          const a = this.aq, t = s.loading;
+          if (!a || f.type !== 'main' || f.sn === 'initSegment') return;
+          a.at = performance.now();
+          a.ttfb = t.first > t.start ? t.first - t.start : 0;
+          try { a.host = new URL(f.url).hostname; } catch (x) { a.host = ''; }
+        }
+        lineSample(ms, bytes) {
+          this.bwEstimator.sample(ms, bytes);
+          const a = this.aq, v = bytes * 8000 / Math.max(50, ms);
+          if (!P.regain || !a || bytes < 100000) return;
+          if (!(v > this.hls.bandwidthEstimate * 1.5)) { a.fast.length = 0; return; }
           if (a.fast.push(v) >= 3) { this.hls.bandwidthEstimate = Math.min(...a.fast) * 0.8; a.fast.length = 0; }
         }
         // читается каждые 100 мс, а не раз на кусок: поэтому hold удваивается не чаще раза в 30 с. Чтение принимает решение:

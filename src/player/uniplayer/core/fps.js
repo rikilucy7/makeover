@@ -106,14 +106,15 @@
         [ext(st && codecName(st.codec)), ext(st && st.bitrate ? mbit(st.bitrate) + ' Мбит/с' : '')],
       ]);
       if (st) {
-        const need = st.need.find((n) => n.id === st.shown), k = need && need.keep > 0 && st.speedFrom !== 'default' ? st.speed / need.keep : 0;
-        // сеть всегда в две строки: что идёт сейчас и чем это обеспечено. Не влезающее переходит целым значением
-        const max = FPS.max, speed = speedText(st), age = speed.length > max ? speed.indexOf(' (') : -1;
-        const now = (age < 0 ? [speed] : [speed.slice(0, age), speed.slice(age + 2, -1)]).concat(st.buffer >= 0 ? 'буфер ' + Math.round(st.buffer) + ' с' : []);
+        // сеть всегда в две строки: что идёт сейчас и чем это обеспечено. Не влезающее переходит целым значением.
+        // Пока сеть не тянет, скорость та же, что в строке угла (net-warn.js)
+        const max = FPS.max, [rate, age] = (NW.on ? netSpeedText() : speedText(st)).split(' (');
+        const from = rate + (rate.endsWith('Мбит/с') && st.bitrate ? ' из ' + mbit(needBits(st)) : ''), whole = age ? from + ' (' + age : from;
+        const now = (age && whole.length > max ? [from, age.slice(0, -1)] : [whole]).concat(st.buffer >= 0 ? enoughText(st) : []);
         const mode = st.mode === 'auto' ? 'Авто' : 'вручную', fits = now.concat(mode).join(' · ').length <= max;
         out.сеть = fpsLines([
           (fits ? now.concat(mode) : now).map(main),
-          [fits ? null : main(mode), ext(k ? 'запас ×' + (k >= 9.5 ? Math.round(k) : k.toFixed(1).replace('.', ',')) : ''), ext(st.ttfb > 0 ? 'ответ ' + Math.round(st.ttfb) + ' мс' : ''), ext(serverText())],
+          [fits ? null : main(mode), ext(st.ttfb > 0 ? 'ответ ' + Math.round(st.ttfb) + ' мс' : ''), ext(serverText())],
         ], true);
       }
       const a = st && st.audio, track = a ? [codecName(a.codec), chanName(a.channels)].filter(Boolean).join(' ') : '';
@@ -142,6 +143,7 @@
         if (w > FPS.w) { FPS.w = w; FPS.el.style.setProperty('--up-fps-w', w + 'ch'); }
       }
       FPS.el.classList.toggle('up-low', low);
+      FPS.el.classList.toggle('up-slow', NW.on);
       S.host.classList.add('up-fps-on');
     }
     // Artplayer на паузе панель не прячет, а цифры без движения мыши не нужны: общий признак покоя .up-idle на паузе
@@ -194,7 +196,7 @@
         const width = l[0].contentRect.width;
         if (!width) return;
         const n = width < FPS_NARROW, f = fpsFont(width), max = n ? FPS_LINE_NARROW : fpsFit(width, f);
-        FPS.el.style.fontSize = n ? '' : f + 'px';
+        for (const e of [FPS.el, NW.el]) e.style.fontSize = n ? '' : f + 'px';
         if (max !== FPS.max) { FPS.narrow = n; FPS.max = max; FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w'); }
         S.host.classList.toggle('up-narrow', n);
       }).observe(art.template.$player); } catch (x) { /* без наблюдателя показываем всё */ }

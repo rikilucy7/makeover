@@ -5,6 +5,7 @@
       S.destroyed = true;
       try { netSave(); } catch (e) { /* уборка не зависит от записи памяти */ }
       uiStop();
+      clearInterval(NW.timer);
       if (AQ.ro && AQ.ro.disconnect) { AQ.ro.disconnect(); AQ.ro = null; }
       retryLater(null);
       awUnbind();

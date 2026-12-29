@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.21.0
+// @version      3.22.0
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1322,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.21.0" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.22.0" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1355,6 +1355,9 @@ const R = rikiInit(Object.assign({ name: "Плеер", version: "3.21.0" }, {
         { key: 'origVoice', gm: 'origVoice', type: 'range', min: 5, max: 100, unit: '%', def: 50, live: true, when: { on: 'origVoiceOn', eq: true, why: 'Включите «речь громче» выше' }, label: '«Как в оригинале»: насколько громче речь' },
         { key: 'lazy', gm: 'lazy', type: 'bool', def: true, label: 'Загружать видео только после «Играть»', hint: 'Выключено: видео готовится сразу при открытии страницы.' },
         { key: 'loadInfo', gm: 'loadInfo', type: 'bool', def: true, live: true, label: 'Подробности загрузки', find: 'кружок, лоадер, крутится, скорость, буфер', hint: 'Под кружком загрузки: что происходит, сколько скачано, скорость и сколько ещё ждать.' },
+        { key: 'ahead', gm: 'ahead', type: 'choice', def: 300, live: true, label: 'Запас фильма вперёд', find: 'буфер, кэш, диск, обрыв, интернет, тормозит', hint: 'Переживает провалы сети. Лежит на диске и стирается сам; при 5 минутах это около 300 МБ в 1080p. При 1 минуте диск не используется.', options: [[60, '1 минута'], [300, '5 минут'], [600, '10 минут']] },
+        { key: 'aheadBy', gm: 'aheadBy', type: 'choice', def: 2, live: true, label: 'Во сколько потоков набирать запас', find: 'буфер, параллельно, закачка, скорость', hint: 'Больше потоков: запас набирается быстрее, если сервер отвечает с задержкой. Только на Kinopub. На слабом интернете всегда один.', options: [[1, '1'], [2, '2'], [3, '3']] },
+        { key: 'netWarn', gm: 'netWarn', type: 'bool', def: true, live: true, label: 'Показывать проблемы с сетью', find: 'скорость, мбит, нет сети, интернет', hint: 'Строка в углу, когда фильм идёт быстрее, чем скачивается.' },
         { key: 'pausehide', gm: 'pausehide', type: 'bool', def: true, live: true, label: 'Прятать большой значок на паузе' },
         { key: 'timeLeft', gm: 'timeLeft', type: 'bool', def: true, live: true, label: 'Сколько осталось и во сколько закончится' },
         { key: 'hideTime', gm: 'hideTime', type: 'bool', def: false, live: true, label: 'Скрыть время и полосу', find: 'время, полоса, осталось, прошло, длительность', hint: 'Не видно, сколько прошло и сколько осталось. То же самое в плеере: щёлкните по времени, вернуть — «Показать время».' },
@@ -1489,7 +1492,7 @@ function rikiBridge(R, code, o) {
   };
   if (D.documentElement) put(); else { const mo = new MutationObserver(() => { if (D.documentElement) { mo.disconnect(); put(); } }); mo.observe(D, { childList: true }); }
 }
-R.whenOn(() => rikiBridge(R, PAGE_CODE, {"keys": ["enabled", "net:*", "kp-enabled", "accent", "accentOwn", "bar", "wheel", "cover", "coverPat", "coverTheme", "hoverPrewarm:*", "lazy", "mediaKeys", "muted", "pausehide", "fpsPin", "awayPause", "wake", "coverLast", "barFrames", "loadInfo", "origBtn", "origSec", "origBack", "origTop", "origRu", "origSubs", "origVoiceOn", "origVoice", "subSize", "subColor", "subBack", "subPos", "subShift", "audioShift", "skip", "skipIntro", "skipRecap", "skipCredits", "skipWait", "q", "rate", "timeLeft", "hideTime", "fps", "vol", "settings"], "libs": ["artplayer", "shaka", "hls"], "reload": true, "menu": {"journal": "Сохранить журнал просадок в файл"}}));
+R.whenOn(() => rikiBridge(R, PAGE_CODE, {"keys": ["enabled", "net:*", "kp-enabled", "accent", "accentOwn", "bar", "wheel", "cover", "coverPat", "coverTheme", "hoverPrewarm:*", "lazy", "mediaKeys", "muted", "pausehide", "fpsPin", "awayPause", "wake", "coverLast", "barFrames", "loadInfo", "ahead", "aheadBy", "netWarn", "origBtn", "origSec", "origBack", "origTop", "origRu", "origSubs", "origVoiceOn", "origVoice", "subSize", "subColor", "subBack", "subPos", "subShift", "audioShift", "skip", "skipIntro", "skipRecap", "skipCredits", "skipWait", "q", "rate", "timeLeft", "hideTime", "fps", "vol", "settings"], "libs": ["artplayer", "shaka", "hls"], "reload": true, "menu": {"journal": "Сохранить журнал просадок в файл"}}));
 
 */};
   const PAGE = function () {/*
@@ -2246,6 +2249,14 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root.up-fps-on:not(.up-idle) .up-title{padding-right:60%}
 .up-root.up-narrow .up-fps{font-size:.72em;padding:8px 10px;max-width:56%}
 .up-root.up-fps-on.up-narrow:not(.up-idle) .up-title{padding-right:56%}
+/* строка «сеть не тянет» (net-warn.js): там же, где панель. Панель видна (те же условия, что выше) — строки нет; кружок загрузки с подписью — тоже *∕
+.up-root .up-nw{position:absolute;top:12px;right:14px;z-index:59;padding:.3em .8em;border-radius:var(--rk-r-full);background:var(--rk-over);line-height:1.45;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;color:var(--rk-on-over);
+  visibility:hidden}
+.up-root .up-nw.up-nw-on{visibility:visible}
+.up-root .up-nw b,.up-root .up-fps.up-slow .up-fps-n{font-weight:var(--rk-fw-medium);color:#ff6b61}
+.up-root.up-fps-on .art-video-player.art-control-show .up-nw,.up-root.up-fps-on .art-video-player.art-hover .up-nw,.up-root.up-fps-on.up-menu-open .art-video-player .up-nw,.up-root.up-fps-pin .art-video-player .up-nw,.up-root .up-li.up-li-on~.up-nw{visibility:hidden}
+.up-root.up-fps-on.up-idle:not(.up-fps-pin) .art-video-player .up-nw.up-nw-on{visibility:visible}
+.up-root.up-narrow .up-nw{font-size:.72em;top:8px;right:10px}
 /* шапка фильма в левом углу (head.js). Ширина задана (правую часть занимает панель .up-fps), внутри по ширине: сначала уходят плашки,
    потом оригинальное название. Видна вместе с панелью и всегда на обложке; прозрачность, а не visibility: ссылка берёт фокус с клавиатуры *∕
 .up-root .up-head{position:absolute;top:0;left:0;z-index:59;width:72%;--hy:14px;--hx:18px;--hk:8cqi;padding:var(--hy) var(--hx);container-type:inline-size;pointer-events:none;opacity:0;transition:opacity var(--rk-t-base);
@@ -2594,7 +2605,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
         boost() {
           if (!player) return;
           const p = player;
-          p.configure({ streaming: { bufferingGoal: BUFFER_GOAL } });
+          p.configure({ streaming: { bufferingGoal: bufferGoal() } });
           setTimeout(() => { if (player === p) p.configure({ streaming: { rebufferingGoal: 2 } }); }, 4000);
         },
         stats() { return player ? player.getStats() : null; },
@@ -2616,7 +2627,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       };
       function configFor(audio, m, first) {
         const cfg = {
-          streaming: { bufferingGoal: first ? 3 : BUFFER_GOAL, rebufferingGoal: 2, bufferBehind: 60 },
+          streaming: { bufferingGoal: first ? 3 : bufferGoal(), rebufferingGoal: 2, bufferBehind: 60 },
           abr: { restrictions: { maxWidth: m === 'auto' || m === 'best' ? ladderW(MAX_NOMINAL) : ladderW(m) } },
         };
         if (audio) cfg.preferredAudio = [{ language: audio }];
@@ -2643,23 +2654,37 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
           const abandon = this._abandonRulesCheck;                     // аварийный спуск посреди куска: при запасе не нужен
           if (P.calm && typeof abandon === 'function') this._abandonRulesCheck = (x) => { if (this.aqBuf() < P.calm) abandon(x); };
         }
+        // секунды показа впереди: буфер hls.js и то, что за ним лежит на диске (far.js)
         aqBuf() {
           const h = this.hls, m = h && h.media, b = m && h.mainForwardBufferInfo;
-          return b ? b.len / Math.max(0.25, Math.abs(m.playbackRate || 1)) : 0;
+          return b ? (b.len + (h.farMore ? h.farMore() : 0)) / Math.max(0.25, Math.abs(m.playbackRate || 1)) : 0;
+        }
+        // скорость меряет far.js по всей линии (lineSample), поэтому замеры hls.js по одному куску выключены; с диска не считается и время ответа
+        muted(f, disk) {
+          const b = this.bwEstimator;
+          b.sample = () => {};
+          if (disk) b.sampleTTFB = b.sample;
+          try { f(); } finally { delete b.sample; delete b.sampleTTFB; }
         }
         onFragLoaded(e, d) {
-          super.onFragLoaded(e, d);
-          if (this.aq && d.frag.type === 'main' && d.frag.sn !== 'initSegment') {
-            const t = d.frag.stats && d.frag.stats.loading;
-            this.aq.at = performance.now();
-            this.aq.ttfb = t && t.first > t.start ? t.first - t.start : 0;
-            try { this.aq.host = new URL(d.frag.url).hostname; } catch (x) { this.aq.host = ''; }
-          }
-          const f = d.frag, s = f && f.stats, a = this.aq;
-          // короче 30 мс это кэш браузера (перемотка назад): такой «разгон» завысил бы оценку, а настоящей сети он не нужен
-          if (!P.regain || !a || !s || f.type !== 'main' || f.sn === 'initSegment' || !(s.loaded > 100000) || s.loading.end - s.loading.start < 30) return;
-          const est = this.hls.bandwidthEstimate, v = s.loaded * 8000 / Math.max(20, s.loading.end - s.loading.first);
-          if (!(v > est * 1.5)) { a.fast.length = 0; return; }
+          const s = d.frag.stats;
+          this.muted(() => super.onFragLoaded(e, d), s.far);
+          if (!s.far) this.answered(d.frag, s);
+        }
+        onFragBuffered(e, d) { this.muted(() => super.onFragBuffered(e, d), d.frag.stats.far); }
+        // кусок пришёл из сети: когда, как быстро ответил сервер и какой
+        answered(f, s) {
+          const a = this.aq, t = s.loading;
+          if (!a || f.type !== 'main' || f.sn === 'initSegment') return;
+          a.at = performance.now();
+          a.ttfb = t.first > t.start ? t.first - t.start : 0;
+          try { a.host = new URL(f.url).hostname; } catch (x) { a.host = ''; }
+        }
+        lineSample(ms, bytes) {
+          this.bwEstimator.sample(ms, bytes);
+          const a = this.aq, v = bytes * 8000 / Math.max(50, ms);
+          if (!P.regain || !a || bytes < 100000) return;
+          if (!(v > this.hls.bandwidthEstimate * 1.5)) { a.fast.length = 0; return; }
           if (a.fast.push(v) >= 3) { this.hls.bandwidthEstimate = Math.min(...a.fast) * 0.8; a.fast.length = 0; }
         }
         // читается каждые 100 мс, а не раз на кусок: поэтому hold удваивается не чаще раза в 30 с. Чтение принимает решение:
@@ -2779,16 +2804,9 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       let ahead = null;
       let detour = -1, bad = null;      // временный уровень и кусок, ради которого он взят
       let held = false, waiting = [];   // «только подготовка»: плейлисты грузятся, запросы кусков ждут play
+      let far = null;                   // запас на диске (far.js)
       const release = () => { held = false; for (const l of waiting.splice(0)) if (l.go) l.go(); };
-      const holding = (Base) => class extends Base {
-        load(c, conf, cb) {
-          if (!held) { super.load(c, conf, cb); return; }
-          this.go = () => { this.go = null; super.load(c, conf, cb); };
-          waiting.push(this);
-        }
-        abort() { this.go = null; super.abort(); }
-        destroy() { this.go = null; super.destroy(); }
-      };
+      const dropFar = () => { if (far) { far.destroy(); far = null; } };
       const levels = () => (hls ? hls.levels || [] : []);
       const nominalIdx = (cap) => {
         // уровень с наибольшим nominal не выше cap (при равенстве больший битрейт)
@@ -2843,12 +2861,18 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
         return { action: 2, flags: 0, nextAutoLevel: to };
       };
       const again = () => { clearTimeout(netTimer); netTimer = 0; if (hls) { try { hls.startLoad(); } catch (e) { /* ignore *∕ } } };
-      const online = () => { if (hls && (broken || netTimer || video.readyState < 3)) { broken = ''; again(); } };
+      const online = () => { if (far) far.online(); if (hls && (broken || netTimer || video.readyState < 3)) { broken = ''; again(); } };
+      // кусок этой дорожки пришёл из сети (плееру или нам в запас): сбой пройден
+      const recovered = (type) => {
+        if (broken && (broken === '?' || broken === type)) { broken = ''; pin(); jrPut({ что: 'сеть вернулась', качество: eng.currentQuality() }); }
+        if (!broken) retryReset();
+      };
       const eng = {
         name: 'hls',
         load(v, src, o) {
           video = v;
           return new Promise((resolve, reject) => {
+            dropFar();
             if (hls) { try { hls.destroy(); } catch (e) { /* ignore *∕ } hls = null; }
             mode = o.quality || 'auto';
             curAudio = o.audio || null;
@@ -2868,7 +2892,8 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
               xhrSetup: (xhr) => { try { xhr.withCredentials = false; } catch (e) { /* ignore *∕ } },
             };
             if (curAudio) cfg.audioPreference = { name: curAudio };
-            if (held) cfg.fLoader = holding(Hls.DefaultConfig.loader);
+            far = makeFar({ hold: () => held || detour >= 0, level: () => (mode === 'auto' ? hls.abrController.lastLoadedFragLevel : hls.loadLevel), alive: recovered });
+            cfg.fLoader = far.loader(Hls.DefaultConfig.loader, { held: () => held, waiting: (l) => waiting.push(l) });
             // старт: с памятью о быстрой линии без пробного куска
             const net = netSpeed('hls') * 0.8;
             if (net >= 10e6) { cfg.abrEwmaDefaultEstimate = net; cfg.testBandwidth = false; } else cfg.abrEwmaDefaultEstimate = 5e6;
@@ -2876,6 +2901,8 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
             if (Hls.DefaultConfig && Hls.DefaultConfig.errorController) cfg.errorController = keepLevel(Hls.DefaultConfig.errorController, () => mode !== 'auto', sidestep);
             const h = new Hls(cfg);
             hls = h;
+            h.farMore = far.more;
+            far.attach(h);
             shiftAudio = audioShift(Hls, h, o.audioShift);
             // восстановление перезагружает <video>: браузер ставит паузу и сбрасывает скорость, позвать play() обязаны мы
             const recover = h.recoverMediaError;
@@ -2935,18 +2962,19 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
             // счётчики сбрасывает только кусок той дорожки, что сорвалась: идущий звук не значит, что пошло и видео
             // для подписи под кружком загрузки: какие куски качаются сейчас и сколько байтов пришло всего
             h.on(E.FRAG_LOADING, (ev, d) => { if (d.frag.type === 'main' || d.frag.type === 'audio') now[d.frag.type] = { f: d.frag, done: false }; });
-            h.on(E.FRAG_LOADED, (ev, d) => { const x = now[d.frag.type]; if (x && x.f === d.frag && !x.done) { x.done = true; got += d.frag.stats.loaded; } });
+            const disk = (s) => s.far && !s.joined;     // кусок взят с диска: ни сеть, ни ссылку он не проверяет
+            h.on(E.FRAG_LOADED, (ev, d) => { const x = now[d.frag.type]; if (x && x.f === d.frag && !x.done) { x.done = true; if (!disk(d.frag.stats)) got += d.frag.stats.loaded; } });
             h.on(E.FRAG_BUFFERED, (ev, d) => {
               const f = d.frag;
               if (f.type === 'main') {
-                onChunk();
+                if (!disk(f.stats)) onChunk();
                 // с какой секунды в буфере начинается нынешнее качество
                 const l = h.levels[f.level], n = l && f.sn !== 'initSegment' ? nominalOf(l.width || 0, l.height || 0) : 0;
                 if (n && (!ahead || ahead.n !== n || f.start < ahead.start)) ahead = { n, start: f.start };
               }
               if (detour >= 0 && f.type === bad.type && (f.end > bad.start + 0.5 || f.end < bad.start - 20)) { detour = -1; pin(); }
-              if (broken && (broken === '?' || broken === f.type)) { broken = ''; pin(); jrPut({ что: 'сеть вернулась', качество: eng.currentQuality() }); }
-              if (!broken) retryReset();
+              if (disk(f.stats)) return;
+              recovered(f.type);
             });
             h.attachMedia(video);
             h.loadSource(src.url);
@@ -3078,7 +3106,14 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
         },
         boost() { if (hls) { release(); hls.config.maxBufferLength = BUFFER_GOAL; hls.config.maxBufferSize = 60 * 1000 * 1000; } },
         stats() { return hls ? { bandwidth: hls.bandwidthEstimate } : null; },
-        async destroy() { held = false; waiting = []; clearTimeout(netTimer); netTimer = 0; W.removeEventListener('online', online); const h = hls; hls = null; if (h) { try { h.destroy(); } catch (e) { /* ignore *∕ } } },
+        // для строки «сеть не тянет»: принятые байты, качается ли что-то, сорвана ли загрузка
+        net() {
+          if (!hls || !far) return null;
+          const n = far.net();
+          if (broken || netTimer) n.stalled = true;
+          return n;
+        },
+        async destroy() { held = false; waiting = []; clearTimeout(netTimer); netTimer = 0; W.removeEventListener('online', online); dropFar(); const h = hls; hls = null; if (h) { try { h.destroy(); } catch (e) { /* ignore *∕ } } },
         raw() { return hls; },
       };
       return eng;
@@ -3260,6 +3295,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       bindJournal(art);
       bindFps(art);
       bindLoadInfo(art);
+      bindNetWarn(art);
       bindHead(art);
       bindPrewarm(art);
       applySavedSettings();
@@ -5566,6 +5602,255 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       } catch (e) { lfFail(e); }
     }
 
+    // Качаем в несколько потоков (farStreams) и только когда hls.js сам ничего не берёт из сети: канал всегда его. У каждой вкладки своя база up-far-<id> и замок
+    // с тем же id; пока страница жива, замок занят, базы без замка (закрытые и упавшие вкладки) стирает следующая. Не вышло с замками,
+    // базой или местом на диске: молча выключаемся до перезагрузки, фильм идёт как без запаса. Живые потоки и шифрованные куски не берём.
+    const FAR_DB = 'up-far-', FAR_CAP = 1.5e9, FAR_KEEP = 60, FAR_STALL = 10000, FAR_IDLE = 700, FAR_PAUSES = [5, 15, 30], FAR_OFF = 60, FAR_CACHE = 10;
+    let farDb = null, farDead = false;
+    // сколько секунд фильма держать впереди; FAR_OFF и меньше: диск не нужен
+    const farGoal = () => (saveData() ? FAR_OFF : +store.get('ahead', 300) || 300);
+    const farStreams = () => +store.get('aheadBy', 2) || 2;
+    // Shaka диска не знает: просто держит в буфере больше
+    const bufferGoal = () => (farGoal() > FAR_OFF ? 120 : BUFFER_GOAL);
+    const farKey = (url, from, to) => url + '|' + (to ? from + '-' + to : '');
+
+    function farOpen() {
+      return farDb || (farDb = (async () => {
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2), locks = W.navigator.locks;
+        await new Promise((ok, fail) => { locks.request('up-far:' + id, () => { ok(); return new Promise(() => {}); }).catch(fail); });
+        const db = rikiIdb(FAR_DB + id);
+        await db.set('проба', 1);
+        await db.del('проба');
+        const [held, all] = await Promise.all([locks.query(), W.indexedDB.databases()]);
+        const live = new Set(held.held.map((l) => l.name));
+        for (const d of all) if (d.name.startsWith(FAR_DB) && !live.has('up-far:' + d.name.slice(FAR_DB.length))) W.indexedDB.deleteDatabase(d.name);
+        return db;
+      })().catch((e) => { farDead = true; log('запас на диске:', e && e.name); return null; }));
+    }
+
+    // o.hold(): не качать и не чистить; o.level(): номер качества, которое сейчас берётся; o.alive(type): свой кусок скачался
+    function makeFar(o) {
+      const index = new Map(), skip = new Set(), live = new Set();   // index: ключ → { lane, start, end, bytes, blob? }; live: загрузчики hls.js в сети
+      const jobs = new Map();     // ключ → свой кусок, который качается сейчас
+      const recent = new Map();   // что hls.js только что взял из сети сам: кусок ещё может не числиться в буфере, второй раз его не качаем
+      let hls = null, db = null, total = 0, done = 0, fails = 0, until = 0, idleAt = 0, timer = 0;
+      let busy = 0, tickAt = 0, mark = 0;     // замер линии: сколько мс что-то качалось и сколько байтов было принято к его началу
+
+      const bytes = () => { let n = done; for (const l of live) n += l.stats.loaded; return n; };
+      // звать перед каждым изменением live и jobs: считает время, когда качалось хоть что-нибудь
+      const tick = () => { const now = performance.now(); if (live.size || jobs.size) busy += now - tickAt; tickAt = now; };
+      const restart = () => { busy = 0; mark = bytes(); };
+      // Скорость линии: все принятые байты на всё время закачки, вместе с ожиданием ответа. По одному куску мерить нельзя:
+      // при двух потоках вышла бы половина, а кусок, пришедший рывком, показал бы больше, чем умеет линия
+      const measure = () => {
+        const n = bytes() - mark;
+        if (n < 100000 && busy < 2000) return;
+        hls.abrController.lineSample(busy, n);
+        restart();
+      };
+
+      // дорожки, которые сейчас идут: { d: плейлист, end: докуда в нём уже есть буфер }; null: ещё не известны или поток живой
+      const lanes = () => {
+        const l = hls && hls.levels[o.level()], main = l && l.details, t = hls && (hls.audioTracks || [])[hls.audioTrack];
+        const buf = main && hls.mainForwardBufferInfo, apart = !!(t && t.url);
+        if (!buf || main.live || (apart && !t.details)) return null;
+        const out = [{ d: main, end: buf.end }];
+        if (apart) out.push({ d: t.details, end: (hls.audioForwardBufferInfo || buf).end });
+        return out;
+      };
+      // до какой секунды дорожка есть на диске без дыр, начиная с from
+      const reach = (lane, from) => {
+        for (let at = from; ;) {
+          let next = at;
+          for (const e of index.values()) if (e.lane === lane && e.start <= at + 0.5 && e.end > next) next = e.end;
+          if (next === at) return at;
+          at = next;
+        }
+      };
+      // оборвать свои куски; те, которых уже ждёт сам плеер, только при all
+      const stop = (all) => { for (const [k, j] of jobs) if (all || !j.join.length) { tick(); jobs.delete(k); j.ctl.abort(); j.fail(); } };
+      const drop = (key) => {
+        const e = index.get(key);
+        if (!e) return;
+        index.delete(key); total -= e.bytes;
+        db.del(key).catch(() => {});
+      };
+      const clear = () => { stop(true); for (const k of index.keys()) drop(k); skip.clear(); fails = 0; until = 0; };
+      const keep = (key, e, blob) => {
+        e.blob = blob; index.set(key, e); total += e.bytes;
+        db.set(key, blob).then(() => { delete e.blob; }, (err) => { farDead = true; log('запас на диске:', err && err.name); clear(); });
+      };
+
+      async function get(f, key, lane) {
+        const ctl = new AbortController(), stats = { loaded: 0, total: 0, loading: { start: performance.now(), first: 0, end: 0 } };
+        let ok, fail, stall = 0;
+        const promise = new Promise((a, b) => { ok = a; fail = b; });
+        promise.catch(() => {});
+        const me = { ctl, stats, promise, fail, join: [] };     // join: stats загрузчиков hls.js, ждущих этот же кусок
+        tick(); jobs.set(key, me);
+        const alive = () => { clearTimeout(stall); stall = setTimeout(() => ctl.abort(), FAR_STALL); };
+        try {
+          alive();
+          const br = f.byteRange;
+          const r = await W.fetch(f.url, { signal: ctl.signal, credentials: 'omit', cache: 'no-store', headers: br.length ? { Range: 'bytes=' + br[0] + '-' + (br[1] - 1) } : {} });
+          if (!r.ok) throw { code: r.status };
+          stats.loading.first = performance.now();
+          stats.total = +r.headers.get('content-length') || 0;
+          const parts = [], reader = r.body.getReader();
+          for (;;) {
+            const x = await reader.read();
+            if (x.done) break;
+            alive();
+            parts.push(x.value); stats.loaded += x.value.length; done += x.value.length;
+            for (const s of me.join) { s.loaded = stats.loaded; s.total = stats.total; s.loading.first = stats.loading.first; }
+          }
+          if (jobs.get(key) !== me) return;
+          if (!stats.loaded) throw {};
+          stats.loading.end = performance.now();
+          tick(); jobs.delete(key); fails = 0;
+          o.alive(f.type);
+          measure();
+          hls.abrController.answered(f, stats);
+          const blob = new Blob(parts);
+          keep(key, { lane, start: f.start, end: f.end, bytes: blob.size }, blob);
+          ok(blob);
+          pump(true);
+        } catch (e) {
+          if (jobs.get(key) !== me) return;      // оборвали сами: канал понадобился плееру или кусок больше не нужен
+          tick(); jobs.delete(key); fail(e);
+          const code = (e && e.code) || 0;
+          if (code === 404 || code === 410) { skip.add(key); pump(true); return; }
+          until = performance.now() + 1000 * (code === 401 || code === 403 || code === 429 ? 30 : FAR_PAUSES[Math.min(fails, 2)]);
+          fails++;
+        } finally { clearTimeout(stall); }
+      }
+
+      // chain: только что закончили свой кусок, hls.js всё это время ничего не просил
+      async function pump(chain) {
+        if (farDead || !hls || farGoal() <= FAR_OFF) return;
+        if (!db) { db = await farOpen(); return; }
+        const v = S.video, now = performance.now();
+        if (o.hold() || !S.played || S.cold || live.size || now < until || (!chain && now - idleAt < FAR_IDLE) || total >= FAR_CAP) return;
+        const all = lanes();
+        if (!all) return;
+        const edge = v.currentTime + farGoal() * Math.max(0.25, v.playbackRate || 1);
+        // линия едва тянет фильм: один кусок целиком полезнее двух половинок
+        const n = hls.bandwidthEstimate > 2 * hls.levels[o.level()].bitrate ? farStreams() : 1;
+        while (jobs.size < n) {
+          const next = pick(all, edge, now);
+          if (!next) return;
+          get(next.f, next.key, next.lane);
+        }
+      }
+      // самый ранний кусок, которого ещё нет ни в буфере, ни на диске, ни в закачке
+      function pick(all, edge, now) {
+        let best = null;
+        for (const x of all) {
+          const f = x.d.fragments.find((c) => {
+            if (c.start < x.end - 0.5 || c.gap || c.encrypted) return false;
+            const k = farKey(c.url, c.byteRange[0], c.byteRange[1]);
+            return !index.has(k) && !jobs.has(k) && !skip.has(k) && !(now - recent.get(k) < 5000);
+          });
+          if (f && f.start < edge && (!best || f.start < best.f.start)) best = { f, lane: x.d.url, key: farKey(f.url, f.byteRange[0], f.byteRange[1]) };
+        }
+        return best;
+      }
+
+      // пройденное, слишком дальнее и чужое качество или озвучка не нужны
+      function clean() {
+        if ((!index.size && !jobs.size) || o.hold()) return;
+        if (farGoal() <= FAR_OFF) return clear();
+        const t = S.video.currentTime, edge = t + farGoal() * Math.max(0.25, S.video.playbackRate || 1) + FAR_KEEP, all = lanes(), urls = all && all.map((x) => x.d.url);
+        for (const [k, e] of index) if (e.end < t - FAR_KEEP || e.start > edge || (urls && !urls.includes(e.lane))) drop(k);
+      }
+
+      const far = {
+        attach(h) {
+          hls = h;
+          if (farGoal() > FAR_OFF) farOpen().then((x) => { db = x; });
+          timer = setInterval(() => { clean(); pump(false); }, 500);
+        },
+        destroy() { clearInterval(timer); clear(); live.clear(); hls = null; },
+        online() { until = 0; },
+        // на сколько секунд фильма диск продолжает буфер hls.js: и видео, и звук вместе
+        more() {
+          const all = index.size && farGoal() > FAR_OFF && lanes();
+          return all ? Math.max(0, Math.min(...all.map((x) => reach(x.d.url, x.end))) - all[0].end) : 0;
+        },
+        // bytes: всё принятое из сети за фильм; busy: что-то качается; stalled: своя загрузка сорвалась и ждёт повтора
+        net() { return { bytes: bytes(), busy: live.size > 0 || jobs.size > 0, stalled: fails > 0 }; },
+        // загрузчик для hls.js: сначала диск (или кусок, который качаем прямо сейчас), потом придержка «только подготовка», потом сеть
+        loader(Base, gate) {
+          const join = (c, s) => {
+            const key = farKey(c.url, c.rangeStart, c.rangeEnd), job = jobs.get(key);
+            if (job) {
+              s.joined = true; s.loading.start = job.stats.loading.start; s.loading.first = job.stats.loading.first; s.loaded = job.stats.loaded; s.total = job.stats.total;
+              job.join.push(s);
+              return job.promise;
+            }
+            const e = index.get(key);
+            if (!e) return null;
+            if (e.blob) return Promise.resolve(e.blob);
+            return db.get(key).then((b) => b || Promise.reject(new Error('нет на диске'))).catch((err) => { drop(key); throw err; });
+          };
+          const left = (l) => { if (!live.has(l)) return; tick(); live.delete(l); done += l.stats.loaded; if (!live.size) idleAt = performance.now(); };
+          const unjoin = (s) => { for (const j of jobs.values()) j.join = j.join.filter((x) => x !== s); };
+          return class extends Base {
+            load(c, conf, cb) {
+              const s = this.stats, found = join(c, s);
+              if (!found) { this.fromNet(c, conf, cb); return; }
+              this.context = c; this.config = conf; this.callbacks = cb; this.wait = found;
+              s.far = true;
+              if (!s.loading.start) s.loading.start = performance.now();
+              found.then((b) => b.arrayBuffer()).then((data) => {
+                if (this.wait !== found) return;
+                this.wait = null;
+                s.loaded = s.total = data.byteLength;
+                s.loading.end = performance.now(); s.loading.first = s.loading.first || s.loading.end;
+                cb.onSuccess({ url: c.url, data, code: 200 }, s, c, null);
+              }, () => {
+                if (this.wait !== found) return;
+                // не вышло: обычный путь, как будто диска не было
+                this.wait = this.callbacks = null;
+                s.far = s.joined = false; s.loaded = s.total = 0; s.loading.start = s.loading.first = 0;
+                this.fromNet(c, conf, cb);
+              });
+            }
+            fromNet(c, conf, cb) {
+              if (gate.held()) { this.go = () => { this.go = null; this.fromNet(c, conf, cb); }; gate.waiting(this); return; }
+              stop();     // канал нужен плееру
+              tick(); live.add(this);
+              const own = {};
+              for (const k in cb) own[k] = k === 'onProgress' ? cb[k] : (...a) => {
+                left(this);
+                // плеер скачал сам: сеть есть, свою паузу после сбоя не досиживаем
+                if (k === 'onSuccess') {
+                  fails = until = 0; recent.set(farKey(c.url, c.rangeStart, c.rangeEnd), performance.now());
+                  const t = this.stats.loading;
+                  if (t.first - t.start < FAR_CACHE) restart(); else measure();     // ответ сразу: это кэш браузера, а не сеть
+                }
+                cb[k](...a);
+              };
+              super.load(c, conf, own);
+            }
+            abort() {
+              this.go = null;
+              if (this.wait) { this.wait = null; this.stats.aborted = true; unjoin(this.stats); }
+              super.abort();
+              left(this);
+            }
+            destroy() {
+              this.go = null;
+              if (this.wait) { this.wait = null; unjoin(this.stats); }
+              left(this);
+              super.destroy();
+            }
+          };
+        },
+      };
+      return far;
+    }
+
     // ---------- пропуск: решение ----------
     // Метка: { kind: 'intro'|'recap'|'outro'|'preview'|'scene', start, end (секунды), len (длина версии, 0: неизвестна), sure }.
     // sure: пропускать самим можно. versions — запись из skip.json (формат в tools/skipdb/build.py).
@@ -7163,6 +7448,54 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       liShow(art.loading.show);
     }
 
+    // Скорость: байты, принятые за последние 8 с, пока что-то качается (сорванная загрузка, ждущая повтора, это тоже «качается», со скоростью 0).
+    // Зажигается, если 8 с подряд меньше нужного фильму; гаснет, когда 4 с не меньше 1,1 нужного или качать нечего; горит не меньше 5 с.
+    // Движок без net() (Shaka) строки не даёт. Видна только без панели в углу: та показывает то же самое (fps.js).
+    const NW = { el: null, timer: 0, marks: [], idle: 0, on: false, speed: 0, okAt: 0, since: 0 };
+    const NW_SPAN = 8000, NW_OK = 4000, NW_MIN = 5000;
+    // сколько бит в секунду нужно, чтобы фильм не догонял закачку
+    const needBits = (st) => st.bitrate * Math.max(0.25, Math.abs(S.video.playbackRate || 1));
+    const netSpeedText = () => (NW.speed >= 1000 ? mbit(NW.speed) + ' Мбит/с' : 'Нет сети');
+    const enoughText = (st) => 'хватит на ' + fmt(st.buffer);
+    function nwSet(on, st) {
+      if (on === NW.on) return;
+      NW.on = on; NW.okAt = 0; NW.since = performance.now();
+      NW.el.classList.toggle('up-nw-on', on);
+      if (on) jrPut({ что: 'сеть не тянет', скорость: Math.round(NW.speed), нужно: Math.round(needBits(st)), запас: Math.round(st.buffer) });
+      else jrPut({ что: 'сеть справляется' });
+    }
+    function nwReset() { NW.marks.length = 0; NW.idle = 0; if (NW.el) nwSet(false); }
+    function nwTick() {
+      if (D.hidden) { NW.marks.length = 0; return; }
+      const eng = S.engine, net = eng && eng.net && eng.net(), st = net && eng.autoState();
+      // пока на экране кружок загрузки с подписью, строку прячет CSS: счёт идёт дальше, иначе на рывками идущем фильме она не зажглась бы
+      if (!st || !st.bitrate || !S.started || S.video.ended || S.host.classList.contains('up-cv-on') || store.get('netWarn', true) === false) return nwReset();
+      const now = performance.now(), m = NW.marks;
+      // одна пустая секунда между кусками счёт не обрывает
+      NW.idle = net.busy || net.stalled ? 0 : NW.idle + 1;
+      if (NW.idle > 1) m.length = 0; else m.push([now, net.bytes]);
+      while (m.length > 2 && now - m[1][0] >= NW_SPAN) m.shift();
+      const span = m.length ? now - m[0][0] : 0, need = needBits(st);
+      NW.speed = span ? (net.bytes - m[0][1]) * 8000 / span : 0;
+      if (!NW.on) { if (span >= NW_SPAN - 100 && NW.speed < need) nwSet(true, st); }
+      else {
+        NW.okAt = !m.length || NW.speed >= need * 1.1 ? NW.okAt || now : 0;
+        if (NW.okAt && now - NW.okAt >= NW_OK && now - NW.since >= NW_MIN) nwSet(false);
+      }
+      if (!NW.on) return;
+      const [speed, rest] = NW.el.children;
+      speed.textContent = netSpeedText();
+      rest.textContent = (NW.speed >= 1000 ? ' из ' + mbit(need) : '') + ' · ' + enoughText(st);
+    }
+    function bindNetWarn(art) {
+      NW.el = el('div', { class: 'up-nw', 'aria-hidden': 'true' }, '<b></b><span></span>');
+      art.template.$player.appendChild(NW.el);
+      NW.on = false; NW.marks.length = 0;
+      S.video.addEventListener('emptied', nwReset);
+      clearInterval(NW.timer);
+      NW.timer = setInterval(() => { if (!S.destroyed) nwTick(); }, 1000);
+    }
+
     // ---------- события плеера ----------
     // серия досмотрена (конец видео или уход с титров): сайту сообщаем один раз
     function markEnded() {
@@ -8044,14 +8377,15 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
         [ext(st && codecName(st.codec)), ext(st && st.bitrate ? mbit(st.bitrate) + ' Мбит/с' : '')],
       ]);
       if (st) {
-        const need = st.need.find((n) => n.id === st.shown), k = need && need.keep > 0 && st.speedFrom !== 'default' ? st.speed / need.keep : 0;
-        // сеть всегда в две строки: что идёт сейчас и чем это обеспечено. Не влезающее переходит целым значением
-        const max = FPS.max, speed = speedText(st), age = speed.length > max ? speed.indexOf(' (') : -1;
-        const now = (age < 0 ? [speed] : [speed.slice(0, age), speed.slice(age + 2, -1)]).concat(st.buffer >= 0 ? 'буфер ' + Math.round(st.buffer) + ' с' : []);
+        // сеть всегда в две строки: что идёт сейчас и чем это обеспечено. Не влезающее переходит целым значением.
+        // Пока сеть не тянет, скорость та же, что в строке угла (net-warn.js)
+        const max = FPS.max, [rate, age] = (NW.on ? netSpeedText() : speedText(st)).split(' (');
+        const from = rate + (rate.endsWith('Мбит/с') && st.bitrate ? ' из ' + mbit(needBits(st)) : ''), whole = age ? from + ' (' + age : from;
+        const now = (age && whole.length > max ? [from, age.slice(0, -1)] : [whole]).concat(st.buffer >= 0 ? enoughText(st) : []);
         const mode = st.mode === 'auto' ? 'Авто' : 'вручную', fits = now.concat(mode).join(' · ').length <= max;
         out.сеть = fpsLines([
           (fits ? now.concat(mode) : now).map(main),
-          [fits ? null : main(mode), ext(k ? 'запас ×' + (k >= 9.5 ? Math.round(k) : k.toFixed(1).replace('.', ',')) : ''), ext(st.ttfb > 0 ? 'ответ ' + Math.round(st.ttfb) + ' мс' : ''), ext(serverText())],
+          [fits ? null : main(mode), ext(st.ttfb > 0 ? 'ответ ' + Math.round(st.ttfb) + ' мс' : ''), ext(serverText())],
         ], true);
       }
       const a = st && st.audio, track = a ? [codecName(a.codec), chanName(a.channels)].filter(Boolean).join(' ') : '';
@@ -8080,6 +8414,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
         if (w > FPS.w) { FPS.w = w; FPS.el.style.setProperty('--up-fps-w', w + 'ch'); }
       }
       FPS.el.classList.toggle('up-low', low);
+      FPS.el.classList.toggle('up-slow', NW.on);
       S.host.classList.add('up-fps-on');
     }
     // Artplayer на паузе панель не прячет, а цифры без движения мыши не нужны: общий признак покоя .up-idle на паузе
@@ -8132,7 +8467,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
         const width = l[0].contentRect.width;
         if (!width) return;
         const n = width < FPS_NARROW, f = fpsFont(width), max = n ? FPS_LINE_NARROW : fpsFit(width, f);
-        FPS.el.style.fontSize = n ? '' : f + 'px';
+        for (const e of [FPS.el, NW.el]) e.style.fontSize = n ? '' : f + 'px';
         if (max !== FPS.max) { FPS.narrow = n; FPS.max = max; FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w'); }
         S.host.classList.toggle('up-narrow', n);
       }).observe(art.template.$player); } catch (x) { /* без наблюдателя показываем всё *∕ }
@@ -8215,6 +8550,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       S.destroyed = true;
       try { netSave(); } catch (e) { /* уборка не зависит от записи памяти *∕ }
       uiStop();
+      clearInterval(NW.timer);
       if (AQ.ro && AQ.ro.disconnect) { AQ.ro.disconnect(); AQ.ro = null; }
       retryLater(null);
       awUnbind();

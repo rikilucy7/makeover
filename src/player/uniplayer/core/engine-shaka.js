@@ -82,7 +82,7 @@
         boost() {
           if (!player) return;
           const p = player;
-          p.configure({ streaming: { bufferingGoal: BUFFER_GOAL } });
+          p.configure({ streaming: { bufferingGoal: bufferGoal() } });
           setTimeout(() => { if (player === p) p.configure({ streaming: { rebufferingGoal: 2 } }); }, 4000);
         },
         stats() { return player ? player.getStats() : null; },
@@ -104,7 +104,7 @@
       };
       function configFor(audio, m, first) {
         const cfg = {
-          streaming: { bufferingGoal: first ? 3 : BUFFER_GOAL, rebufferingGoal: 2, bufferBehind: 60 },
+          streaming: { bufferingGoal: first ? 3 : bufferGoal(), rebufferingGoal: 2, bufferBehind: 60 },
           abr: { restrictions: { maxWidth: m === 'auto' || m === 'best' ? ladderW(MAX_NOMINAL) : ladderW(m) } },
         };
         if (audio) cfg.preferredAudio = [{ language: audio }];

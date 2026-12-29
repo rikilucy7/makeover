@@ -4,7 +4,7 @@
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '3.21.0'
+VERSION = '3.22.0'
 NAME = 'Плеер'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player.user.js')   # адрес публикации: L.PUBLISH
 
@@ -71,6 +71,9 @@ schema = """{
         { key: 'origVoice', gm: 'origVoice', type: 'range', min: 5, max: 100, unit: '%%', def: 50, live: true, when: { on: 'origVoiceOn', eq: true, why: 'Включите «речь громче» выше' }, label: '«Как в оригинале»: насколько громче речь' },
         { key: 'lazy', gm: 'lazy', type: 'bool', def: true, label: 'Загружать видео только после «Играть»', hint: 'Выключено: видео готовится сразу при открытии страницы.' },
         { key: 'loadInfo', gm: 'loadInfo', type: 'bool', def: true, live: true, label: 'Подробности загрузки', find: 'кружок, лоадер, крутится, скорость, буфер', hint: 'Под кружком загрузки: что происходит, сколько скачано, скорость и сколько ещё ждать.' },
+        { key: 'ahead', gm: 'ahead', type: 'choice', def: 300, live: true, label: 'Запас фильма вперёд', find: 'буфер, кэш, диск, обрыв, интернет, тормозит', hint: 'Переживает провалы сети. Лежит на диске и стирается сам; при 5 минутах это около 300 МБ в 1080p. При 1 минуте диск не используется.', options: [[60, '1 минута'], [300, '5 минут'], [600, '10 минут']] },
+        { key: 'aheadBy', gm: 'aheadBy', type: 'choice', def: 2, live: true, label: 'Во сколько потоков набирать запас', find: 'буфер, параллельно, закачка, скорость', hint: 'Больше потоков: запас набирается быстрее, если сервер отвечает с задержкой. Только на Kinopub. На слабом интернете всегда один.', options: [[1, '1'], [2, '2'], [3, '3']] },
+        { key: 'netWarn', gm: 'netWarn', type: 'bool', def: true, live: true, label: 'Показывать проблемы с сетью', find: 'скорость, мбит, нет сети, интернет', hint: 'Строка в углу, когда фильм идёт быстрее, чем скачивается.' },
         { key: 'pausehide', gm: 'pausehide', type: 'bool', def: true, live: true, label: 'Прятать большой значок на паузе' },
         { key: 'timeLeft', gm: 'timeLeft', type: 'bool', def: true, live: true, label: 'Сколько осталось и во сколько закончится' },
         { key: 'hideTime', gm: 'hideTime', type: 'bool', def: false, live: true, label: 'Скрыть время и полосу', find: 'время, полоса, осталось, прошло, длительность', hint: 'Не видно, сколько прошло и сколько осталось. То же самое в плеере: щёлкните по времени, вернуть — «Показать время».' },

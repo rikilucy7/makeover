@@ -165,6 +165,8 @@
 
     /*@include core/last-frame.js*/
 
+    /*@include core/far.js*/
+
     /*@include core/skip-rules.js*/
 
     /*@include core/blob-worker.js*/
@@ -188,6 +190,8 @@
     /*@include core/bar-frames.js*/
 
     /*@include core/load-info.js*/
+
+    /*@include core/net-warn.js*/
 
     /*@include core/events.js*/
 

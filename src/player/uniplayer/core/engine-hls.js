@@ -43,16 +43,9 @@
       let ahead = null;
       let detour = -1, bad = null;      // временный уровень и кусок, ради которого он взят
       let held = false, waiting = [];   // «только подготовка»: плейлисты грузятся, запросы кусков ждут play
+      let far = null;                   // запас на диске (far.js)
       const release = () => { held = false; for (const l of waiting.splice(0)) if (l.go) l.go(); };
-      const holding = (Base) => class extends Base {
-        load(c, conf, cb) {
-          if (!held) { super.load(c, conf, cb); return; }
-          this.go = () => { this.go = null; super.load(c, conf, cb); };
-          waiting.push(this);
-        }
-        abort() { this.go = null; super.abort(); }
-        destroy() { this.go = null; super.destroy(); }
-      };
+      const dropFar = () => { if (far) { far.destroy(); far = null; } };
       const levels = () => (hls ? hls.levels || [] : []);
       const nominalIdx = (cap) => {
         // уровень с наибольшим nominal не выше cap (при равенстве больший битрейт)
@@ -107,12 +100,18 @@
         return { action: 2, flags: 0, nextAutoLevel: to };
       };
       const again = () => { clearTimeout(netTimer); netTimer = 0; if (hls) { try { hls.startLoad(); } catch (e) { /* ignore */ } } };
-      const online = () => { if (hls && (broken || netTimer || video.readyState < 3)) { broken = ''; again(); } };
+      const online = () => { if (far) far.online(); if (hls && (broken || netTimer || video.readyState < 3)) { broken = ''; again(); } };
+      // кусок этой дорожки пришёл из сети (плееру или нам в запас): сбой пройден
+      const recovered = (type) => {
+        if (broken && (broken === '?' || broken === type)) { broken = ''; pin(); jrPut({ что: 'сеть вернулась', качество: eng.currentQuality() }); }
+        if (!broken) retryReset();
+      };
       const eng = {
         name: 'hls',
         load(v, src, o) {
           video = v;
           return new Promise((resolve, reject) => {
+            dropFar();
             if (hls) { try { hls.destroy(); } catch (e) { /* ignore */ } hls = null; }
             mode = o.quality || 'auto';
             curAudio = o.audio || null;
@@ -132,7 +131,8 @@
               xhrSetup: (xhr) => { try { xhr.withCredentials = false; } catch (e) { /* ignore */ } },
             };
             if (curAudio) cfg.audioPreference = { name: curAudio };
-            if (held) cfg.fLoader = holding(Hls.DefaultConfig.loader);
+            far = makeFar({ hold: () => held || detour >= 0, level: () => (mode === 'auto' ? hls.abrController.lastLoadedFragLevel : hls.loadLevel), alive: recovered });
+            cfg.fLoader = far.loader(Hls.DefaultConfig.loader, { held: () => held, waiting: (l) => waiting.push(l) });
             // старт: с памятью о быстрой линии без пробного куска
             const net = netSpeed('hls') * 0.8;
             if (net >= 10e6) { cfg.abrEwmaDefaultEstimate = net; cfg.testBandwidth = false; } else cfg.abrEwmaDefaultEstimate = 5e6;
@@ -140,6 +140,8 @@
             if (Hls.DefaultConfig && Hls.DefaultConfig.errorController) cfg.errorController = keepLevel(Hls.DefaultConfig.errorController, () => mode !== 'auto', sidestep);
             const h = new Hls(cfg);
             hls = h;
+            h.farMore = far.more;
+            far.attach(h);
             shiftAudio = audioShift(Hls, h, o.audioShift);
             // восстановление перезагружает <video>: браузер ставит паузу и сбрасывает скорость, позвать play() обязаны мы
             const recover = h.recoverMediaError;
@@ -199,18 +201,19 @@
             // счётчики сбрасывает только кусок той дорожки, что сорвалась: идущий звук не значит, что пошло и видео
             // для подписи под кружком загрузки: какие куски качаются сейчас и сколько байтов пришло всего
             h.on(E.FRAG_LOADING, (ev, d) => { if (d.frag.type === 'main' || d.frag.type === 'audio') now[d.frag.type] = { f: d.frag, done: false }; });
-            h.on(E.FRAG_LOADED, (ev, d) => { const x = now[d.frag.type]; if (x && x.f === d.frag && !x.done) { x.done = true; got += d.frag.stats.loaded; } });
+            const disk = (s) => s.far && !s.joined;     // кусок взят с диска: ни сеть, ни ссылку он не проверяет
+            h.on(E.FRAG_LOADED, (ev, d) => { const x = now[d.frag.type]; if (x && x.f === d.frag && !x.done) { x.done = true; if (!disk(d.frag.stats)) got += d.frag.stats.loaded; } });
             h.on(E.FRAG_BUFFERED, (ev, d) => {
               const f = d.frag;
               if (f.type === 'main') {
-                onChunk();
+                if (!disk(f.stats)) onChunk();
                 // с какой секунды в буфере начинается нынешнее качество
                 const l = h.levels[f.level], n = l && f.sn !== 'initSegment' ? nominalOf(l.width || 0, l.height || 0) : 0;
                 if (n && (!ahead || ahead.n !== n || f.start < ahead.start)) ahead = { n, start: f.start };
               }
               if (detour >= 0 && f.type === bad.type && (f.end > bad.start + 0.5 || f.end < bad.start - 20)) { detour = -1; pin(); }
-              if (broken && (broken === '?' || broken === f.type)) { broken = ''; pin(); jrPut({ что: 'сеть вернулась', качество: eng.currentQuality() }); }
-              if (!broken) retryReset();
+              if (disk(f.stats)) return;
+              recovered(f.type);
             });
             h.attachMedia(video);
             h.loadSource(src.url);
@@ -342,7 +345,14 @@
         },
         boost() { if (hls) { release(); hls.config.maxBufferLength = BUFFER_GOAL; hls.config.maxBufferSize = 60 * 1000 * 1000; } },
         stats() { return hls ? { bandwidth: hls.bandwidthEstimate } : null; },
-        async destroy() { held = false; waiting = []; clearTimeout(netTimer); netTimer = 0; W.removeEventListener('online', online); const h = hls; hls = null; if (h) { try { h.destroy(); } catch (e) { /* ignore */ } } },
+        // для строки «сеть не тянет»: принятые байты, качается ли что-то, сорвана ли загрузка
+        net() {
+          if (!hls || !far) return null;
+          const n = far.net();
+          if (broken || netTimer) n.stalled = true;
+          return n;
+        },
+        async destroy() { held = false; waiting = []; clearTimeout(netTimer); netTimer = 0; W.removeEventListener('online', online); dropFar(); const h = hls; hls = null; if (h) { try { h.destroy(); } catch (e) { /* ignore */ } } },
         raw() { return hls; },
       };
       return eng;

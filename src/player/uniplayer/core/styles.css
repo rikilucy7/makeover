@@ -283,6 +283,14 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root.up-fps-on:not(.up-idle) .up-title{padding-right:60%}
 .up-root.up-narrow .up-fps{font-size:.72em;padding:8px 10px;max-width:56%}
 .up-root.up-fps-on.up-narrow:not(.up-idle) .up-title{padding-right:56%}
+/* строка «сеть не тянет» (net-warn.js): там же, где панель. Панель видна (те же условия, что выше) — строки нет; кружок загрузки с подписью — тоже */
+.up-root .up-nw{position:absolute;top:12px;right:14px;z-index:59;padding:.3em .8em;border-radius:var(--rk-r-full);background:var(--rk-over);line-height:1.45;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;color:var(--rk-on-over);
+  visibility:hidden}
+.up-root .up-nw.up-nw-on{visibility:visible}
+.up-root .up-nw b,.up-root .up-fps.up-slow .up-fps-n{font-weight:var(--rk-fw-medium);color:#ff6b61}
+.up-root.up-fps-on .art-video-player.art-control-show .up-nw,.up-root.up-fps-on .art-video-player.art-hover .up-nw,.up-root.up-fps-on.up-menu-open .art-video-player .up-nw,.up-root.up-fps-pin .art-video-player .up-nw,.up-root .up-li.up-li-on~.up-nw{visibility:hidden}
+.up-root.up-fps-on.up-idle:not(.up-fps-pin) .art-video-player .up-nw.up-nw-on{visibility:visible}
+.up-root.up-narrow .up-nw{font-size:.72em;top:8px;right:10px}
 /* шапка фильма в левом углу (head.js). Ширина задана (правую часть занимает панель .up-fps), внутри по ширине: сначала уходят плашки,
    потом оригинальное название. Видна вместе с панелью и всегда на обложке; прозрачность, а не visibility: ссылка берёт фокус с клавиатуры */
 .up-root .up-head{position:absolute;top:0;left:0;z-index:59;width:72%;--hy:14px;--hx:18px;--hk:8cqi;padding:var(--hy) var(--hx);container-type:inline-size;pointer-events:none;opacity:0;transition:opacity var(--rk-t-base);

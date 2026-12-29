@@ -116,6 +116,7 @@
       bindJournal(art);
       bindFps(art);
       bindLoadInfo(art);
+      bindNetWarn(art);
       bindHead(art);
       bindPrewarm(art);
       applySavedSettings();
