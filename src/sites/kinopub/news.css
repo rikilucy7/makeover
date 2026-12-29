@@ -6,7 +6,7 @@
 .kpr-news-day { margin-top: 28px; }
 .kpr-news-day > summary { display: flex; align-items: baseline; gap: var(--rk-s-12); cursor: pointer; list-style: none; }
 .kpr-news-day > summary::-webkit-details-marker { display: none; }
-.kpr-news-day h2 { flex: 0 0 auto; margin: 0; font-size: var(--rk-fs-2xl); font-weight: var(--rk-fw-bold); }
+.kpr-news-day h2 { flex: 0 0 auto; margin: 0; font-size: var(--rk-fs-2xl); font-weight: var(--rk-fw-head); }
 .kpr-news-day h2::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 12px 3px 2px; border: solid var(--kp-text-2); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .kpr-news-day[open] h2::before { margin-bottom: 5px; transform: rotate(45deg); }
 .kpr-news-day > summary:hover h2 { color: var(--kp-accent); }

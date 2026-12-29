@@ -46,7 +46,7 @@
 .kpr-base-series + *, .kpr-base-group > div > .btn { margin-top: 12px; }
 
 .kpr-base-back { color: var(--kp-text-2); text-decoration: none; }
-.kpr-base-title { display: flex; flex-wrap: wrap; gap: var(--rk-s-8) var(--rk-s-16); margin: 4px 0 12px; font-size: var(--rk-fs-2xl); font-weight: var(--rk-fw-bold); }
+.kpr-base-title { display: flex; flex-wrap: wrap; gap: var(--rk-s-8) var(--rk-s-16); margin: 4px 0 12px; font-size: var(--rk-fs-2xl); font-weight: var(--rk-fw-head); }
 .kpr-base-subject { display: inline-flex; align-items: center; gap: var(--rk-s-6); }
 .kpr-base-x { color: var(--kp-text-2); text-decoration: none; }
 .kpr-base-near { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rk-s-8); margin-bottom: 16px; }

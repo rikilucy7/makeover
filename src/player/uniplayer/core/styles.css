@@ -310,8 +310,9 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-head>:first-child{margin-top:calc(-1*var(--hy));padding-top:var(--hy)}
 /* крупно, но не шире блока (cqi): в узком плеере мельче. Длинное название в две строки, оригинал всегда под ним */
 .up-root .up-head-line{line-height:1.2}
+.up-root :is(.up-head-title,.up-head-orig,.up-cv-title,.up-cv-sub,.up-ep-now){padding-bottom:.1em;margin-bottom:-.1em}   /* хвосты букв ниже плотной строки: иначе их срежет */
 .up-root .up-head-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:min(3.2em,var(--hk)*1.1);font-weight:var(--rk-fw-bold)}
-.up-root .up-head-orig{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:min(2.1em,var(--hk)*.8);font-weight:var(--rk-fw-bold);color:var(--up-accent)}
+.up-root .up-head-orig{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:min(2.1em,var(--hk)*.8);font-weight:var(--rk-fw-heavy);color:var(--up-accent)}
 /* светлая обложка: цвет тот же, тень как поверх фильма, иначе жёлтого на белом не видно */
 .up-root.up-cv-on.up-cv-light .up-head-orig{text-shadow:0 0 1px rgba(0,0,0,.75),0 1px 3px rgba(0,0,0,.45)}
 .up-root .up-head-tags{display:flex;flex-wrap:wrap;gap:var(--rk-s-4);padding-top:calc(6px * var(--up-ui,1))}

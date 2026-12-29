@@ -29,12 +29,12 @@
 /* «Как этот, но…»: исходный фильм в первом столбце той же сетки, что и похожие, рядом всё о нём */
 .kpr-idea-seed { align-items: start; margin: 8px 0 24px; }
 .kpr-idea-info { grid-column: 2 / -1; min-width: 0; }
-.kpr-idea-title { margin: 0; font-size: clamp(1.4rem, 2.6vw, 2rem); font-weight: var(--rk-fw-bold); line-height: 1.15; overflow-wrap: anywhere; }
+.kpr-idea-title { margin: 0; font-size: clamp(1.4rem, 2.6vw, 2rem); font-weight: var(--rk-fw-head); line-height: 1.15; overflow-wrap: anywhere; }
 .kpr-idea-orig { margin: 2px 0 0; color: var(--kp-text-2); font-size: var(--rk-fs-lg); overflow-wrap: anywhere; }
 .kpr-idea-meta { margin: 8px 0 0; overflow-wrap: anywhere; }
 .kpr-idea-info > .kpr-sim-chips { gap: var(--rk-s-6); padding: 10px 0 0; }
 .kpr-idea-info .kpr-sim-chip { padding: 3px 10px; font-size: var(--rk-fs-sm); }
-.kpr-idea-label { margin: 24px 0 10px; font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-bold); }
+.kpr-idea-label { margin: 24px 0 10px; font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-head); }
 .kpr-idea-slot > .kpr-idea-title { margin-bottom: 8px; font-size: var(--rk-fs-xl); }
 .kpr-idea-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--rk-s-8); margin-bottom: 12px; }
 .kpr-idea-knobs { display: flex; flex-wrap: wrap; gap: var(--rk-s-8); }
@@ -48,7 +48,7 @@
 .kpr-idea-slot { display: flex; flex-direction: column; align-items: stretch; gap: var(--rk-s-8); min-width: 0; padding: 12px; border: 2px dashed var(--kp-line); border-radius: var(--rk-r-md); min-height: 8rem; justify-content: center; }
 .kpr-idea-slot:has(.kp-poster) { padding: 0; border: 0; }   /* пунктир только у пустого места */
 .kpr-idea-swap { font-size: var(--rk-fs-2xl); line-height: 1; padding: 10px 14px; }
-.kpr-idea-wild { margin: 4px 0 8px; font-size: clamp(1.6rem, 4vw, 2.6rem); font-weight: var(--rk-fw-bold); line-height: 1.1; overflow-wrap: anywhere; }
+.kpr-idea-wild { margin: 4px 0 8px; font-size: clamp(1.6rem, 4vw, 2.6rem); font-weight: var(--rk-fw-head); line-height: 1.1; overflow-wrap: anywhere; }
 .kpr-idea-next { margin-bottom: 16px; min-width: 10rem; }
 .kpr-idea-offer { max-width: 40rem; }
 .kpr-base-body > .btn { margin: 12px 0 16px; }

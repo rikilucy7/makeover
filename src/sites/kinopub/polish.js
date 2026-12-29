@@ -20,14 +20,14 @@
 
     /* --- вкладки: подчёркивание вместо «папок» --- */
     html .nav-tabs { gap: var(--rk-s-24); border-bottom: 1px solid var(--kp-line); }
-    html .nav-tabs .nav-link { margin: 0 0 -1px; padding: 10px 0; border: 0; border-radius: 0; background: none; color: var(--kp-text-2); font-weight: var(--rk-fw-medium); }
+    html .nav-tabs .nav-link { margin: 0 0 -1px; padding: 10px 0; border: 0; border-radius: 0; background: none; color: var(--kp-text-2); font-weight: var(--rk-fw-normal); }
     html .nav-tabs .nav-link:hover { color: var(--kp-text); }
     html .nav-tabs .nav-link.active { background: none; color: var(--kp-text); box-shadow: inset 0 -2px 0 var(--kp-accent); }
 
     /* --- страница фильма: линия и заголовок как в остальных разделах, «Добавить» без яркой рамки --- */
     html .kp-main hr:not(.dropdown-divider) { border-top: 1px solid var(--kp-line); opacity: 1; }
     /* без :has() по странице с плеером: с ним браузер пересчитывал лишние стили при каждом изменении внутри плеера */
-    html .kp-main hr + .lead { font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-bold); line-height: 1.2; }
+    html .kp-main hr + .lead { font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-head); line-height: 1.2; }
     html .kp-dl .btn-outline-primary { --bs-btn-border-color: transparent; --bs-btn-bg: rgba(var(--kp-accent-rgb), .1); --bs-btn-hover-border-color: transparent; --bs-btn-border-radius: var(--kp-radius-xs); }
 
     /* --- выпадающие меню: пункт внутри скруглённой панели сам скруглён --- */

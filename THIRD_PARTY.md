@@ -14,7 +14,7 @@
 | Значки Bootstrap Icons (`search`, `hand-thumbs-up-fill`) | [twbs/icons](https://github.com/twbs/icons) | MIT ([текст](licenses/MIT-bootstrap-icons.txt)) | `sites/krasview/` | `krasview-redesign.user.js` |
 | Значки Material Icons (`push_pin`, перемотка, серии, субтитры) | [google/material-design-icons](https://github.com/google/material-design-icons) | Apache-2.0 ([текст](licenses/Apache-2.0.txt)) | `sites/youtube/sidebar.js`, `player/uniplayer/core/state.js` | `youtube.user.js`, `player.user.js` |
 | Значки Lucide (`sparkles`, `sliders-vertical`, `audio-lines`, `fullscreen`) | [lucide-icons/lucide](https://github.com/lucide-icons/lucide) | ISC, текст в файлах | `addons/picture/`, `addons/sound/panel.js`, `player/frame/panel.js` | `player.user.js`, `player-sound.user.js`, `player-picture.user.js` |
-| Шрифт Tenor Sans, урезан до нужных букв, добавлены цифры одной ширины, внутри файла назван «Riki Head» | [google/fonts, ofl/tenorsans](https://github.com/google/fonts/tree/main/ofl/tenorsans) | SIL OFL 1.1 ([текст](src/shared/design/head-OFL.txt)) | `shared/design/head.woff2` | `kinopub-redesign.user.js`, `player.user.js` |
+| Шрифт Ysabeau Office, урезан до нужных букв и толщин, буквы крупнее, внутри файла назван «Riki Sans» | [google/fonts, ofl/ysabeauoffice](https://github.com/google/fonts/tree/main/ofl/ysabeauoffice) | SIL OFL 1.1 ([текст](src/shared/design/head-OFL.txt)) | `shared/design/head.woff2` | `kinopub-redesign.user.js`, `player.user.js` |
 
 ## Библиотеки, которые скачиваются по ссылке и в репозитории не лежат
 

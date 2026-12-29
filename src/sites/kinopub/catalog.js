@@ -89,7 +89,7 @@
     .kpr-lmark > svg { fill: currentColor; }
     :is(a.kp-poster, .kp-item-row).is-watched .kpr-lmark { right: 26px; }
     /* кнопки у вкладок: той же высоты и вида, что сегментный переключатель сайта */
-    .kpr-hide, .kpr-tomb { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--rk-s-8); box-sizing: border-box; height: var(--rk-h-md); margin: 0; padding: 0 14px; border: 0; border-radius: var(--rk-r-sm); background: var(--kp-surface-2); color: var(--kp-text-2); font-size: var(--rk-fs-md); font-weight: var(--rk-fw-medium); line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; }
+    .kpr-hide, .kpr-tomb { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--rk-s-8); box-sizing: border-box; height: var(--rk-h-md); margin: 0; padding: 0 14px; border: 0; border-radius: var(--rk-r-sm); background: var(--kp-surface-2); color: var(--kp-text-2); font-size: var(--rk-fs-md); font-weight: var(--rk-fw-normal); line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; }
     .kpr-hide:hover, .kpr-tomb:hover { color: var(--kp-text); }
     .kpr-hide:focus-visible, .kpr-tomb:focus-visible { outline: 2px solid var(--kp-accent); outline-offset: 2px; }
     .kpr-hide > .bi { font-size: var(--rk-fs-lg); }

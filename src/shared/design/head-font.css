@@ -1,2 +1,3 @@
-//! шрифт сайта и плеера: только объявление, вставляется рядом с tokens.css там, где подключён head-font.js
---rk-ff: "Riki Head", system-ui, -apple-system, sans-serif;
+//! шрифт сайта и плеера: объявление и его толщины (жирное у него плотное, поэтому мягче общей шкалы), вставляется сразу после tokens.css там, где подключён head-font.js
+--rk-ff: "Riki Sans", system-ui, -apple-system, sans-serif;
+--rk-fw-head: 400; --rk-fw-medium: 500; --rk-fw-bold: 600; --rk-fw-heavy: 700;

@@ -18,6 +18,9 @@ html .kp-page-head--plain { background: none; }
 /* весь сайт одним шрифтом */
 html body { font-family: var(--rk-ff); }
 html :is(h1, h2, h3, .kp-section-title, .kp-main hr + .lead, .kp-poster-title) { letter-spacing: 0; }
+/* верх страницы тонкий: заголовки берут размером, вкладки и кнопки рядом с ними цветом; жирное остаётся названиям фильмов */
+html :is(h1, h2, .kp-section-title) { font-weight: var(--rk-fw-head); }
+html .kp-segment .nav-link, html .kp-page-head .btn { font-weight: var(--rk-fw-normal); }
 
 /* --- кнопки и переключатели в шапке страницы: без рамок, видно только выбранное --- */
 html .kp-segment { border-color: transparent; background: none; box-shadow: none; }
