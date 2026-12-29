@@ -77,7 +77,7 @@
     if (d.rm && a.dataset.kvlOrig) a.href = a.dataset.kvlOrig;   // раньше уже подменили на видео: возвращаем страницу канала
     const top = el('span', 'kvl-top'); let dur = null;
     
-    if (d.dur) { dur = el('span', 'kvl-pill kvl-rp kvl-dur', hm(d.dur)); top.appendChild(dur); }
+    if (d.dur) { dur = el('span', 'kvl-pill kvl-rp kvl-dur', rikiClock(d.dur / 60)); top.appendChild(dur); }
     if (d.rm) { const c = el('span', 'kvl-pill kvl-rp kvl-cam kvl-rmp', 'Удалено'); c.title = 'Удалено по требованию правообладателя'; top.appendChild(c); a.classList.add('kvl-bad', 'kvl-rm'); }
     else if (d.bad) { const c = el('span', 'kvl-pill kvl-rp kvl-cam', 'CAM'); c.title = d.raw || 'Плохое качество'; top.appendChild(c); a.classList.add('kvl-bad'); }
     else if (d.q) top.appendChild(el('span', 'kvl-pill kvl-rp kvl-q', d.q));
@@ -101,7 +101,7 @@
       a.dataset.kvlH = '1';
       const cur = () => a.querySelector('.kvl-dur');
       a.addEventListener('mouseenter', () => { const e = cur(), dd = a._kvlD; if (!e || !dd || !dd.dur) return; const t = new Date(Date.now() + dd.dur * 1000); e.textContent = 'до ' + pad2(t.getHours()) + ':' + pad2(t.getMinutes()); });
-      a.addEventListener('mouseleave', () => { const e = cur(), dd = a._kvlD; if (e && dd) e.textContent = hm(dd.dur); });
+      a.addEventListener('mouseleave', () => { const e = cur(), dd = a._kvlD; if (e && dd) e.textContent = rikiClock(dd.dur / 60); });
     }
   }
   let cdIO = null;

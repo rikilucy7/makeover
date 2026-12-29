@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import rikilib as L
 from rikilib import read, body, rep, js
 
-VERSION = '1.26.0'
+VERSION = '1.26.1'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))

@@ -3,7 +3,7 @@
   const BAD = /(^|[^a-zа-я0-9])(cam-?rip|hd-?cam|cam|ts|hd-?ts|tc|hd-?tc|telesync|telecine|screener|dvdscr|scr|workprint)([^a-zа-я0-9]|$)|экранк|камрип|телесинк/i;
   const TTL_CD = 12 * 3600e3, CD_PAR = 3;
   const durSec = (t) => { const p = (t || '').split(':').map(Number); if (!p.length || p.length > 3 || p.some(isNaN)) return 0; return p.reduce((a, x) => a * 60 + x, 0); };
-  const hm = (sec) => { const m = Math.round(sec / 60); return Math.floor(m / 60) + 'ч:' + String(m % 60).padStart(2, '0') + 'м'; };
+  /*@include ../../../../shared/clock.js*/
   const pad2 = (n) => String(n).padStart(2, '0');
   function parseCardData(doc) {
     const series = !!doc.getElementById('channel-category-line');

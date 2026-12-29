@@ -29,6 +29,7 @@
     }
     html .dropdown-item:has(> :is(.bi, .kpr-gi)) { display: flex; align-items: center; }
     html :is(.kp-nav-link, .ks-pin, .dropdown-item) > .bi::before { display: block; }
+    html .kp-nav-link > .bi::before { margin-inline: calc(50% - .625em); }   /* ровно посередине узкого меню */
     html .btn-close { --bs-btn-close-bg: ${url('cross', '#000', 2.5)}; }
     ${rules('html', ICONS)}
     ${rules('html :is(.kp-nav-link, .kp-tab, .kp-topbar .dropdown-menu)', MENU)}`);

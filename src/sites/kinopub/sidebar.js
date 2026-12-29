@@ -15,7 +15,7 @@
   'use strict';
 
   const RAIL = 56;          // px — ширина свёрнутого меню (только иконки)
-  const OPEN = 224;         // px — ширина раскрытого (у сайта было 248): «База фильмов» с плашкой «Бета» входит целиком
+  const OPEN = 214;         // px — ширина раскрытого (у сайта было 248): «База фильмов» с плашкой «Бета» входит целиком
   const HOVER_DELAY = 80;   // мс — задержка перед раскрытием при наведении
   const LEAVE_DELAY = 200;  // мс — задержка перед сворачиванием (курсор чуть соскочил — не закрывается)
   const ANIM = 220;         // мс — длительность раскрытия/сворачивания
@@ -95,7 +95,7 @@
       html.ks-on .kp-nav-link .kp-badge { flex: none; }
       html.ks-on .kp-nav-link span,
       html.ks-on .kp-nav-link .kp-badge { transition: opacity ${ANIM}ms ease ${LEAVE_DELAY}ms; }
-      html.ks-on .kp-nav-title { transition: color ${ANIM}ms ease ${LEAVE_DELAY}ms; }
+      html.ks-on .kp-nav-title { color: var(--kp-accent); font-weight: var(--rk-fw-heavy); transition: color ${ANIM}ms ease ${LEAVE_DELAY}ms; }
       html.ks-on .kp-sidebar:hover .kp-nav-link span,
       html.ks-on .kp-sidebar:hover .kp-nav-link .kp-badge,
       html.ks-on .kp-sidebar:hover .kp-nav-title,
@@ -109,8 +109,8 @@
 
       /* в свёрнутом виде вместо заголовков разделов — тонкая черта */
       html.ks-on .kp-nav-title::after {
-        content: ""; position: absolute; left: 12px; right: 12px; bottom: 8px;
-        border-top: 1px solid var(--kp-line); opacity: 0; transition: opacity ${ANIM}ms ease ${LEAVE_DELAY}ms;
+        content: ""; position: absolute; left: 10px; right: 10px; top: 50%;   /* ширина и место как у значков; такая же черта у .kpr-nav-line */
+        border-top: 1px solid var(--kp-accent); opacity: 0; transition: opacity ${ANIM}ms ease ${LEAVE_DELAY}ms;
       }
       html.ks-on:not(.ks-pinned) .kp-sidebar:not(:hover) .kp-nav-title::after { opacity: 1; }
       html.ks-on .ks-pin + .kp-nav-title::after { display: none; }

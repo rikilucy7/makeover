@@ -107,7 +107,7 @@
     .kp-poster .kp-flags > .kp-flag,
     .kp-item-row-poster .kp-flags > .kp-flag { display: none !important; }
 
-    .rikilucy7-flag { display: inline-flex !important; align-items: center; white-space: nowrap; }
+    .rikilucy7-flag { display: inline-flex !important; align-items: center; color: var(--kpr-gold) !important; white-space: nowrap; }
     .rikilucy7-flag.is-late { color: #ff8a80 !important; }
 
     .rikilucy7-spin {

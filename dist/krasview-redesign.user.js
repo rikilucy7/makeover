@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Krasview: редизайн
 // @namespace    krasview.redesign
-// @version      2.8.3
+// @version      2.8.4
 // @description  Тёмная и светлая темы, новая раскладка каталога и страницы видео (меню слева, карточки 2:3, плашки качества и оценок, постеры Кинопоиска), встроенная блокировка рекламы и быстрый старт видео. Для zseek, smartkino, sersoap, hlamer, qanime. Настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1268,7 +1268,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Krasview: редизайн", version: "2.8.3" }, {
+const R = rikiInit(Object.assign({ name: "Krasview: редизайн", version: "2.8.4" }, {
     id: 'krasview-redesign', icon: 'M3 5h18v14H3zM8 5v14M16 5v14M3 12h5M16 12h5', order: 2,
     shared: [],
     sections: [
@@ -3435,7 +3435,11 @@ MODULES.layout = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
   const BAD = /(^|[^a-zа-я0-9])(cam-?rip|hd-?cam|cam|ts|hd-?ts|tc|hd-?tc|telesync|telecine|screener|dvdscr|scr|workprint)([^a-zа-я0-9]|$)|экранк|камрип|телесинк/i;
   const TTL_CD = 12 * 3600e3, CD_PAR = 3;
   const durSec = (t) => { const p = (t || '').split(':').map(Number); if (!p.length || p.length > 3 || p.some(isNaN)) return 0; return p.reduce((a, x) => a * 60 + x, 0); };
-  const hm = (sec) => { const m = Math.round(sec / 60); return Math.floor(m / 60) + 'ч:' + String(m % 60).padStart(2, '0') + 'м'; };
+// длительность в минутах, как на постерах: 158 → «2ч 38м»; пробел неразрывный
+const rikiClock = (min) => {
+  const m = Math.round(min);
+  return `${Math.floor(m / 60)}ч\u00a0${String(m % 60).padStart(2, '0')}м`;
+};
   const pad2 = (n) => String(n).padStart(2, '0');
   function parseCardData(doc) {
     const series = !!doc.getElementById('channel-category-line');
@@ -3618,7 +3622,7 @@ MODULES.layout = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
     if (d.rm && a.dataset.kvlOrig) a.href = a.dataset.kvlOrig;   // раньше уже подменили на видео: возвращаем страницу канала
     const top = el('span', 'kvl-top'); let dur = null;
     
-    if (d.dur) { dur = el('span', 'kvl-pill kvl-rp kvl-dur', hm(d.dur)); top.appendChild(dur); }
+    if (d.dur) { dur = el('span', 'kvl-pill kvl-rp kvl-dur', rikiClock(d.dur / 60)); top.appendChild(dur); }
     if (d.rm) { const c = el('span', 'kvl-pill kvl-rp kvl-cam kvl-rmp', 'Удалено'); c.title = 'Удалено по требованию правообладателя'; top.appendChild(c); a.classList.add('kvl-bad', 'kvl-rm'); }
     else if (d.bad) { const c = el('span', 'kvl-pill kvl-rp kvl-cam', 'CAM'); c.title = d.raw || 'Плохое качество'; top.appendChild(c); a.classList.add('kvl-bad'); }
     else if (d.q) top.appendChild(el('span', 'kvl-pill kvl-rp kvl-q', d.q));
@@ -3642,7 +3646,7 @@ MODULES.layout = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
       a.dataset.kvlH = '1';
       const cur = () => a.querySelector('.kvl-dur');
       a.addEventListener('mouseenter', () => { const e = cur(), dd = a._kvlD; if (!e || !dd || !dd.dur) return; const t = new Date(Date.now() + dd.dur * 1000); e.textContent = 'до ' + pad2(t.getHours()) + ':' + pad2(t.getMinutes()); });
-      a.addEventListener('mouseleave', () => { const e = cur(), dd = a._kvlD; if (e && dd) e.textContent = hm(dd.dur); });
+      a.addEventListener('mouseleave', () => { const e = cur(), dd = a._kvlD; if (e && dd) e.textContent = rikiClock(dd.dur / 60); });
     }
   }
   let cdIO = null;

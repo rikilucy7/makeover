@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kinopub: редизайн
 // @namespace    rikilucy7.kinopub.redesign
-// @version      1.26.0
+// @version      1.26.1
 // @description  Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, скрытие просмотренного и неинтересного, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1250,7 +1250,7 @@ main>.wide{max-width:1360px}
 
 // ---------------------------------------------------------------------- настройки этого скрипта
 let KPSEC, KPSHARED, DUSK_HOURS;
-const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.26.0" }, {
+const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.26.1" }, {
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: { set: 'shared/kinopub.hosts', why: 'Укажите адрес Kinopub' },
     shared: KPSHARED = [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1777,6 +1777,7 @@ MODULES.icons = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
     }
     html .dropdown-item:has(> :is(.bi, .kpr-gi)) { display: flex; align-items: center; }
     html :is(.kp-nav-link, .ks-pin, .dropdown-item) > .bi::before { display: block; }
+    html .kp-nav-link > .bi::before { margin-inline: calc(50% - .625em); }   /* ровно посередине узкого меню *∕
     html .btn-close { --bs-btn-close-bg: ${url('cross', '#000', 2.5)}; }
     ${rules('html', ICONS)}
     ${rules('html :is(.kp-nav-link, .kp-tab, .kp-topbar .dropdown-menu)', MENU)}`);
@@ -1857,7 +1858,7 @@ MODULES.sheets = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
 
   // пункты листа: в меню слева и под аватаркой, над «Выходом»; on: false убирает, beta: плашка «Бета» у названия.
   // Слева: после первого пункта сайта, а служебный (last) внизу за чертой
-  GM_addStyle('.kp-nav .kpr-nav-line{flex:none;margin:auto 0 var(--kp-space-2);border:0;border-top:1px solid var(--kp-line);opacity:1}'
+  GM_addStyle('.kp-nav .kpr-nav-line{flex:none;height:33px;margin:auto 0 0;border:0;background:linear-gradient(var(--kp-accent),var(--kp-accent)) 50%/calc(100% - 20px) 1px no-repeat;opacity:1}'
     + '.kp-nav .kp-nav-link .kpr-nav-beta{flex:none;margin-left:-6px}.kpr-nav-beta{padding:3px 5px;border-radius:var(--rk-r-full);background:color-mix(in srgb,var(--kp-accent) 16%,transparent);color:var(--kp-accent);font-size:var(--rk-fs-xs);font-weight:var(--rk-fw-bold);line-height:1}');
   function menus(hash, name, icon, { on = true, last = false, beta = false } = {}) {
     const had = (box, tag) => box.querySelector(tag + '[data-kpr-sheet="' + hash + '"]');
@@ -6831,10 +6832,10 @@ html:has(.kpr-mm), html:has(.kpr-map) { overscroll-behavior-x: none; }
 }`;
 const el = (tag, cls, txt) => { const n = D.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
 const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, '');
-// длительность в минутах, как на постерах: 158 → «2ч:38м»
+// длительность в минутах, как на постерах: 158 → «2ч 38м»; пробел неразрывный
 const rikiClock = (min) => {
   const m = Math.round(min);
-  return `${Math.floor(m / 60)}ч:${String(m % 60).padStart(2, '0')}м`;
+  return `${Math.floor(m / 60)}ч\u00a0${String(m % 60).padStart(2, '0')}м`;
 };
 // «1 сезон, 2 сезона, 5 сезонов»
 const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c);
@@ -15723,7 +15724,7 @@ MODULES.sidebar = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
   'use strict';
 
   const RAIL = 56;          // px — ширина свёрнутого меню (только иконки)
-  const OPEN = 224;         // px — ширина раскрытого (у сайта было 248): «База фильмов» с плашкой «Бета» входит целиком
+  const OPEN = 214;         // px — ширина раскрытого (у сайта было 248): «База фильмов» с плашкой «Бета» входит целиком
   const HOVER_DELAY = 80;   // мс — задержка перед раскрытием при наведении
   const LEAVE_DELAY = 200;  // мс — задержка перед сворачиванием (курсор чуть соскочил — не закрывается)
   const ANIM = 220;         // мс — длительность раскрытия/сворачивания
@@ -15803,7 +15804,7 @@ MODULES.sidebar = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
       html.ks-on .kp-nav-link .kp-badge { flex: none; }
       html.ks-on .kp-nav-link span,
       html.ks-on .kp-nav-link .kp-badge { transition: opacity ${ANIM}ms ease ${LEAVE_DELAY}ms; }
-      html.ks-on .kp-nav-title { transition: color ${ANIM}ms ease ${LEAVE_DELAY}ms; }
+      html.ks-on .kp-nav-title { color: var(--kp-accent); font-weight: var(--rk-fw-heavy); transition: color ${ANIM}ms ease ${LEAVE_DELAY}ms; }
       html.ks-on .kp-sidebar:hover .kp-nav-link span,
       html.ks-on .kp-sidebar:hover .kp-nav-link .kp-badge,
       html.ks-on .kp-sidebar:hover .kp-nav-title,
@@ -15817,8 +15818,8 @@ MODULES.sidebar = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
 
       /* в свёрнутом виде вместо заголовков разделов — тонкая черта *∕
       html.ks-on .kp-nav-title::after {
-        content: ""; position: absolute; left: 12px; right: 12px; bottom: 8px;
-        border-top: 1px solid var(--kp-line); opacity: 0; transition: opacity ${ANIM}ms ease ${LEAVE_DELAY}ms;
+        content: ""; position: absolute; left: 10px; right: 10px; top: 50%;   /* ширина и место как у значков; такая же черта у .kpr-nav-line *∕
+        border-top: 1px solid var(--kp-accent); opacity: 0; transition: opacity ${ANIM}ms ease ${LEAVE_DELAY}ms;
       }
       html.ks-on:not(.ks-pinned) .kp-sidebar:not(:hover) .kp-nav-title::after { opacity: 1; }
       html.ks-on .ks-pin + .kp-nav-title::after { display: none; }
@@ -16005,10 +16006,10 @@ MODULES.durations = function (GM_getValue, GM_setValue, GM_listValues, GM_delete
   // ======================================================================
   const pad = (n) => String(n).padStart(2, '0');
 
-// длительность в минутах, как на постерах: 158 → «2ч:38м»
+// длительность в минутах, как на постерах: 158 → «2ч 38м»; пробел неразрывный
 const rikiClock = (min) => {
   const m = Math.round(min);
-  return `${Math.floor(m / 60)}ч:${String(m % 60).padStart(2, '0')}м`;
+  return `${Math.floor(m / 60)}ч\u00a0${String(m % 60).padStart(2, '0')}м`;
 };
 const rikiImdbId = (s) => (/imdb\.com\/title\/(tt\d+)/.exec(s || '') || [])[1] || null;
 
@@ -16042,7 +16043,7 @@ const rikiImdbId = (s) => (/imdb\.com\/title\/(tt\d+)/.exec(s || '') || [])[1] |
     .kp-poster .kp-flags > .kp-flag,
     .kp-item-row-poster .kp-flags > .kp-flag { display: none !important; }
 
-    .rikilucy7-flag { display: inline-flex !important; align-items: center; white-space: nowrap; }
+    .rikilucy7-flag { display: inline-flex !important; align-items: center; color: var(--kpr-gold) !important; white-space: nowrap; }
     .rikilucy7-flag.is-late { color: #ff8a80 !important; }
 
     .rikilucy7-spin {
