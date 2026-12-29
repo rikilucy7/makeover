@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kinopub: редизайн
 // @namespace    rikilucy7.kinopub.redesign
-// @version      1.26.2
+// @version      1.26.3
 // @description  Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, скрытие просмотренного и неинтересного, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1250,7 +1250,7 @@ main>.wide{max-width:1360px}
 
 // ---------------------------------------------------------------------- настройки этого скрипта
 let KPSEC, KPSHARED, DUSK_HOURS;
-const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.26.2" }, {
+const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.26.3" }, {
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: { set: 'shared/kinopub.hosts', why: 'Укажите адрес Kinopub' },
     shared: KPSHARED = [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1435,8 +1435,8 @@ html :is(.kp-rating-pill, .kp-flag:not(.kp-flag-accent)) { border-color: transpa
 
 /* --- карточки-ряды: закладки, история, поиск, новые серии, устройства --- *∕
 html :is(.kp-item-row, .kp-list-card, .kp-app) { border-color: transparent; box-shadow: none; }
-/* страница фильма: у сайта предел 1600px и середина окна, на широком мониторе она отъезжала от меню; каталог тянется целиком *∕
-html .kp-page:has(> .kp-player) { max-width: none; }
+/* у сайта предел 1600px и середина окна у всех страниц, кроме каталога: на широком мониторе они отъезжали от меню *∕
+html .kp-page { max-width: none; }
 html .kp-main .card { --bs-card-border-color: transparent; --bs-card-cap-bg: transparent; }
 html .kp-episode:not(.is-active) { border-color: transparent; }
 
@@ -6801,7 +6801,7 @@ html:has(.kpr-mm), html:has(.kpr-map) { overscroll-behavior-x: none; }
 .kpr-mm--narrow .kpr-vw-on > .kpr-mm-side { margin: 8px 0 0; }
 .kpr-mm--narrow .kpr-vw-tabs { order: 3; }
 #kpr-news { color: var(--kp-text); }
-#kpr-news .kp-page { max-width: 64rem; }
+#kpr-news .kp-page { max-width: 64rem; margin-inline: 0; }
 #kpr-news h1:focus { outline: none; }
 .kpr-news-by { margin: 4px 0 0; }
 .kpr-news-by a { color: var(--kp-text-2); }
@@ -14587,7 +14587,7 @@ MODULES.settings = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteV
 :host{all:initial;display:block;color:var(--kp-text,#e9e9ee);font:clamp(16px,.75vw,26px)/1.45 var(--rk-ff,system-ui,sans-serif)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-.w{max-width:52em;margin:0 auto;padding:1.5em 1em 6em}
+.w{max-width:52em;padding:1.5em 0 6em}
 h1{font-size:1.75em;line-height:1.2;margin:0}
 h1:focus{outline:none}
 h2{font-size:1.1em;margin:1.6em 0 .5em}

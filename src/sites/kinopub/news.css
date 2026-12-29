@@ -1,5 +1,5 @@
 #kpr-news { color: var(--kp-text); }
-#kpr-news .kp-page { max-width: 64rem; }
+#kpr-news .kp-page { max-width: 64rem; margin-inline: 0; }
 #kpr-news h1:focus { outline: none; }
 .kpr-news-by { margin: 4px 0 0; }
 .kpr-news-by a { color: var(--kp-text-2); }
