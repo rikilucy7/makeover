@@ -79,6 +79,8 @@ html :is(.kp-rating-pill, .kp-flag:not(.kp-flag-accent)) { border-color: transpa
 
 /* --- карточки-ряды: закладки, история, поиск, новые серии, устройства --- */
 html :is(.kp-item-row, .kp-list-card, .kp-app) { border-color: transparent; box-shadow: none; }
+/* страница фильма: у сайта предел 1600px и середина окна, на широком мониторе она отъезжала от меню; каталог тянется целиком */
+html .kp-page:has(> .kp-player) { max-width: none; }
 html .kp-main .card { --bs-card-border-color: transparent; --bs-card-cap-bg: transparent; }
 html .kp-episode:not(.is-active) { border-color: transparent; }
 

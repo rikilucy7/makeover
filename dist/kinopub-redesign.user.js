@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kinopub: редизайн
 // @namespace    rikilucy7.kinopub.redesign
-// @version      1.26.1
+// @version      1.26.2
 // @description  Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, скрытие просмотренного и неинтересного, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1250,7 +1250,7 @@ main>.wide{max-width:1360px}
 
 // ---------------------------------------------------------------------- настройки этого скрипта
 let KPSEC, KPSHARED, DUSK_HOURS;
-const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.26.1" }, {
+const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.26.2" }, {
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: { set: 'shared/kinopub.hosts', why: 'Укажите адрес Kinopub' },
     shared: KPSHARED = [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1435,6 +1435,8 @@ html :is(.kp-rating-pill, .kp-flag:not(.kp-flag-accent)) { border-color: transpa
 
 /* --- карточки-ряды: закладки, история, поиск, новые серии, устройства --- *∕
 html :is(.kp-item-row, .kp-list-card, .kp-app) { border-color: transparent; box-shadow: none; }
+/* страница фильма: у сайта предел 1600px и середина окна, на широком мониторе она отъезжала от меню; каталог тянется целиком *∕
+html .kp-page:has(> .kp-player) { max-width: none; }
 html .kp-main .card { --bs-card-border-color: transparent; --bs-card-cap-bg: transparent; }
 html .kp-episode:not(.is-active) { border-color: transparent; }
 
@@ -15729,7 +15731,6 @@ MODULES.sidebar = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
   const LEAVE_DELAY = 200;  // мс — задержка перед сворачиванием (курсор чуть соскочил — не закрывается)
   const ANIM = 220;         // мс — длительность раскрытия/сворачивания
   const ROW_MIN = 420;      // px — минимальная ширина карточки в закладках/поиске (влезает 3 в ряд)
-  const GUTTER = 12;        // px — зазор между полоской и текстом страницы (текст не уходит под полоску)
 
   const html = document.documentElement;
   let animTimer = null;
@@ -15870,11 +15871,11 @@ MODULES.sidebar = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
         html.ks-on.ks-ov:not(.ks-pinned) .kp-sidebar:not(:hover) .kp-nav-link.active .bi { opacity: .85; }
 
         /* страница начинается от левого края окна: полоска лежит поверх, место под неё не резервируется. Левый отступ
-           контента — только ${GUTTER}px от полоски, чтобы под ней не оказались заголовки, кнопки и подписи постеров
+           контента равен ширине полоски: по обе стороны значков одинаковое место, и под ней не оказываются заголовки, кнопки и подписи постеров
            первого столбца (проверено на стенде: если пустить сетку постеров под полоску, подписи первого столбца режутся) *∕
-        html.ks-on.ks-ov:not(.ks-pinned) .kp-main { margin-left: 0; padding-left: ${RAIL + GUTTER}px; }
+        html.ks-on.ks-ov:not(.ks-pinned) .kp-main { margin-left: 0; padding-left: ${RAIL}px; }
         /* поиск в шапке встаёт ровно над текстом страницы *∕
-        html.ks-on.ks-ov:not(.ks-pinned) .kp-topbar .kp-search { margin-left: calc(${GUTTER}px - var(--kp-space-2)); }
+        html.ks-on.ks-ov:not(.ks-pinned) .kp-topbar .kp-search { margin-left: calc(-1 * var(--kp-space-2)); }
         html.ks-anim .kp-main { transition: margin-left ${ANIM}ms ease, padding-left ${ANIM}ms ease; }
       }
 

@@ -20,7 +20,6 @@
   const LEAVE_DELAY = 200;  // мс — задержка перед сворачиванием (курсор чуть соскочил — не закрывается)
   const ANIM = 220;         // мс — длительность раскрытия/сворачивания
   const ROW_MIN = 420;      // px — минимальная ширина карточки в закладках/поиске (влезает 3 в ряд)
-  const GUTTER = 12;        // px — зазор между полоской и текстом страницы (текст не уходит под полоску)
 
   const html = document.documentElement;
   let animTimer = null;
@@ -161,11 +160,11 @@
         html.ks-on.ks-ov:not(.ks-pinned) .kp-sidebar:not(:hover) .kp-nav-link.active .bi { opacity: .85; }
 
         /* страница начинается от левого края окна: полоска лежит поверх, место под неё не резервируется. Левый отступ
-           контента — только ${GUTTER}px от полоски, чтобы под ней не оказались заголовки, кнопки и подписи постеров
+           контента равен ширине полоски: по обе стороны значков одинаковое место, и под ней не оказываются заголовки, кнопки и подписи постеров
            первого столбца (проверено на стенде: если пустить сетку постеров под полоску, подписи первого столбца режутся) */
-        html.ks-on.ks-ov:not(.ks-pinned) .kp-main { margin-left: 0; padding-left: ${RAIL + GUTTER}px; }
+        html.ks-on.ks-ov:not(.ks-pinned) .kp-main { margin-left: 0; padding-left: ${RAIL}px; }
         /* поиск в шапке встаёт ровно над текстом страницы */
-        html.ks-on.ks-ov:not(.ks-pinned) .kp-topbar .kp-search { margin-left: calc(${GUTTER}px - var(--kp-space-2)); }
+        html.ks-on.ks-ov:not(.ks-pinned) .kp-topbar .kp-search { margin-left: calc(-1 * var(--kp-space-2)); }
         html.ks-anim .kp-main { transition: margin-left ${ANIM}ms ease, padding-left ${ANIM}ms ease; }
       }
 
