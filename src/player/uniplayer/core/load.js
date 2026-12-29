@@ -110,6 +110,7 @@
       bindPlayerEvents(art);
       bindInput(art);
       msBind(art);
+      bindKnob(art);
       bindTimeLeft(art);
       bindPauseHide(art);
       bindAway();

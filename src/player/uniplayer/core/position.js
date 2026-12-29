@@ -12,6 +12,11 @@
       art.emit('setBar', 'played', d > 0 ? Math.min(1, t / d) : 0);
       tlTick();
     }
+    // место кружка на полосе для CSS: Artplayer пишет его прямо в left, а у краёв кружок надо придержать внутри полосы
+    function bindKnob(art) {
+      const knob = art.template.$progress.querySelector('.art-progress-indicator');
+      art.on('setBar', (type, part) => { if (type === 'played') knob.style.setProperty('--up-at', 100 * part + '%'); });
+    }
     function flushPosition(force, why) {
       const v = S.video;
       if (!S.media || !S.adapter.savePosition || !v || S.pending || !S.played) return;   // ни разу не запускали: ничего не пишем

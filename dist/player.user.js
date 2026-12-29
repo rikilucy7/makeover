@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.22.0
+// @version      3.22.1
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1322,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.22.0" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.22.1" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1938,7 +1938,11 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-bottom .art-progress::before{content:"";position:absolute;left:0;right:0;top:-4px;bottom:0}
 .up-root .art-bottom .art-progress:hover::before{top:calc(-1*clamp(40px,5cqi,200px));bottom:calc(-12px*var(--up-ui,1))}
 .up-root .art-control-progress-inner .art-progress-loaded,.up-root .art-control-progress-inner .art-progress-played,.up-root .art-control-progress-inner .art-progress-hover{border-radius:var(--rk-r-full)}
-.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(0);box-shadow: var(--rk-shadow-1)}
+/* первые секунды: просмотренное не уже своей высоты, иначе вместо скруглённого начала видна вертикальная чёрточка; под курсором оно целиком под кружком *∕
+.up-root .art-bottom .art-progress .art-control-progress-inner .art-progress-played{min-width:calc(var(--up-bar,7px)*var(--up-ui,1))}
+.up-root .art-bottom .art-progress:hover .art-control-progress-inner .art-progress-played{min-width:var(--art-indicator-size)}
+.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-indicator{--k:calc(var(--art-indicator-size)/2);left:clamp(var(--k),var(--up-at,0%),100% - var(--k))!important;
+  transform:scale(0);transform-origin:var(--up-at,0%) 50%;box-shadow: var(--rk-shadow-1)} /* у краёв целиком внутри полосы и растёт от края, а не за него *∕
 .up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(1)}
 /* время под курсором: размер от ширины плеера, чтобы читалось с дивана *∕
 .up-root .art-bottom .art-progress{container-type:inline-size}
@@ -3289,6 +3293,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       bindPlayerEvents(art);
       bindInput(art);
       msBind(art);
+      bindKnob(art);
       bindTimeLeft(art);
       bindPauseHide(art);
       bindAway();
@@ -5517,6 +5522,11 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Head'))) {
       if (time) time.textContent = [t, d].map(art.constructor.utils.secondToTime).join(' / ');
       art.emit('setBar', 'played', d > 0 ? Math.min(1, t / d) : 0);
       tlTick();
+    }
+    // место кружка на полосе для CSS: Artplayer пишет его прямо в left, а у краёв кружок надо придержать внутри полосы
+    function bindKnob(art) {
+      const knob = art.template.$progress.querySelector('.art-progress-indicator');
+      art.on('setBar', (type, part) => { if (type === 'played') knob.style.setProperty('--up-at', 100 * part + '%'); });
     }
     function flushPosition(force, why) {
       const v = S.video;

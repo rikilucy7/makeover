@@ -41,7 +41,11 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-bottom .art-progress::before{content:"";position:absolute;left:0;right:0;top:-4px;bottom:0}
 .up-root .art-bottom .art-progress:hover::before{top:calc(-1*clamp(40px,5cqi,200px));bottom:calc(-12px*var(--up-ui,1))}
 .up-root .art-control-progress-inner .art-progress-loaded,.up-root .art-control-progress-inner .art-progress-played,.up-root .art-control-progress-inner .art-progress-hover{border-radius:var(--rk-r-full)}
-.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(0);box-shadow: var(--rk-shadow-1)}
+/* первые секунды: просмотренное не уже своей высоты, иначе вместо скруглённого начала видна вертикальная чёрточка; под курсором оно целиком под кружком */
+.up-root .art-bottom .art-progress .art-control-progress-inner .art-progress-played{min-width:calc(var(--up-bar,7px)*var(--up-ui,1))}
+.up-root .art-bottom .art-progress:hover .art-control-progress-inner .art-progress-played{min-width:var(--art-indicator-size)}
+.up-root .art-bottom .art-progress .art-control-progress .art-control-progress-inner .art-progress-indicator{--k:calc(var(--art-indicator-size)/2);left:clamp(var(--k),var(--up-at,0%),100% - var(--k))!important;
+  transform:scale(0);transform-origin:var(--up-at,0%) 50%;box-shadow: var(--rk-shadow-1)} /* у краёв целиком внутри полосы и растёт от края, а не за него */
 .up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner .art-progress-indicator{transform:scale(1)}
 /* время под курсором: размер от ширины плеера, чтобы читалось с дивана */
 .up-root .art-bottom .art-progress{container-type:inline-size}
