@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Kinopub: редизайн
 // @namespace    rikilucy7.kinopub.redesign
-// @version      1.25.5
+// @version      1.25.6
 // @description  Интерфейс Kinopub одним скриптом: списки без перезагрузки, левое меню, тёмная и светлая темы с кнопкой в шапке, длительность фильма на постере, скрытие просмотренного и неинтересного, двойные бегунки фильтров, скрытие лишних пунктов меню и прыжок из поиска в единственный результат. Плеер сюда не входит. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1250,7 +1250,7 @@ main>.wide{max-width:1360px}
 
 // ---------------------------------------------------------------------- настройки этого скрипта
 let KPSEC, KPSHARED, DUSK_HOURS;
-const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.25.5" }, {
+const R = rikiInit(Object.assign({ name: "Kinopub: редизайн", version: "1.25.6" }, {
     id: 'kinopub-redesign', icon: 'M4 4h16v16H4zM9 4v16', order: 1, when: { set: 'shared/kinopub.hosts', why: 'Укажите адрес Kinopub' },
     shared: KPSHARED = [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -15719,7 +15719,7 @@ MODULES.sidebar = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVa
   'use strict';
 
   const RAIL = 56;          // px — ширина свёрнутого меню (только иконки)
-  const OPEN = 208;         // px — ширина раскрытого (у сайта было 248)
+  const OPEN = 224;         // px — ширина раскрытого (у сайта было 248): «База фильмов» с плашкой «Бета» входит целиком
   const HOVER_DELAY = 80;   // мс — задержка перед раскрытием при наведении
   const LEAVE_DELAY = 200;  // мс — задержка перед сворачиванием (курсор чуть соскочил — не закрывается)
   const ANIM = 220;         // мс — длительность раскрытия/сворачивания
