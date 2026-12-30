@@ -42,6 +42,7 @@
     }
 
     function jrTick() {
+      stuckTick();
       const v = S.video, now = performance.now(), l = JR.last;
       const q = v && v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
       if (!q || D.hidden || v.paused || v.seeking || v.ended) { JR.last = JR.acc = null; fpsGap(); aqGap(); return; }

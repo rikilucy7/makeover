@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.25.2
+// @version      3.25.3
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1322,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.25.2" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.25.3" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -3125,6 +3125,13 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
         },
         boost() { if (hls) { release(); hls.config.maxBufferLength = BUFFER_GOAL; hls.config.maxBufferSize = 60 * 1000 * 1000; } },
         stats() { return hls ? { bandwidth: hls.bandwidthEstimate } : null; },
+        // новый MediaSource на том же месте; скачанный запас остаётся на диске
+        recover() { if (hls) hls.recoverMediaError(); },
+        // секунд в буфере дорожки после места показа; -1: там, где стоим, пусто
+        bufferedAhead(type) {
+          const x = hls && (type === 'audio' ? hls.audioForwardBufferInfo : hls.mainForwardBufferInfo);
+          return x && x.len > 0 ? +x.len.toFixed(1) : -1;
+        },
         // для строки «сеть не тянет»: принятые байты, качается ли что-то, сорвана ли загрузка
         net() {
           if (!hls || !far) return null;
@@ -8754,17 +8761,17 @@ function voiceJob(df, dsp, pesFromTs) {
     }
 
     // Скорость: байты, принятые за последние 8 с, пока что-то качается (сорванная загрузка, ждущая повтора, это тоже «качается», со скоростью 0).
-    // Зажигается, если 8 с подряд меньше нужного фильму; гаснет, когда 4 с не меньше 1,1 нужного или качать нечего; горит не меньше 5 с.
+    // Зажигается, если за эти 8 с заметно меньше нужного и вперёд скачано меньше минуты; гаснет, как только скорости или запаса хватает.
     // Движок без net() (Shaka) строки не даёт. Видна только без панели в углу: та показывает то же самое (fps.js).
-    const NW = { el: null, timer: 0, marks: [], idle: 0, on: false, speed: 0, okAt: 0, since: 0 };
-    const NW_SPAN = 8000, NW_OK = 4000, NW_MIN = 5000;
+    const NW = { el: null, timer: 0, marks: [], idle: 0, on: false, speed: 0 };
+    const NW_SPAN = 8000, NW_SHORT = 0.95, NW_LOW = 60;
     // сколько бит в секунду нужно, чтобы фильм не догонял закачку
     const needBits = (st) => st.bitrate * Math.max(0.25, Math.abs(S.video.playbackRate || 1));
     const netSpeedText = () => (NW.speed >= 1000 ? mbit(NW.speed) + ' Мбит/с' : 'Нет сети');
-    const enoughText = (st) => 'хватит на ' + fmt(st.buffer);
+    const enoughText = (st) => 'скачано вперёд ' + fmt(st.buffer);
     function nwSet(on, st) {
       if (on === NW.on) return;
-      NW.on = on; NW.okAt = 0; NW.since = performance.now();
+      NW.on = on;
       NW.el.classList.toggle('up-nw-on', on);
       if (on) jrPut({ что: 'сеть не тянет', скорость: Math.round(NW.speed), нужно: Math.round(needBits(st)), запас: Math.round(st.buffer) });
       else jrPut({ что: 'сеть справляется' });
@@ -8782,11 +8789,7 @@ function voiceJob(df, dsp, pesFromTs) {
       while (m.length > 2 && now - m[1][0] >= NW_SPAN) m.shift();
       const span = m.length ? now - m[0][0] : 0, need = needBits(st);
       NW.speed = span ? (net.bytes - m[0][1]) * 8000 / span : 0;
-      if (!NW.on) { if (span >= NW_SPAN - 100 && NW.speed < need) nwSet(true, st); }
-      else {
-        NW.okAt = !m.length || NW.speed >= need * 1.1 ? NW.okAt || now : 0;
-        if (NW.okAt && now - NW.okAt >= NW_OK && now - NW.since >= NW_MIN) nwSet(false);
-      }
+      nwSet(st.buffer < NW_LOW && (NW.on ? m.length > 0 && NW.speed < need : span >= NW_SPAN - 100 && NW.speed < need * NW_SHORT), st);
       if (!NW.on) return;
       const [speed, rest] = NW.el.children;
       speed.textContent = netSpeedText();
@@ -9476,6 +9479,22 @@ function voiceJob(df, dsp, pesFromTs) {
       return TL.on;
     }
 
+    // Браузер иногда застревает на расшифровке: ошибки нет, качать нечего, и сам он не выходит. Зовёт журнал раз в секунду.
+    const STUCK_S = 8, STUCK_TRIES = 2, STUCK_GOOD = 30;     // секунд без кадра; попыток подряд; столько секунд показа, и попытки забыты
+    const ST = { wait: 0, tries: 0, good: 0 };
+    function stuckTick() {
+      const v = S.video, eng = S.engine, p = eng && eng.recover && eng.progress();
+      if (!p || !S.played || S.cold || S.retryT || D.hidden || v.paused || v.ended) { ST.wait = 0; return; }
+      if (v.readyState >= 3) { ST.wait = 0; if (++ST.good >= STUCK_GOOD) ST.tries = 0; return; }
+      ST.good = 0;
+      ST.wait = p.done && !p.broken ? ST.wait + 1 : 0;
+      if (ST.wait < STUCK_S || ST.tries >= STUCK_TRIES) return;
+      ST.wait = 0;
+      jrPut({ что: 'скачано, а кадра нет: перезапускаю видео', попытка: ++ST.tries, готовность: v.readyState, перемотка: v.seeking, высота: v.videoHeight, видео: eng.bufferedAhead('video'), звук: eng.bufferedAhead('audio') });
+      if (ST.tries > 1) aqRelieve('видео застряло');         // второй раз подряд: ещё и уходим с 4K
+      eng.recover();
+    }
+
     // ---------- журнал просадок ----------
     // Раз в секунду читаем счётчики <video> (без вёрстки и GPU), раз в JR_ROW секунд складываем строку. Спокойные строки пишем раз в минуту,
     // остальные все. Хранится только в памяти страницы, никуда не отправляется. Адреса сайта, названия фильма и ссылок в нём нет:
@@ -9519,6 +9538,7 @@ function voiceJob(df, dsp, pesFromTs) {
     }
 
     function jrTick() {
+      stuckTick();
       const v = S.video, now = performance.now(), l = JR.last;
       const q = v && v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
       if (!q || D.hidden || v.paused || v.seeking || v.ended) { JR.last = JR.acc = null; fpsGap(); aqGap(); return; }

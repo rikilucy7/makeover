@@ -221,6 +221,8 @@
 
     /*@include core/time-left.js*/
 
+    /*@include core/stuck.js*/
+
     /*@include core/journal.js*/
 
     /*@include core/fps.js*/

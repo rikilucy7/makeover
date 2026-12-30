@@ -349,6 +349,13 @@
         },
         boost() { if (hls) { release(); hls.config.maxBufferLength = BUFFER_GOAL; hls.config.maxBufferSize = 60 * 1000 * 1000; } },
         stats() { return hls ? { bandwidth: hls.bandwidthEstimate } : null; },
+        // новый MediaSource на том же месте; скачанный запас остаётся на диске
+        recover() { if (hls) hls.recoverMediaError(); },
+        // секунд в буфере дорожки после места показа; -1: там, где стоим, пусто
+        bufferedAhead(type) {
+          const x = hls && (type === 'audio' ? hls.audioForwardBufferInfo : hls.mainForwardBufferInfo);
+          return x && x.len > 0 ? +x.len.toFixed(1) : -1;
+        },
         // для строки «сеть не тянет»: принятые байты, качается ли что-то, сорвана ли загрузка
         net() {
           if (!hls || !far) return null;

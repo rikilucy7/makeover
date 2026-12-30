@@ -1,16 +1,16 @@
 //! строка в правом верхнем углу, когда фильм идёт быстрее, чем скачивается
     // Скорость: байты, принятые за последние 8 с, пока что-то качается (сорванная загрузка, ждущая повтора, это тоже «качается», со скоростью 0).
-    // Зажигается, если 8 с подряд меньше нужного фильму; гаснет, когда 4 с не меньше 1,1 нужного или качать нечего; горит не меньше 5 с.
+    // Зажигается, если за эти 8 с заметно меньше нужного и вперёд скачано меньше минуты; гаснет, как только скорости или запаса хватает.
     // Движок без net() (Shaka) строки не даёт. Видна только без панели в углу: та показывает то же самое (fps.js).
-    const NW = { el: null, timer: 0, marks: [], idle: 0, on: false, speed: 0, okAt: 0, since: 0 };
-    const NW_SPAN = 8000, NW_OK = 4000, NW_MIN = 5000;
+    const NW = { el: null, timer: 0, marks: [], idle: 0, on: false, speed: 0 };
+    const NW_SPAN = 8000, NW_SHORT = 0.95, NW_LOW = 60;
     // сколько бит в секунду нужно, чтобы фильм не догонял закачку
     const needBits = (st) => st.bitrate * Math.max(0.25, Math.abs(S.video.playbackRate || 1));
     const netSpeedText = () => (NW.speed >= 1000 ? mbit(NW.speed) + ' Мбит/с' : 'Нет сети');
-    const enoughText = (st) => 'хватит на ' + fmt(st.buffer);
+    const enoughText = (st) => 'скачано вперёд ' + fmt(st.buffer);
     function nwSet(on, st) {
       if (on === NW.on) return;
-      NW.on = on; NW.okAt = 0; NW.since = performance.now();
+      NW.on = on;
       NW.el.classList.toggle('up-nw-on', on);
       if (on) jrPut({ что: 'сеть не тянет', скорость: Math.round(NW.speed), нужно: Math.round(needBits(st)), запас: Math.round(st.buffer) });
       else jrPut({ что: 'сеть справляется' });
@@ -28,11 +28,7 @@
       while (m.length > 2 && now - m[1][0] >= NW_SPAN) m.shift();
       const span = m.length ? now - m[0][0] : 0, need = needBits(st);
       NW.speed = span ? (net.bytes - m[0][1]) * 8000 / span : 0;
-      if (!NW.on) { if (span >= NW_SPAN - 100 && NW.speed < need) nwSet(true, st); }
-      else {
-        NW.okAt = !m.length || NW.speed >= need * 1.1 ? NW.okAt || now : 0;
-        if (NW.okAt && now - NW.okAt >= NW_OK && now - NW.since >= NW_MIN) nwSet(false);
-      }
+      nwSet(st.buffer < NW_LOW && (NW.on ? m.length > 0 && NW.speed < need : span >= NW_SPAN - 100 && NW.speed < need * NW_SHORT), st);
       if (!NW.on) return;
       const [speed, rest] = NW.el.children;
       speed.textContent = netSpeedText();

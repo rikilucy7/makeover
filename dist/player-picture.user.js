@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.7.2
+// @version      1.7.3
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1319,7 +1319,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.7.2" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.7.3" }, {
     id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -7933,6 +7933,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   // Отставание холста: время от отправки кадра до готовности на видеокарте. Без посторонней нагрузки 9 мс, худшее 28 мс (M4, полный экран);
   // при ней четверть кадров и больше приходит позже своего срока, хотя сам <video> кадров почти не теряет.
   const LAG_WINDOW = 2500, LAG_MIN = 30;                     // мс и число кадров для вывода; при показе реже 12 к/с хватает полного по времени окна
+  const LATE_HOLD = 6000;           // мс: при свободной видеокарте короткий рывок (чужая программа, занятая страница) ничего не снимает
   const HEAVY_MS = 1500, HEAVY_SHARE = 0.6;                  // тяжёлая просадка: столько мс большинство кадров опаздывает в полтора срока и больше
   const FREE_SHARE = 0.5;           // видеокарта занята меньше: потерянные кадры не от «Картинки», если и холст успевает
   const LAG_SHARE = 0.25;                                    // столько опоздавших кадров = холст не успевает
@@ -7949,9 +7950,10 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   const HDR_GLOW_K = 3;                       // «Свечение» 100% = избыточная энергия источника × 3 после размытия
   const droppedOf = (s) => s.video.getVideoPlaybackQuality?.().droppedVideoFrames || 0;
 
-  function quiet(s) { const now = performance.now(); s.quietUntil = now + 2500; s.dropLog.length = 0; s.lagLog.length = 0; s.calmT = now + 2500; s.hdrReset = true; s.znReset = true; s.srReset = true; if (s.trial) s.trial = now; }
+  function quiet(s, ms = 2500) { const now = performance.now(); s.quietUntil = now + ms; s.dropLog.length = 0; s.lagLog.length = 0; s.calmT = now + ms; s.hdrReset = true; s.znReset = true; s.srReset = true; if (s.trial) s.trial = now; }
   function easeFresh(s, now) { s.easeT = s.calmT = now; s.msHist = []; s.dropLog.length = 0; s.lagLog.length = 0; easeTell(); }
   // ---- договор с «Авто» Плеера: сначала уходим с 4K, потом снимаем видимое ----------------------------------------
+  const RESIZE_QUIET = 5000;        // столько после смены качества нагрузку не судим
   const QUALITY_WAIT = 15000;       // столько ждём эффекта от 1080p, прежде чем снимать видимое
   const easeQ = () => UW.__uniplayer?.quality;      // у старого Плеера его нет: всё как без договора
   // кадры уже сейчас опаздывают, хоть и не так, чтобы что-то снимать: на 4K не хватит точно
@@ -7965,11 +7967,12 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     EASE.toldQ = Q; EASE.told = v;
     try { Q.busy('картинка', v); } catch (e) { /* ошибка Плеера не должна ронять обработку *∕ }
   }
-  // Плеер ушёл с 4K по нашей просьбе и высота кадра сменилась: ждать больше нечего, а обычная задержка на 4K и 1080p разная
+  // Сменилось качество: всё пересобирается под новый размер, видеокарта разгоняется, и первые секунды о нагрузке не говорят.
+  // Обычная задержка на 4K и 1080p тоже разная. Если с 4K ушли по нашей просьбе, ждать больше нечего
   function easeVideo(s) {
     const h = s.video.videoHeight;
     if (!h) return;
-    if (s.relieved && s.vh && h !== s.vh) { s.relieved = false; s.waitQ = 0; quiet(s); s.base = 0; s.baseT = 0; }
+    if (s.vh && h !== s.vh) { s.relieved = false; s.waitQ = 0; quiet(s, RESIZE_QUIET); s.base = 0; s.baseT = 0; }
     s.vh = h;
   }
   function resetEase(s) { if (s.eased.includes('hdr') || s.eased.includes('canvas')) hdrAgain(s); s.eased = []; s.trial = 0; easeFresh(s, performance.now()); }
@@ -7991,10 +7994,14 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   // кадры теряются, и облегчение может помочь. Chrome теряет их и сам (сеть, чужая программа, занятая страница): тогда видеокарта
   // свободна, холст приходит вовремя, и снимать нечего
   const lagKnown = (s) => s.lagLog.length >= LAG_MIN || (s.lagLog.length >= 10 && lagSpan(s) >= LAG_WINDOW * 0.8);
-  function losing(s, limit = DROP_LIMIT) {
-    if (droppedRecent(s) < limit || !lagKnown(s)) return false;
-    const g = gpuLoad(s);
-    return !g || g.load >= FREE_SHARE || lagShare(s, lagLimit(s)) > CALM_SHARE;
+  const gpuFree = (s) => { const g = gpuLoad(s); return !!g && g.load < FREE_SHARE; };
+  const late = (s, share = lagShare(s, lagLimit(s))) => lagKnown(s) && share >= LAG_SHARE;
+  function losing(s, limit = DROP_LIMIT) { return droppedRecent(s) >= limit && lagKnown(s) && (!gpuFree(s) || lagShare(s, lagLimit(s)) > CALM_SHARE); }
+  // опоздания, о которых пора судить: видеокарта занята или это длится уже LATE_HOLD
+  function lateLong(s, now, is) {
+    if (!is) { s.lateT = 0; return false; }
+    s.lateT ||= now;
+    return !gpuFree(s) || now - s.lateT >= LATE_HOLD;
   }
   const droppedRecent = (s) => (s.dropLog.length ? droppedOf(s) - s.dropLog[0][1] : 0);
   // карта источников стояла: начинаем её заново и не отдыхаем, пока не увидим кадр
@@ -8067,18 +8074,19 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (cur === st && anDrop(cur)) return;        // «Аниме» на «Авто» сначала уменьшает свою сеть
     if (!S.autoEase || cur !== st) return;
     const share = lagShare(cur, lagLimit(cur)), rife = rifeOn(cur), can = (x) => !cur.eased.includes(x[0]) && x[1]();
+    const isLate = !rife && late(cur, share), hard = !rife && heavy(cur, now), judge = lateLong(cur, now, isLate || hard);
     let steps = [], isHeavy = false;
     const back = EASE_STEPS.find((x) => x[0] === EASE.last);
     const added = EASE_STEPS.slice(0, 3).find(can);                  // пыль, чистка и сеть чёткости
-    if (!rife && heavy(cur, now)) { steps = added ? [added] : EASE_STEPS.filter((x) => x[3] && can(x)); isHeavy = steps.length > 0; }   // с ними сначала только они
+    if (hard && judge) { steps = added ? [added] : EASE_STEPS.filter((x) => x[3] && can(x)); isHeavy = steps.length > 0; }   // с ними сначала только они
     // только что вернули шаг, а кадры снова опаздывают: снимаем его же, не дожидаясь полного окна
     else if (!rife && back && now - EASE.backT < BACK_WATCH && lagSpan(cur) >= 1000 && cur.lagLog.length >= 8 && share >= 0.4 && can(back)) steps = [back];
     const med = cur.msHist.length >= 9 ? cur.msHist.slice().sort((a, b) => a - b)[4] : 0;   // медиана: разовые скачки (компиляция) не в счёт
     const dn = droppedRecent(cur);
     if (!steps.length) {
       if (now - cur.easeT < EASE_COOLDOWN) return;
-      const lagging = lagKnown(cur) && share >= LAG_SHARE && !rife;
-      if (!(med > GPU_SHARE * cur.fi) && !losing(cur) && !lagging) return;
+      const lagging = isLate && judge;
+      if (!(med > GPU_SHARE * cur.fi) && !lagging && !(losing(cur) && (judge || !gpuFree(cur)))) return;
       const step = EASE_STEPS.find((x) => can(x) && (!x[3] || (lagging && share >= (x[4] || 0))));
       if (!step) return;
       steps = [step];
