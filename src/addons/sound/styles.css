@@ -1,10 +1,9 @@
 //! стили кнопки и панели (текст шаблонной строки JS)
 /*@include ../../shared/design/panel.css*/
-    .ka-pop.ka-pop { width: 350px; }
     .ka-pop :is(.ka-lab, .ka-note) { margin-bottom: 2px; }
     .ka-pop .ka-lab { font-size: var(--rk-fs-xs); }
     .ka-pop .ka-reset { margin-top: 6px; }
-    #uniplayer .ka-now { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,.12); font-size: var(--rk-fs-xs); line-height: 1.5; font-variant-numeric: tabular-nums; }
+    #uniplayer .ka-now { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.12); font-size: var(--rk-fs-xs); line-height: 1.5; font-variant-numeric: tabular-nums; }
     #uniplayer .ka-now div { overflow-wrap: anywhere; }
     #uniplayer .ka-now b { display: inline-block; width: 7em; font-weight: var(--rk-fw-normal); opacity: .55; }
     #uniplayer .ka-now .ka-bar i { display: inline-block; width: 90px; height: 4px; margin-right: 8px; vertical-align: middle; border-radius: var(--rk-r-full); background: rgba(255,255,255,.15); overflow: hidden; }

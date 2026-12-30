@@ -12,6 +12,7 @@
     } finally { muteSave = false; }
   });
   try { UW.__uniplayer.journal.probe('картинка', easeJournal); } catch (e) { /* старый Плеер без журнала */ }
+  try { UW.__uniplayer.quality.about4k(real4kText); } catch (e) { /* старый Плеер: без подписи в меню «Качество» */ }
   function publish() { ownBridge('__vxPanel', { addSection: frcAddSection, sync: () => frcSyncUi() }); ownBridge('__vxML', ML); }
   LIFE.hook({
     off() {

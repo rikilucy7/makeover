@@ -98,14 +98,15 @@ fn at(h: vec2i) -> f32 {
   textureStore(dst, q, vec4f(mix(mix(at(b), at(b + vec2i(1, 0)), f.x), mix(at(b + vec2i(0, 1)), at(b + vec2i(1, 1)), f.x), f.y)));
 }`;
 
-  function stTools() {
-    const g = gpu, { device } = g;
-    if (g.still) return g.still;
+  // clean: копия и размытие берут не <video>, а чистый кадр
+  function stTools(clean = false) {
+    const g = gpu, { device } = g, at = clean ? 'stillClean' : 'still', input = clean ? texInput : (code) => code;
+    if (g[at]) return g[at];
     const cs = (code) => device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } });
-    const module = device.createShaderModule({ code: stCopySrc() });
-    return (g.still = {
+    const module = device.createShaderModule({ code: input(stCopySrc()) });
+    return (g[at] = {
       copy: device.createRenderPipeline({ layout: 'auto', vertex: { module, entryPoint: 'vs' }, fragment: { module, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] } }),
-      stat: cs(srStatSrc()), select: cs(srSelectSrc()), blur: cs(stBlurSrc()), expand: cs(stExpandSrc()),
+      stat: cs(input(srStatSrc())), select: cs(srSelectSrc()), blur: cs(input(stBlurSrc())), expand: cs(stExpandSrc()),
     });
   }
 

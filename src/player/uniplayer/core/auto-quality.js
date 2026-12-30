@@ -109,4 +109,5 @@
       if (on) AQ.busy.add(who);
       else if (AQ.busy.delete(who) && !AQ.busy.size) aqRest(Math.max(AQ.rest, AQ_REST[0]));
     }
-    api.quality = Object.freeze({ relieve: aqRelieve, busy: aqBusy, fresh: aqFresh });
+    // about4k(f): доп отдаёт слова о картинке 4K, меню «Качество» спрашивает их, пока открыто
+    api.quality = Object.freeze({ relieve: aqRelieve, busy: aqBusy, fresh: aqFresh, about4k(f) { AQ.about4k = f; } });

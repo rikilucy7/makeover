@@ -1036,7 +1036,7 @@ ${calls}
 /*@include ../../shared/design/panel.css*/
 .udar-btn{display:flex;align-items:center;justify-content:center;width:100%;height:100%;cursor:pointer}
 .udar-btn svg{display:block}
-.udar-pop.udar-pop{z-index:86;bottom:52px;width:330px;max-height:min(calc(100% - 72px),560px);zoom:var(--up-ui,1)}
+.udar-pop.udar-pop{z-index:86;bottom:52px;max-height:min(calc(100% - 72px),560px);zoom:var(--up-ui,1)}
 .udar-pop input{accent-color:var(--up-accent,#ff8a3d)}
 .udar-pop label{display:flex;align-items:center;gap:var(--rk-s-8);cursor:pointer}
 .udar-pop h4{margin:12px 0 4px;font-size:var(--rk-fs-xs);font-weight:var(--rk-fw-medium);letter-spacing:.04em;text-transform:uppercase;color:#8f9097}
@@ -1048,14 +1048,17 @@ ${calls}
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
   /*@include ../../shared/design/icons.js*/
   function buildPop() {
-    const pop = el('div', 'udar-pop up-ext');
+    const pop = el('div', 'udar-pop rk-wide up-ext'), cols = el('div', 'rk-cols'), side = [el('div'), el('div')];
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'touchstart']) pop.addEventListener(ev, (e) => e.stopPropagation());
     const head = el('label'); const on = el('input'); on.type = 'checkbox'; on.checked = S.on; on.onchange = () => toggle(on.checked);
     head.append(on, el('b', '', 'Удар'), el('span', '', navigator.platform.startsWith('Mac') ? '⌥U' : 'Alt+U')); head.lastChild.style.cssText = 'margin-left:auto;color:#8f9097;font-size:var(--rk-fs-xs)'; pop.append(head);
     // data-see: «показывать в плеере», ключи те же, что у пунктов на странице настроек (tools/build-udar.py)
-    let last = null, grp = pop;
+    const groups = [];
+    let last = null, grp = null;
+    const rows = (x) => x.querySelectorAll('.udar-m, .udar-m:not(.off) .r').length;
+    side.forEach((x) => { x.dataset.seeBox = ''; }); cols.append(...side); pop.append(cols);
     for (const m of [...mods].filter((x) => !x.hidden).sort((a, b) => String(a.group).localeCompare(String(b.group), 'ru') || a.order - b.order)) {
-      if (m.group !== last) { last = m.group; grp = el('div'); grp.dataset.seeBox = ''; grp.append(el('h4', '', m.group || 'Прочее')); pop.append(grp); }
+      if (m.group !== last) { last = m.group; grp = el('div'); grp.dataset.seeBox = ''; grp.append(el('h4', '', m.group || 'Прочее')); groups.push(grp); }
       const box = el('div', 'udar-m' + (m.settings.on ? '' : ' off')), lb = el('label'), cb = el('input'), key = 'mod.' + m.id; box.dataset.see = key; cb.type = 'checkbox'; cb.checked = m.settings.on;
       cb.onchange = () => { m.settings.on = cb.checked; if (cb.checked) { m._ok = true; m._err = ''; } box.classList.toggle('off', !cb.checked); poke(); };
       lb.append(cb, el('span', '', m.title)); if (m.hint) lb.title = m.hint; box.append(lb);
@@ -1071,6 +1074,8 @@ ${calls}
       if (m._err) box.append(el('div', 'udar-err', m._err));
       grp.append(box);
     }
+    // группы по двум колонкам, начиная с самой длинной: каждая в ту, что короче
+    for (const g of groups.sort((a, b) => rows(b) - rows(a))) side[rows(side[1]) < rows(side[0]) ? 1 : 0].append(g);
     const ft = el('div', 'udar-foot'); ft.dataset.see = 'stat'; pop.append(ft);
     if (typeof SEE !== 'undefined') SEE.watch(pop, 'fx');
     return pop;
@@ -1130,6 +1135,8 @@ ${calls}
   const PLAIN = { live: true, listen: (t, ev, f, o) => t.addEventListener(ev, f, o), setInterval: (f, ms) => setInterval(f, ms), hook() { /* стенд не выключают */ } };
   function start(life = PLAIN) {
     if (UW.__udar) return; UW.__udar = API;
+    // строка «вкл» в углу плеера и журнал просадок
+    try { UW.__uniplayer.journal.probe('удар', () => ({ вкл: S.on && !gpuErr, задержка: st ? st.lat : 0 })); } catch (e) { /* стенд или старый Плеер без журнала */ }
     life.listen(window, 'keydown', (e) => {
       const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox')) return;
       if (e.code === 'Escape' && ui && ui.pop.classList.contains('open')) { openPop(false); return; }

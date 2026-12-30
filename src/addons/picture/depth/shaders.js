@@ -54,9 +54,9 @@ let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
 return VO(vec4f(p * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), 0.0, 1.0), p);
 }
 `;
-const FS_CAP = /* wgsl */ `
+const capSrc = (type) => /* wgsl */ `
 @group(0) @binding(0) var samp: sampler;
-@group(0) @binding(1) var src: texture_external;
+@group(0) @binding(1) var src: ${type};
 @fragment fn fs(v: VO) -> @location(0) vec4f {
 let c = clamp(textureSampleBaseClampToEdge(src, samp, v.uv).rgb, vec3f(0.0), vec3f(1.0));      // пересвет в YUV даёт до 1,09, а браузер показывает обрезанное: иначе слой разницы темнил белое (255 → 226)
 return vec4f(toLin(c), 1.0);

@@ -158,7 +158,9 @@
     znFree(s);
     srFree(s);
     if (s.an) { s.an.quit = false; anFree(s); }
-    if (s.anT) { s.anT.qs.destroy(); s.anT.buf.destroy(); for (const r of s.anT.rb) r.buf.destroy(); s.anT = null; }
+    dgFree(s);
+    r4Free(s);
+    gpuTimerFree(s.anT); s.anT = null;
     s.probeTex?.destroy();
     pilotFree(s);
   }
@@ -214,11 +216,11 @@
   }
 
   const JUMP_EV = ['seeking', 'pause', 'emptied'];
-  function jumpEvent(e) { if (st) { st.jump = true; if (e.type === 'emptied') { DEPTH.free(); pilotReset(st, true); st.srHide = false; if (st.an) { st.an.quit = false; st.an.vkey = ''; st.an.want = ''; st.an.token++; }st.fi = 1000 / 24; st.fiLog.length = 0; st.base = 0; st.waitQ = 0; st.relieved = false; st.vh = 0; } } }
+  function jumpEvent(e) { if (st) { st.jump = true; if (e.type === 'pause' && st.dg && st.dg.set && st.dg.set.behind) kick(); if (e.type === 'emptied') { DEPTH.free(); r4Free(st); pilotReset(st, true); if (st.dg && st.dg.set) st.dg.set.have = false; st.srHide = false; if (st.an) { st.an.quit = false; st.an.vkey = ''; st.an.want = ''; st.an.token++; }st.fi = 1000 / 24; st.fiLog.length = 0; st.base = 0; st.waitQ = 0; st.relieved = false; st.vh = 0; } } }
 
   // кадр сменился не по rVFC (перемотка, новый файл, смена размера): карту HDR считаем заново, без сглаживания с прошлым
   function vidEvent(e) {
-    if (st) { if (e.type === 'seeked') pilotReset(st); easeVideo(st); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; if (st.sr) st.sr.have = false; if (st.an && st.an.set) st.an.set.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
+    if (st) { if (e.type === 'seeked') pilotReset(st); easeVideo(st); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; if (st.sr) st.sr.have = false; if (st.an && st.an.set) st.an.set.have = false; if (st.dg && st.dg.set) st.dg.set.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
     kick();
   }
 

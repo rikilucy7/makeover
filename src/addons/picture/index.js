@@ -139,6 +139,9 @@
   /*@include anime/weights.js*/
   /*@include anime/engine.js*/
   /*@include anime/panel.js*/
+  /*@include degrain/shaders.js*/
+  /*@include degrain/engine.js*/
+  /*@include real4k.js*/
   /*@include host.js*/
 
   // ======================================================================

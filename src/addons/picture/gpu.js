@@ -59,9 +59,10 @@
       };
       // xt: вариант с «Экстра» (без него текст шейдера прежний)
       const mainPipe = (tone, z, sr, an, xt = false) => variant((tone ? 'main-t' : 'main') + (z ? 'z' + z : '') + (sr ? 's' : '') + (an ? 'a' : '') + (xt ? 'x' : ''), () => {
-        let src = an ? anPatchMain(FS_MAIN) : z ? znPatchMain(FS_MAIN, z === 2) : FS_MAIN;
+        let src = z ? znPatchMain(FS_MAIN, z === 2) : FS_MAIN;
         if (sr) src = srPatchMain(src);
         if (xt) src = xtPatchMain(src);
+        if (an) src = texPatchMain(src);       // последним: меняет все чтения кадра, в том числе добавленные выше
         return mk(src.replace('const TONE: bool = false;', `const TONE: bool = ${tone};`), 'rgba16float');
       });
       // итоговый проход: вариант под масштабирование и под HDR (холст rgba16float + extended; без HDR код прежний)
@@ -98,6 +99,9 @@
   }`;
       const g = {
         device, format, ts, f16, mainPipe, finalPipe, mk, mod,
+        // кадр 1/4 из готовой текстуры, а не из <video> («Пыль и царапины»)
+        lateDown: () => variant('down-late', () => mk(texPatchMain(FS_DOWN), 'rg16float')),
+        lateDhDown: () => variant('dhdown-late', () => mk(texPatchMain(FS_DHDOWN), 'rgba16float')),
         ravuPipe: () => variant('ravu', () => mk(RAVU_WGSL, 'rgba16float')),
         ravuLut: () => g.lut || (g.lut = ravuTable(device)),     // таблица весов: при первом выборе
         sampler: device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' }),
@@ -142,8 +146,7 @@
         ks: mk(FS_XKS, 'rgba16float'), kv: mk(FS_XKV, 'rgba16float'), sk: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_XSK), entryPoint: 'cs' } }), ag: mk(FS_XAG, 'rgba16float'), sm: mk(FS_XSM, 'rgba16float'), ray: mk(FS_XRAY, 'rgba16float'), comp: mk(FS_XCOMP, 'rgba16float'),
         pt: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_XPT), entryPoint: 'cs' } }),
       });
-      let xtp = null;
-      g.xtPipes = () => (xtp ||= xtPipes(device, mod, mk));
+      g.xtPipes = (late = false) => variant('xt' + (late ? '-late' : ''), () => xtPipes(device, mod, mk, late));
       mainPipe(false); finalPipe(0, false);       // варианты по умолчанию проверяем здесь же
       const verr = await device.popErrorScope();
       if (verr) throw new Error('шейдеры: ' + verr.message);
@@ -154,4 +157,76 @@
     })();
     p.catch(() => { if (gpuPromise === p) gpuPromise = null; });      // отказ не запоминаем: следующая попытка спросит видеокарту заново
     return p;
+  }
+
+  // ---- общее для compute-проходов («Аниме», чистка зерна) -------------------------------------------------------------------------------
+  // проходы берут кадр не из <video>, а из готовой текстуры (вывод сетей «Аниме» или чистки зерна): объявление входа
+  const texInput = (code) => rep1(code, 'var src: texture_external;', 'var src: texture_2d<f32>;');
+  // то же с выборками: главный проход и кадр 1/4
+  function texPatchMain(src) {
+    src = texInput(src);
+    return src.replace(/textureSampleBaseClampToEdge\(src, samp, ([^;]*?)\)\.rgb/g, 'textureSampleLevel(src, samp, $1, 0.0).rgb');
+  }
+
+  // копия входа в свою текстуру: кадр <video> или готовая (чистый кадр). Именно выборкой: textureLoad отдаёт цвет 4:2:0 без сглаживания
+  const csCopySrc = (type) => `
+@group(0) @binding(0) var samp: sampler;
+@group(0) @binding(1) var src: ${type};
+@group(0) @binding(2) var dst: texture_storage_2d<rgba16float, write>;
+@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let dim = textureDimensions(dst);
+  if (any(g.xy >= dim)) { return; }
+  textureStore(dst, g.xy, textureSampleBaseClampToEdge(src, samp, (vec2f(g.xy) + vec2f(0.5)) / vec2f(dim)));
+}`;
+  const csCopy = (type) => csShared('copy ' + type, () => csCopySrc(type));
+
+  function csAsync(code) {
+    const { device } = gpu;
+    return device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } });
+  }
+  // конвейер один на устройство по ключу; не собрался: следующий раз пробуем заново
+  function csShared(key, code) {
+    const c = (gpu.cs ||= new Map());
+    let p = c.get(key);
+    if (!p) { p = csAsync(code()); c.set(key, p); p.catch(() => c.delete(key)); }
+    return p;
+  }
+  // набор ресурсов одного видео: всё созданное лежит в set.res
+  function freeSet(set) {
+    if (!set) return;
+    for (const x of set.res) x.destroy();
+    set.res.length = 0;
+  }
+
+  // ---- замер прохода метками времени: два буфера чтения по кругу --------------------------------------------------------------------------
+  function gpuTimer() {
+    const { device } = gpu;
+    return {
+      qs: device.createQuerySet({ type: 'timestamp', count: 2 }),
+      buf: device.createBuffer({ size: 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC }),
+      rb: [0, 1].map(() => ({ busy: false, buf: device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }) })),
+    };
+  }
+  function gpuTimerFree(t) {
+    if (!t) return;
+    t.qs.destroy(); t.buf.destroy();
+    for (const r of t.rb) r.buf.destroy();
+  }
+  // compute-проход: fill(pass) кодирует его. t = null или оба буфера заняты: без замера; иначе done(мс) после отправки кадра
+  function timedPass(enc, t, fill, done) {
+    const slot = t && t.rb.find((r) => !r.busy);
+    const cp = enc.beginComputePass(slot ? { timestampWrites: { querySet: t.qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } : {});
+    fill(cp);
+    cp.end();
+    if (!slot) return;
+    enc.resolveQuerySet(t.qs, 0, 2, t.buf, 0);
+    enc.copyBufferToBuffer(t.buf, 0, slot.buf, 0, 16);
+    slot.busy = true;
+    // читать можно только после отправки этого кадра
+    queueMicrotask(() => slot.buf.mapAsync(GPUMapMode.READ).then(() => {
+      const x = new BigUint64Array(slot.buf.getMappedRange());
+      const ms = Number(x[1] - x[0]) / 1e6;
+      slot.buf.unmap(); slot.busy = false;
+      if (ms > 0 && ms < 2000) done(ms);
+    }).catch(() => { slot.busy = false; }));
   }

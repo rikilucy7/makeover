@@ -4,7 +4,9 @@
   // Третий элемент: подпись в панели и в журнале. Четвёртый: шаг виден глазом, поэтому нужен только при отставании холста (lagging), а не
   // при паре потерянных кадров. Пятый: своя доля опоздавших кадров (без HDR на 25–30 % фильм ещё идёт ровно, холст убираем только с 40 %).
   const EASE_STEPS = [
-    ['sr', () => !!st && st.srOn, 'без нейросети чёткости'],          // самое дорогое и добавленное поверх: уходит первым
+    ['dust', () => dgWanted(st) && !!st.dg?.set?.dust, 'без «Пыли и царапин»'],   // добавка к чистке (кадр вперёд и задержка звука): уходит первой
+    ['degrain', () => dgWanted(st), 'без чистки зерна'],             // самое дорогое из добавленного поверх
+    ['sr', () => !!st && st.srOn, 'без нейросети чёткости'],
     ['depthRare', () => DEPTH.on(), 'карта глубины реже'],
     ['scaler', () => scalerNow() === 4, 'увеличение проще'],          // на глаз заметно меньше всего остального
     ['xt', () => !!st && st.xtBlur, 'без «Цвета врозь» и ореола стиля'],
@@ -153,8 +155,8 @@
     const n = cur.lagLog.length, share = lagShare(cur, lagLimit(cur)), rife = rifeOn(cur), can = (x) => !cur.eased.includes(x[0]) && x[1]();
     let steps = [], isHeavy = false;
     const back = EASE_STEPS.find((x) => x[0] === EASE.last);
-    const srStep = EASE_STEPS[0];
-    if (!rife && heavy(cur, now)) { steps = can(srStep) ? [srStep] : EASE_STEPS.filter((x) => x[3] && can(x)); isHeavy = steps.length > 0; }   // с сетью сначала только она
+    const added = EASE_STEPS.slice(0, 3).find(can);                  // пыль, чистка и сеть чёткости
+    if (!rife && heavy(cur, now)) { steps = added ? [added] : EASE_STEPS.filter((x) => x[3] && can(x)); isHeavy = steps.length > 0; }   // с ними сначала только они
     // только что вернули шаг, а кадры снова опаздывают: снимаем его же, не дожидаясь полного окна
     else if (!rife && back && now - EASE.backT < BACK_WATCH && lagSpan(cur) >= 1000 && n >= 8 && share >= 0.4 && can(back)) steps = [back];
     const med = cur.msHist.length >= 9 ? cur.msHist.slice().sort((a, b) => a - b)[4] : 0;   // медиана: разовые скачки (компиляция) не в счёт
@@ -177,8 +179,12 @@
       easeNote('просим 1080p вместо 4K', { late: Math.round(share * 100), drop: dn });
       if (!isHeavy) { easeFresh(cur, now); return; }
     }
+    easeCut(cur, steps, { late: Math.round(share * 100), med: Math.round(med), drop: dn });
+  }
+  function easeCut(cur, steps, data = {}) {
+    const now = performance.now();
     harder(now);
-    easeNote('облегчено: ' + steps.map((x) => x[2]).join(', '), { late: Math.round(share * 100), med: Math.round(med), drop: dn });
+    easeNote('облегчено: ' + steps.map((x) => x[2]).join(', '), data);
     for (const x of steps) cur.eased.push(x[0]);
     easeFresh(cur, now);
     cur.ms = 0;
@@ -215,17 +221,40 @@
     kick();
   }
 
+  // сети и чистка меряются своими метками, отдельно от цепочки: сколько они берут на кадр видео
+  const netMs = (s) => (anWanted(s) ? (s.an && s.an.set && s.an.set.n ? s.an.set.ms : 0) : s.srOn && s.sr && s.sr.msN && !stillShown(s) ? s.sr.ms : 0) + dgMs(s);
+
   // сколько времени видеокарты уходит на один показанный кадр и какая это доля его срока. Цепочка считается на каждый показанный кадр
   // (с «Плавностью» их столько, сколько у экрана), нейросеть один раз на кадр видео. 1 = кадр готов ровно к сроку
   function gpuLoad(s) {
     if (!s.vis || !(s.ms > 0) || !(s.fi > 0)) return null;
     const film = 1000 / s.fi, smooth = s.frc.lastDraw && performance.now() - s.frc.lastDraw < 1000 && s.frc.hz > 0;
     const need = Math.max(film, smooth ? Math.min(S.frcFps || s.frc.hz, s.frc.hz) : 0);
-    const net = !gpu.ts ? 0 : anWanted(s) ? (s.an && s.an.set && s.an.set.n ? s.an.set.ms : 0) : s.srOn && s.sr && s.sr.msN && !stillShown(s) ? s.sr.ms : 0;
+    const net = gpu.ts ? netMs(s) : 0;
     // без плавности метки времени цепочки и сети на части видеокарт накладываются: та же поправка, что в панели сетей
     const chain = smooth || s.ms < net ? s.ms : Math.max(0, s.ms - net);
     const load = (chain * need + net * film) / 1000;
-    return { load, ms: load * 1000 / need };
+    return { load, ms: load * 1000 / need, chain };
+  }
+  // что в «Картинке» включено, сколько это занимает и что выключено: строки «вкл» и «выкл» в углу плеера.
+  // Снятое облегчением идёт отдельной строкой, спрятанные в Панели группы не называем
+  function workNow(s, g) {
+    if (!S.on) return { on: '', off: 'Картинка' };
+    const took = (ms) => (ms >= 0.05 ? ' ' + msText(ms) : ''), eased = (k) => s.eased.includes(k);
+    const list = [      // название, включено, своя настройка, шаг облегчения
+      ['чистка зерна' + took(dgMs(s)), S.degrain, 'degrain', 'degrain'],
+      ['пыль', S.degrain && S.degrainDust && !s.dustWhy, 'degrainDust', 'dust'],
+      ['Аниме', anWanted(s), 'aWhen'],
+      ['нейросеть чёткости', S.sr > 0, 'sr', 'sr'],
+      ['HDR', hdrWant(), 'hdr', 'hdr'],
+      ['плавность', S.frc > 0, 'frc', 'smooth'],
+      ['глубина', S.eOn && S.ePlans > 0, 'ePlans', 'depth'],
+      ['зоны', S.zn || S.zb || nnWanted(), 'zn', 'nn'],
+      ['дымка', S.dehazeOn, 'dehazeOn', 'dehaze'],
+    ].filter(([, , key, step]) => keyLive(key) && !eased(step));
+    const names = (want) => list.filter((x) => !!x[1] === want).map((x) => x[0]);
+    const base = s.vis ? (S.pilot ? 'Авто «' + ['Чисто', 'Кино', 'Дерзко'][S.pilotLook] + '»' : 'Картинка') + took(g ? g.chain : 0) : 'исходное видео';
+    return { on: [base, ...names(true)].join(' · '), off: names(false).join(' · ') };
   }
   // строка журнала: зовёт Плеер раз в 10 секунд
   let canvasFrames = 0;     // сколько кадров холст показал за всё время: по нему счётчик Плеера в углу считает честно
@@ -233,6 +262,6 @@
     const s = st;
     if (!s || s.dead) return { вкл: false };
     const l = s.lagLog.map((x) => x[1]).sort((a, b) => a - b), at = (p) => (l.length ? Math.round(l[Math.min(l.length - 1, Math.floor(l.length * p))]) : 0);
-    const g = gpuLoad(s);
-    return { вкл: S.on, холст: s.vis, HDR: !!s.hdrCfg && s.vis, кадров_холста: canvasFrames, gpu: s.vis ? +s.ms.toFixed(1) : 0, gpu_кадр: g ? +g.ms.toFixed(1) : 0, gpu_доля: g ? +g.load.toFixed(3) : 0, задержка: at(0.5), задержка95: at(0.95), облегчено: easeText(s), нейро: neuroLine(s) };
+    const g = gpuLoad(s), now = workNow(s, g);
+    return { вкл: S.on, холст: s.vis, HDR: !!s.hdrCfg && s.vis, кадров_холста: canvasFrames, gpu: s.vis ? +s.ms.toFixed(1) : 0, gpu_кадр: g ? +g.ms.toFixed(1) : 0, gpu_доля: g ? +g.load.toFixed(3) : 0, задержка: at(0.5), задержка95: at(0.95), облегчено: easeText(s), мешает: S.on && s.dustWhy ? 'пыль: ' + s.dustWhy : '', работает: now.on, выключено: now.off, нейро: neuroLine(s) };
   }

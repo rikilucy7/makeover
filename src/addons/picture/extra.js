@@ -103,10 +103,12 @@
     src = rep1(src, '//@HDR_FN', '//@HDR_FN\n' + XT_GRAIN);
     return src.replaceAll('addGrain(', 'xtGrain(');
   }
-  function xtPipes(device, mod, mk) {
+  // late: вход не <video>, а показанный кадр («Пыль и царапины»)
+  function xtPipes(device, mod, mk, late) {
+    const input = late ? texInput : (code) => code;
     const cs = (module, entryPoint) => device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint } });
-    const stat = mod(XT_STAT);
-    return { sum: cs(stat, 'sum'), end: cs(stat, 'end'), down: mk(XT_DOWN, 'rgba16float'), blur: mk(XT_BLUR, ['rgba16float', 'rgba16float']) };
+    const stat = mod(input(XT_STAT));
+    return { sum: cs(stat, 'sum'), end: cs(stat, 'end'), down: mk(input(XT_DOWN), 'rgba16float'), blur: mk(XT_BLUR, ['rgba16float', 'rgba16float']) };
   }
 
   // ---- ресурсы и проходы ------------------------------------------------------------------------------------------------------------
@@ -124,13 +126,14 @@
     s.xtKey = '';
   }
   // перед главным проходом: числа плана и кадр 240 px. Возвращает привязки 12..16 главного шейдера
-  function xtEncode(enc, s, ext, xt, newFrame, hdrOn) {
+  // src: кадр <video> или, с late, готовая текстура
+  function xtEncode(enc, s, src, late, xt, newFrame, hdrOn) {
     const { device, sampler } = gpu;
-    const pipes = gpu.xtPipes();
+    const pipes = gpu.xtPipes(late);
     xt.u[14] = hdrOn ? 1 : 0;
     device.queue.writeBuffer(s.xtU, 0, xt.u);
     device.queue.writeBuffer(s.xtXs, 0, xt.xs);
-    if (xt.stats) xtStat(enc, s, ext, newFrame ? s.fi : 0);
+    if (xt.stats) xtStat(enc, s, src, pipes, newFrame ? s.fi : 0);
     let wide = s.xtNo, near = s.xtNo;
     if (xt.blur) {
       const w = 240, h = Math.max(1, Math.round(240 * s.vh / s.vw));
@@ -145,21 +148,20 @@
         });
       }
       const [d, w1, n1, w2, n2] = s.xtTex;
-      pass(enc, pipes.down, bindOf(pipes.down, [sampler, ext]), d);
+      pass(enc, pipes.down, bindOf(pipes.down, [sampler, src]), d);
       pass(enc, pipes.blur, bindOf(pipes.blur, [d.createView(), d.createView(), { buffer: s.xtUb[0] }]), [w1, n1]);
       pass(enc, pipes.blur, bindOf(pipes.blur, [w1.createView(), n1.createView(), { buffer: s.xtUb[1] }]), [w2, n2]);
       wide = w2; near = n2;
     }
     return [{ binding: 12, resource: { buffer: s.xtU } }, { binding: 13, resource: wide.createView() }, { binding: 14, resource: near.createView() }, { binding: 15, resource: { buffer: s.xtSv } }, { binding: 16, resource: { buffer: s.xtXs } }];
   }
-  function xtStat(enc, s, ext, dt) {
+  function xtStat(enc, s, src, pipes, dt) {
     const { device, sampler } = gpu;
-    const pipes = gpu.xtPipes();
     device.queue.writeBuffer(s.xtDt, 0, new Float32Array([dt, 0, 0, 0]));
     enc.clearBuffer(s.xtAcc);
     const cp = enc.beginComputePass();
     cp.setPipeline(pipes.sum);
-    cp.setBindGroup(0, device.createBindGroup({ layout: pipes.sum.getBindGroupLayout(0), entries: [{ binding: 0, resource: sampler }, { binding: 1, resource: ext }, { binding: 3, resource: { buffer: s.xtAcc } }] }));
+    cp.setBindGroup(0, device.createBindGroup({ layout: pipes.sum.getBindGroupLayout(0), entries: [{ binding: 0, resource: sampler }, { binding: 1, resource: src.createView ? src.createView() : src }, { binding: 3, resource: { buffer: s.xtAcc } }] }));
     cp.dispatchWorkgroups(16, 9);
     cp.setPipeline(pipes.end);
     cp.setBindGroup(0, device.createBindGroup({ layout: pipes.end.getBindGroupLayout(0), entries: [{ binding: 2, resource: { buffer: s.xtDt } }, { binding: 3, resource: { buffer: s.xtAcc } }, { binding: 4, resource: { buffer: s.xtSv } }] }));
@@ -175,7 +177,7 @@
     const { device } = gpu;
     const rb = device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
     const enc = device.createCommandEncoder();
-    xtStat(enc, s, device.importExternalTexture({ source: s.video }), 0);
+    xtStat(enc, s, device.importExternalTexture({ source: s.video }), gpu.xtPipes(), 0);
     enc.copyBufferToBuffer(s.xtSv, 24, rb, 0, 16);
     device.queue.submit([enc.finish()]);
     try {

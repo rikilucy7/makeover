@@ -6,7 +6,7 @@ import subprocess
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '1.6.5'
+VERSION = '1.7.0'
 NAME = 'Плеер: картинка'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player-picture.user.js')
 
@@ -86,7 +86,7 @@ sections = ''.join([
     it('gExtra', 'Экстра', see=False, hint='Киношные стили, «Глубина» и цвет кадра. «Авто» работает и без неё.'),
     ], ''),
   sec('more', 'Картинка: ещё', '', [it('ml', 'Объём'), it('volume', 'Объём: сила', 'ml'), it('dehazeOn', 'Убирать дымку'), it('dehaze', 'Дымка: сила', 'dehazeOn'),
-    it('tone', 'Свет и контраст'), it('bgamma', 'Яркость', 'tone', **SIGNED), it('bcontrast', 'Контраст', 'tone', **SIGNED), it('bsat', 'Насыщенность', 'tone', **SIGNED), it('grain', 'Зерно'),
+    it('tone', 'Свет и контраст'), it('bgamma', 'Яркость', 'tone', **SIGNED), it('bcontrast', 'Контраст', 'tone', **SIGNED), it('bsat', 'Насыщенность', 'tone', **SIGNED), it('grain', 'Зерно'), it('degrain', 'Убирать зерно'), it('degrainK', 'Зерно: насколько убирать', 'degrain'), it('degrainDust', 'Пыль и царапины', 'degrain'),
     it('scaler', 'Увеличение', hint='Как растянуть видео на весь экран. Чем резче, тем больше нагрузка.', type='choice', warn=[1, 'gFine', 'Для «Среднего» включите «Тонкую настройку»'], options=[[0, 'Как в браузере'], [1, 'Среднее (бикубическое)'], [2, 'Чёткое (Lanczos)'], [4, 'Самое резкое (RAVU)']])], ON, True),
   sec('fine', 'Тонкая настройка', 'Эти настройки меняют картинку мало.', [it('radius', 'Размер деталей у «Чёткости»', type='choice', options=[[0, 'Мелкие'], [1, 'Средние'], [2, 'Крупные']]),
     it('sharpMode', 'Вид резкости', type='choice', options=[[0, 'Обычная'], [1, 'Сильная']]), it('fineOn', 'Фактура'), it('fine', 'Фактура: сила', 'fineOn'),

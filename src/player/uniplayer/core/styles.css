@@ -279,7 +279,9 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-fps-row b{flex:none;width:4.6em;font-weight:var(--rk-fw-medium);opacity:.55;font-size:.9em;text-transform:uppercase;letter-spacing:.04em}
 .up-root .up-fps-row span{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;width:var(--up-fps-w,auto);min-width:0;white-space:pre;overflow:hidden;text-overflow:ellipsis}
 .up-root .art-video-player.art-control-show .up-fps,.up-root .art-video-player.art-hover .up-fps,.up-root.up-menu-open .up-fps{opacity:.9;visibility:visible}
-.up-root .up-fps.up-low .up-fps-f{color:#ffc53d}
+.up-root .up-fps.up-low .up-fps-f,.up-root .up-fps-e{color:#ffc53d}
+.up-root .up-fps-x span{opacity:.6}
+.up-root .up-fps-row b:hover{opacity:1}
 .up-root.up-idle .art-video-player .up-fps{visibility:hidden}
 /* закреплены щелчком: видны и без кнопок, и на паузе */
 .up-root.up-fps-pin .art-video-player .up-fps{opacity:.9;visibility:visible}

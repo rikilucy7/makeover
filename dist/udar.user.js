@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Удар
 // @namespace    rikilucy7.udar
-// @version      1.4.14
+// @version      1.4.15
 // @description  Дополнение к Плееру, эксперимент: в тёмных сценах пламя из фильма выходит на чёрные полосы и мягко освещает кадр. Срабатывает редко, без огня картинка не меняется. После установки выключен: включить на странице настроек https://example.com/RikiLucy7, тогда появятся кнопка в плеере и ⌥U. При первом включении скачивает модель глубины (99 МБ). Считается на WebGPU поверх фильма, работает и без дополнения «Плеер: картинка»
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1317,8 +1317,8 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Удар", version: "1.4.14" }, {
-    id: 'udar', icon: 'M13 2L4 14h7l-1 8 9-12h-7z', name: 'Удар', version: '1.4.14', order: 5.5, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
+const R = rikiInit(Object.assign({ name: "Удар", version: "1.4.15" }, {
+    id: 'udar', icon: 'M13 2L4 14h7l-1 8 9-12h-7z', name: 'Удар', version: '1.4.15', order: 5.5, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
     { key: 'kinopub.skip', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Где вы ответили «Не здесь»', move: 'kinopub.hosts', moveLabel: 'Включить',
@@ -2669,6 +2669,10 @@ ${calls}
       display: none; cursor: default; user-select: none;
     }
     :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).open { display: block; }
+    /* высокое окно: содержимое в две колонки. Не хватает ширины или одна колонка спрятана: в одну *∕
+    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).rk-wide:not(:has(.rk-cols > .rk-no)) { width: 592px; }
+    .rk-cols { display: flex; flex-flow: row wrap; align-items: flex-start; gap: 0 var(--rk-s-16); }
+    .rk-cols > div { flex: 1 1 260px; min-width: 0; }
     #uniplayer :is(.kf-pop, .ka-pop, .vx-pop) {
       z-index: 85; zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) *∕
       bottom: 52px; max-width: calc(100% - 24px); max-height: min(calc(100% - 72px), 640px);   /* низ там же, где у меню плеера *∕
@@ -2710,7 +2714,7 @@ ${calls}
     #uniplayer :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) { z-index: 90; }
 .udar-btn{display:flex;align-items:center;justify-content:center;width:100%;height:100%;cursor:pointer}
 .udar-btn svg{display:block}
-.udar-pop.udar-pop{z-index:86;bottom:52px;width:330px;max-height:min(calc(100% - 72px),560px);zoom:var(--up-ui,1)}
+.udar-pop.udar-pop{z-index:86;bottom:52px;max-height:min(calc(100% - 72px),560px);zoom:var(--up-ui,1)}
 .udar-pop input{accent-color:var(--up-accent,#ff8a3d)}
 .udar-pop label{display:flex;align-items:center;gap:var(--rk-s-8);cursor:pointer}
 .udar-pop h4{margin:12px 0 4px;font-size:var(--rk-fs-xs);font-weight:var(--rk-fw-medium);letter-spacing:.04em;text-transform:uppercase;color:#8f9097}
@@ -2764,14 +2768,17 @@ ${calls}
   };
   const rkIcon = (name, line = 1.75, size = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${line}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RK_ICON[name]}</svg>`;
   function buildPop() {
-    const pop = el('div', 'udar-pop up-ext');
+    const pop = el('div', 'udar-pop rk-wide up-ext'), cols = el('div', 'rk-cols'), side = [el('div'), el('div')];
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'touchstart']) pop.addEventListener(ev, (e) => e.stopPropagation());
     const head = el('label'); const on = el('input'); on.type = 'checkbox'; on.checked = S.on; on.onchange = () => toggle(on.checked);
     head.append(on, el('b', '', 'Удар'), el('span', '', navigator.platform.startsWith('Mac') ? '⌥U' : 'Alt+U')); head.lastChild.style.cssText = 'margin-left:auto;color:#8f9097;font-size:var(--rk-fs-xs)'; pop.append(head);
     // data-see: «показывать в плеере», ключи те же, что у пунктов на странице настроек (tools/build-udar.py)
-    let last = null, grp = pop;
+    const groups = [];
+    let last = null, grp = null;
+    const rows = (x) => x.querySelectorAll('.udar-m, .udar-m:not(.off) .r').length;
+    side.forEach((x) => { x.dataset.seeBox = ''; }); cols.append(...side); pop.append(cols);
     for (const m of [...mods].filter((x) => !x.hidden).sort((a, b) => String(a.group).localeCompare(String(b.group), 'ru') || a.order - b.order)) {
-      if (m.group !== last) { last = m.group; grp = el('div'); grp.dataset.seeBox = ''; grp.append(el('h4', '', m.group || 'Прочее')); pop.append(grp); }
+      if (m.group !== last) { last = m.group; grp = el('div'); grp.dataset.seeBox = ''; grp.append(el('h4', '', m.group || 'Прочее')); groups.push(grp); }
       const box = el('div', 'udar-m' + (m.settings.on ? '' : ' off')), lb = el('label'), cb = el('input'), key = 'mod.' + m.id; box.dataset.see = key; cb.type = 'checkbox'; cb.checked = m.settings.on;
       cb.onchange = () => { m.settings.on = cb.checked; if (cb.checked) { m._ok = true; m._err = ''; } box.classList.toggle('off', !cb.checked); poke(); };
       lb.append(cb, el('span', '', m.title)); if (m.hint) lb.title = m.hint; box.append(lb);
@@ -2787,6 +2794,8 @@ ${calls}
       if (m._err) box.append(el('div', 'udar-err', m._err));
       grp.append(box);
     }
+    // группы по двум колонкам, начиная с самой длинной: каждая в ту, что короче
+    for (const g of groups.sort((a, b) => rows(b) - rows(a))) side[rows(side[1]) < rows(side[0]) ? 1 : 0].append(g);
     const ft = el('div', 'udar-foot'); ft.dataset.see = 'stat'; pop.append(ft);
     if (typeof SEE !== 'undefined') SEE.watch(pop, 'fx');
     return pop;
@@ -2846,6 +2855,8 @@ ${calls}
   const PLAIN = { live: true, listen: (t, ev, f, o) => t.addEventListener(ev, f, o), setInterval: (f, ms) => setInterval(f, ms), hook() { /* стенд не выключают *∕ } };
   function start(life = PLAIN) {
     if (UW.__udar) return; UW.__udar = API;
+    // строка «вкл» в углу плеера и журнал просадок
+    try { UW.__uniplayer.journal.probe('удар', () => ({ вкл: S.on && !gpuErr, задержка: st ? st.lat : 0 })); } catch (e) { /* стенд или старый Плеер без журнала *∕ }
     life.listen(window, 'keydown', (e) => {
       const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox')) return;
       if (e.code === 'Escape' && ui && ui.pop.classList.contains('open')) { openPop(false); return; }

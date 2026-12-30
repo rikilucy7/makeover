@@ -39,7 +39,7 @@
           return [{ id: 'auto', label: mode === 'auto' && now ? autoLabel(now, st) : 'Авто', cur: mode === 'auto', tag: 'рекомендуем', note: whyLines(st).concat(serverText() || []),
             tip: 'Скорость, с которой грузится сам фильм с его сервера, а не скорость интернета вообще.' + (st && st.host && st.host !== W.location.hostname ? ' Куски идут с ' + st.host + '.' : '') }].concat(q.map((x) => ({
             id: x.id, label: x.label + (x.width ? ' (' + x.width + '×' + x.height + ')' : ''),
-            cur: mode !== 'auto' && (mode === 'best' ? x.id === now : mode === x.id), ...info(x.id),
+            cur: mode !== 'auto' && (mode === 'best' ? x.id === now : mode === x.id), ...info(x.id), note: about4k(x.id),
           })));
         },
         pick: (id) => { if (id !== 'one') setQuality(id); },
@@ -50,6 +50,7 @@
       D.addEventListener('click', (ev) => { if (!S.host.contains(ev.target) || !ev.target.closest('.up-menu, .up-btn')) closeMenus(); }, true);
     }
 
+    const about4k = (h) => (h > MAX_NOMINAL && AQ.about4k ? [AQ.about4k()].filter(Boolean) : []);
     // «Авто (1080p → 2160p)»: на экране одно, а накачано уже другое
     const autoLabel = (now, st) => 'Авто (' + now + 'p' + (st && st.next ? ' → ' + st.next + 'p' : '') + ')';
     // вариант один: показываем, что играет, без «Авто» и без выбора. Битрейт только если он есть в .mpd / плейлисте
@@ -58,7 +59,7 @@
       if (!h) return [];
       const st = S.engine.autoState && S.engine.autoState(), w = (x && x.width) || S.video.videoWidth, hh = (x && x.height) || S.video.videoHeight;
       return [{ id: 'one', cur: true, label: [h + 'p', w && hh ? w + '×' + hh : '', st && st.bitrate ? mbit(st.bitrate) + ' Мбит/с' : ''].filter(Boolean).join(' · '),
-        note: ['Других качеств у этого фильма нет'] }];
+        note: ['Других качеств у этого фильма нет', ...about4k(h)] }];
     }
 
     function audioItems() {

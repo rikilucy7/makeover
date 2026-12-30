@@ -1,15 +1,15 @@
-//! панель в правом верхнем углу: кадры, видео, видеокарта, нейросеть, сеть, звук. Счёт кадров даёт журнал, остальное autoState() и пробы допов
+//! панель в правом верхнем углу: кадры, видео, видеокарта, что включено и что снято, нейросеть, сеть, звук. Счёт кадров даёт журнал, остальное autoState() и пробы допов
     // ---------- панель ----------
     // Видна ровно тогда же, когда нижняя панель; пока не видна, ничего не считаем и DOM не трогаем. Показываем только измеренное:
     // чего не знаем, того в строке нет. На узком плеере остаётся главное (второстепенное помечено ext).
     // «Показано / должно»: кадры за секунду настоящего времени против частоты фильма × выбранную скорость. Частоту берём из кадров на секунду
     // САМОГО фильма: когда видео замедляется вслед за звуком, браузер пропусков не считает, а первое число падает.
     const FPS_N = 3, FPS_NARROW = 600;
-    const FPS_LINE = 46, FPS_LINE_NARROW = 23;   // длиннее строку не делаем: переносим целыми значениями
+    const FPS_LINE = 56, FPS_LINE_NARROW = 23;   // длиннее строку не делаем: переносим целыми значениями
     // буквы от ширины плеера, чтобы читалось с дивана; сколько их влезает в свою половину кадра (см. .up-fps: поля 32, подпись 4.2em, буква 0.605em)
-    const fpsFont = (w) => Math.min(44, Math.max(12, w * 0.0105));
+    const fpsFont = (w) => Math.min(40, Math.max(11, w * 0.0094));
     const fpsFit = (w, f) => Math.min(FPS_LINE, Math.floor((w * 0.49 - 32 - 4.2 * f) / (0.605 * f)));
-    const FPS = { on: store.get('fps', true) !== false, pin: store.get('fpsPin', false) === true, el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
+    const FPS = { on: store.get('fps', true) !== false, pin: store.get('fpsPin', false) === true, fold: new Set(store.get('fpsFold', [])), el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
     function fpsSample(ms, shown, tot, drop, run) {
       if (FPS.skip) { FPS.skip = false; return; }      // секунда, в которую начали, перемотали или сменили скорость, неполная
       if (run > 0 && run < ms * (S.rate || 1) / 500) { FPS.frames += tot; FPS.secs += run; }
@@ -75,14 +75,17 @@
     // 100 % = кадр готов ровно к своему сроку, больше: видеокарта не успевает. Старая «Картинка» доли не отдаёт, тогда только время
     const gpuText = (pic) => {
       const load = pic['gpu_доля'], ms = load > 0 ? pic['gpu_кадр'] : pic.gpu;
-      return (load > 0 ? Math.max(1, Math.round(load * 100)) + ' % · ' : '') + (ms < 9.95 ? ms.toFixed(1).replace('.', ',') : Math.round(ms)) + ' мс на кадр';
+      const took = ms < 9.95 ? ms.toFixed(1).replace('.', ',') : Math.round(ms);
+      if (!(load > 0)) return took + ' мс на кадр';
+      return [load < 0.7 ? 'успевает' : load < 1 ? 'впритык' : 'не успевает', Math.max(1, Math.round(load * 100)) + ' %', took + ' из ' + Math.round(ms / load) + ' мс на кадр'].join(' · ');
     };
     function fpsRows() {
-      const out = { кадры: '', видео: '', GPU: '', нейро: '', сеть: '', звук: '' };
+      const out = { кадры: '', видео: '', GPU: '', вкл: '', выкл: '', снято: '', нейро: '', сеть: '', звук: '' };
       let low = false;
-      let pic = null, snd = null;
+      let pic = null, snd = null, hit = null;
       try { const f = JR.probes.get('картинка'); pic = f && f(); } catch (x) { /* доп ошибся: без его данных */ }
       try { const f = JR.probes.get('звук'); snd = f && f(true); } catch (x) { /* то же */ }
+      try { const f = JR.probes.get('удар'); hit = f && f(); } catch (x) { /* то же */ }
       const canvas = fpsCanvas(pic);
       if (FPS.win.length && (JR.fd || FPS.secs >= 1)) {
         let ms = 0, shown = 0, drop = 0;
@@ -97,12 +100,17 @@
       }
       // нейросеть «Картинки»: строку даёт сама «Картинка» и только пока сеть работает (старая «Картинка» поля не отдаёт)
       out.GPU = pic && pic.gpu > 0 ? gpuText(pic) : '';
-      out.нейро = fpsLines([String((pic && pic['нейро']) || '').split(' · ').map(main)]);
+      const list = (key, by = ' · ') => String((pic && pic[key]) || '').split(by).map(main);
+      const also = [['Удар', hit], ['звук', snd]].filter((x) => x[1]), names = (on) => also.filter((x) => !!x[1]['вкл'] === on).map((x) => main(x[0]));
+      out.вкл = fpsLines([[...list('работает'), ...names(true)]]);
+      out.выкл = fpsLines([[...list('выключено'), ...names(false)]]);
+      out.снято = fpsLines([[...list('облегчено', ', '), ...list('мешает')]]);
+      out.нейро = fpsLines([list('нейро')]);
       const st = S.engine && S.engine.autoState && S.engine.autoState();
       const q = (st && st.shown) || (S.engine && S.engine.currentQuality()) || S.video.videoHeight;
       const w = aqWidth(), v = S.video;
       out.видео = fpsLines([
-        [main(q ? q + 'p' : ''), main(pic && pic['облегчено'] ? 'облегчено' : ''), ext(w && v.videoWidth ? '→ ' + Math.round(w) + '×' + Math.round(w * v.videoHeight / v.videoWidth) : '')],
+        [main(q ? q + 'p' : ''), ext(w && v.videoWidth ? '→ ' + Math.round(w) + '×' + Math.round(w * v.videoHeight / v.videoWidth) : '')],
         [ext(st && codecName(st.codec)), ext(st && st.bitrate ? mbit(st.bitrate) + ' Мбит/с' : '')],
       ]);
       if (st) {
@@ -135,7 +143,7 @@
       if (!FPS.hz) fpsScreen();
       const { out, low } = fpsRows();
       for (const k in FPS.rows) {
-        const r = FPS.rows[k], text = out[k];
+        const r = FPS.rows[k], text = out[k] && FPS.fold.has(k) ? '…' : out[k];
         if (r.text.textContent !== text) r.text.textContent = text;
         if (r.row.hidden !== !text) r.row.hidden = !text;
         // ширина блока только растёт: цифры меняются каждую секунду, а блок не должен ходить туда-сюда
@@ -163,10 +171,12 @@
     function bindFps(art) {
       FPS.el = el('div', { class: 'up-fps', 'aria-hidden': 'true' });
       FPS.rows = {};
-      for (const k of ['кадры', 'видео', 'GPU', 'нейро', 'сеть', 'звук']) {
-        const row = el('div', { class: 'up-fps-row up-fps-' + ({ кадры: 'f', видео: 'v', GPU: 'g', нейро: 'r', сеть: 'n', звук: 'a' })[k] }), text = el('span');
+      for (const k of ['кадры', 'видео', 'GPU', 'вкл', 'выкл', 'снято', 'нейро', 'сеть', 'звук']) {
+        const row = el('div', { class: 'up-fps-row up-fps-' + ({ кадры: 'f', видео: 'v', GPU: 'g', вкл: 'o', выкл: 'x', снято: 'e', нейро: 'r', сеть: 'n', звук: 'a' })[k] }), text = el('span');
         row.hidden = true;
-        row.append(el('b', null, k), text);
+        const name = el('b', { title: 'Щёлкните, чтобы свернуть или развернуть строку' }, k);
+        name.addEventListener('click', (e) => { e.stopPropagation(); fpsFold(k); });
+        row.append(name, text);
         FPS.el.appendChild(row);
         FPS.rows[k] = { row, text };
       }
@@ -200,6 +210,13 @@
         if (max !== FPS.max) { FPS.narrow = n; FPS.max = max; FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w'); }
         S.host.classList.toggle('up-narrow', n);
       }).observe(art.template.$player); } catch (x) { /* без наблюдателя показываем всё */ }
+    }
+    // свёрнутая строка: одно название, запоминается
+    function fpsFold(k) {
+      if (!FPS.fold.delete(k)) FPS.fold.add(k);
+      store.set('fpsFold', [...FPS.fold]);
+      FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w');
+      fpsPaint(true);
     }
     function setPin(on, quiet) {
       FPS.pin = !!on;

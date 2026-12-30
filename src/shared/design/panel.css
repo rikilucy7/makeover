@@ -13,6 +13,10 @@
       display: none; cursor: default; user-select: none;
     }
     :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).open { display: block; }
+    /* высокое окно: содержимое в две колонки. Не хватает ширины или одна колонка спрятана: в одну */
+    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).rk-wide:not(:has(.rk-cols > .rk-no)) { width: 592px; }
+    .rk-cols { display: flex; flex-flow: row wrap; align-items: flex-start; gap: 0 var(--rk-s-16); }
+    .rk-cols > div { flex: 1 1 260px; min-width: 0; }
     #uniplayer :is(.kf-pop, .ka-pop, .vx-pop) {
       z-index: 85; zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) */
       bottom: 52px; max-width: calc(100% - 24px); max-height: min(calc(100% - 72px), 640px);   /* низ там же, где у меню плеера */

@@ -34,26 +34,26 @@
   const g_ts_none = () => (gpu && gpu.ts ? '…' : 'нет timestamp-query');
 
   PANELS.nets = {
-    btn: 'a-vxn', index: 12.5, title: 'Нейросети и зоны', see: 'zones',
+    btn: 'a-vxn', index: 12.5, title: 'Нейросети и зоны', see: 'zones', wide: true,
     icon: rkIcon('nets'),
     reset: ['zn', 'znStr', 'znDbg', 'nnFire', 'nnBlik', 'nnText', 'nnFace', 'nnUL', 'nnBig', 'zb', 'zbStr', 'sr', 'srPct1', 'srPct2', 'srMix', 'srAuto', 'srSharp', 'srTiles', 'srSplit'],
     lit: () => S.on && ['zn', 'zb', 'nnFire', 'nnText', 'nnFace', 'sr'].some((k) => S[k]),
     bind: (pop) => { srPanelBind(pop); stillBind(pop); },
     build: () => `${headHtml('Нейросети и зоны')}
       <div class="vx-note">Почти не видно, нагрузка заметная.</div>
-      <div class="vx-body">
-        ${sect('nets', 'Нейросеть чёткости ×2', srHtml(), { open: true })}
-        ${sect('nets', 'Стоп-кадр', stillHtml())}
-        ${sect('nets', 'Зоны', `
+      <div class="vx-body rk-cols">
+        <div data-see-box>${sect('nets', 'Нейросеть чёткости ×2', srHtml(), { open: true })}
+        ${sect('nets', 'Стоп-кадр', stillHtml())}</div>
+        <div data-see-box>${sect('nets2', 'Зоны', `
           ${sw('zn', 'Резкость по зонам')}${slider('znStr', 'Сила', { dep: 'zn', step: 5 })}
-          ${sw('zb', 'Задний план')}${slider('zbStr', 'Сила', { dep: 'zb', step: 5 })}`)}
-        ${sect('nets', 'Нейросети', `
+          ${sw('zb', 'Задний план')}${slider('zbStr', 'Сила', { dep: 'zb', step: 5 })}`, { open: true })}
+        ${sect('nets2', 'Нейросети', `
           ${sw('nnFire', 'Нейросеть на огне')}${sw('nnBlik', 'Нейросеть на бликах', { dep: 'nnFire' })}
           ${sw('nnText', 'Нейросеть на тексте')}
           ${sw('nnFace', 'Нейросеть на лицах')}
           ${sw('nnUL', 'Мощная сеть')}
           ${sw('nnBig', 'До 30% кадра')}`)}
-        ${sect('nets', 'Для проверки', seg('znDbg', '', [[0, 'Выкл'], [1, 'Зоны'], [2, 'Разница ×8']]))}
+        ${sect('nets2', 'Для проверки', seg('znDbg', '', [[0, 'Выкл'], [1, 'Зоны'], [2, 'Разница ×8']]))}</div>
       </div>
       ${footHtml()}`,
     sync(pop) { pop.querySelector('.vx-body').classList.toggle('vx-off', !S.on); srPanelSync(pop); stillSync(pop); },

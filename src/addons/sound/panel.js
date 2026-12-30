@@ -19,18 +19,7 @@
   let curVideo = null;
 
   const switchHtml = (attr) => `<label class="ka-switch"><input type="checkbox" ${attr}><i></i></label>`;
-  function buildPop() {
-    const pop = document.createElement('div');
-    pop.className = 'ka-pop';
-    pop.innerHTML = `
-      <div class="ka-head"><span>Звук</span><label class="ka-switch" title="${MOD}X"><input type="checkbox" data-master><i></i></label></div>
-      <div class="ka-body">
-        <div class="ka-seg" data-modes data-see="mode">
-          <button type="button" data-mode="tv">Телевизор</button><button type="button" data-mode="hp">Наушники</button>
-        </div>
-        <div class="ka-prof" data-prof data-see="mode"></div>
-        <div class="ka-sep" data-see="mode"></div>
-        ${FEATS.map((f) => `
+  const featHtml = (f) => `
           <div class="ka-feat" data-feat="${f.k}" data-see="${f.k}">
             <div class="ka-ft"><span data-name>${f.name}</span>${switchHtml(`data-on="${f.k}"`)}</div>
             ${f.hint ? `<div class="ka-note">${f.hint}</div>` : ''}${f.short ? `<div class="ka-note ka-short" data-short>${f.short}</div>` : ''}
@@ -39,9 +28,25 @@
               <div class="ka-ends"><span data-end0>${f.ends ? f.ends[0] : ''}</span><span data-end1>${f.ends ? f.ends[1] : ''}</span></div>
               <div class="ka-note" data-line>${f.line || ''}</div></div>
             ${f.k === 'night' ? `<div class="ka-sub" data-see="night.scream night"><span>Смягчать резкие всплески</span>${switchHtml('data-scream')}</div>` : ''}
-          </div>`).join('')}
+          </div>`;
+  function buildPop() {
+    const pop = document.createElement('div');
+    pop.className = 'ka-pop rk-wide';
+    pop.innerHTML = `
+      <div class="ka-head"><span>Звук</span><label class="ka-switch" title="${MOD}X"><input type="checkbox" data-master><i></i></label></div>
+      <div class="ka-body">
+        <div class="ka-seg" data-modes data-see="mode">
+          <button type="button" data-mode="tv">Телевизор</button><button type="button" data-mode="hp">Наушники</button>
+        </div>
+        <div class="ka-prof" data-prof data-see="mode"></div>
+        <div class="ka-sep" data-see="mode"></div>
+        <div class="rk-cols">
+          <div data-see-box>${FEATS.slice(0, 2).map(featHtml).join('')}</div>
+          <div data-side>${FEATS.slice(2).map(featHtml).join('')}
         <button type="button" class="ka-hold" data-hold data-see="hold">Удерживать: слушать оригинал</button>
         <div class="ka-note" style="margin-top:6px" data-see="keys"><kbd>${MOD}N</kbd> ровная громкость · <kbd>${MOD}X</kbd> весь звук вкл/выкл</div>
+          </div>
+        </div>
       </div>
       <div class="ka-foot" data-see-box><div data-meter data-see="stat"></div><div data-state data-see="stat"></div><button type="button" class="ka-reset" data-reset data-see="reset">Сбросить этот профиль</button></div>`;
 
@@ -110,7 +115,7 @@
   const levels = (e) => { const g = e.meter().gr, mk = g.mk || 0; return [-g.lev, mk + g.lev, -g.lim].map((db) => (isFinite(db) && db > 0 ? db : 0)); };
   function updateNow(e) {
     let box = ui.pop.querySelector('.ka-now');
-    if (!box) { box = document.createElement('div'); box.className = 'ka-now'; ui.pop.insertBefore(box, ui.pop.firstChild); now.key = ''; }
+    if (!box) { box = document.createElement('div'); box.className = 'ka-now'; ui.pop.querySelector('[data-side]').append(box); now.key = ''; }
     const p = S[activeProfile()], t0 = performance.now(), key = [!!e, activeProfile(), p.night.on].join();
     const db = e ? levels(e) : [];
     now.bars.forEach((b, i) => { b.fill.style.width = Math.min(100, (db[i] || 0) / 18 * 100) + '%'; });

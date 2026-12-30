@@ -23,7 +23,7 @@
     `<div class="vx-line" ${seeAttr(k, dep)}${depAttr(dep)}${tip(tipKey)}><span>${name}</span><label class="vx-switch"><input type="checkbox" data-k="${k}"><i></i></label></div>`;
   const seg = (k, name, opts, { dep, tipKey = k } = {}) =>
     `<div class="vx-row" ${seeAttr(k, dep)}${depAttr(dep)}${tip(tipKey)}>${name ? `<div class="vx-lab"><span>${name}</span></div>` : ''}<div class="vx-seg" data-seg="${k}">${opts.map(([v, n]) => `<button type="button" data-v="${v}">${n}</button>`).join('')}</div></div>`;
-  // разделы с одним name браузер держит открытым по одному: панель не растягивается
+  // разделы с одним name (своё у каждой колонки) браузер держит открытым по одному: панель не растягивается
   const sect = (panel, title, body, { open = false, flag = '' } = {}) =>
     `<details class="vx-more" data-see-box name="vx-${panel}"${open ? ' open' : ''}${flag ? ` data-flag="${flag}"` : ''}><summary>${title}</summary>${body}</details>`;
   const headHtml = (title, k, hint) =>
@@ -38,7 +38,7 @@
   function buildPanel(id) {
     const p = PANELS[id];
     const pop = document.createElement('div');
-    pop.className = 'vx-pop vx-pop-' + id;
+    pop.className = 'vx-pop vx-pop-' + id + (p.wide ? ' rk-wide' : '');
     pop.innerHTML = p.build();
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'wheel', 'keydown', 'keyup', 'touchstart', 'touchend']) {
       pop.addEventListener(ev, (e) => e.stopPropagation());
@@ -254,13 +254,17 @@
     // в «Авто» ручные бегунки спрятаны, и «Сбросить» их не трогает
     get reset() {
       const own = S.pilot ? ['pilotK', 'pilotLook', 'pilotOff'] : ['pilotK', 'auto', 'detail', 'sharp', 'shadows', 'vibr', 'vibrance', 'ml', 'volume', 'tone', 'bgamma', 'bcontrast', 'bsat'];
-      return own.concat('dehazeOn', 'dehaze', 'grain', 'scaler');
+      return own.concat('dehazeOn', 'dehaze', 'grain', 'degrain', 'degrainK', 'degrainDust', 'scaler');
     },
     lit: () => S.on && !lastError,
     err: () => !!lastError,
-    bind: pilotBind,
+    bind(pop) {
+      pilotBind(pop);
+      pop.querySelector('[data-side-btn]').addEventListener('click', () => set('more', !S.more));
+    },
     build: () => `${headHtml('Картинка', 'on')}
-      <div class="vx-body">
+      <div class="vx-body rk-cols vx-cols">
+        <div>
         ${seg('pilot', '', [[0, 'Вручную'], [1, 'Авто']])}
         <div data-dep="pilot">
           ${slider('pilotK', 'Сила', { max: 150 })}
@@ -277,7 +281,9 @@
         ${sw('vibr', 'Живые цвета')}
         ${slider('vibrance', 'Сила', { dep: 'vibr' })}
         </div>
-        ${sect('main', 'Ещё', `
+        <button type="button" class="vx-side-btn" data-side-btn></button>
+        </div>
+        <div class="vx-side" data-see-box>
           <div data-manual>${sw('ml', 'Объём')}${slider('volume', 'Сила', { dep: 'ml' })}</div>
           ${sw('dehazeOn', 'Убирать дымку')}${slider('dehaze', 'Сила', { dep: 'dehazeOn' })}
           <div data-manual>${sw('tone', 'Свет и контраст')}
@@ -285,13 +291,16 @@
           ${slider('bcontrast', 'Контраст', { dep: 'tone', min: -100 })}
           ${slider('bsat', 'Насыщенность', { dep: 'tone', min: -100 })}</div>
           ${slider('grain', 'Зерно')}
+          ${sw('degrain', 'Убирать зерно')}${slider('degrainK', 'Насколько', { dep: 'degrain' })}${sw('degrainDust', 'Пыль и царапины', { dep: 'degrain' })}
           <div class="vx-s vx-pick" ${seeAttr('scaler')}${tip('scaler')}><span>Увеличение</span><select data-k="scaler">${SCALER_LIST.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></div>
-          <div class="vx-note" data-scnow ${seeAttr('scaler')}></div>`,
-          { open: S.more, flag: 'more' })}
+          <div class="vx-note" data-scnow ${seeAttr('scaler')}></div>
+        </div>
       </div>
       ${footHtml()}`,
     sync(pop) {
       pop.querySelector('.vx-body').classList.toggle('vx-off', !S.on);
+      pop.classList.toggle('rk-wide', S.more);
+      pop.querySelector('[data-side-btn]').textContent = S.more ? 'Свернуть' : 'Ещё';
       const bic = pop.querySelector('option[value="1"]');
       bic.hidden = bic.disabled = S.scaler !== 1;
       pop.querySelector('[data-scnow]').textContent = scalerText();
@@ -301,12 +310,12 @@
     tick(pop) {
       if (performance.now() - pilotShown >= 990) pilotShow(pop);
       pop.querySelector('[data-scnow]').textContent = scalerText();
-      const lines = stateLines();
-      if (!S.nums || lastError || !st || !S.on) return setStat(pop, lines || [], lastError);
+      const lines = [...(stateLines() || []), dgStatus()].filter(Boolean);
+      if (!S.nums || lastError || !st || !S.on) return setStat(pop, lines, lastError);
       const dropped = droppedOf(st) - st.dropped0;
-      const out = lines || [];
+      const out = lines;
       if (st.pass) out.push(st.hIdleOn ? 'HDR ждёт источник: показано исходное видео' : 'нейтрально: показано исходное видео, GPU не занят');
-      else out.push(`${st.msSrc === 'gpu' ? 'GPU' : '≈'} ${st.ms.toFixed(1)} мс из ${st.fi.toFixed(1)} мс на кадр`, `обработка ${st.pw}×${st.ph} → вывод ${st.outW}×${st.outH}`);
+      else out.push(`${st.msSrc === 'gpu' ? 'GPU' : '≈'} ${(st.msSrc === 'gpu' && dgMs(st) ? srSum(st.ms, netMs(st)) : st.ms).toFixed(1)} мс из ${st.fi.toFixed(1)} мс на кадр`, `обработка ${st.pw}×${st.ph} → вывод ${st.outW}×${st.outH}`);
       out.push(`пропуск: ${droppedRecent(st)} за ${DROP_WINDOW / 1000} с, ${dropped} всего`);
       if (S.pf && st.pageFilter && !st.pass) out.push('фильтр страницы перенесён на холст');
       if (S.dehazeOn && st.dh) out.push(`дымка: A = (${st.dh.A.map((x) => x.toFixed(2)).join(', ')}) · t̄ ${st.dh.tmean.toFixed(2)}`);
@@ -318,7 +327,7 @@
     },
   };
 
-  const NOTE = { pilot: '«Авто»', on: 'обработка', hdr: 'HDR', split: 'шторка', auto: 'автоподстройка', autoEase: 'облегчение', ml: 'многослойная чёткость', dehazeOn: 'дымка' };
+  const NOTE = { degrain: 'чистка зерна', pilot: '«Авто»', on: 'обработка', hdr: 'HDR', split: 'шторка', auto: 'автоподстройка', autoEase: 'облегчение', ml: 'многослойная чёткость', dehazeOn: 'дымка' };
 
   function set(k, val) {
     if (NOTE[k] && S[k] !== val) easeNote(NOTE[k] + (val ? ': вкл' : ': выкл'));

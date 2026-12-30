@@ -2,7 +2,12 @@
   function render(newFrame) {
     if (!st || st.dead || !gpu) return;
     const v = st.video;
-    if (!S.on || v.readyState < 2 || !v.videoWidth) { setVisible(false); return; }
+    real4kSample(newFrame);                         // и при выключенной «Картинке»
+    if (!S.on || v.readyState < 2 || !v.videoWidth) {
+      if (st.dg && !dgWanted(st)) dgFree(st);       // заодно снимает задержку звука от «Пыли и царапин»
+      setVisible(false);
+      return;
+    }
     // «Авто» меряет сцену и тогда, когда играет само видео (всё по нулям, отдых HDR, облегчение)
     if (S.pilot) pilotSample(newFrame); else if (st.pilot) pilotFree(st);
 
@@ -10,7 +15,9 @@
     const away = !stv && st.eased.includes('canvas');       // облегчение убрало холст: играет само видео
     if (st.an && !anWanted(st)) anFree(st);
     const anime = !stv && !away && anWanted(st);    // «Аниме»: пока включено, сеть чёткости и зоны не считаются
-    const srF = stv ? null : srFrame(st, away);     // сеть чёткости: null = не считается, дальше всё как без неё
+    if (st.dg && !dgWanted(st)) dgFree(st);
+    const degrain = dgWanted(st);                   // чистка зерна; с «Аниме» сети идут по чистому кадру
+    let srF = stv ? null : srFrame(st, away);       // сеть чёткости: null = не считается, дальше всё как без неё
     if (stv) { srFree(st); st.srOn = true; st.srWhy = ''; }
     const P = params();
     const dhOn = !!S.dehazeOn && !st.eased.includes('dehaze');
@@ -21,11 +28,11 @@
     if (S.frc > 0) frcKick(st);
     if (!frcL && st.frc.fin) frcOff(st);
     const hdrC = hdrWant() && !st.eased.includes('hdr');                          // карта источников HDR считается (и в покое: по ней HDR просыпается)
-    const basePass = away || (S.bypass && nt.pass && !S.split && !hdrC && !frcL && !znp.use && !srF && !stv && !anime && !dpW);
+    const basePass = away || (S.bypass && nt.pass && !S.split && !hdrC && !frcL && !znp.use && !srF && !stv && !anime && !degrain && !dpW);
     // HDR по требованию: источников нет дольше HDR_IDLE_MS -> вывод без HDR (обычный холст), а если всё остальное по нулям, само видео;
     // карта считается на каждый кадр, просыпание по первому признаку (чтение 16 байт каждый кадр, пока отдыхаем)
     const hIdle = hdrC && S.hdrIdle && st.hIdle && !S.hdrMask && !S.split;
-    const idlePass = hIdle && S.bypass && nt.pass && !frcL && !znp.use && !srF && !stv && !anime && !dpW;
+    const idlePass = hIdle && S.bypass && nt.pass && !frcL && !znp.use && !srF && !stv && !anime && !degrain && !dpW;
     st.pass = basePass || idlePass;
     st.hIdleOn = hIdle;
     if (hdrC && newFrame) hdrIdleClock(st, hIdle);
@@ -34,7 +41,12 @@
     if (st.inFlight >= 3) { st.held = true; return; }
     layout();
     const an = anime ? anFrame(st) : null;          // готовый набор сетей (пока новый собирается, идёт прежний или обычная картинка)
-    if (an) P.chromaK = 0;                          // цвет уже прошёл через сеть: сетка хромы видео тут ни при чём
+    // «Пыль и царапины» показывают кадр с отставанием: что читает <video> помимо чистки и стоит дорого, с ними не уживается
+    st.dustWhy = !S.degrainDust ? '' : hdrC ? 'включён HDR' : frcL ? 'включена «Плавность»' : znp.use ? 'включены зоны' : '';
+    const dg = degrain ? dgFrame(st, S.degrainDust && !st.dustWhy && !st.eased.includes('dust')) : null;
+    if (srF && srF.plan.clean !== !!dg) srF = null;   // набор чистки только что сменился: этот кадр без сети
+    const pre = an || dg;                           // готовый кадр вместо <video> на входе главного прохода
+    if (pre) P.chromaK = 0;                         // цвет уже прошёл через сеть или чистку: сетка хромы видео тут ни при чём
     const frcR =frcL ? frcEnsure(st, frcL === 3 || (frcL === 2 && S.frcHalf)) : null;
     if (frcR && newFrame) st.frc.srcN++;
     const hdr = idlePass ? false : cfgCanvas(st, hdrC && !hIdle, hdrC);
@@ -76,27 +88,32 @@
     if (newFrame) st.frame++;
 
     const ext = device.importExternalTexture({ source: v });
+    // с отставанием кадр 1/4 берётся из того же показанного кадра, что и главный проход, иначе на движении был бы сдвиг
+    const late = !!(dg && dg.dust);
+    const seenSrc = late ? dg.outView : ext;
+    const downP = late ? gpu.lateDown() : pipes.down;
     const bgDown = device.createBindGroup({
-      layout: pipes.down.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: sampler }, { binding: 1, resource: ext }, { binding: 2, resource: { buffer: st.ubDown } }],
+      layout: downP.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: sampler }, { binding: 1, resource: seenSrc }, { binding: 2, resource: { buffer: st.ubDown } }],
     });
     const toneOn = P.bgamma !== 0 || P.bcontrast !== 0 || P.bsat !== 0;
     const xt = P.xt;
     if (xt) xtEnsure(st);
     let xtB = [];                                      // привязки «Экстра» (их даёт xtEncode ниже)
-    const mainP = gpu.mainPipe(toneOn, znp.use ? (znp.mush ? 2 : 1) : 0, !!(srF || stv), !!an, !!xt);
+    const mainP = gpu.mainPipe(toneOn, znp.use ? (znp.mush ? 2 : 1) : 0, !!(srF || stv), !!pre, !!xt);
     const sr = stv || (srF ? srEnsure(st, srF.plan.id, srF.plan.e, srF.plan.pct, srF.plan) : null);
     if (sr) srUniform(st, sr);
     // зоны и добавка сетей: привязки берутся в момент рисования (после прохода зон: текстура зон идёт по кругу)
     const zViews = () => (znz ? [znp.needZone && znz.haveZ ? znz.ztV[znz.zi] : gpu.znG.dummyZ, znp.nets && znz.have ? znz.dV : gpu.znG.dummyD] : null);
     const mkBgMain = () => device.createBindGroup({
       layout: mainP.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: sampler }, { binding: 1, resource: an ? an.outView : ext }, { binding: 2, resource: st.qMView }, { binding: 3, resource: { buffer: st.ubP } },
+      entries: [{ binding: 0, resource: sampler }, { binding: 1, resource: pre ? pre.outView : ext }, { binding: 2, resource: st.qMView }, { binding: 3, resource: { buffer: st.ubP } },
         { binding: 4, resource: st.dhABView || dhNone() }, { binding: 5, resource: st.q16View }].concat(sr ? [{ binding: 10, resource: sr.resV }, { binding: 11, resource: { buffer: sr.sru } }] : [],znz ? zViews().map((resource, i) => ({ binding: 6 + i, resource })) : [], znz && znp.mush ? [{ binding: 8, resource: znz.zmV[znz.zmi] }, { binding: 9, resource: { buffer: znz.ubM } }] : [], xtB),
     });
+    const dhP = dhOn ? (late ? gpu.lateDhDown() : pipes.dhDown) : null;
     const bgDhDown = dhOn ? device.createBindGroup({
-      layout: pipes.dhDown.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: sampler }, { binding: 1, resource: ext }, { binding: 2, resource: { buffer: st.ubDown } }],
+      layout: dhP.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: sampler }, { binding: 1, resource: seenSrc }, { binding: 2, resource: { buffer: st.ubDown } }],
     }) : null;
 
     // анализ сцены: раз в N новых кадров, если есть свободный буфер для чтения
@@ -183,9 +200,17 @@
     const enc = device.createCommandEncoder();
     let tsB = ts ? { querySet: st.qs, beginningOfPassWriteIndex: 0 } : null;
     const take = () => { const t = tsB; tsB = null; return t; };   // метка начала ставится на самом первом проходе
-    if (sr && srF) srEncode(enc, st, sr, srF.pipes, srF.plan, ext, newFrame);   // сеть идёт первой; её время меряется отдельно
-    if (an) anEncode(enc, st, an, ext, newFrame);
-    if (needDown) pass(enc, pipes.down, bgDown, st.qY, take());
+    // метка начала до чистки: проходы цепочки ждут её кадр, и при своей метке позже время чистки прибавлялось бы второй раз
+    if (dg && tsB) enc.beginComputePass({ timestampWrites: take() }).end();
+    const caught = late && dg.behind && v.paused;   // пауза: показ с пылью сейчас догонит <video>, кадр для «Глубины» новый
+    if (dg) {                                       // чистка раньше сетей: они берут её кадр
+      const first = !gpu.ts && an ? device.createCommandEncoder() : enc;      // без timestamp-query «Аниме» отправляет свои проходы само и раньше
+      dgEncode(first, st, dg, ext, newFrame);
+      if (first !== enc) device.queue.submit([first.finish()]);
+    }
+    if (an) anEncode(enc, st, an, ext, dg, newFrame);
+    if (sr && srF) srEncode(enc, st, sr, srF.pipes, srF.plan, dg ? dg.outView : ext, newFrame);   // сеть чёткости меряется отдельно
+    if (needDown) pass(enc, downP, bgDown, st.qY, take());
     if (rb && needDown) {
       enc.clearBuffer(st.hist);
       const cp = enc.beginComputePass();
@@ -207,7 +232,7 @@
       pass(enc, pipes.blur, st.bgB16V, st.q16A);
     }
     if (dhOn) {                                    // прозрачность по тёмному каналу
-      pass(enc, pipes.dhDown, bgDhDown, st.dhA);
+      pass(enc, dhP, bgDhDown, st.dhA);
       pass(enc, pipes.minH, st.bgMinH, st.dhB);
       pass(enc, pipes.minV, st.bgMinV, st.dhC);
       if (rbA) {
@@ -274,9 +299,9 @@
     }
     if (znz) znEncode(enc, st, znz, ext, znp, newFrame);          // зоны, тайлы и сети, добавка (до главного шейдера)
     st.xtBlur = !!(xt && xt.blur);
-    if (xt) xtB = xtEncode(enc, st, ext, xt, newFrame, hdrC);      // «Экстра»: числа плана и кадр 240 px
+    if (xt) xtB = xtEncode(enc, st, seenSrc, late, xt, newFrame, hdrC);      // «Экстра»: числа плана и кадр 240 px
     // «Глубина»: главный проход рисует в запасную текстуру, краска по глубине перекладывает в mid
-    const dp = dpW && !idlePass ? DEPTH.encode(enc, st, ext, newFrame) : null;
+    const dp = dpW && !idlePass ? DEPTH.encode(enc, st, seenSrc, late, newFrame || caught) : null;
     if (dp && (!st.dpPre || st.dpPre.width !== st.pw || st.dpPre.height !== st.ph)) { st.dpPre?.destroy(); st.dpPre = mkTex(st.pw, st.ph, 'rgba16float'); }
     if (!dpW && st.dpPre) { st.dpPre.destroy(); st.dpPre = null; }
     if (!idlePass) pass(enc, mainP, mkBgMain(), dp ? st.dpPre : st.mid, take(), cutP);
@@ -342,7 +367,8 @@
     const cur = st;
     const ema = (ms) => {
       cur.ms = cur.ms ? cur.ms * 0.9 + ms * 0.1 : ms;
-      cur.msHist.push(ts && cur.srOn && cur.sr ? srSum(ms, cur.sr.ms) : ms);
+      const net = dgMs(cur) ? netMs(cur) : cur.srOn && cur.sr ? cur.sr.ms : 0;      // меряются отдельно от цепочки
+      cur.msHist.push(ts && net ? srSum(ms, net) : ms);
       if (cur.msHist.length > 9) cur.msHist.shift();
       checkEase(cur);
     };

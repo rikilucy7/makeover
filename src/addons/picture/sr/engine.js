@@ -46,7 +46,8 @@
     const m = srMode(s);
     // kind: какие конвейеры. '' = по всему кадру, a = атлас по кадру, s = атлас по обычной текстуре (ужатой)
     const kind = m.blur ? 's' : m.big ? 'a' : '';
-    return { use: true, id: S.sr, e, pct: srPctNow(s), high: !m.same, kind, atlas: kind !== '', big: m.big, blur: m.blur, d: m.d };
+    const clean = !!(dgWanted(s) && s.dg && s.dg.set);        // с чисткой зерна сеть берёт её кадр
+    return { use: true, id: S.sr, e, clean, pct: srPctNow(s), high: !m.same, kind, atlas: kind !== '', big: m.big, blur: m.blur, d: m.d };
   }
 
   // ---- конвейеры на устройство ------------------------------------------------------------------------------------------------------------
@@ -78,10 +79,11 @@
   }
 
   // сборка асинхронная: большая сеть компилируется сотни миллисекунд, картинка в это время идёт как без неё
-  function srPipes(id, e, kind = '') {
+  // clean: вход не <video>, а чистый кадр
+  function srPipes(id, e, kind = '', clean = false) {
     const g = gpu, { device } = g;
     g.sr ||= {};
-    const at = id + kind;                       // s: вход из обычной текстуры (стоп-кадр, ужатый кадр), a: атлас по кадру видео
+    const at = id + kind + (clean ? ' clean' : '');      // s: вход из обычной текстуры (стоп-кадр, ужатый кадр), a: атлас по кадру видео
     let P = g.sr[at];
     if (P) return P;
     P = g.sr[at] = { ready: false, err: '', steps: [] };
@@ -98,10 +100,10 @@
       device.queue.writeBuffer(out.wts, 0, bytes.buffer, 0, Math.ceil(bytes.byteLength / 4) * 4);
       out.ext = step.in < 0;
       const src = out.ext ? 'y' : 'map', GO = Math.ceil(n.co / 4);
-      for (let o0 = 0; o0 < GO; o0 += 4) { const c = {}; out.chunks.push(c); jobs.push(later(c, 'pipe', srConvSrc(g.f16, n, src, o0, Math.min(4, GO - o0), atlas, tex && out.ext))); }
+      for (let o0 = 0; o0 < GO; o0 += 4) { const c = {}; out.chunks.push(c); jobs.push(later(c, 'pipe', srConvSrc(g.f16, n, src, o0, Math.min(4, GO - o0), atlas, (tex || clean) && out.ext))); }
     }
     jobs.push(later(P, 'finish', srFinishSrc(atlas)));
-    jobs.push(later(P, 'stat', srStatSrc()), later(P, 'select', srSelectSrc()), atlas ? later(P, 'assign', srAssignSrc()) : later(P, 'blocks', srBlocksSrc(plan.maxLevel)));
+    jobs.push(later(P, 'stat', clean ? texInput(srStatSrc()) : srStatSrc()), later(P, 'select', srSelectSrc()), atlas ? later(P, 'assign', srAssignSrc()) : later(P, 'blocks', srBlocksSrc(plan.maxLevel)));
     Promise.all(jobs).then(() => { P.ready = true; kick(); }, (err) => {
       P.err = String((err && err.message) || err).slice(0, 200);
       console.warn('[vx] сеть чёткости', err);
@@ -185,7 +187,7 @@
     const { device, sampler } = gpu;
     const atlas = P.atlas, userK = Math.max(1, Math.round(r.N * plan.pct / 100));
     const K = atlas ? Math.min(userK, r.cap) : userK, full = !atlas && K >= r.N, pct = plan.pct;
-    const sig = K + ':' + pct + ':' + (s.seen ? s.seen.join() : '');
+    const sig = K + ':' + pct + ':' + plan.clean + ':' + (s.seen ? s.seen.join() : '');
     const d = r.d, gw = r.gw, gh = r.gh;
     r.pending = null;
     if (!(newFrame || !r.have || sig !== r.sig)) return;
@@ -201,7 +203,7 @@
     // добавка обнуляется: не выбранные места = обычное увеличение
     enc.beginRenderPass({ colorAttachments: [{ view: r.resV, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] }).end();
     if (r.tex) {
-      const T = stTools(), [lo, hi] = srBlurBand(d);
+      const T = stTools(plan.clean), [lo, hi] = srBlurBand(d);
       device.queue.writeBuffer(r.k, 0, new Float32Array([s.vw, s.vh, d, 0]));
       device.queue.writeBuffer(r.kb, 0, new Float32Array([d, lo, hi, s.vw]));
       device.queue.writeBuffer(r.ke, 0, new Float32Array([d, 0, 0, 0]));
@@ -218,7 +220,7 @@
     const run = (pipe, entries, x, y) => { cp.setPipeline(pipe); cp.setBindGroup(0, srBind(pipe, entries)); cp.dispatchWorkgroups(x, y || 1); };
     const ind = (pipe, entries, level) => { cp.setPipeline(pipe); cp.setBindGroup(0, srBind(pipe, entries)); cp.dispatchWorkgroupsIndirect(r.args, level * 12); };
     if (!full) {
-      if (plan.blur) run(stTools().blur, [[0, ext], [1, sampler], [2, srB(r.su)], [3, srB(r.kb)], [4, srB(r.tstat)]], r.cols, r.rows);
+      if (plan.blur) run(stTools(plan.clean).blur, [[0, ext], [1, sampler], [2, srB(r.su)], [3, srB(r.kb)], [4, srB(r.tstat)]], r.cols, r.rows);
       else run(P.stat, [[0, ext], [1, sampler], [2, srB(r.su)], [3, srB(r.st)], [4, srB(r.prev)], [5, srB(r.tstat)]], r.cols, r.rows);
       run(P.select, [[0, srB(r.su)], [1, srB(r.tstat)], [2, srB(r.st)], [3, srB(r.tw)]], 1);
     }
@@ -244,7 +246,7 @@
   // что делать с сетью на этом прогоне: s.srOn = считается; пока конвейеры собираются, картинка идёт как без сети
   function srFrame(s, away) {
     const plan = away ? { use: false, why: '' } : srPlan(s);
-    let pipes = plan.use ? srPipes(plan.id, plan.e, plan.kind) : null;
+    let pipes = plan.use ? srPipes(plan.id, plan.e, plan.kind, plan.clean) : null;
     if (pipes && pipes.err) { s.srErr = pipes.err; pipes = null; }
     s.srOn = !!(pipes && pipes.ready);
     s.srWhy = plan.why || (pipes && !pipes.ready ? 'сеть готовится' : '');

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.23.0
+// @version      3.24.0
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1322,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.23.0" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.24.0" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1492,7 +1492,7 @@ function rikiBridge(R, code, o) {
   };
   if (D.documentElement) put(); else { const mo = new MutationObserver(() => { if (D.documentElement) { mo.disconnect(); put(); } }); mo.observe(D, { childList: true }); }
 }
-R.whenOn(() => rikiBridge(R, PAGE_CODE, {"keys": ["enabled", "net:*", "kp-enabled", "accent", "accentOwn", "bar", "wheel", "cover", "coverPat", "coverTheme", "hoverPrewarm:*", "lazy", "mediaKeys", "muted", "pausehide", "fpsPin", "awayPause", "wake", "coverLast", "barFrames", "loadInfo", "ahead", "aheadBy", "netWarn", "origBtn", "origSec", "origBack", "origTop", "origRu", "origSubs", "origVoiceOn", "origVoice", "subSize", "subColor", "subBack", "subPos", "subShift", "audioShift", "skip", "skipIntro", "skipRecap", "skipCredits", "skipWait", "q", "rate", "timeLeft", "hideTime", "fps", "vol", "settings"], "libs": ["artplayer", "shaka", "hls"], "reload": true, "menu": {"journal": "Сохранить журнал просадок в файл"}}));
+R.whenOn(() => rikiBridge(R, PAGE_CODE, {"keys": ["enabled", "net:*", "kp-enabled", "accent", "accentOwn", "bar", "wheel", "cover", "coverPat", "coverTheme", "hoverPrewarm:*", "lazy", "mediaKeys", "muted", "pausehide", "fpsPin", "fpsFold", "awayPause", "wake", "coverLast", "barFrames", "loadInfo", "ahead", "aheadBy", "netWarn", "origBtn", "origSec", "origBack", "origTop", "origRu", "origSubs", "origVoiceOn", "origVoice", "subSize", "subColor", "subBack", "subPos", "subShift", "audioShift", "skip", "skipIntro", "skipRecap", "skipCredits", "skipWait", "q", "rate", "timeLeft", "hideTime", "fps", "vol", "settings"], "libs": ["artplayer", "shaka", "hls"], "reload": true, "menu": {"journal": "Сохранить журнал просадок в файл"}}));
 
 */};
   const PAGE = function () {/*
@@ -2162,6 +2162,10 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
       display: none; cursor: default; user-select: none;
     }
     :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).open { display: block; }
+    /* высокое окно: содержимое в две колонки. Не хватает ширины или одна колонка спрятана: в одну *∕
+    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).rk-wide:not(:has(.rk-cols > .rk-no)) { width: 592px; }
+    .rk-cols { display: flex; flex-flow: row wrap; align-items: flex-start; gap: 0 var(--rk-s-16); }
+    .rk-cols > div { flex: 1 1 260px; min-width: 0; }
     #uniplayer :is(.kf-pop, .ka-pop, .vx-pop) {
       z-index: 85; zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) *∕
       bottom: 52px; max-width: calc(100% - 24px); max-height: min(calc(100% - 72px), 640px);   /* низ там же, где у меню плеера *∕
@@ -2246,7 +2250,9 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-fps-row b{flex:none;width:4.6em;font-weight:var(--rk-fw-medium);opacity:.55;font-size:.9em;text-transform:uppercase;letter-spacing:.04em}
 .up-root .up-fps-row span{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;width:var(--up-fps-w,auto);min-width:0;white-space:pre;overflow:hidden;text-overflow:ellipsis}
 .up-root .art-video-player.art-control-show .up-fps,.up-root .art-video-player.art-hover .up-fps,.up-root.up-menu-open .up-fps{opacity:.9;visibility:visible}
-.up-root .up-fps.up-low .up-fps-f{color:#ffc53d}
+.up-root .up-fps.up-low .up-fps-f,.up-root .up-fps-e{color:#ffc53d}
+.up-root .up-fps-x span{opacity:.6}
+.up-root .up-fps-row b:hover{opacity:1}
 .up-root.up-idle .art-video-player .up-fps{visibility:hidden}
 /* закреплены щелчком: видны и без кнопок, и на паузе *∕
 .up-root.up-fps-pin .art-video-player .up-fps{opacity:.9;visibility:visible}
@@ -3697,7 +3703,8 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       if (on) AQ.busy.add(who);
       else if (AQ.busy.delete(who) && !AQ.busy.size) aqRest(Math.max(AQ.rest, AQ_REST[0]));
     }
-    api.quality = Object.freeze({ relieve: aqRelieve, busy: aqBusy, fresh: aqFresh });
+    // about4k(f): доп отдаёт слова о картинке 4K, меню «Качество» спрашивает их, пока открыто
+    api.quality = Object.freeze({ relieve: aqRelieve, busy: aqBusy, fresh: aqFresh, about4k(f) { AQ.about4k = f; } });
 
     // ---------- метаданные: заголовок, постер, главы ----------
     function updateMeta(media) {
@@ -4765,7 +4772,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
           return [{ id: 'auto', label: mode === 'auto' && now ? autoLabel(now, st) : 'Авто', cur: mode === 'auto', tag: 'рекомендуем', note: whyLines(st).concat(serverText() || []),
             tip: 'Скорость, с которой грузится сам фильм с его сервера, а не скорость интернета вообще.' + (st && st.host && st.host !== W.location.hostname ? ' Куски идут с ' + st.host + '.' : '') }].concat(q.map((x) => ({
             id: x.id, label: x.label + (x.width ? ' (' + x.width + '×' + x.height + ')' : ''),
-            cur: mode !== 'auto' && (mode === 'best' ? x.id === now : mode === x.id), ...info(x.id),
+            cur: mode !== 'auto' && (mode === 'best' ? x.id === now : mode === x.id), ...info(x.id), note: about4k(x.id),
           })));
         },
         pick: (id) => { if (id !== 'one') setQuality(id); },
@@ -4776,6 +4783,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       D.addEventListener('click', (ev) => { if (!S.host.contains(ev.target) || !ev.target.closest('.up-menu, .up-btn')) closeMenus(); }, true);
     }
 
+    const about4k = (h) => (h > MAX_NOMINAL && AQ.about4k ? [AQ.about4k()].filter(Boolean) : []);
     // «Авто (1080p → 2160p)»: на экране одно, а накачано уже другое
     const autoLabel = (now, st) => 'Авто (' + now + 'p' + (st && st.next ? ' → ' + st.next + 'p' : '') + ')';
     // вариант один: показываем, что играет, без «Авто» и без выбора. Битрейт только если он есть в .mpd / плейлисте
@@ -4784,7 +4792,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       if (!h) return [];
       const st = S.engine.autoState && S.engine.autoState(), w = (x && x.width) || S.video.videoWidth, hh = (x && x.height) || S.video.videoHeight;
       return [{ id: 'one', cur: true, label: [h + 'p', w && hh ? w + '×' + hh : '', st && st.bitrate ? mbit(st.bitrate) + ' Мбит/с' : ''].filter(Boolean).join(' · '),
-        note: ['Других качеств у этого фильма нет'] }];
+        note: ['Других качеств у этого фильма нет', ...about4k(h)] }];
     }
 
     function audioItems() {
@@ -8288,11 +8296,11 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
     // «Показано / должно»: кадры за секунду настоящего времени против частоты фильма × выбранную скорость. Частоту берём из кадров на секунду
     // САМОГО фильма: когда видео замедляется вслед за звуком, браузер пропусков не считает, а первое число падает.
     const FPS_N = 3, FPS_NARROW = 600;
-    const FPS_LINE = 46, FPS_LINE_NARROW = 23;   // длиннее строку не делаем: переносим целыми значениями
+    const FPS_LINE = 56, FPS_LINE_NARROW = 23;   // длиннее строку не делаем: переносим целыми значениями
     // буквы от ширины плеера, чтобы читалось с дивана; сколько их влезает в свою половину кадра (см. .up-fps: поля 32, подпись 4.2em, буква 0.605em)
-    const fpsFont = (w) => Math.min(44, Math.max(12, w * 0.0105));
+    const fpsFont = (w) => Math.min(40, Math.max(11, w * 0.0094));
     const fpsFit = (w, f) => Math.min(FPS_LINE, Math.floor((w * 0.49 - 32 - 4.2 * f) / (0.605 * f)));
-    const FPS = { on: store.get('fps', true) !== false, pin: store.get('fpsPin', false) === true, el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
+    const FPS = { on: store.get('fps', true) !== false, pin: store.get('fpsPin', false) === true, fold: new Set(store.get('fpsFold', [])), el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
     function fpsSample(ms, shown, tot, drop, run) {
       if (FPS.skip) { FPS.skip = false; return; }      // секунда, в которую начали, перемотали или сменили скорость, неполная
       if (run > 0 && run < ms * (S.rate || 1) / 500) { FPS.frames += tot; FPS.secs += run; }
@@ -8358,14 +8366,17 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
     // 100 % = кадр готов ровно к своему сроку, больше: видеокарта не успевает. Старая «Картинка» доли не отдаёт, тогда только время
     const gpuText = (pic) => {
       const load = pic['gpu_доля'], ms = load > 0 ? pic['gpu_кадр'] : pic.gpu;
-      return (load > 0 ? Math.max(1, Math.round(load * 100)) + ' % · ' : '') + (ms < 9.95 ? ms.toFixed(1).replace('.', ',') : Math.round(ms)) + ' мс на кадр';
+      const took = ms < 9.95 ? ms.toFixed(1).replace('.', ',') : Math.round(ms);
+      if (!(load > 0)) return took + ' мс на кадр';
+      return [load < 0.7 ? 'успевает' : load < 1 ? 'впритык' : 'не успевает', Math.max(1, Math.round(load * 100)) + ' %', took + ' из ' + Math.round(ms / load) + ' мс на кадр'].join(' · ');
     };
     function fpsRows() {
-      const out = { кадры: '', видео: '', GPU: '', нейро: '', сеть: '', звук: '' };
+      const out = { кадры: '', видео: '', GPU: '', вкл: '', выкл: '', снято: '', нейро: '', сеть: '', звук: '' };
       let low = false;
-      let pic = null, snd = null;
+      let pic = null, snd = null, hit = null;
       try { const f = JR.probes.get('картинка'); pic = f && f(); } catch (x) { /* доп ошибся: без его данных *∕ }
       try { const f = JR.probes.get('звук'); snd = f && f(true); } catch (x) { /* то же *∕ }
+      try { const f = JR.probes.get('удар'); hit = f && f(); } catch (x) { /* то же *∕ }
       const canvas = fpsCanvas(pic);
       if (FPS.win.length && (JR.fd || FPS.secs >= 1)) {
         let ms = 0, shown = 0, drop = 0;
@@ -8380,12 +8391,17 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       }
       // нейросеть «Картинки»: строку даёт сама «Картинка» и только пока сеть работает (старая «Картинка» поля не отдаёт)
       out.GPU = pic && pic.gpu > 0 ? gpuText(pic) : '';
-      out.нейро = fpsLines([String((pic && pic['нейро']) || '').split(' · ').map(main)]);
+      const list = (key, by = ' · ') => String((pic && pic[key]) || '').split(by).map(main);
+      const also = [['Удар', hit], ['звук', snd]].filter((x) => x[1]), names = (on) => also.filter((x) => !!x[1]['вкл'] === on).map((x) => main(x[0]));
+      out.вкл = fpsLines([[...list('работает'), ...names(true)]]);
+      out.выкл = fpsLines([[...list('выключено'), ...names(false)]]);
+      out.снято = fpsLines([[...list('облегчено', ', '), ...list('мешает')]]);
+      out.нейро = fpsLines([list('нейро')]);
       const st = S.engine && S.engine.autoState && S.engine.autoState();
       const q = (st && st.shown) || (S.engine && S.engine.currentQuality()) || S.video.videoHeight;
       const w = aqWidth(), v = S.video;
       out.видео = fpsLines([
-        [main(q ? q + 'p' : ''), main(pic && pic['облегчено'] ? 'облегчено' : ''), ext(w && v.videoWidth ? '→ ' + Math.round(w) + '×' + Math.round(w * v.videoHeight / v.videoWidth) : '')],
+        [main(q ? q + 'p' : ''), ext(w && v.videoWidth ? '→ ' + Math.round(w) + '×' + Math.round(w * v.videoHeight / v.videoWidth) : '')],
         [ext(st && codecName(st.codec)), ext(st && st.bitrate ? mbit(st.bitrate) + ' Мбит/с' : '')],
       ]);
       if (st) {
@@ -8418,7 +8434,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       if (!FPS.hz) fpsScreen();
       const { out, low } = fpsRows();
       for (const k in FPS.rows) {
-        const r = FPS.rows[k], text = out[k];
+        const r = FPS.rows[k], text = out[k] && FPS.fold.has(k) ? '…' : out[k];
         if (r.text.textContent !== text) r.text.textContent = text;
         if (r.row.hidden !== !text) r.row.hidden = !text;
         // ширина блока только растёт: цифры меняются каждую секунду, а блок не должен ходить туда-сюда
@@ -8446,10 +8462,12 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
     function bindFps(art) {
       FPS.el = el('div', { class: 'up-fps', 'aria-hidden': 'true' });
       FPS.rows = {};
-      for (const k of ['кадры', 'видео', 'GPU', 'нейро', 'сеть', 'звук']) {
-        const row = el('div', { class: 'up-fps-row up-fps-' + ({ кадры: 'f', видео: 'v', GPU: 'g', нейро: 'r', сеть: 'n', звук: 'a' })[k] }), text = el('span');
+      for (const k of ['кадры', 'видео', 'GPU', 'вкл', 'выкл', 'снято', 'нейро', 'сеть', 'звук']) {
+        const row = el('div', { class: 'up-fps-row up-fps-' + ({ кадры: 'f', видео: 'v', GPU: 'g', вкл: 'o', выкл: 'x', снято: 'e', нейро: 'r', сеть: 'n', звук: 'a' })[k] }), text = el('span');
         row.hidden = true;
-        row.append(el('b', null, k), text);
+        const name = el('b', { title: 'Щёлкните, чтобы свернуть или развернуть строку' }, k);
+        name.addEventListener('click', (e) => { e.stopPropagation(); fpsFold(k); });
+        row.append(name, text);
         FPS.el.appendChild(row);
         FPS.rows[k] = { row, text };
       }
@@ -8483,6 +8501,13 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
         if (max !== FPS.max) { FPS.narrow = n; FPS.max = max; FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w'); }
         S.host.classList.toggle('up-narrow', n);
       }).observe(art.template.$player); } catch (x) { /* без наблюдателя показываем всё *∕ }
+    }
+    // свёрнутая строка: одно название, запоминается
+    function fpsFold(k) {
+      if (!FPS.fold.delete(k)) FPS.fold.add(k);
+      store.set('fpsFold', [...FPS.fold]);
+      FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w');
+      fpsPaint(true);
     }
     function setPin(on, quiet) {
       FPS.pin = !!on;
@@ -10937,6 +10962,10 @@ fn hl(uv: vec2f, lod: f32) -> vec3f {
       display: none; cursor: default; user-select: none;
     }
     :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).open { display: block; }
+    /* высокое окно: содержимое в две колонки. Не хватает ширины или одна колонка спрятана: в одну *∕
+    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).rk-wide:not(:has(.rk-cols > .rk-no)) { width: 592px; }
+    .rk-cols { display: flex; flex-flow: row wrap; align-items: flex-start; gap: 0 var(--rk-s-16); }
+    .rk-cols > div { flex: 1 1 260px; min-width: 0; }
     #uniplayer :is(.kf-pop, .ka-pop, .vx-pop) {
       z-index: 85; zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) *∕
       bottom: 52px; max-width: calc(100% - 24px); max-height: min(calc(100% - 72px), 640px);   /* низ там же, где у меню плеера *∕
@@ -11077,8 +11106,10 @@ fn hl(uv: vec2f, lod: f32) -> vec3f {
 
   function buildPop() {
     const pop = document.createElement('div');
-    pop.className = 'kf-pop';
+    pop.className = 'kf-pop rk-wide';
     pop.innerHTML = `
+      <div class="rk-cols">
+      <div data-see-box>
       ${headHtml('zoom', 'Убирать чёрные полосы', 'Z')}
       <div class="kf-note" data-cut data-see="kf.zoom" hidden></div>
       <div data-sec="zoom">
@@ -11086,7 +11117,8 @@ fn hl(uv: vec2f, lod: f32) -> vec3f {
         ${sliderHtml('maxCrop')}
         ${sliderHtml('extra')}
       </div>
-      <div class="kf-sep" data-see="kf.ambi"></div>
+      </div>
+      <div data-see-box>
       ${headHtml('ambi', 'Подсветка вокруг кадра', 'A')}
       <div data-sec="ambi">
         ${optHtml('cont', 'Продолжение кадра', 'Картинка продолжается за край: у кадра почти резко, дальше размытее и темнее (WebGPU)')}
@@ -11096,6 +11128,8 @@ fn hl(uv: vec2f, lod: f32) -> vec3f {
         ${optHtml('motion', 'Движение в полосах', 'Продолжение кадра плавно смещается вдоль движения камеры и возвращается на место, когда камера замирает (нужно «Продолжение кадра»)')}
         ${optHtml('seam', 'Плавный переход от кадра к подсветке', 'Кромка кадра плавно переходит в подсветку, без резкой линии')}
         ${sliderHtml('bright')}${sliderHtml('blur')}${sliderHtml('fall')}${sliderHtml('spillK')}${sliderHtml('seamW')}
+      </div>
+      </div>
       </div>
       <div class="kf-foot" data-see-box><span data-stat data-see="kf.stat"></span><button type="button" class="kf-reset" data-see="kf.reset" title="Двойной клик по ползунку сбрасывает только его">Сбросить</button></div>`;
 

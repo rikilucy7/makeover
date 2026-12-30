@@ -33,8 +33,10 @@
 
   function buildPop() {
     const pop = document.createElement('div');
-    pop.className = 'kf-pop';
+    pop.className = 'kf-pop rk-wide';
     pop.innerHTML = `
+      <div class="rk-cols">
+      <div data-see-box>
       ${headHtml('zoom', 'Убирать чёрные полосы', 'Z')}
       <div class="kf-note" data-cut data-see="kf.zoom" hidden></div>
       <div data-sec="zoom">
@@ -42,7 +44,8 @@
         ${sliderHtml('maxCrop')}
         ${sliderHtml('extra')}
       </div>
-      <div class="kf-sep" data-see="kf.ambi"></div>
+      </div>
+      <div data-see-box>
       ${headHtml('ambi', 'Подсветка вокруг кадра', 'A')}
       <div data-sec="ambi">
         ${optHtml('cont', 'Продолжение кадра', 'Картинка продолжается за край: у кадра почти резко, дальше размытее и темнее (WebGPU)')}
@@ -52,6 +55,8 @@
         ${optHtml('motion', 'Движение в полосах', 'Продолжение кадра плавно смещается вдоль движения камеры и возвращается на место, когда камера замирает (нужно «Продолжение кадра»)')}
         ${optHtml('seam', 'Плавный переход от кадра к подсветке', 'Кромка кадра плавно переходит в подсветку, без резкой линии')}
         ${sliderHtml('bright')}${sliderHtml('blur')}${sliderHtml('fall')}${sliderHtml('spillK')}${sliderHtml('seamW')}
+      </div>
+      </div>
       </div>
       <div class="kf-foot" data-see-box><span data-stat data-see="kf.stat"></span><button type="button" class="kf-reset" data-see="kf.reset" title="Двойной клик по ползунку сбрасывает только его">Сбросить</button></div>`;
 

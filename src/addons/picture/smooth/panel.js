@@ -81,13 +81,15 @@ if (fr.rfOn) {
     toggle: toggleSmooth,
     err: () => !!frcErr(),
     build: () => `<div class="vx-head"${tip('frc')}><span>Плавность</span><label class="vx-switch"><input type="checkbox" data-frcon><i></i></label></div>
-      <div class="vx-body">
+      <div class="vx-body rk-cols vx-cols">
+        <div>
         <div class="vx-s vx-pick" ${seeAttr('frc')}${tip('frc')}><span>Качество</span><select data-frcq>${FRC_PICK.map(([v, n]) => `<option value="${v}"${FRC_PLAIN.includes(v) ? '' : ' data-frcx'}>${n}</option>`).join('')}</select></div>
         <div data-frcmd="rife">${mdRow('rife', 'frc')}</div><div data-frcmd="rifeFull">${mdRow('rifeFull', 'frc')}</div>
         ${slider('frcClean', 'Чистота вместо плавности', { step: 5 })}
         ${seg('frcFps', 'Частота', [[0, 'Как у экрана'], [60, '60'], [48, '48'], [30, '30']])}
         ${slider('frcAdj', 'Сдвиг звука, мс', { min: -60, max: 60 })}
-        <div data-frcx>${sect('smooth', 'Точность', `
+        </div>
+        <div class="vx-side" data-frcx data-see-box>${sect('smooth', 'Точность', `
           ${sw('frcVec', 'Точные векторы')}
           ${sw('frcChaos', 'Не достраивать хаотичные сцены')}
           ${sw('frcHalf', 'Подробный расчёт')}`)}

@@ -39,7 +39,7 @@
     if (!groupOn('fine') && S.scaler === 1) S.scaler = DEFAULTS.scaler;
   }
   // эти настройки меняют цену кадра: после правки облегчение начинается заново, а Плеер может снова пробовать 4K
-  const EASE_KEYS = ['pilot', 'sharpMode', 'ml', 'fineOn', 'fine', 'volume', 'dehazeOn', 'autoEase', 'scaler', 'chroma', 'vibr', 'on', 'hdr', 'split',
+  const EASE_KEYS = ['degrain', 'degrainDust', 'pilot', 'sharpMode', 'ml', 'fineOn', 'fine', 'volume', 'dehazeOn', 'autoEase', 'scaler', 'chroma', 'vibr', 'on', 'hdr', 'split',
     'sr', 'srPct1', 'srPct2', 'srPct4', 'srAuto', 'srWhere', 'srBlur', 'srTiles', 'aWhen', 'amode', 'aPick', 'asize', 'eOn', 'ePlans', 'eStyle',
     'frc', 'frcFps', 'frcHalf', 'rfDs', 'tlPct', 'tlMode', 'zn', 'nnFire', 'nnBlik', 'nnText', 'nnFace', 'nnUL', 'nnBig', 'zb',
     'xBloom', 'xStreak', 'xAfter', 'xHeat', 'xDirt', 'xRays'];

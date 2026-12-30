@@ -42,19 +42,21 @@
       });
     },
     build: () => `${headHtml('Экстра', 'eOn')}
-      <div class="vx-body">
+      <div class="vx-body rk-cols vx-cols">
+        <div>
         <div class="vx-note" data-auto hidden></div>
         ${xtStripHtml()}
         ${mdSlider('depth', 'ePlans', 'Глубина')}
         <div class="vx-note" data-planes hidden></div>
         <button type="button" class="vx-before" data-before${tip('eBefore')}>Было</button>
-        ${sect('extra', 'Свои ручки', `
+        <div class="vx-presets">${XT_PRESETS.map(([n], i) => `<button type="button" data-preset="${i}">${n}</button>`).join('')}</div>
+        <button type="button" class="vx-reset" data-restore hidden>Вернуть моё</button>
+        </div>
+        <div class="vx-side" data-see-box>${sect('extra', 'Свои ручки', `
           ${slider('eEye', 'Глаз')}${slider('eHdr', 'HDR из кадра')}${slider('eDense', 'Плотность')}
           ${slider('eApart', 'Цвет врозь')}${slider('eTone', 'Тонирование')}${slider('eGrab', 'Забрать цвет', { dep: 'eGrabC' })}
           <button type="button" class="vx-btn2" data-remember ${seeAttr('eGrab')}${tip('eRemember')}>Запомнить цвет этого кадра</button>`,
-          { open: S.eOpen, flag: 'eOpen' })}
-        <div class="vx-presets">${XT_PRESETS.map(([n], i) => `<button type="button" data-preset="${i}">${n}</button>`).join('')}</div>
-        <button type="button" class="vx-reset" data-restore hidden>Вернуть моё</button>
+          { open: S.eOpen, flag: 'eOpen' })}</div>
       </div>
       ${footHtml()}`,
     sync(pop) {

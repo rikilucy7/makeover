@@ -173,13 +173,14 @@
   }
 
   // видео отстаёт от нормы на один интервал кадров источника: звук должен быть задержан на столько же (его читает kinopub-audio)
-  let frcLagPub = 0;
-  function frcPublish(ms) {
-    const v = ms > 0 ? Math.max(0, Math.round(ms + S.frcAdj)) : 0;
-    if (v === frcLagPub || (v && frcLagPub && Math.abs(v - frcLagPub) < 2)) return;
-    frcLagPub = v;
+  let lagPub = 0;
+  function lagPublish(ms) {          // тот же мост у «Пыли и царапин»: у них отставание на кадр
+    const v = ms > 0 ? Math.round(ms) : 0;
+    if (v === lagPub || (v && lagPub && Math.abs(v - lagPub) < 2)) return;
+    lagPub = v;
     try { UW.__vxFrc = { lagMs: v, level: S.frc }; UW.dispatchEvent(new UW.Event('vx-frc')); } catch (e) { /* без события */ }
   }
+  const frcPublish = (ms) => lagPublish(ms > 0 ? ms + S.frcAdj : 0);      // со своей поправкой пользователя
 
   // фаза между A и B по времени показа: B (новый кадр) показывается в tB, A занимает [tB, tB + интервал пары), потом приходит следующий
   function frcT(s) {
@@ -376,7 +377,7 @@
     if (TL.drawWin.length > 5) TL.drawWin.shift();
     const now = performance.now();
     while (fr.miss.length && now - fr.miss[0] > 5000) fr.miss.shift();
-    frcPublish(frcPlan(s) && fr.have ? s.fi + (fr.rfOn ? RF.D : 0) : 0);
+    if (S.frc > 0) frcPublish(frcPlan(s) && fr.have ? s.fi + (fr.rfOn ? RF.D : 0) : 0);
     if (s.video.paused || document.hidden || now < s.quietUntil || !S.autoEase) { fr.calmT = now; return; }
     if (!frcPlan(s)) { frcBack(s, now, 0); return; }        // облегчение сняло плавность целиком: ждём спокойствия без неё
     if (!fr.have) return;

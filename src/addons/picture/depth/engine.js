@@ -48,7 +48,7 @@
   const H = 'rgba16float';
   async function pipes(g) {
     const list = {
-      cap: g.passAsync('планы захват', FS_CAP, H), quart: g.passAsync('планы 1/4', FS_QUART, [H, 'r16float']), thumb: g.passAsync('планы миниатюра', FS_THUMB, H),
+      cap: g.passAsync('планы захват', capSrc('texture_external'), H), capTex: g.passAsync('планы захват готового', capSrc('texture_2d<f32>'), H), quart: g.passAsync('планы 1/4', FS_QUART, [H, 'r16float']), thumb: g.passAsync('планы миниатюра', FS_THUMB, H),
       pyr: g.passAsync('планы пирамида', FS_PYR, H), flow: g.compute('планы поток', CS_FLOW), flowFin: g.passAsync('планы медиана', FS_FLOWFIN, H), cut: g.compute('планы склейка', CS_CUT),
       shift: g.passAsync('планы сдвиг', FS_SHIFT, 'rg16float'), warp: g.passAsync('планы перенос', FS_DWARP, H), neu: g.passAsync('планы приём', FS_DNEW, H), norm: g.compute('планы шкала', CS_DNORM),
       down: g.passAsync('планы цвет', FS_DOWN, H), bin: g.compute('планы гистограмма', CS_BIN), mood: g.compute('планы числа', CS_MOOD), focus: g.passAsync('планы фокус', FS_FOCUS, H),
@@ -115,9 +115,9 @@
 
   // ---- кадр -----------------------------------------------------------------------------------------------------------------------------
   // кадр в линейный цвет, 1/4, миниатюра, поток к прошлому кадру, склейка и ход камеры
-  function motion(r, enc, ext, reset) {
+  function motion(r, enc, src, late, reset) {
     const { g } = r, P = g.P, S = g.sampLin;
-    g.run(enc, P.cap, r.full, [S, ext]);
+    g.run(enc, late ? P.capTex : P.cap, r.full, [S, src]);
     r.q.reverse();                                   // q[0] этот кадр, q[1] прошлый
     g.run(enc, P.quart, [r.q[0], r.y], [S, r.full]);
     r.ti ^= 1; g.run(enc, P.thumb, r.th[r.ti], [S, r.q[0], r.y]);
@@ -214,7 +214,8 @@
   }
 
   // до главного прохода. Возвращает функцию краски (рисовать pre → mid) или null, если красить нечем
-  function encode(enc, s, ext, newFrame) {
+  // src: кадр <video> или, с late, готовая текстура («Пыль и царапины»)
+  function encode(enc, s, src, late, newFrame) {
     const g = device();
     if (!g.P) {
       if (!g.wait) g.wait = pipes(g).then((p) => { g.P = p; kick(); }).catch((e) => console.warn('[vx] глубина: шейдеры', e));
@@ -230,7 +231,7 @@
     F.set([0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, s.vw, s.vh, 1 / s.vw, 1 / s.vh, performance.now() / 1000 % 3600, dt, mt, 0, 1, cpuCut ? 1 : 0, 2, 0]); F[36] = paused ? 1 : 0;
     g.device.queue.writeBuffer(r.F, 0, F);
     if (!paused) { if (r.still) r.i = -1; r.still = r.done = false; } else if (jump) { r.still = r.done = r.got = false; r.i = -1; r.env = r.depthK = 0; }
-    if (fresh) { motion(r, enc, ext, jump); r.mt = mt; r.have = true; }
+    if (fresh) { motion(r, enc, src, late, jump); r.mt = mt; r.have = true; }
     let changed = false;
     if (paused && !r.done) { changed = standing(r, enc); }
     if (!paused && newFrame) moving(r, enc, dt, cpuCut, s.eased.includes('depthRare'));

@@ -9,17 +9,19 @@
     toggle: toggleHdr,
     build: () => `${headHtml('HDR', 'hdr')}
       <div class="vx-note" data-hdr-note></div>
-      <div class="vx-body">
+      <div class="vx-body rk-cols vx-cols">
+        <div>
         ${slider('hdrStr', 'Блики')}
         ${slider('hdrFire', 'Огонь и вспышки')}
         ${slider('hdrGlow', 'Свечение')}
         ${slider('hdrCeil', 'Предел яркости', { min: 15, max: 40 })}
-        ${sect('hdr', 'Ещё', `
+        </div>
+        <div class="vx-side" data-see-box>${sect('hdr', 'Ещё', `
           ${sw('hdrZone', 'Не трогать субтитры')}
           ${sw('hdrCs', 'Темнее вокруг огня')}
           ${sw('hdrSnd', 'Вспышка по звуку')}
           ${sw('hdrSplit', 'Шторка: слева без HDR')}
-          ${sw('hdrIdle', 'Отдыхать без огня и бликов')}`)}
+          ${sw('hdrIdle', 'Отдыхать без огня и бликов')}`)}</div>
       </div>
       ${footHtml()}`,
     sync(pop) {

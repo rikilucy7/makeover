@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: звук
 // @namespace    riki.player.sound
-// @version      1.3.11
+// @version      1.3.12
 // @description  Дополнение к Плееру: ровная громкость (ночной режим), разборчивая речь, тихий режим, объём и бас, отдельно для наушников и телевизора. ⌥X звук вкл/выкл, ⌥N ровная громкость. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1316,7 +1316,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: звук", version: "1.3.11" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: звук", version: "1.3.12" }, {
     id: 'player-sound', icon: 'M2 10v4M6 6v12M10 3v18M14 8v8M18 5v14M22 10v4', order: 5.1, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -2337,6 +2337,10 @@ registerProcessor('kpa-night', KpaNight);
       display: none; cursor: default; user-select: none;
     }
     :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).open { display: block; }
+    /* высокое окно: содержимое в две колонки. Не хватает ширины или одна колонка спрятана: в одну *∕
+    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).rk-wide:not(:has(.rk-cols > .rk-no)) { width: 592px; }
+    .rk-cols { display: flex; flex-flow: row wrap; align-items: flex-start; gap: 0 var(--rk-s-16); }
+    .rk-cols > div { flex: 1 1 260px; min-width: 0; }
     #uniplayer :is(.kf-pop, .ka-pop, .vx-pop) {
       z-index: 85; zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) *∕
       bottom: 52px; max-width: calc(100% - 24px); max-height: min(calc(100% - 72px), 640px);   /* низ там же, где у меню плеера *∕
@@ -2376,11 +2380,10 @@ registerProcessor('kpa-night', KpaNight);
       background: var(--rk-over); color: #fff; font: 600 14px/1.3 var(--rk-ff, system-ui, sans-serif); pointer-events: none;
     }
     #uniplayer :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) { z-index: 90; }
-    .ka-pop.ka-pop { width: 350px; }
     .ka-pop :is(.ka-lab, .ka-note) { margin-bottom: 2px; }
     .ka-pop .ka-lab { font-size: var(--rk-fs-xs); }
     .ka-pop .ka-reset { margin-top: 6px; }
-    #uniplayer .ka-now { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,.12); font-size: var(--rk-fs-xs); line-height: 1.5; font-variant-numeric: tabular-nums; }
+    #uniplayer .ka-now { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.12); font-size: var(--rk-fs-xs); line-height: 1.5; font-variant-numeric: tabular-nums; }
     #uniplayer .ka-now div { overflow-wrap: anywhere; }
     #uniplayer .ka-now b { display: inline-block; width: 7em; font-weight: var(--rk-fw-normal); opacity: .55; }
     #uniplayer .ka-now .ka-bar i { display: inline-block; width: 90px; height: 4px; margin-right: 8px; vertical-align: middle; border-radius: var(--rk-r-full); background: rgba(255,255,255,.15); overflow: hidden; }
@@ -2463,18 +2466,7 @@ registerProcessor('kpa-night', KpaNight);
   let curVideo = null;
 
   const switchHtml = (attr) => `<label class="ka-switch"><input type="checkbox" ${attr}><i></i></label>`;
-  function buildPop() {
-    const pop = document.createElement('div');
-    pop.className = 'ka-pop';
-    pop.innerHTML = `
-      <div class="ka-head"><span>Звук</span><label class="ka-switch" title="${MOD}X"><input type="checkbox" data-master><i></i></label></div>
-      <div class="ka-body">
-        <div class="ka-seg" data-modes data-see="mode">
-          <button type="button" data-mode="tv">Телевизор</button><button type="button" data-mode="hp">Наушники</button>
-        </div>
-        <div class="ka-prof" data-prof data-see="mode"></div>
-        <div class="ka-sep" data-see="mode"></div>
-        ${FEATS.map((f) => `
+  const featHtml = (f) => `
           <div class="ka-feat" data-feat="${f.k}" data-see="${f.k}">
             <div class="ka-ft"><span data-name>${f.name}</span>${switchHtml(`data-on="${f.k}"`)}</div>
             ${f.hint ? `<div class="ka-note">${f.hint}</div>` : ''}${f.short ? `<div class="ka-note ka-short" data-short>${f.short}</div>` : ''}
@@ -2483,9 +2475,25 @@ registerProcessor('kpa-night', KpaNight);
               <div class="ka-ends"><span data-end0>${f.ends ? f.ends[0] : ''}</span><span data-end1>${f.ends ? f.ends[1] : ''}</span></div>
               <div class="ka-note" data-line>${f.line || ''}</div></div>
             ${f.k === 'night' ? `<div class="ka-sub" data-see="night.scream night"><span>Смягчать резкие всплески</span>${switchHtml('data-scream')}</div>` : ''}
-          </div>`).join('')}
+          </div>`;
+  function buildPop() {
+    const pop = document.createElement('div');
+    pop.className = 'ka-pop rk-wide';
+    pop.innerHTML = `
+      <div class="ka-head"><span>Звук</span><label class="ka-switch" title="${MOD}X"><input type="checkbox" data-master><i></i></label></div>
+      <div class="ka-body">
+        <div class="ka-seg" data-modes data-see="mode">
+          <button type="button" data-mode="tv">Телевизор</button><button type="button" data-mode="hp">Наушники</button>
+        </div>
+        <div class="ka-prof" data-prof data-see="mode"></div>
+        <div class="ka-sep" data-see="mode"></div>
+        <div class="rk-cols">
+          <div data-see-box>${FEATS.slice(0, 2).map(featHtml).join('')}</div>
+          <div data-side>${FEATS.slice(2).map(featHtml).join('')}
         <button type="button" class="ka-hold" data-hold data-see="hold">Удерживать: слушать оригинал</button>
         <div class="ka-note" style="margin-top:6px" data-see="keys"><kbd>${MOD}N</kbd> ровная громкость · <kbd>${MOD}X</kbd> весь звук вкл/выкл</div>
+          </div>
+        </div>
       </div>
       <div class="ka-foot" data-see-box><div data-meter data-see="stat"></div><div data-state data-see="stat"></div><button type="button" class="ka-reset" data-reset data-see="reset">Сбросить этот профиль</button></div>`;
 
@@ -2554,7 +2562,7 @@ registerProcessor('kpa-night', KpaNight);
   const levels = (e) => { const g = e.meter().gr, mk = g.mk || 0; return [-g.lev, mk + g.lev, -g.lim].map((db) => (isFinite(db) && db > 0 ? db : 0)); };
   function updateNow(e) {
     let box = ui.pop.querySelector('.ka-now');
-    if (!box) { box = document.createElement('div'); box.className = 'ka-now'; ui.pop.insertBefore(box, ui.pop.firstChild); now.key = ''; }
+    if (!box) { box = document.createElement('div'); box.className = 'ka-now'; ui.pop.querySelector('[data-side]').append(box); now.key = ''; }
     const p = S[activeProfile()], t0 = performance.now(), key = [!!e, activeProfile(), p.night.on].join();
     const db = e ? levels(e) : [];
     now.bars.forEach((b, i) => { b.fill.style.width = Math.min(100, (db[i] || 0) / 18 * 100) + '%'; });

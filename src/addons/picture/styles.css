@@ -21,6 +21,8 @@
     .vx-presets button { flex: 1 1 auto; border: 0; border-radius: var(--rk-r-xs); padding: 6px 8px; background: rgba(255, 255, 255, .08); color: #e8e8ec; font: inherit; cursor: pointer; }
     .vx-presets button:hover { background: rgba(255, 255, 255, .14); }
     .vx-pop.vx-pop-extra { width: 520px; }
+    .vx-pop.vx-pop-extra:has(.vx-side:not([hidden]) details[open]) { width: 812px; }
+    .vx-pop-extra .vx-cols > :first-child { flex-basis: 480px; }
     .vx-now { display: flex; justify-content: space-between; align-items: baseline; gap: var(--rk-s-8); margin: 8px 0 2px; font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-bold); color: #fff; }
     .vx-now b { font-variant-numeric: tabular-nums; }
     .vx-reel { display: flex; align-items: flex-start; gap: var(--rk-s-6); }
@@ -42,6 +44,14 @@
     .vx-before.on { background: rgba(255, 255, 255, .28); }
     .vx-btn2 { display: block; width: 100%; margin: 4px 0 8px; border: 0; border-radius: var(--rk-r-xs); padding: 6px; background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); font: inherit; cursor: pointer; }
     .vx-row { margin: 9px 0; }
+
+    /* дополнительное (.vx-side) открывается второй колонкой слева, основное стоит на месте. Закрытый раздел лежит под основным */
+    .vx-pop .vx-cols { flex-direction: row-reverse; }
+    .vx-pop:has(.vx-side:not([hidden]) details[open]) { width: 592px; }
+    .vx-pop-main:not(.rk-wide) .vx-side { display: none; }
+    .vx-side-btn { padding: 4px 0; border: 0; background: none; color: #b9bac3; font: inherit; font-weight: var(--rk-fw-medium); cursor: pointer; }
+    .vx-side-btn:hover { color: #fff; }
+    .vx-cols:has(.vx-side.rk-no) .vx-side-btn { display: none; }
 
     .vx-more { margin-top: 6px; }
     .vx-more > summary { cursor: pointer; color: #b9bac3; padding: 4px 0; font-weight: var(--rk-fw-medium); list-style-position: inside; }
