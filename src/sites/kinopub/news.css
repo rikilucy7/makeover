@@ -1,5 +1,5 @@
 #kpr-news { color: var(--kp-text); }
-#kpr-news .kp-page { max-width: 64rem; margin-inline: 0; }
+#kpr-news .kp-page { max-width: 64rem; }   /* колонка для чтения: посередине, а не у меню, как каталог */
 #kpr-news h1:focus { outline: none; }
 .kpr-news-by { margin: 4px 0 0; }
 .kpr-news-by a { color: var(--kp-text-2); }
@@ -14,6 +14,7 @@
 .kpr-news-day[open] .kpr-news-about { display: none; }
 .kpr-news-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--rk-s-16); margin-top: 16px; }
 .kpr-news-card { display: flex; gap: var(--rk-s-16); padding: 0; }
+.kpr-news-card:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* без пары: на всю ширину, а не пустая половина */
 .kpr-news-card > i { display: grid; flex: 0 0 48px; place-items: center; height: 48px; border-radius: var(--rk-r-sm); background: color-mix(in srgb, var(--kp-accent) 14%, transparent); color: var(--kp-accent); font-size: var(--rk-fs-2xl); }
 .kpr-news-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .kpr-news-in { color: var(--kp-text-2); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-medium); }
