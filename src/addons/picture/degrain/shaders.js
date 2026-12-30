@@ -6,6 +6,9 @@
   // поиск движения: [уровень пирамиды (1/2^n), шаг, охват, радиус окна]
   const DG_LADDER = [[4, 1, 2, 2], [3, 1, 1, 2], [2, 1, 1, 3], [2, 0.5, 1, 3], [2, 0.25, 1, 3]];
   const DG_STIFF = 0.0004, DG_SMOOTH = 3;   // штраф за отход от подсказки; радиус сглаживания поля векторов
+  const DG_CELL = 8, DG_AROUND = 2;         // округа для общего движения: клетка в точках поля и радиус в клетках
+  const DG_OWN = 0.1;                       // своё движение начинает перевешивать общее, когда точнее на столько (0,1 = 10 %)
+  const DG_LINE = 1.5 * 0.28;               // порог для линий; 0,28 = доля зерна в среднем по пяти блокам, перекрытым наполовину
   const DG_LO = -28, DG_PER = 256 / 24;     // гистограмма энергии узора: log2 от 2^-28 до 2^-4, 256 корзин
 
   const DG_LUMA = 'const LW = vec3f(0.2126, 0.7152, 0.0722);';
@@ -109,14 +112,63 @@ ${tries}
   for (var i = a; i <= b; i++) { s += textureLoad(src, ${dy ? 'vec2i(p.x, i)' : 'vec2i(i, p.y)'}, 0).xy; }
   textureStore(dst, p, vec4f(s / f32(b - a + 1), 0.0, 0.0));`);
 
+  // На ровном поиск ловит зерно, поле дрожит на полточки, и слабые тонкие линии стираются. Поэтому движение округи считается по местам
+  // с рисунком (вес = перепад яркости), а своё остаётся там, где оно явно точнее. again: второй раз без тех, кто идёт не со всеми
+  const dgCellsSrc = (again) => dgKernel([dgTex('cur'), dgTex('flow'), dgOut('dst'), ...(again ? [dgSamp, dgTex('wide')] : [])], `  let size = vec2i(textureDimensions(flow));
+  var sum = vec3f(0.0);
+  for (var y = 0; y < ${DG_CELL}; y++) {
+    for (var x = 0; x < ${DG_CELL}; x++) {
+      let q = p * ${DG_CELL} + vec2i(x, y);
+      if (any(q >= size)) { continue; }
+      let c = textureLoad(cur, q, 0).x;
+      let e = vec2f(textureLoad(cur, min(q + vec2i(1, 0), size - 1), 0).x, textureLoad(cur, min(q + vec2i(0, 1), size - 1), 0).x) - c;
+      let f = textureLoad(flow, q, 0).xy;
+      var w = dot(e, e) * 1e4 + 1e-3;
+${again ? `      let off = f - ${dgSample('wide', '(vec2f(q) + vec2f(0.5)) / vec2f(size)')}.xy;
+      w /= 1.0 + dot(off, off) * 50.0;
+` : ''}      sum += vec3f(f, 1.0) * w;
+    }
+  }
+  textureStore(dst, p, vec4f(sum.xy / sum.z, sum.z, 0.0));`);
+  const dgAroundSrc = () => dgKernel([dgTex('src'), dgOut('dst')], `  var sum = vec3f(0.0);
+  for (var y = max(p.y - ${DG_AROUND}, 0); y <= min(p.y + ${DG_AROUND}, dim.y - 1); y++) {
+    for (var x = max(p.x - ${DG_AROUND}, 0); x <= min(p.x + ${DG_AROUND}, dim.x - 1); x++) {
+      let c = textureLoad(src, vec2i(x, y), 0).xyz;
+      sum += vec3f(c.xy, 1.0) * c.z;
+    }
+  }
+  textureStore(dst, p, vec4f(sum.xy / sum.z, 0.0, 0.0));`);
+  // расхождения уже посчитаны тем же проходом, что и для подсказки: своё в x, общее в y
+  const dgOwnSrc = (r) => dgKernel([dgTex('src', true), dgTex('flow'), dgOut('dst'), dgSamp, dgTex('hint')], `${dgColumn(r, 1)}
+  let own = clamp((s0.y / (s0.x + 1e-4) - 1.0) / ${DG_OWN} - 1.0, 0.0, 1.0);
+  textureStore(dst, p, vec4f(mix(${dgHintAt(1)}, textureLoad(flow, p, 0).xy, own), 0.0, 0.0));`);
+
   // ---- слияние ---------------------------------------------------------------------------------------------------------------------------
+  // выборка Catmull-Rom за пять билинейных: обычная чуть мылит, а здесь она повторяется каждый кадр
+  const DG_SHARP = `fn sharp(img: texture_2d<f32>, at: vec2f) -> vec4f {
+  let px = 1.0 / vec2f(textureDimensions(img));
+  let c = floor(at - 0.5) + 0.5;
+  let f = at - c;
+  let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+  let w3 = f * f * (-0.5 + 0.5 * f);
+  let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+  let w = 1.0 - w0 - w3;
+  let a = (c - 1.0) * px;
+  let b = (c + w2 / w) * px;
+  let d = (c + 2.0) * px;
+  let k = vec4f(w0.x * w.y, w3.x * w.y, w.x * w0.y, w.x * w3.y);
+  let s = ${dgSample('img', 'b')} * w.x * w.y
+    + ${dgSample('img', 'vec2f(a.x, b.y)')} * k.x + ${dgSample('img', 'vec2f(d.x, b.y)')} * k.y
+    + ${dgSample('img', 'vec2f(b.x, a.y)')} * k.z + ${dgSample('img', 'vec2f(b.x, d.y)')} * k.w;
+  return s / (w.x * w.y + k.x + k.y + k.z + k.w);
+}`;
   // прошлый чистый кадр, сдвинутый на место текущего: разница с текущим и счётчик кадров
   // ahead («Пыль и царапины»): тянется следующий кадр, и весит он один голос против всех уже накопленных в cur
   const dgWarpSrc = (ahead) => dgKernel([dgSamp, dgTex('cur'), dgTex('prev'), dgTex('flow'), dgUni, dgOut('dst')], `${ahead ? '  _ = u.reset;\n' : `  if (u.reset > 0.5) { textureStore(dst, p, vec4f(0.0, 0.0, 0.0, 1.0)); return; }
 `}  let f = ${dgSample('flow', 'uv')}.xy * 4.0;
-  let m = ${dgSample('prev', 'uv + f / vec2f(dim)')};
+  let m = sharp(prev, vec2f(p) + 0.5 + f);
   let now = textureLoad(cur, p, 0);
-  textureStore(dst, p, vec4f(m.rgb - now.rgb, ${ahead ? '1.0 / max(now.a, 1.0)' : `clamp(m.a, 1.0, ${DG_CAP}.0)`}));`, 'dst', DG_U);
+  textureStore(dst, p, vec4f(m.rgb - now.rgb, ${ahead ? '1.0 / max(now.a, 1.0)' : `clamp(m.a, 1.0, ${DG_CAP}.0)`}));`, 'dst', DG_U + '\n' + DG_SHARP);
   // разница: крупное (окно 5×5, девять билинейных выборок) и яркостная разница, сглаженная 3×3 (четыре)
   const dgBandsSrc = () => {
     const five = [[-1.5, 0.4], [0, 0.2], [1.5, 0.4]];
@@ -325,7 +377,8 @@ ${dgForward('dot(textureLoad(cur, mirror(a, hi), 0).rgb - textureLoad(st, mirror
   spec[p] = select(got, mix(old, min(got, old * 3.0), 0.3), old > 0.0);
 }`;
 
-  // чистка внутри блока: узоры слабее остатка зерна гасятся (соседние блоки и узоры голосуют вместе), рисунок остаётся; обратная DCT
+  // чистка внутри блока: узоры слабее остатка зерна гасятся (соседние блоки и узоры голосуют вместе), рисунок остаётся; обратная DCT.
+  // Прямая линия идёт через соседние блоки с тем же знаком, зерно нет: среднее по пяти блокам вдоль неё почти чистое, его и возвращаем
   const dgTidySrc = (f16, more = 0) => {
     const around = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [dx, dy]));
     const near = [-1, 0, 1].flatMap((db) => [-1, 0, 1].map((da) => `en[m + clamp(b + (${db}), 0, 7) * 8 + clamp(a + (${da}), 0, 7)]`));
@@ -337,6 +390,10 @@ var<workgroup> en: array<f32, ${64 * DG_PER_GROUP}>;
 var<workgroup> cut: array<vec4f, ${16 * DG_PER_GROUP}>;
 var<workgroup> tr: array<f32, ${64 * DG_PER_GROUP}>;
 var<workgroup> frames: array<f32, ${DG_PER_GROUP}>;
+var<workgroup> lines: array<f32, ${16 * DG_PER_GROUP}>;    // на блок: 8 вертикальных, 8 горизонтальных
+fn line(at: u32, f: u32) -> f32 {
+  return (lines[at + max(f, 2u) - 1u] + lines[at + f] + lines[at + min(f + 1u, 7u)]) / 3.0;
+}
 fn vote(m: i32, a: i32, b: i32) -> f32 {
   return (${near.join('\n    + ')}) / 9.0;
 }`, `  let dim = vec2i(textureDimensions(st));
@@ -359,9 +416,27 @@ ${around.map(([dx, dy]) => `  {
   let col = i >> 1u;
   let low = (i & 1u) * 4u;
   for (var j = 0u; j < 4u; j++) { en[m + col * 8u + low + j] = e[j]; }
+  let across = i < 2u;                       // частота по x нулевая: горизонтальные линии
+  let down = !across && low == 0u;           // по y нулевая (первое число четвёрки): вертикальные
+  var along = vec4f(0.0);
+  if (across || down) {
+    let way = select(vec2i(0, 1), vec2i(1, 0), across);
+    var got = 0.0;
+    for (var o = -2; o <= 2; o++) {
+      let q = bp + way * o;
+      if (all(q >= vec2i(0)) && all(q < nb)) {
+        along += vec4f(spectrum[u32(q.y * nb.x + q.x) * 16u + i]);
+        got += 1.0;
+      }
+    }
+    along /= max(got, 1.0);
+    if (across) { for (var j = 0u; j < 4u; j++) { lines[k * 16u + 8u + low + j] = along[j] * along[j]; } }
+    else { lines[k * 16u + col] = along.x * along.x; }
+  }
   let counts = workgroupUniformLoad(&frames);
   let n = counts[k] + ${more.toFixed(1)};
   var gain = vec4f(1.0);
+  var back = vec4f(0.0);
   if (spec[64] > 0.5) {
     for (var j = 0u; j < 4u; j++) {
       let v = vote(i32(m), i32(low + j), i32(col));
@@ -369,8 +444,14 @@ ${around.map(([dx, dy]) => `  {
       gain[j] = max(v - r, 0.0) / max(v, 1e-9);
     }
     if (i == 0u) { gain.x = 1.0; }
+    for (var j = 0u; j < 4u; j++) {
+      if (!(across && low + j > 0u) && !(down && j == 0u)) { continue; }
+      let e = line(k * 16u + select(0u, 8u, across), select(col, low + j, across));
+      let sure = max(e - spec[i * 4u + j] * ${DG_LINE.toFixed(3)} / n, 0.0) / max(e, 1e-9);
+      back[j] = along[j] * max(sure - gain[j], 0.0);
+    }
   }
-  cut[li] = vec4f(spectrum[block + i]) * gain;
+  cut[li] = vec4f(spectrum[block + i]) * gain + back;
   workgroupBarrier();
   let c0 = k * 16u + col * 2u;
   let t = inv(cut[c0].x, cut[c0].y, cut[c0].z, cut[c0].w,

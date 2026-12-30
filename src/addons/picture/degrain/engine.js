@@ -38,6 +38,7 @@
     const src = {
       quarter: dgQuarterSrc, halve: dgHalveSrc, zero: () => dgUpSrc(0), same: () => dgUpSrc(1), up: () => dgUpSrc(2),
       smoothX: () => dgSmoothSrc(1, 0), smoothY: () => dgSmoothSrc(0, 1),
+      cells: () => dgCellsSrc(false), cellsAgain: () => dgCellsSrc(true), around: dgAroundSrc, own: () => dgOwnSrc(3),
       warp: dgWarpSrc, bands: dgBandsSrc, stats: dgStatsSrc, winX: () => dgWindowSrc(0), winY: () => dgWindowSrc(1), merge: dgMergeSrc,
       tintIn: dgTintInSrc, tint: dgTintSrc,
       expand: () => dgExpandSrc('texture_external'), spectrum: () => dgSpectrumSrc(f16), learn: () => dgLearnSrc(f16), reduce: dgReduceSrc, tidy: () => dgTidySrc(f16), assemble: () => dgAssembleSrc(f16),
@@ -102,7 +103,7 @@
         const layers = l === 4 ? 7 : 3;
         levels[l] = { f: tex(size[l]), g: tex(size[l]), tmp: tex(size[l]), a: tex(size[l], layers), b: tex(size[l], layers) };
       }
-      const hint = tex(size[2]);
+      const hint = tex(size[2]), coarse = size[2].map((x) => Math.ceil(x / DG_CELL)), cells = tex(coarse), wide = tex(coarse);
       // только для пыли: чистый без следующего кадра, разница со следующим, с ним, без пятен, маска, перевёрнутое поле
       const extra = dust ? { base: full(), ahead: full(), mixed: full(), shown: full(), mark: full(), back: tex(size[2]) } : null;
       const blockBytes = bw * bh * 64 * (gpu.f16 ? 2 : 4);
@@ -123,7 +124,8 @@
           on(P.halve, [to[2], to[3]], size[3]);
           on(P.halve, [to[3], to[4]], size[4]);
         };
-        // поле движения img → прошлый чистый (ref); результат в levels[2].f, копия в hint ждёт следующего кадра
+        // поле движения img → прошлый чистый (ref); результат в field, копия в hint ждёт следующего кадра
+        const field = levels[2].g;
         const motion = (img) => {
           pyramid(img, now);
           let level = 0;
@@ -146,7 +148,15 @@
             on(P.smoothX, [L.g, L.tmp], sz);
             on(P.smoothY, [L.tmp, L.f], sz);
           });
-          on(P.same, [sampler, levels[2].f, hint], size[2]);
+          const L = levels[2];
+          on(P.cells, [now[2], L.f, cells], coarse);
+          on(P.around, [cells, wide], coarse);
+          on(P.cellsAgain, [now[2], L.f, cells, sampler, wide], coarse);
+          on(P.around, [cells, wide], coarse);
+          on(P.hintDiff2, [sampler, now[2], ref[2], L.f, L.a, wide], size[2]);
+          on(P.row3x1, [L.a, L.b], size[2]);
+          on(P.own, [L.b, L.f, field, sampler, wide], size[2]);
+          on(P.same, [sampler, field, hint], size[2]);
         };
         // сдвинуть from по полю flow на кадр base и смешать с ним там, где они совпадают
         const blend = (warp, merge, base, from, flow, delta, to) => {
@@ -160,14 +170,14 @@
         let shown = next, counted = next;
         if (!dust) {
           motion(cur);
-          blend(P.warp, P.merge, cur, prev, levels[2].f, diff, next);
+          blend(P.warp, P.merge, cur, prev, field, diff, next);
           pyramid(next, ref);                       // к следующему кадру
         } else {
           const { base, ahead, mixed, mark, back } = extra, nxt = raw[1 - i];
-          blend(P.warp, P.merge, cur, prev, levels[2].f, diff, base);     // поле найдено на прошлом шаге
+          blend(P.warp, P.merge, cur, prev, field, diff, base);     // поле найдено на прошлом шаге
           pyramid(base, ref);
           motion(nxt);
-          on(P.mirror, [sampler, levels[2].f, back], size[2]);
+          on(P.mirror, [sampler, field, back], size[2]);
           blend(P.warpA, P.mergeA, base, nxt, back, ahead, mixed);
           // пятна: big и out здесь свободны (out пишется последним), половинные sA и sC тоже
           on(P.hit, [cur, base, diff, ahead, big], size[0]);
