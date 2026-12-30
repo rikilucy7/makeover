@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.7.1
+// @version      1.7.2
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1319,7 +1319,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.7.1" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.7.2" }, {
     id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -7934,6 +7934,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   // при ней четверть кадров и больше приходит позже своего срока, хотя сам <video> кадров почти не теряет.
   const LAG_WINDOW = 2500, LAG_MIN = 30;                     // мс и число кадров для вывода; при показе реже 12 к/с хватает полного по времени окна
   const HEAVY_MS = 1500, HEAVY_SHARE = 0.6;                  // тяжёлая просадка: столько мс большинство кадров опаздывает в полтора срока и больше
+  const FREE_SHARE = 0.5;           // видеокарта занята меньше: потерянные кадры не от «Картинки», если и холст успевает
   const LAG_SHARE = 0.25;                                    // столько опоздавших кадров = холст не успевает
   const CALM_SHARE = 0.15, CALM_MIN = 10;                    // не больше стольких медленных кадров = спокойно
   const lagLimit = (s) => Math.max(s.fi, 30);                // при 60 к/с один кадр в очереди ещё не опоздание
@@ -7986,7 +7987,15 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   }
   // мешают ли потери вернуть шаг. HDR, холст и плавность снимаются только по отставанию, поэтому редкие потери самого видео им не помеха:
   // считаем с десятой доли кадров
-  const lossy = (s) => { const x = EASE_STEPS.find((y) => y[0] === s.eased[s.eased.length - 1]); return droppedRecent(s) >= (x && x[3] ? Math.max(DROP_LIMIT, DROP_WINDOW / s.fi / 10) : DROP_LIMIT); };
+  const lossy = (s) => { const x = EASE_STEPS.find((y) => y[0] === s.eased[s.eased.length - 1]); return losing(s, x && x[3] ? Math.max(DROP_LIMIT, DROP_WINDOW / s.fi / 10) : DROP_LIMIT); };
+  // кадры теряются, и облегчение может помочь. Chrome теряет их и сам (сеть, чужая программа, занятая страница): тогда видеокарта
+  // свободна, холст приходит вовремя, и снимать нечего
+  const lagKnown = (s) => s.lagLog.length >= LAG_MIN || (s.lagLog.length >= 10 && lagSpan(s) >= LAG_WINDOW * 0.8);
+  function losing(s, limit = DROP_LIMIT) {
+    if (droppedRecent(s) < limit || !lagKnown(s)) return false;
+    const g = gpuLoad(s);
+    return !g || g.load >= FREE_SHARE || lagShare(s, lagLimit(s)) > CALM_SHARE;
+  }
   const droppedRecent = (s) => (s.dropLog.length ? droppedOf(s) - s.dropLog[0][1] : 0);
   // карта источников стояла: начинаем её заново и не отдыхаем, пока не увидим кадр
   function hdrAgain(s) { s.hdrReset = true; s.hdrHave = false; s.hIdle = false; s.hSeen = performance.now(); }
@@ -8057,19 +8066,19 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     dropSeen(cur, now);
     if (cur === st && anDrop(cur)) return;        // «Аниме» на «Авто» сначала уменьшает свою сеть
     if (!S.autoEase || cur !== st) return;
-    const n = cur.lagLog.length, share = lagShare(cur, lagLimit(cur)), rife = rifeOn(cur), can = (x) => !cur.eased.includes(x[0]) && x[1]();
+    const share = lagShare(cur, lagLimit(cur)), rife = rifeOn(cur), can = (x) => !cur.eased.includes(x[0]) && x[1]();
     let steps = [], isHeavy = false;
     const back = EASE_STEPS.find((x) => x[0] === EASE.last);
     const added = EASE_STEPS.slice(0, 3).find(can);                  // пыль, чистка и сеть чёткости
     if (!rife && heavy(cur, now)) { steps = added ? [added] : EASE_STEPS.filter((x) => x[3] && can(x)); isHeavy = steps.length > 0; }   // с ними сначала только они
     // только что вернули шаг, а кадры снова опаздывают: снимаем его же, не дожидаясь полного окна
-    else if (!rife && back && now - EASE.backT < BACK_WATCH && lagSpan(cur) >= 1000 && n >= 8 && share >= 0.4 && can(back)) steps = [back];
+    else if (!rife && back && now - EASE.backT < BACK_WATCH && lagSpan(cur) >= 1000 && cur.lagLog.length >= 8 && share >= 0.4 && can(back)) steps = [back];
     const med = cur.msHist.length >= 9 ? cur.msHist.slice().sort((a, b) => a - b)[4] : 0;   // медиана: разовые скачки (компиляция) не в счёт
     const dn = droppedRecent(cur);
     if (!steps.length) {
       if (now - cur.easeT < EASE_COOLDOWN) return;
-      const lagging = (n >= LAG_MIN || (n >= 10 && lagSpan(cur) >= LAG_WINDOW * 0.8)) && share >= LAG_SHARE && !rife;
-      if (!(med > GPU_SHARE * cur.fi) && dn < DROP_LIMIT && !lagging) return;
+      const lagging = lagKnown(cur) && share >= LAG_SHARE && !rife;
+      if (!(med > GPU_SHARE * cur.fi) && !losing(cur) && !lagging) return;
       const step = EASE_STEPS.find((x) => can(x) && (!x[3] || (lagging && share >= (x[4] || 0))));
       if (!step) return;
       steps = [step];
@@ -8091,6 +8100,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     harder(now);
     easeNote('облегчено: ' + steps.map((x) => x[2]).join(', '), data);
     for (const x of steps) cur.eased.push(x[0]);
+    cur.easeWhy = [data.late >= LAG_SHARE * 100 ? `опоздало ${data.late} % кадров` : '', data.med ? `видеокарта ${data.med} мс` : '', data.drop ? `потеряно ${data.drop}` : ''].filter(Boolean).join(', ');
     easeFresh(cur, now);
     cur.ms = 0;
     syncUi();
@@ -8168,7 +8178,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (!s || s.dead) return { вкл: false };
     const l = s.lagLog.map((x) => x[1]).sort((a, b) => a - b), at = (p) => (l.length ? Math.round(l[Math.min(l.length - 1, Math.floor(l.length * p))]) : 0);
     const g = gpuLoad(s), now = workNow(s, g);
-    return { вкл: S.on, холст: s.vis, HDR: !!s.hdrCfg && s.vis, кадров_холста: canvasFrames, gpu: s.vis ? +s.ms.toFixed(1) : 0, gpu_кадр: g ? +g.ms.toFixed(1) : 0, gpu_доля: g ? +g.load.toFixed(3) : 0, задержка: at(0.5), задержка95: at(0.95), облегчено: easeText(s), мешает: S.on && s.dustWhy ? 'пыль: ' + s.dustWhy : '', работает: now.on, выключено: now.off, нейро: neuroLine(s) };
+    return { вкл: S.on, холст: s.vis, HDR: !!s.hdrCfg && s.vis, кадров_холста: canvasFrames, gpu: s.vis ? +s.ms.toFixed(1) : 0, gpu_кадр: g ? +g.ms.toFixed(1) : 0, gpu_доля: g ? +g.load.toFixed(3) : 0, задержка: at(0.5), задержка95: at(0.95), облегчено: easeText(s), повод: s.eased.length ? s.easeWhy : '', мешает: S.on && s.dustWhy ? 'пыль: ' + s.dustWhy : '', работает: now.on, выключено: now.off, нейро: neuroLine(s) };
   }
 
   function render(newFrame) {
@@ -14439,7 +14449,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
   // потерянные кадры при «Авто»: сначала чистка и меньшая сеть, и только потом общее облегчение. true = своё сделали
   function anDrop(s) {
     const a = s.an;
-    if (!a || !a.set || S.asize || !anWanted(s) || droppedRecent(s) < DROP_LIMIT) return false;
+    if (!a || !a.set || S.asize || !anWanted(s) || !losing(s)) return false;
     if (a.want !== a.set.key || a.set.n <= AN_WARM) return true;        // новый размер ещё не показал себя
     anShort(s, a.set);
     return true;

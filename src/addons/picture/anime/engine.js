@@ -355,7 +355,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
   // потерянные кадры при «Авто»: сначала чистка и меньшая сеть, и только потом общее облегчение. true = своё сделали
   function anDrop(s) {
     const a = s.an;
-    if (!a || !a.set || S.asize || !anWanted(s) || droppedRecent(s) < DROP_LIMIT) return false;
+    if (!a || !a.set || S.asize || !anWanted(s) || !losing(s)) return false;
     if (a.want !== a.set.key || a.set.n <= AN_WARM) return true;        // новый размер ещё не показал себя
     anShort(s, a.set);
     return true;

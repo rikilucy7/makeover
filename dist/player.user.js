@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.25.1
+// @version      3.25.2
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1322,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.25.1" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.25.2" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -9693,7 +9693,7 @@ function voiceJob(df, dsp, pesFromTs) {
       const also = [['Удар', hit], ['звук', snd]].filter((x) => x[1]), names = (on) => also.filter((x) => !!x[1]['вкл'] === on).map((x) => main(x[0]));
       out.вкл = fpsLines([[...list('работает'), ...names(true)], String((frame && frame['работает']) || '').split(' · ').map(main)]);
       out.выкл = fpsLines([[...list('выключено'), ...names(false)], [ext(snd && snd['выключено'] ? 'в звуке: ' + snd['выключено'] : '')]]);
-      out.снято = fpsLines([[...list('облегчено', ', '), ...list('мешает')]]);
+      out.снято = fpsLines([[...list('облегчено', ', '), ...list('мешает')], [ext(pic && pic['повод'])]]);
       out.нейро = fpsLines([list('нейро')]);
       const st = S.engine && S.engine.autoState && S.engine.autoState();
       const q = (st && st.shown) || (S.engine && S.engine.currentQuality()) || S.video.videoHeight;
