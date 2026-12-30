@@ -4,7 +4,10 @@
 // Ответы: { id, data: ArrayBuffer|null, matched, sure, ms } или { id, error: 'format'|'failed', message }.
 function voiceJob(df, dsp, pesFromTs) {
   const SR = 48000, AAC = 1024, HOP = 512, LAP = Math.floor(3 * SR / HOP) * HOP, DF_HOP = 480, DF_LAG = 1440;
-  const BITRATE = { 1: 96000, 2: 192000, 6: 384000 };
+  // битрейты по порядку: берём первый, который умеет браузер. На Windows можно только 96, 128, 160 и 192 тысячи, и для 5.1 это на каждый канал
+  const BITRATES = { 1: [96000], 2: [192000], 6: [384000, 96000] };
+  const PORTION = 16 * AAC;     // столько отсчётов за раз отдаём кодировщику
+  const setups = new Map();     // число каналов -> настройки кодировщика
   let net = 0, speech = null, tail = null;
   const heard = new Map();      // найденная речь последних кусков: сменили силу, и сеть заново не считаем
   const codes = new Map();      // число каналов -> { delay, take }
@@ -34,7 +37,7 @@ function voiceJob(df, dsp, pesFromTs) {
     }
     if (!frames.length) throw bad('нет звука AAC');
     const f = frames[0], ch = ((f[2] & 1) << 2) | (f[3] >> 6);
-    if (((f[2] >> 2) & 15) !== 3 || !BITRATE[ch]) throw bad('не 48 кГц или непривычные каналы');
+    if (((f[2] >> 2) & 15) !== 3 || !BITRATES[ch]) throw bad('не 48 кГц или непривычные каналы');
     return { ...head, frames, ch, at: Math.round(head.pts * 8 / 15), ts };
   }
   // тот же TS с новыми кадрами звука: служебные пакеты и метки времени остаются на местах
@@ -87,12 +90,26 @@ function voiceJob(df, dsp, pesFromTs) {
     if (at < frames.length * AAC) throw new Error('декодер отдал не всё');
     return planes;
   }
+  async function setup(ch) {
+    for (const bitrate of BITRATES[ch]) {
+      const config = { codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: ch, bitrate, aac: { format: 'adts' } };
+      if ((await AudioEncoder.isConfigSupported(config)).supported) return config;
+    }
+    throw bad('браузер не умеет сжимать такой звук');
+  }
   async function encode(planes) {
-    const ch = planes.length, n = planes[0].length, data = new Float32Array(n * ch), frames = [];
-    planes.forEach((p, i) => data.set(p, i * n));
-    await codec(AudioEncoder, { codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: ch, bitrate: BITRATE[ch], aac: { format: 'adts' } },
+    const ch = planes.length, n = planes[0].length, frames = [];
+    if (!setups.has(ch)) setups.set(ch, await setup(ch));
+    await codec(AudioEncoder, setups.get(ch),
       (c) => { const b = new Uint8Array(c.byteLength); c.copyTo(b); frames.push(b); },
-      (e) => { const a = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: n, numberOfChannels: ch, timestamp: 0, data }); e.encode(a); a.close(); });
+      (e) => {
+        for (let at = 0; at < n; at += PORTION) {
+          const size = Math.min(PORTION, n - at), data = new Float32Array(size * ch);
+          planes.forEach((p, i) => data.set(p.subarray(at, at + size), i * size));
+          const a = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: size, numberOfChannels: ch, timestamp: Math.round(at / SR * 1e6), data });
+          e.encode(a); a.close();
+        }
+      });
     return frames;
   }
   // задержка кодировщика и порядок каналов: у каждой системы свои, поэтому меряются щелчками, а не берутся из справочника

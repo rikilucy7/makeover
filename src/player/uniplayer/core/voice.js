@@ -19,11 +19,13 @@
     async function voiceFile(db, f) {
       let data = await db.get(f.sha).catch(() => null);
       if (data && data.byteLength === f.size) return data;
-      const r = await W.fetch(f.url, { credentials: 'omit' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      data = await r.arrayBuffer();
+      try {
+        const r = await W.fetch(f.url, { credentials: 'omit' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        data = await r.arrayBuffer();
+      } catch (e) { throw new Error('файлы не скачались (' + e.message + ')'); }
       const hash = [...new Uint8Array(await W.crypto.subtle.digest('SHA-256', data))].map((b) => b.toString(16).padStart(2, '0')).join('');
-      if (hash !== f.sha) throw new Error('не тот файл');
+      if (hash !== f.sha) throw new Error('файлы скачались с ошибкой');
       await db.set(f.sha, data).catch((e) => log('сеть не сохранилась:', e && e.name));
       return data;
     }
@@ -215,7 +217,7 @@
         } catch (e) {
           if (voiceNet !== net) return;
           voiceStop(); clearInterval(timer); timer = 0;
-          say('Сеть для чистки не запустилась, попробуйте ещё раз');
+          say('Чистка не запустилась: ' + (e && e.message));
           log('чистка звука:', e && e.message);
         }
         note = ''; voice.paint();
