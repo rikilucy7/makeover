@@ -1,6 +1,6 @@
 //! меню «Озвучка и субтитры»: «Как в оригинале», две колонки, другие языки субтитров отдельным списком
     // S.soundView: '' = колонки, 'orig' = настройки «Как в оригинале» (core/original.js), 'langs' = остальные языки,
-    // 'sub' = вид и сдвиг субтитров (core/subtitles.js), 'ashift' = сдвиг звука (core/shifts.js)
+    // 'sub' = вид и сдвиг субтитров (core/subtitles.js), 'ashift' = сдвиг звука (core/shifts.js), 'voice' = дорожка оригинала (core/voice.js)
     const SUB_MAIN = ['ru', 'en'];     // на виду; остальные прячем, когда их больше трёх
     const langName = (() => {
       let names = null;
@@ -9,11 +9,12 @@
       };
     })();
     // «05. Многоголосый. Rezka (RUS)» → «Многоголосый. Rezka», язык справа, если он не русский
+    function audioName(text) {
+      const m = /^\d+\.\s+(.+?)\s*\(([A-Z]{3})\)\s*(.*)$/.exec(text);
+      return { label: m ? (m[1] + ' ' + m[3]).trim() : text, extra: m && m[2] !== 'RUS' ? langName(m[2].toLowerCase()).toLowerCase() : '' };
+    }
     function audioRows() {
-      return audioItems().map((a) => {
-        const m = /^\d+\.\s+(.+?)\s*\(([A-Z]{3})\)\s*(.*)$/.exec(a.label);
-        return { id: a.id, tip: a.label, label: m ? (m[1] + ' ' + m[3]).trim() : a.label, extra: m && m[2] !== 'RUS' ? langName(m[2].toLowerCase()).toLowerCase() : '', cur: a.id === S.currentAudio };
-      });
+      return audioItems().map((a) => ({ id: a.id, tip: a.label, ...audioName(a.label), cur: a.id === S.currentAudio }));
     }
     // «RUS #13 Forced» → «Русский», второй такой же «Русский 2»; подпись другого вида остаётся как есть
     function subRows() {
@@ -53,6 +54,7 @@
       if (S.soundView === 'orig') { back('Как в оригинале'); omSettings(menu); return; }
       if (S.soundView === 'sub') { back('Вид и сдвиг субтитров'); subSettings(menu); return; }
       if (S.soundView === 'ashift') { back('Сдвиг звука'); audioShiftView(menu); return; }
+      if (S.soundView === 'voice') { back('Дорожка оригинала'); voiceList(menu); return; }
 
       const subs = subRows();
       const other = subs.filter((s) => s.lang && !SUB_MAIN.includes(s.lang)), hide = other.length > 3;
@@ -87,4 +89,5 @@
       list.push(open, more('Вид и сдвиг субтитров', 'sub', curSub() ? subShiftOf(curSub()) : 0));
       column('Субтитры', list);
       menu.appendChild(cols);
+      voiceBlock(menu, view);
     }

@@ -5,6 +5,12 @@
     muteSave = true;
     try { for (const k in DEFAULTS) if (k in v && typeof v[k] === typeof DEFAULTS[k] && S[k] !== v[k]) set(k, v[k]); } finally { muteSave = false; }
   });
+  // строка «вкл» в панели угла
+  const frameState = () => {
+    const V = F && vis(), glow = V && !V.full && S.ambi;
+    return { работает: [F && S.zoom && F.scale > 1.005 ? 'полосы срезаны ×' + F.scale.toFixed(2).replace('.', ',') : '', glow ? 'подсветка' : ''].filter(Boolean).join(' · ') };
+  };
+  try { UW.__uniplayer.journal.probe('кадр', frameState); } catch (e) { /* старый Плеер без журнала */ }
   LIFE.hook({
     off() {
       detach();

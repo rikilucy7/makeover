@@ -15,7 +15,7 @@
   const OFF = { on: false, str: 0 };
   function effective(vol) {
     const prof = activeProfile();
-    const P = S.master ? S[prof] : { night: OFF, speech: OFF, quiet: OFF, space: OFF, bass: OFF };
+    const P = S.master ? S[prof] : { night: OFF, speech: OFF, ess: OFF, quiet: OFF, space: OFF, bass: OFF };
     const nightOn = !!P.night.on;
     const ns = P.night.str / 100;
     const ss = Math.max(P.speech.on ? P.speech.str : 0, voiceAsk) / 100;
@@ -35,6 +35,8 @@
       },
       // gain: когда просит Плеер, голос ещё и громче целиком, до +6 дБ; пики держит лимитер в конце цепочки
       speech: { on: ss > 0, pres: 5 * ss, side: -4 * ss, hp: 35 + 45 * ss, gain: 6 * voiceAsk / 100 },
+      // cap: насколько верх голоса может подойти к его середине, max: сильнее не прижимаем, дБ
+      ess: { on: P.ess.on && P.ess.str > 0, cap: -8 - P.ess.str / 10, max: 4 + 0.08 * P.ess.str },
       quiet: { on: P.quiet.on, low: 8 * t, high: 4 * t },
       cross: { on: prof === 'hp' && P.space.on, k: Math.pow(10, atten / 20) },
       wide: { on: prof === 'tv' && P.space.on, db: 4 * sp },

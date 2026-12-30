@@ -3,16 +3,20 @@
     const SHIFT_KEEP = 60, SHIFT_GAP = 400;
     const SUB_SHIFT = { key: 'subShift', step: 0.1, max: 60 }, AUDIO_SHIFT = { key: 'audioShift', step: 0.05, max: 1 };
     const shiftAll = (o) => ({ ...store.get(o.key, {}) });
+    // последние SHIFT_KEEP записей; value пустой: запись убрана
+    function keepLast(map, id, value) {
+      const all = { ...map };
+      delete all[id];
+      if (value) all[id] = value;
+      const ids = Object.keys(all);
+      for (const k of ids.slice(0, Math.max(0, ids.length - SHIFT_KEEP))) delete all[k];
+      return all;
+    }
     const shiftId = (name) => (S.media.film || S.media.id) + ' ' + name;
     const shiftGet = (o, name) => (S.media ? +shiftAll(o)[shiftId(name)] || 0 : 0);
     function shiftSet(o, name, value) {
       const v = +(Math.max(-o.max, Math.min(o.max, Math.round(value / o.step) * o.step))).toFixed(2);
-      const all = shiftAll(o), id = shiftId(name);
-      delete all[id];
-      if (v) all[id] = v;
-      const ids = Object.keys(all);
-      for (const k of ids.slice(0, Math.max(0, ids.length - SHIFT_KEEP))) delete all[k];
-      store.set(o.key, all);
+      store.set(o.key, keepLast(shiftAll(o), shiftId(name), v));
       return v;
     }
     const shiftText = (v) => (v ? (v > 0 ? 'позже' : 'раньше') + ' на ' + String(Math.abs(v)).replace('.', ',') + ' с' : 'без сдвига');

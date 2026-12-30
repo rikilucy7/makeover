@@ -44,8 +44,9 @@
       let detour = -1, bad = null;      // временный уровень и кусок, ради которого он взят
       let held = false, waiting = [];   // «только подготовка»: плейлисты грузятся, запросы кусков ждут play
       let far = null;                   // запас на диске (far.js)
+      let voice = null;                 // «Приглушить оригинал» (voice.js)
       const release = () => { held = false; for (const l of waiting.splice(0)) if (l.go) l.go(); };
-      const dropFar = () => { if (far) { far.destroy(); far = null; } };
+      const dropFar = () => { if (voice) { voice.destroy(); voice = null; } if (far) { far.destroy(); far = null; } };
       const levels = () => (hls ? hls.levels || [] : []);
       const nominalIdx = (cap) => {
         // уровень с наибольшим nominal не выше cap (при равенстве больший битрейт)
@@ -132,7 +133,8 @@
             };
             if (curAudio) cfg.audioPreference = { name: curAudio };
             far = makeFar({ hold: () => held || detour >= 0, level: () => (mode === 'auto' ? hls.abrController.lastLoadedFragLevel : hls.loadLevel), alive: recovered });
-            cfg.fLoader = far.loader(Hls.DefaultConfig.loader, { held: () => held, waiting: (l) => waiting.push(l) });
+            voice = makeVoice(far);
+            cfg.fLoader = voice.loader(far.loader(Hls.DefaultConfig.loader, { held: () => held, waiting: (l) => waiting.push(l) }));
             // старт: с памятью о быстрой линии без пробного куска
             const net = netSpeed('hls') * 0.8;
             if (net >= 10e6) { cfg.abrEwmaDefaultEstimate = net; cfg.testBandwidth = false; } else cfg.abrEwmaDefaultEstimate = 5e6;
@@ -142,6 +144,7 @@
             hls = h;
             h.farMore = far.more;
             far.attach(h);
+            voice.attach(h);
             shiftAudio = audioShift(Hls, h, o.audioShift);
             // восстановление перезагружает <video>: браузер ставит паузу и сбрасывает скорость, позвать play() обязаны мы
             const recover = h.recoverMediaError;
@@ -230,6 +233,7 @@
             return { id, label: t.name || t.lang || ('Дорожка ' + (i + 1)), lang: t.lang, tid: t.id };
           });
         },
+        voice: () => voice,
         // плейлист опорных кадров: самый лёгкий обычный H.264 из EXT-X-I-FRAME-STREAM-INF; null: таких нет
         iframeVariant() {
           const l = ((hls && hls.iframeVariants) || []).filter((x) => /^avc1/.test(x.videoCodec || '') && !badVideo(x)).sort((a, b) => a.bitrate - b.bitrate)[0];

@@ -29,7 +29,7 @@
     if (!S.master) return false;
     if (sndAsked || frcLagMs() > 0) return true;
     const p = S[activeProfile()];
-    return p.night.on || p.speech.on || p.space.on || p.bass.on || (p.quiet.on && !video.muted && video.volume < 0.8);
+    return p.night.on || p.speech.on || p.ess.on || p.space.on || p.bass.on || (p.quiet.on && !video.muted && video.volume < 0.8);
   }
   let ownCtx = null, ownBusy = false;
   let sleeping = false;                 // наш контекст усыплён нами на паузе (а не браузером из-за автоплея)

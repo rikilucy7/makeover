@@ -10,6 +10,7 @@
 | Anime4K v4.0.1 (Restore, Restore Soft, Upscale x2, Clamp Highlights): сети и веса, перенесены с GLSL на WGSL, Copyright (c) 2019-2021 bloc97 | [bloc97/Anime4K](https://github.com/bloc97/Anime4K) | MIT, текст в файле | `addons/picture/zones/`, `addons/picture/anime/` | `player-picture.user.js` |
 | LiveActionSR-2x: веса сетей balanced и quality, Copyright (c) 2026 PianoNic. Обучены на Tears of Steel ((CC) Blender Foundation, CC BY 3.0), роликах Netflix Open Content (Chimera, El Fuente, Meridian, Nocturne, Sparks; CC BY 4.0), TU München, SVT и UVG-VCM (CC BY 4.0) | [PianoNic/LiveActionSR-2x](https://huggingface.co/PianoNic/LiveActionSR-2x) | MIT, текст в файле | `addons/picture/sr/weights.js` | `player-picture.user.js` |
 | RIFE 4.25: архитектура сети, перенесённая на WebGPU (веса не входят) | [hzwer/Practical-RIFE](https://github.com/hzwer/Practical-RIFE) | MIT ([текст](licenses/MIT-Practical-RIFE.txt)) | `addons/picture/smooth/rife-*.js` | `player-picture.user.js` |
+| DeepFilterNet (libDF): обвязка WebAssembly для «Приглушить оригинал», создана wasm-bindgen. Copyright (c) 2021 Hendrik Schröter | [Rikorose/DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) | MIT или Apache-2.0, здесь по Apache-2.0 ([текст](licenses/Apache-2.0.txt)) | `player/uniplayer/core/voice-glue.js` | `player.user.js` |
 | Матрицы цветового пространства OKLab, Björn Ottosson | [bottosson.github.io](https://bottosson.github.io/posts/oklab/) | общественное достояние или MIT | `addons/picture/shaders/` | `player-picture.user.js` |
 | Значки Bootstrap Icons (`search`, `hand-thumbs-up-fill`) | [twbs/icons](https://github.com/twbs/icons) | MIT ([текст](licenses/MIT-bootstrap-icons.txt)) | `sites/krasview/` | `krasview-redesign.user.js` |
 | Значки Material Icons (`push_pin`, перемотка, серии, субтитры) | [google/material-design-icons](https://github.com/google/material-design-icons) | Apache-2.0 ([текст](licenses/Apache-2.0.txt)) | `sites/youtube/sidebar.js`, `player/uniplayer/core/state.js` | `youtube.user.js`, `player.user.js` |
@@ -36,6 +37,7 @@
 | Что | Откуда | Лицензия | Файл | Как попадает на компьютер |
 |---|---|---|---|---|
 | RIFE 4.25, веса, переведённые в f16 для WebGPU. Copyright (c) 2021 hzwer | [hzwer/Practical-RIFE](https://github.com/hzwer/Practical-RIFE) (README: веса под той же лицензией, что проект) | MIT ([текст](licenses/MIT-Practical-RIFE.txt)) | `models/rife425_wgsl_f16.bin` | «Плеер: картинка» скачивает по кнопке, проверяя размер и SHA-256 |
+| DeepFilterNet3: веса без изменений и программа libDF, собранная в WebAssembly с порогами программы deep-filter (сборка: `tools/dfn-wasm/build.mjs`). Copyright (c) 2021 Hendrik Schröter | [Rikorose/DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) | MIT или Apache-2.0, здесь по Apache-2.0 ([текст](licenses/Apache-2.0.txt)) | `models/DeepFilterNet3_onnx.tar.gz`, `models/dfn3.wasm.gz` | Скачивает Плеер, когда включили «Приглушить оригинал»; проверяется по SHA-256 |
 
 ## Данные о фильмах и сериях (`data/`)
 

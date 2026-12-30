@@ -175,7 +175,15 @@
           return all ? Math.max(0, Math.min(...all.map((x) => reach(x.d.url, x.end))) - all[0].end) : 0;
         },
         // bytes: всё принятое из сети за фильм; busy: что-то качается; stalled: своя загрузка сорвалась и ждёт повтора
-        net() { return { bytes: bytes(), busy: live.size > 0 || jobs.size > 0, stalled: fails > 0 }; },
+        net() { return { bytes: bytes(), busy: live.size > 0 || jobs.size > 0, stalled: fails > 0, streams: jobs.size }; },
+        // запас сам качает куски наперёд
+        busyWith: () => !farDead && !!db && farGoal() > FAR_OFF && !!S.played,
+        // байты куска для чистки звука: с диска или из идущей закачки; null: здесь его нет
+        take(f) {
+          const key = farKey(f.url, f.byteRange[0], f.byteRange[1]), job = jobs.get(key), e = index.get(key);
+          const got = job ? job.promise : e && (e.blob || db.get(key));
+          return Promise.resolve(got || null).then((b) => (b ? b.arrayBuffer() : null), () => null);
+        },
         // загрузчик для hls.js: сначала диск (или кусок, который качаем прямо сейчас), потом придержка «только подготовка», потом сеть
         loader(Base, gate) {
           const join = (c, s) => {

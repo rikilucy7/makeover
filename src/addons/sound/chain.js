@@ -1,7 +1,7 @@
 //! цепочка обработки Web Audio
   // ======================================================================
   // Цепочка обработки. Топология постоянная: выключенная функция просто нейтральна (без щелчков).
-  //   вход → [M/S: речь + расширение] → [кроссфид] → [бас] → [тихий режим] → [ночь: выравнивание + лимитер] → выход
+  //   вход → [M/S: речь, мягкие «с» + расширение] → [кроссфид] → [бас] → [тихий режим] → [ночь: выравнивание + лимитер] → выход
   // ======================================================================
   const TAU = 0.03;                     // сглаживание изменений параметров, с
   function stereoGain(ctx) {
@@ -21,6 +21,7 @@
   const ramp = (param, v, ctx) => param.setTargetAtTime(v, ctx.currentTime, TAU);
 
   async function createChain(ctx, { forceFallback = false } = {}) {
+    let onGr = null;
     const input = stereoGain(ctx);
 
     // --- M/S: M=(L+R)/2, S=(L−R)/2 ---
@@ -39,8 +40,19 @@
     sideBus.connect(sideWide); sideWide.connect(sideGain);
     const msMerge = ctx.createChannelMerger(2);
     const sideInv = gainNode(ctx, -1);
-    midOut.connect(msMerge, 0, 0); sideGain.connect(msMerge, 0, 0);       // L = M + S
-    midOut.connect(msMerge, 0, 1); sideGain.connect(sideInv); sideInv.connect(msMerge, 0, 1); // R = M − S
+    // «с» и «ш»: только середина стерео, там голос. Без AudioWorklet этого шага нет
+    let ess = null, voiceOut = midOut;
+    const gr = { lev: 0, lim: 0, ess: 0 };
+    try {
+      if (forceFallback) throw new Error('принудительно');
+      await ensureWorklet(ctx);
+      ess = new AudioWorkletNode(ctx, 'kpa-ess', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit' });
+      ess.port.onmessage = (e) => { gr.ess = e.data; };
+      ess.onprocessorerror = () => { try { onGr && onGr('worklet-error'); } catch (e) { /* ничего */ } };
+      midOut.connect(ess); voiceOut = ess;
+    } catch (e) { /* причину запомнит шаг «ночь» */ }
+    voiceOut.connect(msMerge, 0, 0); sideGain.connect(msMerge, 0, 0);       // L = M + S
+    voiceOut.connect(msMerge, 0, 1); sideGain.connect(sideInv); sideInv.connect(msMerge, 0, 1); // R = M − S
     const afterMs = stereoGain(ctx);
     msMerge.connect(afterMs);
 
@@ -79,8 +91,7 @@
     bassSum.connect(qLow); qLow.connect(qHigh);
 
     // --- ночь: AudioWorklet, при неудаче два DynamicsCompressor ---
-    let night = null, mode = 'worklet', fallbackReason = '', onGr = null;
-    const gr = { lev: 0, lim: 0 };
+    let night = null, mode = 'worklet', fallbackReason = '';
     try {
       if (forceFallback) throw new Error('принудительно');
       await ensureWorklet(ctx);
@@ -115,6 +126,7 @@
       ramp(midHp.frequency, e.speech.on ? e.speech.hp : 0, ctx);
       ramp(midPres.gain, e.speech.on ? e.speech.pres : 0, ctx);
       ramp(midOut.gain, Math.pow(10, (e.speech.on ? e.speech.gain : 0) / 20), ctx);
+      if (ess) ess.port.postMessage(e.ess);
       ramp(sideGain.gain, Math.pow(10, (e.speech.on ? e.speech.side : 0) / 20), ctx);
       ramp(sideWide.gain, e.wide.on ? e.wide.db : 0, ctx);
       // кроссфид
@@ -139,7 +151,7 @@
       }
     }
     function getGr() {
-      if (mode === 'worklet') return { lev: gr.lev, lim: gr.lim, mk: gr.mk };
+      if (mode === 'worklet') return { lev: gr.lev, lim: gr.lim, mk: gr.mk, ess: gr.ess };
       return { lev: lev.reduction, lim: 0, mk: gr.mk };
     }
     function dispose() { try { input.disconnect(); output.disconnect(); } catch (e) { /* уже отключено */ } }

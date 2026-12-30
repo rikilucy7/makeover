@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.24.0
+// @version      3.25.0
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1322,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.24.0" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.25.0" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1492,7 +1492,7 @@ function rikiBridge(R, code, o) {
   };
   if (D.documentElement) put(); else { const mo = new MutationObserver(() => { if (D.documentElement) { mo.disconnect(); put(); } }); mo.observe(D, { childList: true }); }
 }
-R.whenOn(() => rikiBridge(R, PAGE_CODE, {"keys": ["enabled", "net:*", "kp-enabled", "accent", "accentOwn", "bar", "wheel", "cover", "coverPat", "coverTheme", "hoverPrewarm:*", "lazy", "mediaKeys", "muted", "pausehide", "fpsPin", "fpsFold", "awayPause", "wake", "coverLast", "barFrames", "loadInfo", "ahead", "aheadBy", "netWarn", "origBtn", "origSec", "origBack", "origTop", "origRu", "origSubs", "origVoiceOn", "origVoice", "subSize", "subColor", "subBack", "subPos", "subShift", "audioShift", "skip", "skipIntro", "skipRecap", "skipCredits", "skipWait", "q", "rate", "timeLeft", "hideTime", "fps", "vol", "settings"], "libs": ["artplayer", "shaka", "hls"], "reload": true, "menu": {"journal": "Сохранить журнал просадок в файл"}}));
+R.whenOn(() => rikiBridge(R, PAGE_CODE, {"keys": ["enabled", "net:*", "kp-enabled", "accent", "accentOwn", "bar", "wheel", "cover", "coverPat", "coverTheme", "hoverPrewarm:*", "lazy", "mediaKeys", "muted", "pausehide", "fpsPin", "fpsFold", "awayPause", "wake", "coverLast", "barFrames", "loadInfo", "ahead", "aheadBy", "netWarn", "origBtn", "origSec", "origBack", "origTop", "origRu", "origSubs", "origVoiceOn", "origVoice", "subSize", "subColor", "subBack", "subPos", "subShift", "audioShift", "voice", "voiceAmount", "skip", "skipIntro", "skipRecap", "skipCredits", "skipWait", "q", "rate", "timeLeft", "hideTime", "fps", "vol", "settings"], "libs": ["artplayer", "shaka", "hls"], "reload": true, "menu": {"journal": "Сохранить журнал просадок в файл"}}));
 
 */};
   const PAGE = function () {/*
@@ -1937,7 +1937,10 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner{height:var(--up-bar-now);margin-bottom:max(0px,var(--up-bar-now) - var(--art-progress-height))}
 /* зона, где полоса ловит курсор. Попал: она становится намного выше самой полосы, и ровно вести не нужно; ушёл из неё: снова обычная *∕
 .up-root .art-bottom .art-progress::before{content:"";position:absolute;left:0;right:0;top:-4px;bottom:0}
-.up-root .art-bottom .art-progress:hover::before{top:calc(-1*clamp(40px,5cqi,200px));bottom:calc(-12px*var(--up-ui,1))}
+.up-root:not(.up-menu-open) .art-bottom .art-progress:hover::before{top:calc(-1*clamp(40px,5cqi,200px));bottom:calc(-12px*var(--up-ui,1))}
+/* открыто меню: оно поверх полосы, зона у полосы обычная, время и кадр под курсором не вылезают *∕
+.up-root.up-menu-open .art-bottom .art-controls{position:relative;z-index:12}
+.up-root.up-menu-open .art-control-progress-inner :is(.art-progress-tip,.up-frame){visibility:hidden}
 .up-root .art-control-progress-inner .art-progress-loaded,.up-root .art-control-progress-inner .art-progress-played,.up-root .art-control-progress-inner .art-progress-hover{border-radius:var(--rk-r-full)}
 /* первые секунды: просмотренное не уже своей высоты, иначе вместо скруглённого начала видна вертикальная чёрточка; под курсором оно целиком под кружком *∕
 .up-root .art-bottom .art-progress .art-control-progress-inner .art-progress-played{min-width:calc(var(--up-bar,7px)*var(--up-ui,1))}
@@ -2817,8 +2820,9 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       let detour = -1, bad = null;      // временный уровень и кусок, ради которого он взят
       let held = false, waiting = [];   // «только подготовка»: плейлисты грузятся, запросы кусков ждут play
       let far = null;                   // запас на диске (far.js)
+      let voice = null;                 // «Приглушить оригинал» (voice.js)
       const release = () => { held = false; for (const l of waiting.splice(0)) if (l.go) l.go(); };
-      const dropFar = () => { if (far) { far.destroy(); far = null; } };
+      const dropFar = () => { if (voice) { voice.destroy(); voice = null; } if (far) { far.destroy(); far = null; } };
       const levels = () => (hls ? hls.levels || [] : []);
       const nominalIdx = (cap) => {
         // уровень с наибольшим nominal не выше cap (при равенстве больший битрейт)
@@ -2905,7 +2909,8 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
             };
             if (curAudio) cfg.audioPreference = { name: curAudio };
             far = makeFar({ hold: () => held || detour >= 0, level: () => (mode === 'auto' ? hls.abrController.lastLoadedFragLevel : hls.loadLevel), alive: recovered });
-            cfg.fLoader = far.loader(Hls.DefaultConfig.loader, { held: () => held, waiting: (l) => waiting.push(l) });
+            voice = makeVoice(far);
+            cfg.fLoader = voice.loader(far.loader(Hls.DefaultConfig.loader, { held: () => held, waiting: (l) => waiting.push(l) }));
             // старт: с памятью о быстрой линии без пробного куска
             const net = netSpeed('hls') * 0.8;
             if (net >= 10e6) { cfg.abrEwmaDefaultEstimate = net; cfg.testBandwidth = false; } else cfg.abrEwmaDefaultEstimate = 5e6;
@@ -2915,6 +2920,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
             hls = h;
             h.farMore = far.more;
             far.attach(h);
+            voice.attach(h);
             shiftAudio = audioShift(Hls, h, o.audioShift);
             // восстановление перезагружает <video>: браузер ставит паузу и сбрасывает скорость, позвать play() обязаны мы
             const recover = h.recoverMediaError;
@@ -3003,6 +3009,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
             return { id, label: t.name || t.lang || ('Дорожка ' + (i + 1)), lang: t.lang, tid: t.id };
           });
         },
+        voice: () => voice,
         // плейлист опорных кадров: самый лёгкий обычный H.264 из EXT-X-I-FRAME-STREAM-INF; null: таких нет
         iframeVariant() {
           const l = ((hls && hls.iframeVariants) || []).filter((x) => /^avc1/.test(x.videoCodec || '') && !badVideo(x)).sort((a, b) => a.bitrate - b.bitrate)[0];
@@ -3942,11 +3949,11 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       return row;
     }
 
-    // key: GM-ключ, значение пишется сразу; after(значение) = применить на ходу
+    // key: GM-ключ, значение пишется сразу (null: хранит after); after(значение) = применить на ходу
     function setCheck(name, key, on, after) {
       const row = el('label', { class: 'up-set' }), c = el('input', { type: 'checkbox' });
       c.checked = on;
-      c.addEventListener('change', () => { store.set(key, c.checked); if (after) after(c.checked); });
+      c.addEventListener('change', () => { if (key) store.set(key, c.checked); if (after) after(c.checked); });
       row.append(el('span', null, name), c);
       return row;
     }
@@ -4188,16 +4195,20 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
     const SHIFT_KEEP = 60, SHIFT_GAP = 400;
     const SUB_SHIFT = { key: 'subShift', step: 0.1, max: 60 }, AUDIO_SHIFT = { key: 'audioShift', step: 0.05, max: 1 };
     const shiftAll = (o) => ({ ...store.get(o.key, {}) });
+    // последние SHIFT_KEEP записей; value пустой: запись убрана
+    function keepLast(map, id, value) {
+      const all = { ...map };
+      delete all[id];
+      if (value) all[id] = value;
+      const ids = Object.keys(all);
+      for (const k of ids.slice(0, Math.max(0, ids.length - SHIFT_KEEP))) delete all[k];
+      return all;
+    }
     const shiftId = (name) => (S.media.film || S.media.id) + ' ' + name;
     const shiftGet = (o, name) => (S.media ? +shiftAll(o)[shiftId(name)] || 0 : 0);
     function shiftSet(o, name, value) {
       const v = +(Math.max(-o.max, Math.min(o.max, Math.round(value / o.step) * o.step))).toFixed(2);
-      const all = shiftAll(o), id = shiftId(name);
-      delete all[id];
-      if (v) all[id] = v;
-      const ids = Object.keys(all);
-      for (const k of ids.slice(0, Math.max(0, ids.length - SHIFT_KEEP))) delete all[k];
-      store.set(o.key, all);
+      store.set(o.key, keepLast(shiftAll(o), shiftId(name), v));
       return v;
     }
     const shiftText = (v) => (v ? (v > 0 ? 'позже' : 'раньше') + ' на ' + String(Math.abs(v)).replace('.', ',') + ' с' : 'без сдвига');
@@ -4250,7 +4261,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
     }
 
     // S.soundView: '' = колонки, 'orig' = настройки «Как в оригинале» (core/original.js), 'langs' = остальные языки,
-    // 'sub' = вид и сдвиг субтитров (core/subtitles.js), 'ashift' = сдвиг звука (core/shifts.js)
+    // 'sub' = вид и сдвиг субтитров (core/subtitles.js), 'ashift' = сдвиг звука (core/shifts.js), 'voice' = дорожка оригинала (core/voice.js)
     const SUB_MAIN = ['ru', 'en'];     // на виду; остальные прячем, когда их больше трёх
     const langName = (() => {
       let names = null;
@@ -4259,11 +4270,12 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       };
     })();
     // «05. Многоголосый. Rezka (RUS)» → «Многоголосый. Rezka», язык справа, если он не русский
+    function audioName(text) {
+      const m = /^\d+\.\s+(.+?)\s*\(([A-Z]{3})\)\s*(.*)$/.exec(text);
+      return { label: m ? (m[1] + ' ' + m[3]).trim() : text, extra: m && m[2] !== 'RUS' ? langName(m[2].toLowerCase()).toLowerCase() : '' };
+    }
     function audioRows() {
-      return audioItems().map((a) => {
-        const m = /^\d+\.\s+(.+?)\s*\(([A-Z]{3})\)\s*(.*)$/.exec(a.label);
-        return { id: a.id, tip: a.label, label: m ? (m[1] + ' ' + m[3]).trim() : a.label, extra: m && m[2] !== 'RUS' ? langName(m[2].toLowerCase()).toLowerCase() : '', cur: a.id === S.currentAudio };
-      });
+      return audioItems().map((a) => ({ id: a.id, tip: a.label, ...audioName(a.label), cur: a.id === S.currentAudio }));
     }
     // «RUS #13 Forced» → «Русский», второй такой же «Русский 2»; подпись другого вида остаётся как есть
     function subRows() {
@@ -4303,6 +4315,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       if (S.soundView === 'orig') { back('Как в оригинале'); omSettings(menu); return; }
       if (S.soundView === 'sub') { back('Вид и сдвиг субтитров'); subSettings(menu); return; }
       if (S.soundView === 'ashift') { back('Сдвиг звука'); audioShiftView(menu); return; }
+      if (S.soundView === 'voice') { back('Дорожка оригинала'); voiceList(menu); return; }
 
       const subs = subRows();
       const other = subs.filter((s) => s.lang && !SUB_MAIN.includes(s.lang)), hide = other.length > 3;
@@ -4337,6 +4350,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       list.push(open, more('Вид и сдвиг субтитров', 'sub', curSub() ? subShiftOf(curSub()) : 0));
       column('Субтитры', list);
       menu.appendChild(cols);
+      voiceBlock(menu, view);
     }
 
     // ---------- фон обложки: бархатный рельеф ----------
@@ -5798,7 +5812,15 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
           return all ? Math.max(0, Math.min(...all.map((x) => reach(x.d.url, x.end))) - all[0].end) : 0;
         },
         // bytes: всё принятое из сети за фильм; busy: что-то качается; stalled: своя загрузка сорвалась и ждёт повтора
-        net() { return { bytes: bytes(), busy: live.size > 0 || jobs.size > 0, stalled: fails > 0 }; },
+        net() { return { bytes: bytes(), busy: live.size > 0 || jobs.size > 0, stalled: fails > 0, streams: jobs.size }; },
+        // запас сам качает куски наперёд
+        busyWith: () => !farDead && !!db && farGoal() > FAR_OFF && !!S.played,
+        // байты куска для чистки звука: с диска или из идущей закачки; null: здесь его нет
+        take(f) {
+          const key = farKey(f.url, f.byteRange[0], f.byteRange[1]), job = jobs.get(key), e = index.get(key);
+          const got = job ? job.promise : e && (e.blob || db.get(key));
+          return Promise.resolve(got || null).then((b) => (b ? b.arrayBuffer() : null), () => null);
+        },
         // загрузчик для hls.js: сначала диск (или кусок, который качаем прямо сейчас), потом придержка «только подготовка», потом сеть
         loader(Base, gate) {
           const join = (c, s) => {
@@ -6160,6 +6182,1250 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       };
       const bytes = await get(part), init = part.init && await get(part.init);
       return ctx.decodeAudioData(decodableAudio(bytes, init).buffer);
+    }
+
+// уходит в Worker текстом функции: await df(байты wasm), потом df.df_create(модель, 100) и df.df_process_frame
+function voiceGlue() {
+let wasm_bindgen;
+(function() {
+    const __exports = {};
+    let script_src;
+    if (typeof document !== 'undefined' && document.currentScript !== null) {
+        script_src = new URL(document.currentScript.src, location.href).toString();
+    }
+    let wasm = undefined;
+    const heap = new Array(128).fill(undefined);
+    heap.push(undefined, null, true, false);
+function getObject(idx) { return heap[idx]; }
+let heap_next = heap.length;
+function dropObject(idx) {
+    if (idx < 132) return;
+    heap[idx] = heap_next;
+    heap_next = idx;
+}
+function takeObject(idx) {
+    const ret = getObject(idx);
+    dropObject(idx);
+    return ret;
+}
+const cachedTextDecoder = (typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8', { ignoreBOM: true, fatal: true }) : { decode: () => { throw Error('TextDecoder not available') } } );
+if (typeof TextDecoder !== 'undefined') { cachedTextDecoder.decode(); };
+let cachedUint8Memory0 = null;
+function getUint8Memory0() {
+    if (cachedUint8Memory0 === null || cachedUint8Memory0.byteLength === 0) {
+        cachedUint8Memory0 = new Uint8Array(wasm.memory.buffer);
+    }
+    return cachedUint8Memory0;
+}
+function getStringFromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return cachedTextDecoder.decode(getUint8Memory0().subarray(ptr, ptr + len));
+}
+function addHeapObject(obj) {
+    if (heap_next === heap.length) heap.push(heap.length + 1);
+    const idx = heap_next;
+    heap_next = heap[idx];
+    heap[idx] = obj;
+    return idx;
+}
+let WASM_VECTOR_LEN = 0;
+function passArray8ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 1, 1) >>> 0;
+    getUint8Memory0().set(arg, ptr / 1);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+__exports.df_create = function(model_bytes, atten_lim) {
+    const ptr0 = passArray8ToWasm0(model_bytes, wasm.__wbindgen_export_0);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.df_create(ptr0, len0, atten_lim);
+    return ret >>> 0;
+};
+__exports.df_get_frame_length = function(st) {
+    const ret = wasm.df_get_frame_length(st);
+    return ret >>> 0;
+};
+__exports.df_set_atten_lim = function(st, lim_db) {
+    wasm.df_set_atten_lim(st, lim_db);
+};
+__exports.df_set_post_filter_beta = function(st, beta) {
+    wasm.df_set_post_filter_beta(st, beta);
+};
+let cachedFloat32Memory0 = null;
+function getFloat32Memory0() {
+    if (cachedFloat32Memory0 === null || cachedFloat32Memory0.byteLength === 0) {
+        cachedFloat32Memory0 = new Float32Array(wasm.memory.buffer);
+    }
+    return cachedFloat32Memory0;
+}
+function passArrayF32ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 4, 4) >>> 0;
+    getFloat32Memory0().set(arg, ptr / 4);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+__exports.df_process_frame = function(st, input) {
+    const ptr0 = passArrayF32ToWasm0(input, wasm.__wbindgen_export_0);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.df_process_frame(st, ptr0, len0);
+    return takeObject(ret);
+};
+function handleError(f, args) {
+    try {
+        return f.apply(this, args);
+    } catch (e) {
+        wasm.__wbindgen_export_1(addHeapObject(e));
+    }
+}
+const DFStateFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_dfstate_free(ptr >>> 0));
+class DFState {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        DFStateFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_dfstate_free(ptr);
+    }
+}
+__exports.DFState = DFState;
+async function __wbg_load(module, imports) {
+    if (typeof Response === 'function' && module instanceof Response) {
+        if (typeof WebAssembly.instantiateStreaming === 'function') {
+            try {
+                return await WebAssembly.instantiateStreaming(module, imports);
+            } catch (e) {
+                if (module.headers.get('Content-Type') != 'application/wasm') {
+                    console.warn("`WebAssembly.instantiateStreaming` failed because your server does not serve wasm with `application/wasm` MIME type. Falling back to `WebAssembly.instantiate` which is slower. Original error:\n", e);
+                } else {
+                    throw e;
+                }
+            }
+        }
+        const bytes = await module.arrayBuffer();
+        return await WebAssembly.instantiate(bytes, imports);
+    } else {
+        const instance = await WebAssembly.instantiate(module, imports);
+        if (instance instanceof WebAssembly.Instance) {
+            return { instance, module };
+        } else {
+            return instance;
+        }
+    }
+}
+function __wbg_get_imports() {
+    const imports = {};
+    imports.wbg = {};
+    imports.wbg.__wbindgen_object_drop_ref = function(arg0) {
+        takeObject(arg0);
+    };
+    imports.wbg.__wbg_crypto_566d7465cdbb6b7a = function(arg0) {
+        const ret = getObject(arg0).crypto;
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbindgen_is_object = function(arg0) {
+        const val = getObject(arg0);
+        const ret = typeof(val) === 'object' && val !== null;
+        return ret;
+    };
+    imports.wbg.__wbg_process_dc09a8c7d59982f6 = function(arg0) {
+        const ret = getObject(arg0).process;
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbg_versions_d98c6400c6ca2bd8 = function(arg0) {
+        const ret = getObject(arg0).versions;
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbg_node_caaf83d002149bd5 = function(arg0) {
+        const ret = getObject(arg0).node;
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbindgen_is_string = function(arg0) {
+        const ret = typeof(getObject(arg0)) === 'string';
+        return ret;
+    };
+    imports.wbg.__wbg_require_94a9da52636aacbf = function() { return handleError(function () {
+        const ret = module.require;
+        return addHeapObject(ret);
+    }, arguments) };
+    imports.wbg.__wbindgen_is_function = function(arg0) {
+        const ret = typeof(getObject(arg0)) === 'function';
+        return ret;
+    };
+    imports.wbg.__wbindgen_string_new = function(arg0, arg1) {
+        const ret = getStringFromWasm0(arg0, arg1);
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbg_msCrypto_0b84745e9245cdf6 = function(arg0) {
+        const ret = getObject(arg0).msCrypto;
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbg_randomFillSync_290977693942bf03 = function() { return handleError(function (arg0, arg1) {
+        getObject(arg0).randomFillSync(takeObject(arg1));
+    }, arguments) };
+    imports.wbg.__wbg_getRandomValues_260cc23a41afad9a = function() { return handleError(function (arg0, arg1) {
+        getObject(arg0).getRandomValues(getObject(arg1));
+    }, arguments) };
+    imports.wbg.__wbg_newnoargs_e258087cd0daa0ea = function(arg0, arg1) {
+        const ret = new Function(getStringFromWasm0(arg0, arg1));
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbg_call_27c0f87801dedf93 = function() { return handleError(function (arg0, arg1) {
+        const ret = getObject(arg0).call(getObject(arg1));
+        return addHeapObject(ret);
+    }, arguments) };
+    imports.wbg.__wbindgen_object_clone_ref = function(arg0) {
+        const ret = getObject(arg0);
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbg_self_ce0dbfc45cf2f5be = function() { return handleError(function () {
+        const ret = self.self;
+        return addHeapObject(ret);
+    }, arguments) };
+    imports.wbg.__wbg_window_c6fb939a7f436783 = function() { return handleError(function () {
+        const ret = window.window;
+        return addHeapObject(ret);
+    }, arguments) };
+    imports.wbg.__wbg_globalThis_d1e6af4856ba331b = function() { return handleError(function () {
+        const ret = globalThis.globalThis;
+        return addHeapObject(ret);
+    }, arguments) };
+    imports.wbg.__wbg_global_207b558942527489 = function() { return handleError(function () {
+        const ret = global.global;
+        return addHeapObject(ret);
+    }, arguments) };
+    imports.wbg.__wbindgen_is_undefined = function(arg0) {
+        const ret = getObject(arg0) === undefined;
+        return ret;
+    };
+    imports.wbg.__wbg_call_b3ca7c6051f9bec1 = function() { return handleError(function (arg0, arg1, arg2) {
+        const ret = getObject(arg0).call(getObject(arg1), getObject(arg2));
+        return addHeapObject(ret);
+    }, arguments) };
+    imports.wbg.__wbg_buffer_12d079cc21e14bdb = function(arg0) {
+        const ret = getObject(arg0).buffer;
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbg_newwithbyteoffsetandlength_aa4a17c33a06e5cb = function(arg0, arg1, arg2) {
+        const ret = new Uint8Array(getObject(arg0), arg1 >>> 0, arg2 >>> 0);
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbg_new_63b92bc8671ed464 = function(arg0) {
+        const ret = new Uint8Array(getObject(arg0));
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbg_set_a47bac70306a19a7 = function(arg0, arg1, arg2) {
+        getObject(arg0).set(getObject(arg1), arg2 >>> 0);
+    };
+    imports.wbg.__wbg_newwithbyteoffsetandlength_4a659d079a1650e0 = function(arg0, arg1, arg2) {
+        const ret = new Float32Array(getObject(arg0), arg1 >>> 0, arg2 >>> 0);
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbg_new_9efabd6b6d2ce46d = function(arg0) {
+        const ret = new Float32Array(getObject(arg0));
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbg_newwithlength_e9b4878cebadb3d3 = function(arg0) {
+        const ret = new Uint8Array(arg0 >>> 0);
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbg_subarray_a1f73cd4b5b42fe1 = function(arg0, arg1, arg2) {
+        const ret = getObject(arg0).subarray(arg1 >>> 0, arg2 >>> 0);
+        return addHeapObject(ret);
+    };
+    imports.wbg.__wbindgen_throw = function(arg0, arg1) {
+        throw new Error(getStringFromWasm0(arg0, arg1));
+    };
+    imports.wbg.__wbindgen_memory = function() {
+        const ret = wasm.memory;
+        return addHeapObject(ret);
+    };
+    return imports;
+}
+function __wbg_init_memory(imports, maybe_memory) {
+}
+function __wbg_finalize_init(instance, module) {
+    wasm = instance.exports;
+    __wbg_init.__wbindgen_wasm_module = module;
+    cachedFloat32Memory0 = null;
+    cachedUint8Memory0 = null;
+    return wasm;
+}
+function initSync(module) {
+    if (wasm !== undefined) return wasm;
+    const imports = __wbg_get_imports();
+    __wbg_init_memory(imports);
+    if (!(module instanceof WebAssembly.Module)) {
+        module = new WebAssembly.Module(module);
+    }
+    const instance = new WebAssembly.Instance(module, imports);
+    return __wbg_finalize_init(instance, module);
+}
+async function __wbg_init(input) {
+    if (wasm !== undefined) return wasm;
+    if (typeof input === 'undefined' && typeof script_src !== 'undefined') {
+        input = script_src.replace(/\.js$/, '_bg.wasm');
+    }
+    const imports = __wbg_get_imports();
+    if (typeof input === 'string' || (typeof Request === 'function' && input instanceof Request) || (typeof URL === 'function' && input instanceof URL)) {
+        input = fetch(input);
+    }
+    __wbg_init_memory(imports);
+    const { instance, module } = await __wbg_load(await input, imports);
+    return __wbg_finalize_init(instance, module);
+}
+wasm_bindgen = Object.assign(__wbg_init, { initSync }, __exports);
+})();
+return wasm_bindgen;
+}
+
+// Функция самодостаточна: в Worker уходит её текст. Всё моно, 48 кГц, Float32Array или Float64Array.
+// clean(dub, orig, speech, left, right) -> { out, tail, sure, matched }: dub = [сосед | кусок | сосед], orig то же место оригинала,
+// speech речь, найденная сетью в orig; left, right отсчёты соседей. tail: ещё FADE отсчётов после куска, для стыка со следующим.
+// Убирать нечего или дорожки не совпали: matched = false, out и tail как были.
+function voiceDsp() {
+  const SR = 48000, WIN = 2048, HOP = 512, BINS = WIN / 2 + 1;
+  const DOWN = 4, TAPS = 63, FAR = SR / DOWN, LOOK = 6 * SR / DOWN, LOOK_STEP = SR / DOWN, LOOK_FFT = 2 ** 17, LOOK_BAND = [150, 5000], SURE = 8, SAME = 144;
+  const FINE = 16384, FINE_STEP = 4096, NEAR = 192, FINE_BAND = [200, 6000], JUMP = 8, JUMP_COST = 0.02, CALM = 2;
+  const HALF = 12, BAND_MIN = 8, BAND_GROW = 0.1, PASSES = 2, LOUDEST = 4;
+  const LOW = 0.05, FULL = 0.5, VOICE = [200, 4000], SAID = [0.3, 0.7], HISS = [3000, 4000], AROUND = 14, BODY = [60, 2000];
+  const SHOT = [0.1, 0.4], BEFORE = 40, STILL = 4;
+  const TIE = [0.12, 0.25], SILENT = 1e-8, REACH = 64, FADE = 1024;
+  const DIRT = [0.08, 3], FLOOR = [0.25, 0.03], TALK = [200, 3000], TALKS = [0.2, 0.6];
+  const hann = (n, div) => Float64Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / div));
+  const HANN = hann(WIN, WIN), OMEGA = Float64Array.from({ length: BINS }, (_, k) => 2 * Math.PI * k / WIN), HZ = Float64Array.from({ length: BINS }, (_, k) => k * SR / WIN);
+  const clip = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
+  const ramp = (x, lo, hi) => clip((x - lo) / (hi - lo), 0, 1);
+  // np.round: половина к чётному
+  const even = (x) => { const r = Math.round(x); return r - x === 0.5 && r % 2 ? r - 1 : r; };
+
+  // ---------- БПФ ----------
+  const tables = new Map();
+  function table(n) {
+    let t = tables.get(n);
+    if (t) return t;
+    const rev = new Uint32Array(n), cos = new Float64Array(n / 2), sin = new Float64Array(n / 2);
+    for (let i = 1; i < n; i++) rev[i] = (rev[i >> 1] >> 1) | (i & 1 ? n >> 1 : 0);
+    for (let i = 0; i < n / 2; i++) { cos[i] = Math.cos(2 * Math.PI * i / n); sin[i] = -Math.sin(2 * Math.PI * i / n); }
+    tables.set(n, t = { rev, cos, sin });
+    return t;
+  }
+  function fft(re, im) {
+    const n = re.length, { rev, cos, sin } = table(n);
+    for (let i = 0; i < n; i++) {
+      const j = rev[i];
+      if (j > i) { let v = re[i]; re[i] = re[j]; re[j] = v; v = im[i]; im[i] = im[j]; im[j] = v; }
+    }
+    for (let size = 2; size <= n; size *= 2) {
+      const half = size / 2, step = n / size;
+      for (let i = 0; i < n; i += size) {
+        for (let j = i, k = 0; j < i + half; j++, k += step) {
+          const a = re[j + half] * cos[k] - im[j + half] * sin[k], b = re[j + half] * sin[k] + im[j + half] * cos[k];
+          re[j + half] = re[j] - a; im[j + half] = im[j] - b;
+          re[j] += a; im[j] += b;
+        }
+      }
+    }
+  }
+  // x длиной до n (дальше нули) -> [re, im] длиной n/2+1
+  function rfft(x, n) {
+    const m = n / 2, zr = new Float64Array(m), zi = new Float64Array(m), { cos, sin } = table(n);
+    for (let i = 0; i < x.length; i++) if (i & 1) zi[i >> 1] = x[i]; else zr[i >> 1] = x[i];
+    fft(zr, zi);
+    const re = new Float64Array(m + 1), im = new Float64Array(m + 1);
+    for (let k = 0; k <= m; k++) {
+      const a = k % m, b = (m - k) % m;
+      const er = (zr[a] + zr[b]) / 2, ei = (zi[a] - zi[b]) / 2, or = (zi[a] + zi[b]) / 2, oi = (zr[b] - zr[a]) / 2;
+      const c = k < m ? cos[k] : -1, s = k < m ? sin[k] : 0;
+      re[k] = er + c * or - s * oi; im[k] = ei + c * oi + s * or;
+    }
+    return [re, im];
+  }
+  // обратное: мнимые части нулевой и последней клетки не считаются, как в numpy
+  function irfft(re, im) {
+    const m = re.length - 1, n = 2 * m, zr = new Float64Array(m), zi = new Float64Array(m), { cos, sin } = table(n);
+    for (let k = 0; k < m; k++) {
+      const b = m - k, xi = k ? im[k] : 0, yi = b < m ? im[b] : 0;
+      const er = (re[k] + re[b]) / 2, ei = (xi - yi) / 2, dr = (re[k] - re[b]) / 2, di = (xi + yi) / 2;
+      const or = dr * cos[k] + di * sin[k], oi = di * cos[k] - dr * sin[k];
+      zr[k] = er - oi; zi[k] = -(ei + or);        // сопряжение: прямое БПФ вместо обратного
+    }
+    fft(zr, zi);
+    const x = new Float64Array(n);
+    for (let k = 0; k < m; k++) { x[2 * k] = zr[k] / m; x[2 * k + 1] = -zi[k] / m; }
+    return x;
+  }
+
+  // ---------- общее ----------
+  // n отсчётов с места a, за краями нули; window: сразу умножить на окно
+  function cut(x, a, n, window) {
+    const out = new Float64Array(n), lo = Math.max(a, 0), hi = Math.min(a + n, x.length);
+    for (let i = lo; i < hi; i++) out[i - a] = x[i];
+    if (window) for (let i = 0; i < n; i++) out[i] *= window[i];
+    return out;
+  }
+  // среднее по 2k+1 кадрам вдоль времени, у краёв короче; x: кадры подряд по w чисел
+  function smooth(x, w, k) {
+    const T = x.length / w, out = new Float64Array(x.length), sum = new Float64Array((T + 1) * w);
+    for (let i = 0; i < x.length; i++) sum[i + w] = sum[i] + x[i];
+    for (let t = 0; t < T; t++) {
+      const hi = Math.min(t + k + 1, T), lo = Math.max(t - k, 0);
+      for (let c = 0; c < w; c++) out[t * w + c] = (sum[hi * w + c] - sum[lo * w + c]) / (hi - lo);
+    }
+    return out;
+  }
+  // взаимная корреляция с выравниванием спектра, сдвиги -far..far, в долях разброса
+  function gcc(d, o, size, band, sr, far, power) {
+    const [dr, di] = rfft(d, size), [or, oi] = rfft(o, size), re = new Float64Array(dr.length), im = new Float64Array(dr.length);
+    for (let k = 0; k < dr.length; k++) {
+      const f = k * sr / size;
+      if (!(f > band[0] && f < band[1])) continue;
+      const a = dr[k] * or[k] + di[k] * oi[k], b = di[k] * or[k] - dr[k] * oi[k], g = 1 / (Math.pow(Math.hypot(a, b), power) + 1e-9);
+      re[k] = a * g; im[k] = b * g;
+    }
+    const c = irfft(re, im), out = new Float64Array(2 * far + 1);
+    out.set(c.subarray(c.length - far), 0);
+    out.set(c.subarray(0, far + 1), far);
+    let mean = 0, dev = 0;
+    for (const v of out) mean += v;
+    mean /= out.length;
+    for (const v of out) dev += (v - mean) ** 2;
+    const k = 1 / (Math.sqrt(dev / out.length) + 1e-12);
+    for (let i = 0; i < out.length; i++) out[i] *= k;
+    return out;
+  }
+  const argmax = (x) => { let k = 0; for (let i = 1; i < x.length; i++) if (x[i] > x[k]) k = i; return k; };
+  const median = (list) => { const s = [...list].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+  // ---------- 1. грубый сдвиг ----------
+  const FIR = (() => {
+    const fir = new Float64Array(TAPS);
+    let sum = 0;
+    for (let i = 0; i < TAPS; i++) {
+      const t = i - (TAPS >> 1), x = 2 * LOOK_BAND[1] / SR * t;
+      fir[i] = (x ? Math.sin(Math.PI * x) / (Math.PI * x) : 1) * (0.5 + 0.5 * Math.cos(2 * Math.PI * t / (TAPS + 1)));
+      sum += fir[i];
+    }
+    for (let i = 0; i < TAPS; i++) fir[i] /= sum;
+    return fir;
+  })();
+  function thin(x) {
+    const out = new Float64Array(Math.ceil(x.length / DOWN)), half = TAPS >> 1;
+    for (let i = 0; i < out.length; i++) {
+      const at = i * DOWN + half;
+      let s = 0;
+      for (let k = Math.max(0, at - x.length + 1); k < Math.min(TAPS, at + 1); k++) s += FIR[k] * x[at - k];
+      out[i] = s;
+    }
+    return out;
+  }
+  // раз в секунду: [место, сдвиг, уверенность], отсчёты 48 кГц
+  function anchors(dub, orig) {
+    const d = thin(dub), o = thin(orig), w = hann(LOOK, LOOK - 1), out = [];
+    for (let a = 0; a < Math.max(1, d.length - LOOK + 1); a += LOOK_STEP) {
+      const c = gcc(cut(d, a, LOOK, w), cut(o, a, LOOK, w), LOOK_FFT, LOOK_BAND, SR / DOWN, FAR, 1), k = argmax(c);
+      out.push([(a + LOOK / 2) * DOWN, (k - FAR) * DOWN, c[k]]);
+    }
+    return out;
+  }
+  // куски одного монтажа: подряд идущие уверенные точки с близким сдвигом, не меньше двух (в коротком хвосте хватит одной) -> [от, до, сдвиг]
+  function scenes(points) {
+    const runs = [];
+    for (const [at, lag, sure] of points) {
+      if (sure < SURE) continue;
+      const last = runs[runs.length - 1];
+      if (last && Math.abs(lag - last[last.length - 1][1]) <= SAME) last.push([at, lag]); else runs.push([[at, lag]]);
+    }
+    return runs.filter((r) => r.length > 1 || points.length === 1).map((r) => [r[0][0], r[r.length - 1][0], Math.trunc(median(r.map((x) => x[1])))]);
+  }
+
+  // ---------- 2. точный сдвиг: путь без скачков (Витерби) ----------
+  function track(dub, orig, base, a, b) {
+    const at = [], C = [], w = hann(FINE, FINE - 1), size = 2 * NEAR + 1;
+    for (let t = a; t < Math.max(a + 1, b); t += FINE_STEP) {
+      at.push(t);
+      C.push(gcc(cut(dub, t - FINE / 2, FINE, w), cut(orig, t - FINE / 2 - base, FINE, w), 2 * FINE, FINE_BAND, SR, NEAR, 0.8));
+    }
+    let cost = Float64Array.from(C[0]);
+    const back = [];
+    for (let i = 1; i < C.length; i++) {
+      const next = new Float64Array(size), from = new Int16Array(size);
+      for (let n = 0; n < size; n++) {
+        let best = -Infinity, arg = n;
+        for (let s = -JUMP; s <= JUMP; s++) {
+          const f = n + s;
+          if (f < 0 || f >= size) continue;
+          const v = cost[f] - JUMP_COST * s * s;
+          if (v > best) { best = v; arg = f; }
+        }
+        from[n] = arg; next[n] = best + C[i][n];
+      }
+      back.push(from); cost = next;
+    }
+    const path = [argmax(cost)];
+    for (let i = back.length - 1; i >= 0; i--) path.push(back[i][path[path.length - 1]]);
+    path.reverse();
+    const peak = Float64Array.from(path, (k, i) => {      // вершина между отсчётами: парабола по трём точкам
+      const p = clip(k, 1, size - 2), l = C[i][p - 1], m = C[i][p], r = C[i][p + 1];
+      return p + clip(0.5 * (l - r) / Math.min(l - 2 * m + r, -1e-9), -0.5, 0.5) - NEAR;
+    });
+    return [at, smooth(peak, 1, CALM).map((v) => base + v)];
+  }
+  function interp(x, xs, ys) {
+    if (x <= xs[0]) return ys[0];
+    const n = xs.length;
+    if (x >= xs[n - 1]) return ys[n - 1];
+    let i = 1;
+    while (xs[i] < x) i++;
+    return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+  }
+
+  // ---------- 3. передача ----------
+  // кадры спектра подряд; с delay кадр берётся из места start - delay (целая часть сдвигом, доля поворотом фазы)
+  function spectra(x, starts, delay) {
+    const re = new Float64Array(starts.length * BINS), im = new Float64Array(starts.length * BINS);
+    starts.forEach((s, t) => {
+      const whole = delay ? even(delay[t]) : 0, [r, i] = rfft(cut(x, s - whole, WIN, HANN), WIN);
+      if (delay) {
+        const frac = delay[t] - whole;
+        for (let k = 0; k < BINS; k++) {
+          const c = Math.cos(OMEGA[k] * frac), sn = -Math.sin(OMEGA[k] * frac), a = r[k];
+          r[k] = a * c - i[k] * sn; i[k] = a * sn + i[k] * c;
+        }
+      }
+      re.set(r, t * BINS); im.set(i, t * BINS);
+    });
+    return { re, im };
+  }
+  const EDGES = (() => {
+    const e = [0];
+    while (e[e.length - 1] < BINS) { const last = e[e.length - 1]; e.push(Math.min(BINS, last + Math.max(BAND_MIN, Math.floor(BAND_GROW * last)))); }
+    if (e[e.length - 1] - e[e.length - 2] < BAND_MIN) e.splice(e.length - 2, 1);
+    return e;
+  })();
+  const BANDS = EDGES.length - 1, MIDS = Float64Array.from({ length: BANDS }, (_, i) => (EDGES[i] + EDGES[i + 1] - 1) / 2);
+  const NEXT = new Int32Array(BINS), PART = new Float64Array(BINS);      // для клетки: левая полоса и доля до следующей
+  for (let k = 0, j = 0; k < BINS; k++) {
+    while (j < BANDS - 2 && MIDS[j + 1] <= k) j++;
+    NEXT[k] = j; PART[k] = clip((k - MIDS[j]) / (MIDS[j + 1] - MIDS[j]), 0, 1);
+  }
+  // суммы клеток по полосам: [кадры, клетки] -> [кадры, полосы]; value(n): что суммировать
+  function byBand(T, value) {
+    const out = new Float64Array(T * BANDS);
+    for (let t = 0, n = 0; t < T; t++) for (let b = 0; b < BANDS; b++) for (let k = EDGES[b]; k < EDGES[b + 1]; k++, n++) out[t * BANDS + b] += value(n);
+    return out;
+  }
+  // и обратно, прямыми между серединами полос: значение клетки k кадра t
+  const between = (x, t, k) => { const j = t * BANDS + NEXT[k], u = PART[k]; return x[j] * (1 - u) + x[j + 1] * u; };
+  // H(время, частота): озвучка = H * оригинал + остальное. И связь дорожек 0..1 по полосам
+  function transfer(X, Y) {
+    const N = X.re.length, T = N / BINS, w = new Float64Array(N).fill(1), H = { re: new Float64Array(N), im: new Float64Array(N) };
+    const rest = new Float64Array(N), mag = new Float64Array(N);
+    let tie;
+    for (let pass = 0; pass < PASSES; pass++) {
+      let xr = byBand(T, (n) => w[n] * (X.re[n] * Y.re[n] + X.im[n] * Y.im[n]));
+      let xi = byBand(T, (n) => w[n] * (X.im[n] * Y.re[n] - X.re[n] * Y.im[n]));
+      let yy = byBand(T, (n) => w[n] * (Y.re[n] ** 2 + Y.im[n] ** 2));
+      xr = smooth(xr, BANDS, HALF); xi = smooth(xi, BANDS, HALF); yy = smooth(yy, BANDS, HALF);
+      if (pass === PASSES - 1) {
+        const xx = smooth(byBand(T, (n) => w[n] * (X.re[n] ** 2 + X.im[n] ** 2)), BANDS, HALF);
+        tie = Float64Array.from(xx, (v, j) => (xr[j] ** 2 + xi[j] ** 2) / (v * yy[j] + 1e-20));
+      }
+      for (let j = 0; j < xr.length; j++) {
+        const g = 1 / (yy[j] + 1e-12), a = xr[j] * g, b = xi[j] * g, k = Math.min(1, LOUDEST / (Math.hypot(a, b) + 1e-12));
+        xr[j] = a * k; xi[j] = b * k;
+      }
+      for (let t = 0, n = 0; t < T; t++) {
+        for (let k = 0; k < BINS; k++, n++) {
+          const hr = between(xr, t, k), hi = between(xi, t, k);
+          H.re[n] = hr; H.im[n] = hi;
+          const pr = hr * Y.re[n] - hi * Y.im[n], pi = hr * Y.im[n] + hi * Y.re[n];
+          rest[n] = (X.re[n] - pr) ** 2 + (X.im[n] - pi) ** 2;
+          mag[n] = pr * pr + pi * pi;
+        }
+      }
+      if (pass === PASSES - 1) break;
+      const calm = smooth(rest, BINS, 1);
+      for (let n = 0; n < N; n++) w[n] = 1 / (calm[n] + 1e-3 * mag[n] + 1e-9);
+    }
+    return { H, tie };
+  }
+
+  // наибольшее по ±AROUND кадрам
+  const nearby = (x) => Float64Array.from(x, (_, t) => {
+    let top = -Infinity;
+    for (let i = Math.max(0, t - AROUND); i < Math.min(x.length, t + AROUND + 1); i++) top = Math.max(top, x[i]);
+    return top;
+  });
+  // ---------- 4. маска речи ----------
+  function speechMask(Y, Z) {
+    const N = Y.re.length, T = N / BINS, m = new Float64Array(N), said = new Float64Array(T), voice = new Float64Array(T), rest = new Float64Array(T);
+    for (let t = 0, n = 0; t < T; t++) {
+      let speech = 0, all = 0;
+      for (let k = 0; k < BINS; k++, n++) {
+        const z = Z.re[n] ** 2 + Z.im[n] ** 2, y = Y.re[n] ** 2 + Y.im[n] ** 2;
+        m[n] = ramp(Math.sqrt(z) / (Math.sqrt(y) + 1e-9), LOW, FULL);
+        if (HZ[k] > VOICE[0] && HZ[k] < VOICE[1]) { speech += z; all += y; }
+        if (HZ[k] > BODY[0] && HZ[k] < BODY[1]) { voice[t] += z; rest[t] += y; }
+      }
+      said[t] = ramp(speech / (all + 1e-9), SAID[0], SAID[1]);
+    }
+    // верха берём рядом с речью, только если в них всплески, а не ровный фон, и это не выстрел: у него громкий низ, который сеть речью не считает
+    const around = nearby(voice);
+    const near = smooth(nearby(said).map((v, t) => v * (1 - ramp(Math.max(0, rest[t] - voice[t]) / (around[t] + 1e-9), SHOT[0], SHOT[1]))), 1, 2);
+    const loud = smooth(byBand(T, (n) => Y.re[n] ** 2 + Y.im[n] ** 2), BANDS, 2), extra = new Float64Array(loud.length);
+    for (let t = 0; t < T; t++) {
+      for (let band = 0; band < BANDS; band++) {
+        let still = Infinity;
+        for (let i = Math.max(0, t - BEFORE); i < Math.min(T, t + BEFORE + 1); i++) still = Math.min(still, loud[i * BANDS + band]);
+        extra[t * BANDS + band] = Math.sqrt(Math.max(0, 1 - STILL * still / (loud[t * BANDS + band] + 1e-12)));
+      }
+    }
+    const out = smooth(m, BINS, 1), hiss = Float64Array.from(HZ, (f) => ramp(f, HISS[0], HISS[1]));
+    for (let n = 0; n < N; n++) {
+      const t = (n / BINS) | 0, k = n % BINS;
+      out[n] = Math.max(out[n], near[t] * hiss[k] * between(extra, t, k));
+    }
+    return out;
+  }
+  // ---------- 5. доверие: 0..1 на кадр, видно ли на самом деле оригинал внутри озвучки ----------
+  const HEARD = [...MIDS.keys()].filter((b) => MIDS[b] * SR / WIN > VOICE[0] && MIDS[b] * SR / WIN < VOICE[1]);
+  function trusted(tie, Y) {
+    const T = Y.re.length / BINS, p = byBand(T, (n) => Y.re[n] ** 2 + Y.im[n] ** 2);
+    const share = Float64Array.from({ length: T }, (_, t) => {
+      let got = 0, all = 0;
+      for (const b of HEARD) { got += tie[t * BANDS + b] * p[t * BANDS + b]; all += p[t * BANDS + b]; }
+      return got / (all + 1e-9);
+    });
+    return smooth(share, 1, HALF).map((v) => ramp(v, TIE[0], TIE[1]));
+  }
+
+  // ---------- 6. что вычесть: речь и шум сжатия, который остался на её месте ----------
+  // 0..1 на кадр: говорит ли рядом переводчик; r остаток, s вычитаемая речь, по энергии
+  function talking(r, s) {
+    const T = r.length / BINS, sum = (x) => smooth(Float64Array.from({ length: T }, (_, t) => {
+      let v = 0;
+      for (let k = 0; k < BINS; k++) if (HZ[k] > TALK[0] && HZ[k] < TALK[1]) v += x[t * BINS + k];
+      return v;
+    }), 1, 2);
+    const a = sum(r), b = sum(s);
+    return smooth(nearby(a.map((v, t) => ramp(v / (b[t] + 1e-9), TALKS[0], TALKS[1]))), 1, 2);
+  }
+  function removed(X, Y, Z, H) {
+    const N = X.re.length, mask = speechMask(Y, Z), sr = new Float64Array(N), si = new Float64Array(N), rr = new Float64Array(N), ri = new Float64Array(N);
+    const sp = new Float64Array(N), rp = new Float64Array(N);
+    for (let n = 0; n < N; n++) {
+      const pr = H.re[n] * Y.re[n] - H.im[n] * Y.im[n], pi = H.re[n] * Y.im[n] + H.im[n] * Y.re[n];
+      sr[n] = mask[n] * pr; si[n] = mask[n] * pi;
+      rr[n] = X.re[n] - pr; ri[n] = X.im[n] - pi;               // переводчик и всё, чего нет в оригинале
+      sp[n] = sr[n] ** 2 + si[n] ** 2; rp[n] = rr[n] ** 2 + ri[n] ** 2;
+    }
+    const talk = talking(rp, sp), a = smooth(sp, BINS, 1), b = smooth(rp, BINS, 1), out = { re: new Float64Array(N), im: new Float64Array(N) };
+    for (let n = 0; n < N; n++) {
+      const v = talk[(n / BINS) | 0], limit = DIRT[0] * v + DIRT[1] * (1 - v), floor = FLOOR[0] * v + FLOOR[1] * (1 - v);
+      const less = Math.min(1 - floor, limit * a[n] / (b[n] + 1e-12));
+      out.re[n] = sr[n] + less * rr[n];
+      out.im[n] = si[n] + less * ri[n];
+    }
+    return out;
+  }
+
+  function clean(dub, orig, speech, left, right) {
+    const n = dub.length - left - right, size = n + Math.min(FADE, right);
+    const done = (y, sure, matched) => ({ out: y.slice(0, n), tail: y.slice(n, size), sure, matched });
+    const asIs = (sure) => done(Float64Array.from(dub.subarray(left, left + size)), sure, false);
+    let power = 0;
+    for (const v of speech) power += v * v;
+    if (power / speech.length < SILENT) return asIs(0);
+    const points = anchors(dub, orig), parts = scenes(points), sure = median(points.map((p) => p[2]));
+    const first = Math.max(Math.floor((left - WIN) / HOP) + 1 - REACH, 1 - WIN / HOP), last = Math.floor((left + size - 1) / HOP) + REACH;
+    const starts = Array.from({ length: last - first + 1 }, (_, i) => (first + i) * HOP);
+    const X = spectra(dub, starts), trust = new Float64Array(starts.length), take = { re: new Float64Array(X.re.length), im: new Float64Array(X.im.length) };
+    parts.forEach(([, , base], i) => {
+      const lo = i === 0 ? 0 : parts[i - 1][1];                 // до последней точки соседнего монтажа: где связь сильнее, тот и прав
+      const hi = i === parts.length - 1 ? dub.length : parts[i + 1][0];
+      const [at, path] = track(dub, orig, base, lo, hi);
+      const mine = [];
+      starts.forEach((s, t) => { if (s + WIN > lo && s < hi) mine.push(t); });
+      if (!mine.length) return;
+      const where = mine.map((t) => starts[t]), delay = where.map((s) => interp(s + WIN / 2, at, path));
+      // кадры монтажа идут подряд
+      const from0 = mine[0] * BINS, to0 = from0 + mine.length * BINS;
+      const own = { re: X.re.subarray(from0, to0), im: X.im.subarray(from0, to0) };
+      const Y = spectra(orig, where, delay), Z = spectra(speech, where, delay), { H, tie } = transfer(own, Y);
+      const seen = trusted(tie, Y), got = removed(own, Y, Z, H);
+      mine.forEach((t, j) => {
+        if (seen[j] <= trust[t]) return;
+        trust[t] = seen[j];
+        take.re.set(got.re.subarray(j * BINS, (j + 1) * BINS), t * BINS);
+        take.im.set(got.im.subarray(j * BINS, (j + 1) * BINS), t * BINS);
+      });
+    });
+    if (!trust.some((v) => v > 0)) return asIs(sure);
+    const y = new Float64Array(size), norm = new Float64Array(size);
+    starts.forEach((s, t) => {
+      const lo = Math.max(s, left), hi = Math.min(s + WIN, left + size);
+      if (hi <= lo) return;
+      const at = t * BINS, v = trust[t];
+      const f = irfft(X.re.subarray(at, at + BINS).map((x, k) => x - v * take.re[at + k]), X.im.subarray(at, at + BINS).map((x, k) => x - v * take.im[at + k]));
+      for (let i = lo; i < hi; i++) { y[i - left] += f[i - s] * HANN[i - s]; norm[i - left] += HANN[i - s] ** 2; }
+    });
+    for (let i = 0; i < size; i++) y[i] /= norm[i];
+    return done(y, sure, true);
+  }
+  return { clean };
+}
+
+// Всё нужное приходит аргументами: функции уходят в Worker своим текстом. df: wasm_bindgen из libDF, dsp: voiceDsp(),
+// pesFromTs из hls-audio.js. Запросы: { init, wasm, model } один раз, потом { id, dub: [сосед|null, кусок, сосед|null], orig: [куски], amount }.
+// Ответы: { id, data: ArrayBuffer|null, matched, sure, ms } или { id, error: 'format'|'failed', message }.
+function voiceJob(df, dsp, pesFromTs) {
+  const SR = 48000, AAC = 1024, HOP = 512, LAP = Math.floor(3 * SR / HOP) * HOP, DF_HOP = 480, DF_LAG = 1440;
+  const BITRATE = { 1: 96000, 2: 192000, 6: 384000 };
+  let net = 0, speech = null, tail = null;
+  const heard = new Map();      // найденная речь последних кусков: сменили силу, и сеть заново не считаем
+  const codes = new Map();      // число каналов -> { delay, take }
+  const bad = (message) => Object.assign(new Error(message), { kind: 'format' });
+
+  // ---------- TS ----------
+  const pidOf = (ts, p) => ((ts[p + 1] & 0x1f) << 8) | ts[p + 2];
+  // { pid, stream, pts, frames: ADTS, ch }
+  function parse(buffer) {
+    const ts = new Uint8Array(buffer);
+    if (ts[0] !== 0x47 || ts[188] !== 0x47) throw bad('не MPEG-TS');
+    let head = null;
+    for (let p = 0; p + 188 <= ts.length && !head; p += 188) {
+      if (!(ts[p + 1] & 0x40) || !(ts[p + 3] & 0x10)) continue;
+      const at = p + 4 + (ts[p + 3] & 0x20 ? ts[p + 4] + 1 : 0);
+      if (ts[at] || ts[at + 1] || ts[at + 2] !== 1 || (ts[at + 3] & 0xe0) !== 0xc0 || !(ts[at + 7] & 0x80)) continue;
+      const b = ts.subarray(at + 9, at + 14);
+      head = { pid: pidOf(ts, p), stream: ts[at + 3], pts: (b[0] & 0x0e) * 2 ** 29 + b[1] * 2 ** 22 + (b[2] & 0xfe) * 2 ** 14 + b[3] * 2 ** 7 + (b[4] >> 1) };
+    }
+    if (!head) throw bad('нет звука AAC');
+    const adts = pesFromTs(ts, 0xe0, 0xc0), frames = [];
+    for (let p = 0; p + 7 < adts.length;) {
+      const n = ((adts[p + 3] & 3) << 11) | (adts[p + 4] << 3) | (adts[p + 5] >> 5);
+      if (adts[p] !== 0xff || (adts[p + 1] & 0xf0) !== 0xf0 || n < 7 || p + n > adts.length) break;
+      frames.push(adts.subarray(p, p + n));
+      p += n;
+    }
+    if (!frames.length) throw bad('нет звука AAC');
+    const f = frames[0], ch = ((f[2] & 1) << 2) | (f[3] >> 6);
+    if (((f[2] >> 2) & 15) !== 3 || !BITRATE[ch]) throw bad('не 48 кГц или непривычные каналы');
+    return { ...head, frames, ch, at: Math.round(head.pts * 8 / 15), ts };
+  }
+  // тот же TS с новыми кадрами звука: служебные пакеты и метки времени остаются на местах
+  function mux(src, frames) {
+    const { ts, pid } = src, before = [], after = [], audio = [];
+    let cc = -1;
+    for (let p = 0; p + 188 <= ts.length; p += 188) {
+      if (pidOf(ts, p) === pid) { if (cc < 0) cc = ts[p + 3] & 15; continue; }
+      (cc < 0 ? before : after).push(ts.subarray(p, p + 188));
+    }
+    for (let i = 0; i < frames.length; i += 8) {
+      const group = frames.slice(i, i + 8), size = group.reduce((n, f) => n + f.length, 0), pts = (src.pts + i * 1920) % 2 ** 33;
+      const pes = new Uint8Array(14 + size);
+      pes.set([0, 0, 1, src.stream, (size + 8) >> 8, (size + 8) & 255, 0x80, 0x80, 5,
+        0x21 | (Math.floor(pts / 2 ** 30) << 1), Math.floor(pts / 2 ** 22) & 255, ((Math.floor(pts / 2 ** 15) & 127) << 1) | 1, Math.floor(pts / 2 ** 7) & 255, ((pts % 128) << 1) | 1]);
+      let at = 14;
+      for (const f of group) { pes.set(f, at); at += f.length; }
+      for (let p = 0; p < pes.length;) {
+        const packet = new Uint8Array(188).fill(0xff), left = pes.length - p, n = Math.min(184, left);
+        packet.set([0x47, (p ? 0 : 0x40) | (pid >> 8), pid & 255, (n < 184 ? 0x30 : 0x10) | cc]);
+        if (n < 184) { packet[4] = 183 - n; if (n < 183) packet[5] = 0; }
+        packet.set(pes.subarray(p, p + n), 188 - n);
+        audio.push(packet);
+        cc = (cc + 1) & 15; p += n;
+      }
+    }
+    const all = before.concat(audio, after), out = new Uint8Array(all.length * 188);
+    all.forEach((x, i) => out.set(x, i * 188));
+    return out.buffer;
+  }
+
+  // ---------- AAC ----------
+  async function codec(Kind, config, output, feed) {
+    let fail = null;
+    const c = new Kind({ output, error: (e) => { fail = e; } });
+    c.configure(config);
+    try { feed(c); await c.flush(); } finally { if (c.state !== 'closed') c.close(); }
+    if (fail) throw fail;
+  }
+  // кадры ADTS -> по массиву на канал (L R C LFE Ls Rs), 1024 отсчёта на кадр
+  async function decode(frames, ch) {
+    const planes = Array.from({ length: ch }, () => new Float32Array(frames.length * AAC));
+    let at = 0;
+    await codec(AudioDecoder, { codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: ch }, (a) => {
+      const n = Math.min(a.numberOfFrames, frames.length * AAC - at);
+      if (a.numberOfChannels === ch && n > 0) for (let c = 0; c < ch; c++) a.copyTo(planes[c].subarray(at, at + n), { planeIndex: c, frameCount: n, format: 'f32-planar' });
+      at += a.numberOfFrames;
+      a.close();
+    }, (d) => frames.forEach((data, i) => d.decode(new EncodedAudioChunk({ type: 'key', timestamp: Math.round(i * AAC / SR * 1e6), data }))));
+    if (at < frames.length * AAC) throw new Error('декодер отдал не всё');
+    return planes;
+  }
+  async function encode(planes) {
+    const ch = planes.length, n = planes[0].length, data = new Float32Array(n * ch), frames = [];
+    planes.forEach((p, i) => data.set(p, i * n));
+    await codec(AudioEncoder, { codec: 'mp4a.40.2', sampleRate: SR, numberOfChannels: ch, bitrate: BITRATE[ch], aac: { format: 'adts' } },
+      (c) => { const b = new Uint8Array(c.byteLength); c.copyTo(b); frames.push(b); },
+      (e) => { const a = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: n, numberOfChannels: ch, timestamp: 0, data }); e.encode(a); a.close(); });
+    return frames;
+  }
+  // задержка кодировщика и порядок каналов: у каждой системы свои, поэтому меряются щелчками, а не берутся из справочника
+  async function calibrate(ch) {
+    const step = 8192, len = 2048, start = (i) => 4096 + step * i;
+    const planes = Array.from({ length: ch }, () => new Float32Array(step * (ch + 1)));
+    let seed = 1;
+    planes.forEach((p, i) => {
+      for (let k = 0; k < len; k++) {
+        seed = (seed * 48271) % 2147483647;
+        p[start(i) + k] = Math.sin(Math.PI * k / len) * (0.3 * Math.sin(2 * Math.PI * 80 * k / SR) + 0.3 * (seed / 2147483647 - 0.5));
+      }
+    });
+    const got = await decode(await encode(planes), ch);
+    const energy = (x, from) => { let s = 0; for (let k = from; k < from + len + 4096 && k < x.length; k++) s += x[k] ** 2; return s; };
+    const goes = planes.map((_, i) => got.reduce((best, x, k) => (energy(x, start(i)) > energy(got[best], start(i)) ? k : best), 0));
+    if (new Set(goes).size !== ch) throw bad('непонятный порядок каналов');
+    let delay = 0, top = -Infinity;
+    for (let lag = 0; lag < 4096; lag++) {
+      let s = 0;
+      for (let k = start(0); k < start(0) + len; k++) s += planes[0][k] * got[goes[0]][k + lag];
+      if (s > top) { top = s; delay = lag; }
+    }
+    return { delay, take: goes };      // на вход j кодировщика идёт наш канал take[j]
+  }
+
+  const mono = (planes) => (planes.length === 6 ? planes[2] : planes.length === 2 ? Float32Array.from(planes[0], (v, i) => (v + planes[1][i]) / 2) : planes[0]);
+  function put(out, at, x, from) {
+    const a = Math.max(0, at), b = Math.min(out.length, at + x.length);
+    if (b > a) out.set(x.subarray(a - at, b - at), a - from);
+  }
+  // речь оригинала на участке [a, b): сеть слушает поток подряд, уже услышанное берётся из прошлого раза
+  function hear(orig, a, b, end) {
+    const old = speech && a >= speech.at && a <= speech.fed ? speech : null;
+    const data = new Float32Array(b - a);
+    if (old) data.set(old.data.subarray(a - old.at, Math.min(old.data.length, a - old.at + data.length)));
+    let fed = old ? old.fed : a;
+    const frame = new Float32Array(DF_HOP);
+    for (; fed + DF_HOP <= end; fed += DF_HOP) {
+      frame.fill(0);
+      const from = fed - a, lo = Math.max(0, -from);
+      if (from + lo < orig.length) frame.set(orig.subarray(from + lo, from + DF_HOP), lo);
+      const out = df.df_process_frame(net, frame), to = fed - DF_LAG - a;
+      if (to + DF_HOP > 0 && to < data.length) data.set(out.subarray(Math.max(0, -to), Math.min(DF_HOP, data.length - to)), Math.max(0, to));
+    }
+    speech = { at: a, data, fed };
+    return data;
+  }
+
+  async function clean({ dub, orig, amount }) {
+    const [prev, cur, next] = dub.map((b) => b && parse(b)), ch = cur.ch;
+    const around = [prev, cur, next].filter((x) => x && x.ch === ch);
+    const planes = await decode(around.flatMap((x) => x.frames), ch);
+    const at = around[0] === cur ? 0 : prev.frames.length * AAC, n = cur.frames.length * AAC, rest = planes[0].length - at - n;
+    const left = Math.floor(Math.min(LAP, at) / HOP) * HOP, right = Math.min(LAP, rest), a = cur.at - left, len = left + n + right;
+    const voice = mono(planes).subarray(at - left, at - left + len);
+
+    const key = [cur.at, ...dub.map((b) => (b ? b.byteLength : 0)), ...orig.map((b) => b.byteLength)].join();
+    let known = heard.get(key);
+    if (!known) {
+      const sources = orig.map(parse), their = mono(await decode(sources.flatMap((x) => x.frames), sources[0].ch)), track = new Float32Array(len);
+      let from = 0, end = a;
+      for (const s of sources) {
+        const size = s.frames.length * AAC, where = s.at - a;
+        put(track, where, their.subarray(from, from + size), 0);
+        from += size; end = Math.max(end, s.at + size);
+      }
+      known = dsp.clean(voice, track, hear(track, a, a + len, Math.min(end, a + len)), left, right);
+      heard.set(key, known);
+      if (heard.size > 8) heard.delete(heard.keys().next().value);
+    }
+    const found = known.matched ? { ...known, out: known.out.slice() } : known;
+    if (!found.matched) { tail = null; return { data: null, matched: false, sure: found.sure }; }
+
+    let code = codes.get(ch);
+    if (!code) codes.set(ch, code = await calibrate(ch));
+    const skip = Math.ceil((code.delay + 2 * AAC) / AAC), pre = skip * AAC - code.delay, post = code.delay + AAC;
+    const input = planes.map((p, c) => {
+      const x = new Float32Array(pre + n + post);
+      put(x, pre - at, p, 0);
+      // перед куском то, что уже отдали в прошлый раз: кодировщик продолжает ровно свой звук
+      if (tail && tail.end === cur.at && tail.planes.length === ch) x.set(tail.planes[c].subarray(tail.planes[c].length - pre), 0);
+      return x;
+    });
+    // начало плавно из хвоста прошлого куска; прошлый ушёл нечищеным: хвост это сама озвучка
+    const join = tail && tail.end === cur.at ? tail.mix : voice.subarray(left, left + found.tail.length);
+    join.forEach((v, i) => { const u = (i + 0.5) / join.length; found.out[i] = v * (1 - u) + found.out[i] * u; });
+    const change = ch === 6 ? [2] : ch === 2 ? [0, 1] : [0];
+    for (let i = 0; i < n; i++) {
+      const d = amount * (found.out[i] - voice[left + i]);
+      for (const c of change) input[c][pre + i] += d;
+    }
+    tail = { end: cur.at + n, mix: found.tail, planes: input.map((x) => x.slice(n, pre + n)) };
+    const frames = await encode(code.take.map((c) => input[c]));
+    if (frames.length < skip + cur.frames.length) throw new Error('кодировщик отдал не всё');
+    return { data: mux(cur, frames.slice(skip, skip + cur.frames.length)), matched: true, sure: found.sure };
+  }
+
+  let queue = Promise.resolve();
+  onmessage = (e) => {
+    const m = e.data;
+    queue = queue.then(async () => {
+      const started = performance.now();
+      try {
+        if (m.init) {
+          await df(m.wasm);
+          net = df.df_create(new Uint8Array(m.model), 100);
+          codes.set(6, await calibrate(6));
+          postMessage({ id: m.id });
+          return;
+        }
+        const r = await clean(m);
+        postMessage({ id: m.id, ms: performance.now() - started, ...r }, r.data ? [r.data] : []);
+      } catch (err) {
+        tail = speech = null;
+        postMessage({ id: m.id, error: err.kind || 'failed', message: String(err.message || err) });
+      }
+    });
+  };
+}
+
+    // Только отдельная дорожка AAC в MPEG-TS (Kinopub). Фильм чистку не ждёт: загрузчик придерживает кусок звука, только пока впереди
+    // есть звук в буфере, не успели или сомневаемся: отдаётся исходный. Выключено: ни запросов, ни таймера, а Worker живёт ещё WARM.
+    const VOICE_FILES = {"wasm": {"url": "https://raw.githubusercontent.com/rikilucy7/makeover/main/models/dfn3.wasm.gz", "size": 2293923, "sha": "31a142d17348f1d5aa962bf11dfb974d4590b386b5e085536b9beee2a45261a6"}, "model": {"url": "https://raw.githubusercontent.com/rikilucy7/makeover/main/models/DeepFilterNet3_onnx.tar.gz", "size": 7983136, "sha": "c94d91f70911001c946e0fabb4aa9adc37045f45a03b56008cb0c8244cb63616"}};      // сеть: { wasm, model: { url, size, sha } }, подставляет сборка
+    const VOICE_TICK = 250, VOICE_LEAD = 3, VOICE_NEAR = 0.6, VOICE_WARM = 60000, VOICE_AHEAD = 90, VOICE_HOLD = 8, VOICE_SAFE = 10, VOICE_BAD = 6, VOICE_JOB = 30000;
+    // LEAD: сколько секунд должно остаться играть куску, чтобы его стоило чистить; NEAR: насколько близко к текущему месту меняем звук;
+    // WARM: сколько мс после выключения Worker и чистые куски ждут, что включат снова
+    const voiceId = () => String((S.media && (S.media.film || S.media.id)) || '');
+    const voicePref = () => (store.get('voice', {}) || {})[voiceId()] || {};
+    function voiceSave(patch) {
+      const next = { ...voicePref(), ...patch };
+      store.set('voice', keepLast(store.get('voice', {}), voiceId(), next.on || next.orig ? next : null));
+    }
+    const voiceAmount = () => { const n = +store.get('voiceAmount', 100); return n >= 10 && n <= 100 ? n : 100; };
+    const VOICE_AC3 = (t) => /(^|[^a-z])e?c-?3/i.test((t.audioCodec || '') + ' ' + (t.name || ''));
+
+    // ----- сеть и Worker: одни на страницу, пока чистка включена -----
+    let voiceNet = null;
+    async function voiceFile(db, f) {
+      let data = await db.get(f.sha).catch(() => null);
+      if (data && data.byteLength === f.size) return data;
+      const r = await W.fetch(f.url, { credentials: 'omit' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      data = await r.arrayBuffer();
+      const hash = [...new Uint8Array(await W.crypto.subtle.digest('SHA-256', data))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      if (hash !== f.sha) throw new Error('не тот файл');
+      await db.set(f.sha, data).catch((e) => log('сеть не сохранилась:', e && e.name));
+      return data;
+    }
+    function voiceStart() {
+      if (voiceNet) return voiceNet;
+      const net = voiceNet = { job: null, waits: new Map(), seq: 0, ready: null };
+      net.ask = (message) => new Promise((ok, fail) => {
+        const id = ++net.seq, timer = setTimeout(() => { net.waits.delete(id); fail(new Error('Worker не отвечает')); voiceStop(); }, VOICE_JOB);
+        net.waits.set(id, (m) => { clearTimeout(timer); if (m) ok(m); else fail(new Error('Worker остановлен')); });
+        net.job.worker.postMessage({ ...message, id });
+      });
+      net.ready = (async () => {
+        const db = rikiIdb('riki-voice'), [wasm, model] = await Promise.all([voiceFile(db, VOICE_FILES.wasm), voiceFile(db, VOICE_FILES.model)]);
+        const plain = await new W.Response(new W.Blob([wasm]).stream().pipeThrough(new W.DecompressionStream('gzip'))).arrayBuffer();
+        if (voiceNet !== net) throw new Error('выключено');
+        net.job = blobWorker('const joinBytes = ' + joinBytes + ';\n' + pesFromTs + '\n(' + voiceJob + ')((' + voiceGlue + ')(), (' + voiceDsp + ')(), pesFromTs);');
+        net.job.worker.onmessage = (e) => { const done = net.waits.get(e.data.id); net.waits.delete(e.data.id); if (done) done(e.data); };
+        net.job.worker.onerror = (e) => { log('чистка звука:', e.message); voiceStop(); };
+        const r = await net.ask({ init: true, wasm: plain, model });
+        if (r.error) throw new Error(r.message);
+      })();
+      return net;
+    }
+    function voiceStop() {
+      const net = voiceNet;
+      voiceNet = null;
+      if (!net) return;
+      if (net.job) net.job.end();
+      for (const done of net.waits.values()) done(null);
+      net.waits.clear();
+    }
+
+    // ----- один поток hls.js -----
+    function makeVoice(far) {
+      let hls = null;
+      const done = new Map();       // ключ куска озвучки → { data: ArrayBuffer|null, tag, start, end }
+      const given = new Map();      // что отдано плееру: ключ → { tag ('' = исходный), start, end }
+      const raw = new Map(), theirs = new Map(), flushed = new Set();
+      let timer = 0, cool = 0, ready = false, busy = false, gone = false, held = null, orig = null, origName = '', dubUrl = '', flushTag = '', bad = 0, good = false, fails = 0, again = 0, gen = 0, took = 0;
+      let why = '', note = '';
+      const keyOf = (f) => farKey(f.url, f.byteRange[0], f.byteRange[1]);
+      // с какой силой и по какой дорожке почищено: другая метка = кусок устарел
+      const tagNow = () => voiceAmount() + ' ' + origName;
+      const say = (text) => { if (why !== text) { why = text; if (text) log('приглушить оригинал:', text); voice.paint(); } };
+      const ahead = () => { const x = hls.audioForwardBufferInfo || hls.mainForwardBufferInfo; return x ? x.len : 0; };
+      const trim = (map, n) => { for (const k of map.keys()) { if (map.size <= n) break; map.delete(k); } };
+      const release = (data) => { const h = held; held = null; if (h) h.ok(data); };
+
+      const tracks = () => (hls.audioTracks || []).filter((t) => t.url && !VOICE_AC3(t));
+      // { dub, orig } или { why }
+      function pair() {
+        const dub = (hls.audioTracks || [])[hls.audioTrack];
+        if (!dub || !dub.url) return { why: 'У фильма нет отдельной дорожки звука' };
+        if (VOICE_AC3(dub)) return { why: 'Эту озвучку (AC-3) чистить нельзя' };
+        const list = tracks(), manual = list.find((t) => t.name === voicePref().orig);
+        let found = manual;
+        if (!found) {
+          const got = omPickAudio(list.map((t) => ({ id: t.name, label: t.name, lang: t.lang })), omCountries());
+          if (!got.item) return { why: got.why };
+          found = list.find((t) => t.name === got.item.id);
+        }
+        return found.url === dub.url ? { dub, orig: found, why: 'Выбранная озвучка и есть оригинал' } : { dub, orig: found };
+      }
+
+      // байты куска озвучки: то, что плеер уже брал, диск или сеть. null: кусок вот-вот скачает запас, ждём
+      async function dubBytes(f, bufferEnd) {
+        const key = keyOf(f);
+        if (raw.has(key)) return raw.get(key);
+        let data = await far.take(f);
+        if (!data) {
+          if (far.busyWith() && f.start >= bufferEnd - 0.5) return null;
+          data = (await hlsBytes({ url: f.url, range: f.byteRange }, AbortSignal.timeout(VOICE_JOB))).buffer;
+        }
+        raw.set(key, data); trim(raw, 6);
+        return data;
+      }
+      async function origBytes(from, to) {
+        const out = [];
+        for (const p of orig.parts.filter((x) => x.at + x.seconds > from && x.at < to)) {
+          const key = farKey(p.url, p.range && p.range[0], p.range && p.range[1]);
+          let data = theirs.get(key);
+          if (!data) { data = (await hlsBytes(p, AbortSignal.timeout(VOICE_JOB))).buffer; theirs.set(key, data); trim(theirs, 6); }
+          out.push(data);
+        }
+        return out;
+      }
+      async function job(frags, i, amount, bufferEnd) {
+        const f = frags[i], mine = gen, net = voiceNet;
+        const dub = [frags[i - 1] ? await dubBytes(frags[i - 1], bufferEnd) : null, await dubBytes(f, bufferEnd), frags[i + 1] ? await dubBytes(frags[i + 1], bufferEnd) : null];
+        if (!dub[1] || (frags[i + 1] && !dub[2])) return;
+        const their = await origBytes(f.start - 4, f.start + f.duration + 4);
+        if (gone || mine !== gen || net !== voiceNet) return;
+        const r = their.length ? await net.ask({ dub, orig: their, amount: amount / 100 }) : { data: null, matched: false };
+        if (gone || mine !== gen) return;
+        done.set(keyOf(f), { data: r.data || null, tag: amount + ' ' + origName, start: f.start, end: f.start + f.duration });
+        if (r.error === 'format') { fails = 3; return say('Формат этой дорожки чистить нельзя'); }
+        if (r.error) { log('чистка звука:', r.message); if (++fails >= 3) say('Не получается почистить звук'); return; }
+        fails = 0;
+        // дорожка хоть раз совпала: она та, тихие куски без совпадения её не отменяют
+        good = good || !!r.matched;
+        bad = good ? 0 : bad + 1;
+        if (bad >= VOICE_BAD) say('Оригинал не совпал: другой монтаж или не та дорожка');
+        else if (r.matched) say('');
+        if (r.ms) { took = r.ms; log('кусок ' + Math.round(f.start) + ' с почищен за ' + Math.round(r.ms) + ' мс'); }
+      }
+
+      // то, что плеер уже взял исходным (или с другой силой), заменяем, даже посреди играющего куска: буфер звука дальше стирается и берётся заново
+      function flush(tag) {
+        const from = S.video.currentTime + VOICE_NEAR;
+        let at = Infinity, first = '';
+        if (tag !== flushTag) { flushTag = tag; flushed.clear(); }
+        for (const [key, g] of given) {
+          if (g.end < from + 1 || g.start >= at || g.tag === tag) continue;
+          const x = done.get(key);
+          if (!tag || (x && x.data && x.tag === tag && !flushed.has(key + tag))) { at = g.start; first = key; }
+        }
+        if (at === Infinity) return;
+        if (tag) flushed.add(first + tag);      // одно место не стираем дважды
+        for (const [key, g] of given) if (g.start >= at) given.delete(key);
+        at = Math.max(at, from);
+        hls.trigger(libs.hls.Events.BUFFER_FLUSHING, { startOffset: at, endOffset: Number.POSITIVE_INFINITY, type: 'audio' });
+      }
+
+      async function tick() {
+        if (held && (why || ahead() < VOICE_HOLD)) release(null);
+        if (!ready || busy || !S.played || S.cold || !S.video || performance.now() < again) return;
+        const p = pair();
+        if (p.why) { say(p.why); return; }
+        const t = hls.audioTracks[hls.audioTrack], d = t && t.details;
+        if (!d) return;
+        if (d.live || !d.fragments.length || d.fragments[0].encrypted) return say('Этот поток чистить нельзя');
+        if (p.orig.name !== origName) { drop(); origName = p.orig.name; }
+        if (p.dub.url !== dubUrl) { dubUrl = p.dub.url; bad = fails = 0; good = false; say(''); }
+        if (bad >= VOICE_BAD || fails >= 3) return;
+        const now = S.video.currentTime, amount = voiceAmount(), main = hls.mainForwardBufferInfo;
+        say('');
+        const tag = tagNow();
+        flush(tag);
+        for (const [k, x] of done) if (x.end < now - 60 || x.start > now + 600) done.delete(k);
+        const have = held && done.get(held.key);
+        if (have && have.tag === tag) release(have.data);
+        // фильм важнее: пока у самого плеера мало запаса, канал и процессор не занимаем
+        if (!main || (main.len < VOICE_SAFE && main.end < S.video.duration - 1)) return;
+        const bufferEnd = now + ahead(), frags = d.fragments;
+        const stale = (f) => { const x = done.get(keyOf(f)); return !x || (x.data && x.tag !== tag); };
+        // сначала то, что играет, потом дальше по порядку; придержанный кусок за пределами AHEAD берём, если ближе чистить нечего
+        let i = frags.findIndex((f) => f.start + f.duration >= now + VOICE_LEAD && f.start < now + VOICE_AHEAD && stale(f));
+        if (i < 0 && held) i = frags.findIndex((f) => keyOf(f) === held.key && stale(f));
+        if (i < 0) return;
+        busy = true;
+        try {
+          if (!orig) {
+            const x = await hlsText(p.orig.url, AbortSignal.timeout(VOICE_JOB)), list = hlsParts(x.text, x.url);
+            if (!list) { fails = 3; return say('Дорожку оригинала прочитать нельзя'); }
+            orig = list;
+          }
+          await job(frags, i, amount, bufferEnd);
+        } catch (e) {
+          // обрыв сети или протухшая ссылка: плеер обновит поток сам, мы пробуем позже
+          again = performance.now() + 5000; orig = null;
+          log('чистка звука:', e && e.message);
+        } finally { busy = false; }
+      }
+      // другая дорожка оригинала: всё посчитанное и скачанное не годится
+      function drop() { gen++; done.clear(); theirs.clear(); flushed.clear(); orig = null; origName = ''; bad = fails = 0; good = false; why = ''; release(null); }
+
+      // включить или выключить по выбору человека; зовётся при загрузке потока и из меню
+      async function sync() {
+        const on = !gone && !!voicePref().on;
+        if (!on) {
+          note = why = '';
+          if (!timer) return;
+          clearInterval(timer); timer = 0; ready = false; gen++;
+          release(null); raw.clear(); theirs.clear();
+          flush('');
+          cool = setTimeout(() => { voiceStop(); drop(); }, VOICE_WARM);
+          return;
+        }
+        if (timer) return;
+        clearTimeout(cool); cool = 0;
+        why = '';
+        if (!W.AudioEncoder || !W.AudioDecoder || !W.DecompressionStream) return say('Этот браузер не умеет чистить звук');
+        timer = setInterval(() => { tick(); }, VOICE_TICK);
+        const net = voiceStart();
+        note = 'Готовлю…'; voice.paint();
+        try {
+          await net.ready;
+          if (voiceNet === net) ready = true;
+        } catch (e) {
+          if (voiceNet !== net) return;
+          voiceStop(); clearInterval(timer); timer = 0;
+          say('Сеть для чистки не запустилась, попробуйте ещё раз');
+          log('чистка звука:', e && e.message);
+        }
+        note = ''; voice.paint();
+      }
+
+      const voice = {
+        sync,
+        attach(h) { hls = h; sync(); },
+        paint() {},
+        refresh() { drop(); voice.sync(); },
+        line: () => why || note,
+        // для панели в углу: что с тем местом, которое играет, и на сколько секунд вперёд всё готово; null: выключено
+        info() {
+          if (!voicePref().on) return null;
+          const now = S.video.currentTime, tag = tagNow(), inside = (x) => x.start <= now && x.end > now;
+          const here = [...given.values()].find(inside), found = [...done.values()].find(inside);
+          let end = now;
+          for (const x of [...done.values()].sort((a, b) => a.start - b.start)) if (x.start <= end + 0.1 && x.end > end && (!x.data || x.tag === tag)) end = x.end;
+          return { amount: voiceAmount(), note: why || note, state: found && !found.data ? 'здесь убирать нечего' : here && here.tag === tag ? 'работает' : 'здесь ещё не готово', ahead: end - now, took };
+        },
+        tracks,
+        // название дорожки, которую берём оригиналом; '' если взять нечего
+        picked() { const p = pair(); return p.orig ? p.orig.name : ''; },
+        why: () => pair().why || why,
+        destroy() { gone = true; clearInterval(timer); clearTimeout(cool); if (cool) voiceStop(); timer = 0; release(null); done.clear(); raw.clear(); theirs.clear(); given.clear(); },
+        // загрузчик поверх загрузчика запаса
+        loader(Base) {
+          // null: пусть кусок идёт обычной дорогой; иначе обещание байтов (или null = всё-таки обычной)
+          const take = (c) => {
+            const f = c.frag;
+            if (!timer || !ready || why || !f || f.type !== 'audio' || f.sn === 'initSegment') return null;
+            const key = keyOf(f), x = done.get(key);
+            if (x && x.tag === tagNow()) return x.data ? Promise.resolve(x.data) : null;
+            if (ahead() < VOICE_HOLD) return null;
+            release(null);
+            return new Promise((ok) => { held = { key, ok }; });
+          };
+          const give = (f, tag) => { given.set(keyOf(f), { tag, start: f.start, end: f.start + f.duration }); trim(given, 64); };
+          return class extends Base {
+            load(c, conf, cb) {
+              const found = take(c), f = c.frag;
+              if (!found) { this.plain(c, conf, cb); return; }
+              this.voiced = found;
+              found.then((data) => {
+                if (this.voiced !== found) return;
+                this.voiced = null;
+                const x = data && done.get(keyOf(f));
+                if (x) this.hand(c, cb, data, x.tag); else this.plain(c, conf, cb);
+              });
+            }
+            // готовые байты вместо загрузки
+            hand(c, cb, data, tag) {
+              const s = this.stats, copy = data.slice(0);      // hls.js отдаёт байты своему Worker насовсем
+              this.context = c; s.far = true;
+              s.loaded = s.total = copy.byteLength;
+              s.loading.start = s.loading.first = s.loading.end = performance.now();
+              give(c.frag, tag);
+              cb.onSuccess({ url: c.url, data: copy, code: 200 }, s, c, null);
+            }
+            // исходный кусок: уже скачанный для чистки второй раз не качаем
+            plain(c, conf, cb) {
+              const f = c.frag;
+              if (!f || f.type !== 'audio' || f.sn === 'initSegment') { super.load(c, conf, cb); return; }
+              // выключено: только помним, что отдали, чтобы после включения заменить уже взятое наперёд
+              if (!timer) { give(f, ''); super.load(c, conf, cb); return; }
+              const have = raw.get(keyOf(f));
+              if (have) { const mine = this.voiced = Promise.resolve(); mine.then(() => { if (this.voiced === mine) { this.voiced = null; this.hand(c, cb, have, ''); } }); return; }
+              super.load(c, conf, { ...cb, onSuccess: (r, stats, ctx, net) => {
+                raw.set(keyOf(f), r.data.slice(0)); trim(raw, 6);
+                give(f, '');
+                cb.onSuccess(r, stats, ctx, net);
+              } });
+            }
+            abort() { if (this.voiced) { this.voiced = null; this.stats.aborted = true; release(null); } super.abort(); }
+            destroy() { this.voiced = null; super.destroy(); }
+          };
+        },
+      };
+      return voice;
+    }
+
+    // ----- блок в меню озвучки -----
+    const voiceHere = () => (S.engine && S.engine.voice ? S.engine.voice() : null);
+    function voiceBlock(menu, view) {
+      const voice = voiceHere();
+      if (!voice || voice.tracks().length < 1) return;
+      const box = el('div', { class: 'up-view up-voice' }), line = el('small'), on = !!voicePref().on;
+      const more = el('div');
+      const paint = () => { line.textContent = voice.line(); line.hidden = !line.textContent; };
+      box.append(setCheck('Приглушить оригинал', null, on, (v) => { voiceSave({ on: v }); voice.sync(); more.hidden = !v; if (v) fill(); paint(); }), more, line);
+      const fill = () => {
+        more.textContent = '';
+        const manual = voice.tracks().some((t) => t.name === voicePref().orig);
+        const pick = view('Оригинал', 'voice', 'up-fwd');
+        const name = manual ? voicePref().orig : voice.picked();
+        pick.append(el('span', { class: 'up-extra' }, (manual ? '' : name ? 'Сам: ' : 'Сам') + (name ? audioName(name).label : '')));
+        more.append(setSlider('Насколько', 'voiceAmount', voiceAmount(), 10, 100, 5, (n) => n + '%'), pick);
+      };
+      voice.paint = paint;
+      more.hidden = !on;
+      if (on) fill();
+      paint();
+      menu.appendChild(box);
+    }
+    // список дорожек: «Сам» или любая вручную
+    function voiceList(menu) {
+      const voice = voiceHere();
+      if (!voice) return;
+      const cur = voice.tracks().some((t) => t.name === voicePref().orig) ? voicePref().orig : '';
+      for (const name of ['', ...voice.tracks().map((t) => t.name)]) {
+        const n = audioName(name || 'Сам'), row = menuRow(n.label, name === cur, () => { closeMenus(); voiceSave({ orig: name }); voice.refresh(); });
+        if (n.extra) row.append(el('span', { class: 'up-extra' }, n.extra));
+        menu.appendChild(row);
+      }
     }
 
     // ---------- пропуск: конец звука ----------
@@ -8300,6 +9566,8 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
     // буквы от ширины плеера, чтобы читалось с дивана; сколько их влезает в свою половину кадра (см. .up-fps: поля 32, подпись 4.2em, буква 0.605em)
     const fpsFont = (w) => Math.min(40, Math.max(11, w * 0.0094));
     const fpsFit = (w, f) => Math.min(FPS_LINE, Math.floor((w * 0.49 - 32 - 4.2 * f) / (0.605 * f)));
+    // строки сверху вниз и буква класса для стилей
+    const FPS_ROWS = { время: 't', кадры: 'f', видео: 'v', GPU: 'g', вкл: 'o', выкл: 'x', снято: 'e', нейро: 'r', сеть: 'n', звук: 'a', голос: 's', субт: 'u', метки: 'm' };
     const FPS = { on: store.get('fps', true) !== false, pin: store.get('fpsPin', false) === true, fold: new Set(store.get('fpsFold', [])), el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
     function fpsSample(ms, shown, tot, drop, run) {
       if (FPS.skip) { FPS.skip = false; return; }      // секунда, в которую начали, перемотали или сменили скорость, неполная
@@ -8370,13 +9638,23 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       if (!(load > 0)) return took + ' мс на кадр';
       return [load < 0.7 ? 'успевает' : load < 1 ? 'впритык' : 'не успевает', Math.max(1, Math.round(load * 100)) + ' %', took + ' из ' + Math.round(ms / load) + ' мс на кадр'].join(' · ');
     };
+    // найденные заставка, пересказ и титры; у сериала без меток: что с поиском. Время скрыто: места фильма не выдаём
+    function fpsMarks(duration) {
+      const found = (AS.marks || []).filter((m) => SK_KINDS[m.kind]);
+      if (!found.length) return AS.serial && duration > 0 ? [skStatus(duration)[0]] : [];
+      const span = (m) => (blind() ? '' : m.end < duration - 1 ? ' ' + fmt(m.start) + '–' + fmt(m.end) : ' с ' + fmt(m.start));
+      return found.map((m) => SK_KINDS[m.kind][0] + span(m) + ' · ' + SK_FROM[m.src]);
+    }
     function fpsRows() {
-      const out = { кадры: '', видео: '', GPU: '', вкл: '', выкл: '', снято: '', нейро: '', сеть: '', звук: '' };
+      const out = Object.fromEntries(Object.keys(FPS_ROWS).map((k) => [k, '']));
       let low = false;
-      let pic = null, snd = null, hit = null;
+      let pic = null, snd = null, hit = null, frame = null;
       try { const f = JR.probes.get('картинка'); pic = f && f(); } catch (x) { /* доп ошибся: без его данных *∕ }
       try { const f = JR.probes.get('звук'); snd = f && f(true); } catch (x) { /* то же *∕ }
       try { const f = JR.probes.get('удар'); hit = f && f(); } catch (x) { /* то же *∕ }
+      try { const f = JR.probes.get('кадр'); frame = f && f(); } catch (x) { /* то же *∕ }
+      const at = S.video, end = at.duration;
+      if (!blind()) out.время = fpsLines([[main(fmt(at.currentTime) + (end > 0 && isFinite(end) ? ' / ' + fmt(end) : ''))], [ext(S.rate && S.rate !== 1 ? 'скорость ' + String(S.rate).replace('.', ',') + '×' : '')]]);
       const canvas = fpsCanvas(pic);
       if (FPS.win.length && (JR.fd || FPS.secs >= 1)) {
         let ms = 0, shown = 0, drop = 0;
@@ -8390,11 +9668,12 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
         out.кадры = fpsLines([[main(count), main('пропущено ' + FPS.lost)], [ext(FPS.hz ? 'экран ' + FPS.hz + ' Гц' : ''), ext(FPS.battery ? 'похоже на энергосбережение' : '')]]);
       }
       // нейросеть «Картинки»: строку даёт сама «Картинка» и только пока сеть работает (старая «Картинка» поля не отдаёт)
-      out.GPU = pic && pic.gpu > 0 ? gpuText(pic) : '';
+      const lag = (pic && pic['холст'] && pic['задержка']) || 0;
+      out.GPU = pic && pic.gpu > 0 ? fpsLines([[main(gpuText(pic))], [ext(lag > 0 ? 'картинка позже видео на ' + lag + ' мс' : '')]]) : '';
       const list = (key, by = ' · ') => String((pic && pic[key]) || '').split(by).map(main);
       const also = [['Удар', hit], ['звук', snd]].filter((x) => x[1]), names = (on) => also.filter((x) => !!x[1]['вкл'] === on).map((x) => main(x[0]));
-      out.вкл = fpsLines([[...list('работает'), ...names(true)]]);
-      out.выкл = fpsLines([[...list('выключено'), ...names(false)]]);
+      out.вкл = fpsLines([[...list('работает'), ...names(true)], String((frame && frame['работает']) || '').split(' · ').map(main)]);
+      out.выкл = fpsLines([[...list('выключено'), ...names(false)], [ext(snd && snd['выключено'] ? 'в звуке: ' + snd['выключено'] : '')]]);
       out.снято = fpsLines([[...list('облегчено', ', '), ...list('мешает')]]);
       out.нейро = fpsLines([list('нейро')]);
       const st = S.engine && S.engine.autoState && S.engine.autoState();
@@ -8403,6 +9682,8 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       out.видео = fpsLines([
         [main(q ? q + 'p' : ''), ext(w && v.videoWidth ? '→ ' + Math.round(w) + '×' + Math.round(w * v.videoHeight / v.videoWidth) : '')],
         [ext(st && codecName(st.codec)), ext(st && st.bitrate ? mbit(st.bitrate) + ' Мбит/с' : '')],
+        [ext(st && st.mode === 'auto' ? whyReason(st) : '')],
+        about4k(q).map(ext),
       ]);
       if (st) {
         // сеть всегда в две строки: что идёт сейчас и чем это обеспечено. Не влезающее переходит целым значением.
@@ -8410,10 +9691,12 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
         const max = FPS.max, [rate, age] = (NW.on ? netSpeedText() : speedText(st)).split(' (');
         const from = rate + (rate.endsWith('Мбит/с') && st.bitrate ? ' из ' + mbit(needBits(st)) : ''), whole = age ? from + ' (' + age : from;
         const now = (age && whole.length > max ? [from, age.slice(0, -1)] : [whole]).concat(st.buffer >= 0 ? enoughText(st) : []);
+        const net = S.engine.net && S.engine.net(), streams = (net && net.streams) || 0;
         const mode = st.mode === 'auto' ? 'Авто' : 'вручную', fits = now.concat(mode).join(' · ').length <= max;
         out.сеть = fpsLines([
           (fits ? now.concat(mode) : now).map(main),
           [fits ? null : main(mode), ext(st.ttfb > 0 ? 'ответ ' + Math.round(st.ttfb) + ' мс' : ''), ext(serverText())],
+          [ext(streams ? 'запас качается в ' + streams + (streams === 1 ? ' поток' : ' потока') : '')],
         ], true);
       }
       const a = st && st.audio, track = a ? [codecName(a.codec), chanName(a.channels)].filter(Boolean).join(' ') : '';
@@ -8423,7 +9706,19 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
         proc = !snd['обработка'] ? ['без обработки'] : [snd['что'], db].filter(Boolean);
         if (!proc.length) proc = ['обработка'];
       }
-      out.звук = fpsLines([[main(track)], proc.map(main)]);
+      const late = audioShiftOf(S.currentAudio);
+      const delay = snd && snd['обработка'] ? snd['задержка_мс'] : 0, gaps = snd && snd['срывов_всего'];
+      out.звук = fpsLines([[main(track), ext(a && a.name ? a.name.replace(/^\d+\.\s*∕, '') : '')], [ext(delay > 0 ? 'задержка ' + delay + ' мс' : ''), main(gaps ? 'срывов ' + gaps : '')], [...proc, late && shiftText(late)].map(main)]);
+      const vo = voiceHere(), got = vo && vo.info();
+      if (got) {
+        out.голос = fpsLines([
+          [main('оригинал тише на ' + got.amount + ' %'), main(got.note || got.state)],
+          [ext(got.ahead >= 1 ? 'готово на ' + Math.round(got.ahead) + ' с вперёд' : ''), ext(got.took ? 'счёт ' + (got.took / 1000).toFixed(1).replace('.', ',') + ' с на кусок' : '')],
+        ]);
+      }
+      const sub = curSub();
+      if (sub) out.субт = fpsLines([[main(subName(sub)), main(subShiftOf(sub) ? shiftText(subShiftOf(sub)) : '')]]);
+      out.метки = fpsLines(fpsMarks(end).map((x) => [ext(x)]));
       return { out, low };
     }
     function fpsPaint(now) {
@@ -8462,8 +9757,8 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
     function bindFps(art) {
       FPS.el = el('div', { class: 'up-fps', 'aria-hidden': 'true' });
       FPS.rows = {};
-      for (const k of ['кадры', 'видео', 'GPU', 'вкл', 'выкл', 'снято', 'нейро', 'сеть', 'звук']) {
-        const row = el('div', { class: 'up-fps-row up-fps-' + ({ кадры: 'f', видео: 'v', GPU: 'g', вкл: 'o', выкл: 'x', снято: 'e', нейро: 'r', сеть: 'n', звук: 'a' })[k] }), text = el('span');
+      for (const k in FPS_ROWS) {
+        const row = el('div', { class: 'up-fps-row up-fps-' + FPS_ROWS[k] }), text = el('span');
         row.hidden = true;
         const name = el('b', { title: 'Щёлкните, чтобы свернуть или развернуть строку' }, k);
         name.addEventListener('click', (e) => { e.stopPropagation(); fpsFold(k); });
@@ -8487,7 +9782,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       art.on('hover', wake);
       for (const ev of ['seeking', 'ratechange', 'play']) S.video.addEventListener(ev, fpsGap);
       S.video.addEventListener('playing', () => { if (FPS.pin) wake(true); });      // закреплённые появляются и без мыши: старт, новая серия
-      S.video.addEventListener('pause', () => wake(true));
+      for (const ev of ['pause', 'seeked']) S.video.addEventListener(ev, () => wake(true));
       S.video.addEventListener('emptied', () => {
         fpsGap(); FPS.lost = FPS.frames = FPS.secs = FPS.w = 0; S.host.classList.remove('up-fps-on');
         for (const k in FPS.rows) FPS.rows[k].row.hidden = true;
@@ -11339,6 +12634,12 @@ fn hl(uv: vec2f, lod: f32) -> vec3f {
     muteSave = true;
     try { for (const k in DEFAULTS) if (k in v && typeof v[k] === typeof DEFAULTS[k] && S[k] !== v[k]) set(k, v[k]); } finally { muteSave = false; }
   });
+  // строка «вкл» в панели угла
+  const frameState = () => {
+    const V = F && vis(), glow = V && !V.full && S.ambi;
+    return { работает: [F && S.zoom && F.scale > 1.005 ? 'полосы срезаны ×' + F.scale.toFixed(2).replace('.', ',') : '', glow ? 'подсветка' : ''].filter(Boolean).join(' · ') };
+  };
+  try { UW.__uniplayer.journal.probe('кадр', frameState); } catch (e) { /* старый Плеер без журнала *∕ }
   LIFE.hook({
     off() {
       detach();

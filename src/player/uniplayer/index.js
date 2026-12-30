@@ -175,6 +175,14 @@
 
     /*@include core/hls-audio.js*/
 
+    /*@include core/voice-glue.js*/
+
+    /*@include core/voice-dsp.js*/
+
+    /*@include core/voice-job.js*/
+
+    /*@include core/voice.js*/
+
     /*@include core/skip-tail.js*/
 
     /*@include core/intro-print.js*/

@@ -39,7 +39,10 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .art-bottom .art-progress:hover .art-control-progress .art-control-progress-inner{height:var(--up-bar-now);margin-bottom:max(0px,var(--up-bar-now) - var(--art-progress-height))}
 /* зона, где полоса ловит курсор. Попал: она становится намного выше самой полосы, и ровно вести не нужно; ушёл из неё: снова обычная */
 .up-root .art-bottom .art-progress::before{content:"";position:absolute;left:0;right:0;top:-4px;bottom:0}
-.up-root .art-bottom .art-progress:hover::before{top:calc(-1*clamp(40px,5cqi,200px));bottom:calc(-12px*var(--up-ui,1))}
+.up-root:not(.up-menu-open) .art-bottom .art-progress:hover::before{top:calc(-1*clamp(40px,5cqi,200px));bottom:calc(-12px*var(--up-ui,1))}
+/* открыто меню: оно поверх полосы, зона у полосы обычная, время и кадр под курсором не вылезают */
+.up-root.up-menu-open .art-bottom .art-controls{position:relative;z-index:12}
+.up-root.up-menu-open .art-control-progress-inner :is(.art-progress-tip,.up-frame){visibility:hidden}
 .up-root .art-control-progress-inner .art-progress-loaded,.up-root .art-control-progress-inner .art-progress-played,.up-root .art-control-progress-inner .art-progress-hover{border-radius:var(--rk-r-full)}
 /* первые секунды: просмотренное не уже своей высоты, иначе вместо скруглённого начала видна вертикальная чёрточка; под курсором оно целиком под кружком */
 .up-root .art-bottom .art-progress .art-control-progress-inner .art-progress-played{min-width:calc(var(--up-bar,7px)*var(--up-ui,1))}

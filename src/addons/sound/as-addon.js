@@ -31,7 +31,7 @@
     });
   } catch (e) { /* плеер сайта: просить некому */ }
   // журнал просадок Плеера: переключатели и состояние звука. ход = сколько секунд звука прошло за секунду часов (1 = ровно)
-  const flat = () => { const p = S[S.mode]; return { обработка: S.master, наушники: S.mode === 'hp', 'ровная громкость': p.night.on, речь: p.speech.on, тихий: p.quiet.on, колонки: p.space.on, бас: p.bass.on }; };
+  const flat = () => { const p = S[S.mode]; return { обработка: S.master, наушники: S.mode === 'hp', 'ровная громкость': p.night.on, речь: p.speech.on, 'мягкие с': p.ess.on, тихий: p.quiet.on, колонки: p.space.on, бас: p.bass.on }; };
   let was = flat(), clock = null;
   const note = (what, data) => { try { UW.__uniplayer.journal.add('звук', what, data); } catch (e) { /* журнала нет */ } };
   // список устройств меняется, когда надели или сняли наушники; названий устройств не читаем
@@ -47,12 +47,14 @@
     const e = engines.get(curVideo) || engines.values().next().value;
     if (!e) return { вкл: LIFE.live, контекст: 'нет' };
     const c = e.ctx, now = performance.now(), last = clock;
-    const u = peek === true ? null : underruns(c);
+    const u = underruns(c);
     if (peek !== true) clock = { c, t: c.currentTime, now, u };
     const r = { вкл: LIFE.live, контекст: c.state, частота: c.sampleRate, задержка_мс: Math.round((c.outputLatency || 0) * 1000), обработка: !!e.chain && !e.parked };
+    if (u !== null) r.срывов_всего = u;
     if (r.обработка) {
       const p = S[activeProfile()], g = e.meter().gr;
-      r.что = [p.night.on && 'ровная громкость', p.speech.on && 'речь', p.space.on && (activeProfile() === 'hp' ? 'звук как из колонок' : 'шире звучание'), p.bass.on && 'бас'].filter(Boolean).join(', ');
+      r.выключено = [!p.night.on && 'ровная громкость', !p.speech.on && 'речь', !p.ess.on && 'мягкие «с»', !p.quiet.on && 'тихий режим', !p.space.on && (activeProfile() === 'hp' ? 'как из колонок' : 'шире'), !p.bass.on && 'бас'].filter(Boolean).join(', ');
+      r.что = [p.night.on && 'ровная громкость', p.speech.on && 'речь', p.ess.on && 'мягкие «с»' + (g.ess < -0.5 ? ' −' + Math.round(-g.ess) + ' дБ' : ''), p.space.on && (activeProfile() === 'hp' ? 'звук как из колонок' : 'шире звучание'), p.bass.on && 'бас'].filter(Boolean).join(', ');
       // итог ночного режима: добавленная громкость минус то, что прижато сейчас
       if (p.night.on && isFinite(g.lev)) r.дб = Math.round((g.lev + (g.mk || 0)) * 10) / 10;
     }

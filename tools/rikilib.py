@@ -37,6 +37,13 @@ MODELS = {
 }
 
 
+# сеть «Приглушить оригинал» (Плеер): tools/dfn-wasm/build.mjs; размер и SHA-256 он печатает
+VOICE = {
+    'wasm': ('dfn3.wasm.gz', 2293923, '31a142d17348f1d5aa962bf11dfb974d4590b386b5e085536b9beee2a45261a6'),
+    'model': ('DeepFilterNet3_onnx.tar.gz', 7983136, 'c94d91f70911001c946e0fabb4aa9adc37045f45a03b56008cb0c8244cb63616'),
+}
+
+
 def filmdb():
     """Код читалки базы фильмов с подставленным адресом."""
     return read('shared/filmdb.js').replace("'__FILMDB__'", json.dumps(DATA))
@@ -326,6 +333,7 @@ def uniplayer():
     up = rep(up, r"const HOST = /(^|\.)(kino\.pub|kino\.watch)$/;", "const HOST = { test: (h) => R.isKinopub(h) };   // официальные домены и свой адрес из настроек")
     up = rep(up, "const autoplayNext = () => { const v =", "const autoplayNext = () => { const own = R.val('autonext'); if (own !== 'site') return own === 'on'; const v =")
     up = head_font(up)
+    up = rep(up, "'__VOICEFILES__'", json.dumps({k: {'url': MODEL_BASE + n, 'size': s, 'sha': h} for k, (n, s, h) in VOICE.items()}))
     up = rep(up, "'__SKIPDATA__'", json.dumps(DATA))   # метки пропуска (tools/skipdb/) лежат в той же папке data/
     return up
 
@@ -333,7 +341,7 @@ def uniplayer():
 # Библиотеки плеера: @require выполнился бы на каждой подходящей странице (Artplayer сразу вставляет свой CSS), в том числе на чужом
 # сайте с адресом /item/view/*. Поэтому это @resource: текст исполняется, только когда плеер действительно нужен.
 # родные ключи GM, которые читает и пишет Uniplayer и «кадр»
-PLAYER_KEYS = ['enabled', 'net:*', 'kp-enabled', 'accent', 'accentOwn', 'bar', 'wheel', 'cover', 'coverPat', 'coverTheme', 'hoverPrewarm:*', 'lazy', 'mediaKeys', 'muted', 'pausehide', 'fpsPin', 'fpsFold', 'awayPause', 'wake', 'coverLast', 'barFrames', 'loadInfo', 'ahead', 'aheadBy', 'netWarn', 'origBtn', 'origSec', 'origBack', 'origTop', 'origRu', 'origSubs', 'origVoiceOn', 'origVoice', 'subSize', 'subColor', 'subBack', 'subPos', 'subShift', 'audioShift', 'skip', 'skipIntro', 'skipRecap', 'skipCredits', 'skipWait', 'q', 'rate', 'timeLeft', 'hideTime', 'fps', 'vol', 'settings']
+PLAYER_KEYS = ['enabled', 'net:*', 'kp-enabled', 'accent', 'accentOwn', 'bar', 'wheel', 'cover', 'coverPat', 'coverTheme', 'hoverPrewarm:*', 'lazy', 'mediaKeys', 'muted', 'pausehide', 'fpsPin', 'fpsFold', 'awayPause', 'wake', 'coverLast', 'barFrames', 'loadInfo', 'ahead', 'aheadBy', 'netWarn', 'origBtn', 'origSec', 'origBack', 'origTop', 'origRu', 'origSubs', 'origVoiceOn', 'origVoice', 'subSize', 'subColor', 'subBack', 'subPos', 'subShift', 'audioShift', 'voice', 'voiceAmount', 'skip', 'skipIntro', 'skipRecap', 'skipCredits', 'skipWait', 'q', 'rate', 'timeLeft', 'hideTime', 'fps', 'vol', 'settings']
 LIBS_JS = '\n' + read('player/build/libs.js')
 
 

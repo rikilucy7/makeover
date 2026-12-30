@@ -1,9 +1,9 @@
 //! строки настроек в окне: галочка, ползунок, выбор из нескольких, шаг «−/+»
-    // key: GM-ключ, значение пишется сразу; after(значение) = применить на ходу
+    // key: GM-ключ, значение пишется сразу (null: хранит after); after(значение) = применить на ходу
     function setCheck(name, key, on, after) {
       const row = el('label', { class: 'up-set' }), c = el('input', { type: 'checkbox' });
       c.checked = on;
-      c.addEventListener('change', () => { store.set(key, c.checked); if (after) after(c.checked); });
+      c.addEventListener('change', () => { if (key) store.set(key, c.checked); if (after) after(c.checked); });
       row.append(el('span', null, name), c);
       return row;
     }
