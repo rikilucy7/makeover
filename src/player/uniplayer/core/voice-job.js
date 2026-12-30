@@ -1,7 +1,7 @@
 //! тело Worker чистки: MPEG-TS -> AAC -> отсчёты, речь оригинала (DeepFilterNet3), вычитание (voiceDsp), снова AAC и TS
 // Всё нужное приходит аргументами: функции уходят в Worker своим текстом. df: wasm_bindgen из libDF, dsp: voiceDsp(),
 // pesFromTs из hls-audio.js. Запросы: { init, wasm, model } один раз, потом { id, dub: [сосед|null, кусок, сосед|null], orig: [куски], amount }.
-// Ответы: { id, data: ArrayBuffer|null, matched, sure, ms } или { id, error: 'format'|'failed', message }.
+// Ответы: { id, data: ArrayBuffer|null, matched, sure, fit, ms } или { id, error: 'format'|'failed', message }.
 function voiceJob(df, dsp, pesFromTs) {
   const SR = 48000, AAC = 1024, HOP = 512, LAP = Math.floor(3 * SR / HOP) * HOP, DF_HOP = 480, DF_LAG = 1440;
   // битрейты по порядку: берём первый, который умеет браузер. На Windows можно только 96, 128, 160 и 192 тысячи, и для 5.1 это на каждый канал
@@ -182,7 +182,7 @@ function voiceJob(df, dsp, pesFromTs) {
       if (heard.size > 8) heard.delete(heard.keys().next().value);
     }
     const found = known.matched ? { ...known, out: known.out.slice() } : known;
-    if (!found.matched) { tail = null; return { data: null, matched: false, sure: found.sure }; }
+    if (!found.matched) { tail = null; return { data: null, matched: false, sure: found.sure, fit: found.fit }; }
 
     let code = codes.get(ch);
     if (!code) codes.set(ch, code = await calibrate(ch));
@@ -205,7 +205,7 @@ function voiceJob(df, dsp, pesFromTs) {
     tail = { end: cur.at + n, mix: found.tail, planes: input.map((x) => x.slice(n, pre + n)) };
     const frames = await encode(code.take.map((c) => input[c]));
     if (frames.length < skip + cur.frames.length) throw new Error('кодировщик отдал не всё');
-    return { data: mux(cur, frames.slice(skip, skip + cur.frames.length)), matched: true, sure: found.sure };
+    return { data: mux(cur, frames.slice(skip, skip + cur.frames.length)), matched: true, sure: found.sure, fit: found.fit };
   }
 
   let queue = Promise.resolve();

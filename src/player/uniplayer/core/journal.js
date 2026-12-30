@@ -87,7 +87,7 @@
 
     function saveJournal() {
       const ua = /(Chrome|Firefox|Version)\/(\d+)/.exec(navigator.userAgent) || [];
-      const head = { журнал: 'просадки Плеера', плеер: typeof R === 'object' && R.version ? R.version : VERSION, браузер: ua.slice(1).join(' '), система: jrText(navigator.platform), ядер: navigator.hardwareConcurrency || 0, экран: [screen.width, screen.height, W.devicePixelRatio], сохранён_сек: Math.round((performance.now() - JR.t0) / 1000) };
+      const head = { журнал: 'просадки Плеера', плеер: myVersion(), браузер: ua.slice(1).join(' '), система: jrText(navigator.platform), ядер: navigator.hardwareConcurrency || 0, экран: [screen.width, screen.height, W.devicePixelRatio], сохранён_сек: Math.round((performance.now() - JR.t0) / 1000) };
       const rows = JR.rows.slice(JR.at).concat(JR.rows.slice(0, JR.at));
       const text = '{"о": ' + JSON.stringify(head) + ',\n"строки": [\n' + rows.map((r) => JSON.stringify(r)).join(',\n') + '\n]}\n';
       const d = new Date(), p = (n) => String(n).padStart(2, '0');

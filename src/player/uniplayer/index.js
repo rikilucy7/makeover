@@ -135,6 +135,8 @@
 
     /*@include core/why.js*/
 
+    /*@include ../../shared/tip.js*/
+
     /*@include core/menu.js*/
 
     /*@include core/more.js*/

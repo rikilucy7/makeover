@@ -135,6 +135,8 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-set{display:grid;grid-template-columns:1fr auto;gap:.35em 1em;padding:8px 10px;white-space:nowrap}
 .up-root .up-set input{grid-column:1/-1;width:100%;height:1.6em;margin:0;accent-color:var(--up-accent);cursor:pointer}
 .up-root .up-set input[type=checkbox]{grid-column:auto;width:1.35em;height:1.35em;align-self:center}
+.up-root .up-set:has(>input[type=checkbox]){border-radius:var(--rk-r-xs);cursor:pointer}
+.up-root .up-set:has(>input[type=checkbox]):hover{background:rgba(255,255,255,.1)}
 .up-root .up-set small{grid-column:1/-1;white-space:normal;opacity:.75}
 .up-root .up-set.up-off b,.up-root .up-set.up-off input,.up-root .up-set.up-off .up-seg{opacity:.35}
 .up-root .up-seg{grid-column:1/-1;display:flex;gap:var(--rk-s-4)}
@@ -279,11 +281,12 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
   contain:layout style;opacity:0;visibility:hidden;transition:opacity var(--rk-t-base);text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85)}
 .up-root .up-fps-row{display:flex;align-items:baseline}
 .up-root .up-fps-row[hidden]{display:none}
-.up-root .up-fps-row b{flex:none;width:4.6em;font-weight:var(--rk-fw-medium);opacity:.55;font-size:.9em;text-transform:uppercase;letter-spacing:.04em}
+.up-root .up-fps-row b{flex:none;width:5.8em;font-weight:var(--rk-fw-medium);opacity:.55;font-size:.9em;text-transform:uppercase;letter-spacing:.04em}
 .up-root .up-fps-row span{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;width:var(--up-fps-w,auto);min-width:0;white-space:pre;overflow:hidden;text-overflow:ellipsis}
 .up-root .art-video-player.art-control-show .up-fps,.up-root .art-video-player.art-hover .up-fps,.up-root.up-menu-open .up-fps{opacity:.9;visibility:visible}
 .up-root .up-fps.up-low .up-fps-f,.up-root .up-fps-e{color:#ffc53d}
 .up-root .up-fps-x span{opacity:.6}
+.up-root .up-fps-i span{color:#ffc53d;font-weight:var(--rk-fw-medium)}
 .up-root .up-fps-row b:hover{opacity:1}
 .up-root.up-idle .art-video-player .up-fps{visibility:hidden}
 /* закреплены щелчком: видны и без кнопок, и на паузе */

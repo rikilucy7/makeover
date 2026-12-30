@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Удар
 // @namespace    rikilucy7.udar
-// @version      1.4.15
+// @version      1.4.16
 // @description  Дополнение к Плееру, эксперимент: в тёмных сценах пламя из фильма выходит на чёрные полосы и мягко освещает кадр. Срабатывает редко, без огня картинка не меняется. После установки выключен: включить на странице настроек https://example.com/RikiLucy7, тогда появятся кнопка в плеере и ⌥U. При первом включении скачивает модель глубины (99 МБ). Считается на WebGPU поверх фильма, работает и без дополнения «Плеер: картинка»
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1317,8 +1317,8 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Удар", version: "1.4.15" }, {
-    id: 'udar', icon: 'M13 2L4 14h7l-1 8 9-12h-7z', name: 'Удар', version: '1.4.15', order: 5.5, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
+const R = rikiInit(Object.assign({ name: "Удар", version: "1.4.16" }, {
+    id: 'udar', icon: 'M13 2L4 14h7l-1 8 9-12h-7z', name: 'Удар', version: '1.4.16', order: 5.5, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
     { key: 'kinopub.skip', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Где вы ответили «Не здесь»', move: 'kinopub.hosts', moveLabel: 'Включить',
@@ -1576,7 +1576,9 @@ function rikiAddon(R, o) {
     return false;
   };
   function sync() {
-    const u = player(), want = !!u && R.val(o.key) && fits(u);
+    const u = player();
+    if (u && u.addons) u.addons[R.id] = R.version;             // старый Плеер версий не показывает
+    const want = !!u && R.val(o.key) && fits(u);
     if (!want) { if (life && life.live) { life.pause(); note(false); } return; }
     if (life) { if (!life.live) { life.resume(); note(true); } return; }
     life = rikiLife();

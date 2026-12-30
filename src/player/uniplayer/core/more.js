@@ -33,7 +33,7 @@
         sw.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
         row.appendChild(sw);
       }
-      row.addEventListener('pointerenter', () => { row.title = btn.title; });   // доп меняет подсказку на ходу
+      row.addEventListener('pointerover', () => { row.title = btn.title; });   // доп меняет подсказку на ходу
       row.addEventListener('click', plain ? toggle : () => { closeMenus(); btn.click(); addBack(btn); });
       list.insertBefore(row, [...list.children].find((n) => +n.dataset.index > index) || null);
       return row;

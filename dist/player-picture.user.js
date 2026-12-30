@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.7.3
+// @version      1.7.4
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1319,7 +1319,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.7.3" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.7.4" }, {
     id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1711,7 +1711,9 @@ function rikiAddon(R, o) {
     return false;
   };
   function sync() {
-    const u = player(), want = !!u && R.val(o.key) && fits(u);
+    const u = player();
+    if (u && u.addons) u.addons[R.id] = R.version;             // старый Плеер версий не показывает
+    const want = !!u && R.val(o.key) && fits(u);
     if (!want) { if (life && life.live) { life.pause(); note(false); } return; }
     if (life) { if (!life.live) { life.resume(); note(true); } return; }
     life = rikiLife();

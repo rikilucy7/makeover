@@ -16,7 +16,7 @@
       // нет соотношения и у родителя нет своей высоты: 16:9
       const ownH = mp.parent.getBoundingClientRect().height;
       if (mp.before && mp.before.parentNode === mp.parent) mp.parent.insertBefore(host, mp.before); else mp.parent.appendChild(host);
-      S.host = host; paintLook();
+      S.host = host; paintLook(); rikiTips(host);
       if (mp.mount) mp.mount(host);   // адаптер задаёт размер (Kinopub: как у родной оболочки, 16:9 но не выше 80% окна)
       if (mp.ratio) {
         S.parentEl = mp.parent;

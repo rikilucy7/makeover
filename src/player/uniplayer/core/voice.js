@@ -2,8 +2,9 @@
     // Только отдельная дорожка AAC в MPEG-TS (Kinopub). Фильм чистку не ждёт: загрузчик придерживает кусок звука, только пока впереди
     // есть звук в буфере, не успели или сомневаемся: отдаётся исходный. Выключено: ни запросов, ни таймера, а Worker живёт ещё WARM.
     const VOICE_FILES = '__VOICEFILES__';      // сеть: { wasm, model: { url, size, sha } }, подставляет сборка
-    const VOICE_TICK = 250, VOICE_LEAD = 3, VOICE_NEAR = 0.6, VOICE_WARM = 60000, VOICE_AHEAD = 90, VOICE_HOLD = 8, VOICE_SAFE = 10, VOICE_BAD = 6, VOICE_JOB = 30000;
+    const VOICE_TICK = 250, VOICE_LEAD = 3, VOICE_NEAR = 0.6, VOICE_WARM = 60000, VOICE_AHEAD = 90, VOICE_HOLD = 8, VOICE_SAFE = 10, VOICE_BAD = 6, VOICE_FIT = 0.8, VOICE_JOB = 30000;
     // LEAD: сколько секунд должно остаться играть куску, чтобы его стоило чистить; NEAR: насколько близко к текущему месту меняем звук;
+    // BAD: по стольким кускам судим, подходит ли дорожка; FIT: с такой долей узнанного оригинала речь правда убрана (voice-dsp.js);
     // WARM: сколько мс после выключения Worker и чистые куски ждут, что включат снова
     const voiceId = () => String((S.media && (S.media.film || S.media.id)) || '');
     const voicePref = () => (store.get('voice', {}) || {})[voiceId()] || {};
@@ -12,6 +13,14 @@
       store.set('voice', keepLast(store.get('voice', {}), voiceId(), next.on || next.orig ? next : null));
     }
     const voiceAmount = () => { const n = +store.get('voiceAmount', 100); return n >= 10 && n <= 100 ? n : 100; };
+    // что вышло с куском: [начало строки в углу, пояснение]; % подставляется
+    const VOICE_HOW = {
+      ok: ['оригинал тише на %', ''],
+      weak: ['оригинал убран плохо', 'звук озвучки здесь не совпадает с оригиналом'],
+      off: ['оригинал не убран', 'озвучка здесь не совпала с оригиналом'],
+      quiet: ['оригинал', 'здесь молчит, убирать нечего'],
+      wait: ['оригинал', 'здесь ещё не готово'],
+    };
     const VOICE_AC3 = (t) => /(^|[^a-z])e?c-?3/i.test((t.audioCodec || '') + ' ' + (t.name || ''));
 
     // ----- сеть и Worker: одни на страницу, пока чистка включена -----
@@ -61,11 +70,16 @@
     // ----- один поток hls.js -----
     function makeVoice(far) {
       let hls = null;
-      const done = new Map();       // ключ куска озвучки → { data: ArrayBuffer|null, tag, start, end }
+      const done = new Map();       // ключ куска озвучки → { data: ArrayBuffer|null, tag, start, end, how (VOICE_HOW) }
       const given = new Map();      // что отдано плееру: ключ → { tag ('' = исходный), start, end }
       const raw = new Map(), theirs = new Map(), flushed = new Set();
-      let timer = 0, cool = 0, ready = false, busy = false, gone = false, held = null, orig = null, origName = '', dubUrl = '', flushTag = '', bad = 0, good = false, fails = 0, again = 0, gen = 0, took = 0;
+      let timer = 0, cool = 0, ready = false, busy = false, gone = false, held = null, orig = null, origName = '', dubUrl = '', flushTag = '', fails = 0, again = 0, gen = 0, took = 0;
       let why = '', note = '';
+      const hows = [];              // что вышло с кусками, где в оригинале говорят, по порядку
+      const alien = () => hows.length >= VOICE_BAD && hows.every((x) => x === 'off');
+      // чистим дальше, но человеку говорим, что толку почти нет
+      const hint = () => (hows.length >= VOICE_BAD && hows.slice(-VOICE_BAD).filter((x) => x !== 'ok').length > VOICE_BAD / 2
+        ? 'Почти не действует: звук этой озвучки не совпадает с оригиналом. Попробуйте другую озвучку' : '');
       const keyOf = (f) => farKey(f.url, f.byteRange[0], f.byteRange[1]);
       // с какой силой и по какой дорожке почищено: другая метка = кусок устарел
       const tagNow = () => voiceAmount() + ' ' + origName;
@@ -120,15 +134,15 @@
         if (gone || mine !== gen || net !== voiceNet) return;
         const r = their.length ? await net.ask({ dub, orig: their, amount: amount / 100 }) : { data: null, matched: false };
         if (gone || mine !== gen) return;
-        done.set(keyOf(f), { data: r.data || null, tag: amount + ' ' + origName, start: f.start, end: f.start + f.duration });
+        // sure = 0: сеть не нашла в оригинале речи
+        const how = r.matched ? (r.fit < VOICE_FIT ? 'weak' : 'ok') : r.sure ? 'off' : 'quiet';
+        done.set(keyOf(f), { data: r.data || null, tag: amount + ' ' + origName, start: f.start, end: f.start + f.duration, how });
         if (r.error === 'format') { fails = 3; return say('Формат этой дорожки чистить нельзя'); }
         if (r.error) { log('чистка звука:', r.message); if (++fails >= 3) say('Не получается почистить звук'); return; }
         fails = 0;
-        // дорожка хоть раз совпала: она та, тихие куски без совпадения её не отменяют
-        good = good || !!r.matched;
-        bad = good ? 0 : bad + 1;
-        if (bad >= VOICE_BAD) say('Оригинал не совпал: другой монтаж или не та дорожка');
-        else if (r.matched) say('');
+        if (how !== 'quiet') hows.push(how);
+        if (alien()) say('Оригинал не совпал: другой монтаж или не та дорожка');
+        voice.paint();
         if (r.ms) { took = r.ms; log('кусок ' + Math.round(f.start) + ' с почищен за ' + Math.round(r.ms) + ' мс'); }
       }
 
@@ -158,8 +172,8 @@
         if (!d) return;
         if (d.live || !d.fragments.length || d.fragments[0].encrypted) return say('Этот поток чистить нельзя');
         if (p.orig.name !== origName) { drop(); origName = p.orig.name; }
-        if (p.dub.url !== dubUrl) { dubUrl = p.dub.url; bad = fails = 0; good = false; say(''); }
-        if (bad >= VOICE_BAD || fails >= 3) return;
+        if (p.dub.url !== dubUrl) { dubUrl = p.dub.url; fails = 0; hows.length = 0; say(''); }
+        if (alien() || fails >= 3) return;
         const now = S.video.currentTime, amount = voiceAmount(), main = hls.mainForwardBufferInfo;
         say('');
         const tag = tagNow();
@@ -190,7 +204,7 @@
         } finally { busy = false; }
       }
       // другая дорожка оригинала: всё посчитанное и скачанное не годится
-      function drop() { gen++; done.clear(); theirs.clear(); flushed.clear(); orig = null; origName = ''; bad = fails = 0; good = false; why = ''; release(null); }
+      function drop() { gen++; done.clear(); theirs.clear(); flushed.clear(); orig = null; origName = ''; fails = 0; hows.length = 0; why = ''; release(null); }
 
       // включить или выключить по выбору человека; зовётся при загрузке потока и из меню
       async function sync() {
@@ -228,7 +242,7 @@
         attach(h) { hls = h; sync(); },
         paint() {},
         refresh() { drop(); voice.sync(); },
-        line: () => why || note,
+        line: () => why || note || hint(),
         // для панели в углу: что с тем местом, которое играет, и на сколько секунд вперёд всё готово; null: выключено
         info() {
           if (!voicePref().on) return null;
@@ -236,7 +250,8 @@
           const here = [...given.values()].find(inside), found = [...done.values()].find(inside);
           let end = now;
           for (const x of [...done.values()].sort((a, b) => a.start - b.start)) if (x.start <= end + 0.1 && x.end > end && (!x.data || x.tag === tag)) end = x.end;
-          return { amount: voiceAmount(), note: why || note, state: found && !found.data ? 'здесь убирать нечего' : here && here.tag === tag ? 'работает' : 'здесь ещё не готово', ahead: end - now, took };
+          const [head, tail] = VOICE_HOW[found && (!found.data || (here && here.tag === tag)) ? found.how : 'wait'];
+          return { head: why || note ? '' : head.replace('%', voiceAmount() + ' %'), state: why || note || tail, ahead: end - now, took };
         },
         tracks,
         // название дорожки, которую берём оригиналом; '' если взять нечего
@@ -313,7 +328,7 @@
         const manual = voice.tracks().some((t) => t.name === voicePref().orig);
         const pick = view('Оригинал', 'voice', 'up-fwd');
         const name = manual ? voicePref().orig : voice.picked();
-        pick.append(el('span', { class: 'up-extra' }, (manual ? '' : name ? 'Сам: ' : 'Сам') + (name ? audioName(name).label : '')));
+        pick.append(el('span', { class: 'up-extra' }, name ? (manual ? '' : 'Авто: ') + audioName(name).label : 'Не найден'));
         more.append(setSlider('Насколько', 'voiceAmount', voiceAmount(), 10, 100, 5, (n) => n + '%'), pick);
       };
       voice.paint = paint;
@@ -322,13 +337,13 @@
       paint();
       menu.appendChild(box);
     }
-    // список дорожек: «Сам» или любая вручную
+    // список дорожек: подобрать автоматически или любая вручную
     function voiceList(menu) {
       const voice = voiceHere();
       if (!voice) return;
       const cur = voice.tracks().some((t) => t.name === voicePref().orig) ? voicePref().orig : '';
       for (const name of ['', ...voice.tracks().map((t) => t.name)]) {
-        const n = audioName(name || 'Сам'), row = menuRow(n.label, name === cur, () => { closeMenus(); voiceSave({ orig: name }); voice.refresh(); });
+        const n = audioName(name || 'Подобрать автоматически'), row = menuRow(n.label, name === cur, () => { closeMenus(); voiceSave({ orig: name }); voice.refresh(); });
         if (n.extra) row.append(el('span', { class: 'up-extra' }, n.extra));
         menu.appendChild(row);
       }

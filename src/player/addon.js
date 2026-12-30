@@ -95,7 +95,9 @@ function rikiAddon(R, o) {
     return false;
   };
   function sync() {
-    const u = player(), want = !!u && R.val(o.key) && fits(u);
+    const u = player();
+    if (u && u.addons) u.addons[R.id] = R.version;             // старый Плеер версий не показывает
+    const want = !!u && R.val(o.key) && fits(u);
     if (!want) { if (life && life.live) { life.pause(); note(false); } return; }
     if (life) { if (!life.live) { life.resume(); note(true); } return; }
     life = rikiLife();

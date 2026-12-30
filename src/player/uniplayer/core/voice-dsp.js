@@ -1,23 +1,22 @@
 //! вычитание английской речи из куска озвучки: порт tools/voiceover/chunk.py число в число (тело Worker)
 // Функция самодостаточна: в Worker уходит её текст. Всё моно, 48 кГц, Float32Array или Float64Array.
-// clean(dub, orig, speech, left, right) -> { out, tail, sure, matched }: dub = [сосед | кусок | сосед], orig то же место оригинала,
+// clean(dub, orig, speech, left, right) -> { out, tail, sure, fit, matched }: dub = [сосед | кусок | сосед], orig то же место оригинала,
 // speech речь, найденная сетью в orig; left, right отсчёты соседей. tail: ещё FADE отсчётов после куска, для стыка со следующим.
+// fit 0..1: какая доля оригинала узнаётся в озвучке, пока в нём говорят; выше 0,9 речь убрана, ниже дорожки совпадают лишь местами.
 // Убирать нечего или дорожки не совпали: matched = false, out и tail как были.
 function voiceDsp() {
   const SR = 48000, WIN = 2048, HOP = 512, BINS = WIN / 2 + 1;
-  const DOWN = 4, TAPS = 63, FAR = SR / DOWN, LOOK = 6 * SR / DOWN, LOOK_STEP = SR / DOWN, LOOK_FFT = 2 ** 17, LOOK_BAND = [150, 5000], SURE = 8, SAME = 144;
-  const FINE = 16384, FINE_STEP = 4096, NEAR = 192, FINE_BAND = [200, 6000], JUMP = 8, JUMP_COST = 0.02, CALM = 2;
-  const HALF = 12, BAND_MIN = 8, BAND_GROW = 0.1, PASSES = 2, LOUDEST = 4;
+  const DOWN = 4, TAPS = 63, FAR = SR / DOWN, LOOK = 6 * SR / DOWN, LOOK_STEP = SR / DOWN, LOOK_FFT = 2 ** 17, LOOK_BAND = [150, 5000], SURE = 8, SAME = 1200;
+  const FINE = 8192, FINE_STEP = 1024, NEAR = 1200, FINE_BAND = [200, 6000], JUMP = 3, JUMP_COST = 0.1, LEAP = 12, CALM = 4, TAPS_AT = 16, PHASES = 64;
+  const HALF = 12, BAND_MIN = 8, BAND_GROW = 0.1, PASSES = 2, LOUDEST = 8;
   const LOW = 0.05, FULL = 0.5, VOICE = [200, 4000], SAID = [0.3, 0.7], HISS = [3000, 4000], AROUND = 14, BODY = [60, 2000];
   const SHOT = [0.1, 0.4], BEFORE = 40, STILL = 4;
   const TIE = [0.12, 0.25], SILENT = 1e-8, REACH = 64, FADE = 1024;
   const DIRT = [0.08, 3], FLOOR = [0.25, 0.03], TALK = [200, 3000], TALKS = [0.2, 0.6];
   const hann = (n, div) => Float64Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / div));
-  const HANN = hann(WIN, WIN), OMEGA = Float64Array.from({ length: BINS }, (_, k) => 2 * Math.PI * k / WIN), HZ = Float64Array.from({ length: BINS }, (_, k) => k * SR / WIN);
+  const HANN = hann(WIN, WIN), HZ = Float64Array.from({ length: BINS }, (_, k) => k * SR / WIN);
   const clip = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
   const ramp = (x, lo, hi) => clip((x - lo) / (hi - lo), 0, 1);
-  // np.round: половина к чётному
-  const even = (x) => { const r = Math.round(x); return r - x === 0.5 && r % 2 ? r - 1 : r; };
 
   // ---------- БПФ ----------
   const tables = new Map();
@@ -159,24 +158,24 @@ function voiceDsp() {
     return runs.filter((r) => r.length > 1 || points.length === 1).map((r) => [r[0][0], r[r.length - 1][0], Math.trunc(median(r.map((x) => x[1])))]);
   }
 
-  // ---------- 2. точный сдвиг: путь без скачков (Витерби) ----------
+  // ---------- 2. точный сдвиг (Витерби) ----------
+  // Для каждого отсчёта [a, b). Между скачками сдвиг плывёт плавно. Скачки бывают, если озвучку растягивали под другую скорость фильма:
+  // она склеена из блоков 0,1-0,2 с, и у каждого свой сдвиг
   function track(dub, orig, base, a, b) {
     const at = [], C = [], w = hann(FINE, FINE - 1), size = 2 * NEAR + 1;
     for (let t = a; t < Math.max(a + 1, b); t += FINE_STEP) {
       at.push(t);
       C.push(gcc(cut(dub, t - FINE / 2, FINE, w), cut(orig, t - FINE / 2 - base, FINE, w), 2 * FINE, FINE_BAND, SR, NEAR, 0.8));
     }
-    let cost = Float64Array.from(C[0]);
+    let cost = C[0];
     const back = [];
     for (let i = 1; i < C.length; i++) {
-      const next = new Float64Array(size), from = new Int16Array(size);
+      const next = new Float64Array(size), from = new Int16Array(size), top = argmax(cost), leap = cost[top] - LEAP;
       for (let n = 0; n < size; n++) {
-        let best = -Infinity, arg = n;
-        for (let s = -JUMP; s <= JUMP; s++) {
-          const f = n + s;
-          if (f < 0 || f >= size) continue;
-          const v = cost[f] - JUMP_COST * s * s;
-          if (v > best) { best = v; arg = f; }
+        let best = leap, arg = top;
+        for (let s = Math.max(-JUMP, -n); s <= JUMP && n + s < size; s++) {
+          const v = cost[n + s] - JUMP_COST * s * s;
+          if (v >= best) { best = v; arg = n + s; }
         }
         from[n] = arg; next[n] = best + C[i][n];
       }
@@ -187,32 +186,67 @@ function voiceDsp() {
     path.reverse();
     const peak = Float64Array.from(path, (k, i) => {      // вершина между отсчётами: парабола по трём точкам
       const p = clip(k, 1, size - 2), l = C[i][p - 1], m = C[i][p], r = C[i][p + 1];
-      return p + clip(0.5 * (l - r) / Math.min(l - 2 * m + r, -1e-9), -0.5, 0.5) - NEAR;
+      return base - NEAR + p + clip(0.5 * (l - r) / Math.min(l - 2 * m + r, -1e-9), -0.5, 0.5);
     });
-    return [at, smooth(peak, 1, CALM).map((v) => base + v)];
+    const runs = [];
+    for (let i = 0, from = 0; i < path.length; i++) {
+      if (i + 1 < path.length && Math.abs(path[i + 1] - path[i]) <= JUMP) continue;
+      runs.push({ at: at.slice(from, i + 1), lag: smooth(peak.subarray(from, i + 1), 1, CALM) });
+      from = i + 1;
+    }
+    const delay = new Float64Array(b - a);
+    let start = a;
+    runs.forEach((run, j) => {
+      const next = runs[j + 1], n = run.at.length - 1;
+      const end = next ? border(dub, orig, Math.max(start, run.at[n] - FINE / 4), next.at[0] + FINE / 4, run.lag[n], next.lag[0]) : b;
+      for (let i = start, k = 0; i < end; i++) {
+        while (k < n && run.at[k + 1] < i) k++;
+        const u = k < n ? clip((i - run.at[k]) / FINE_STEP, 0, 1) : 0;
+        delay[i - a] = u ? run.lag[k] * (1 - u) + run.lag[k + 1] * u : run.lag[k];
+      }
+      start = end;
+    });
+    return delay;
   }
-  function interp(x, xs, ys) {
-    if (x <= xs[0]) return ys[0];
-    const n = xs.length;
-    if (x >= xs[n - 1]) return ys[n - 1];
-    let i = 1;
-    while (xs[i] < x) i++;
-    return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+  // где внутри [a, b) сдвиг before сменяется на after: слева больше похоже одно, справа другое
+  function border(dub, orig, a, b, before, after) {
+    // разность соседних отсчётов: иначе решают одни низы
+    const step = (x, lag) => { const c = cut(x, a - 1 - Math.round(lag), b - a + 1); return c.subarray(1).map((v, i) => v - c[i]); };
+    const d = step(dub, 0), x = step(orig, before), y = step(orig, after), power = (v) => v.reduce((s, q) => s + q * q, 0);
+    const g = Math.sqrt(power(d) / (power(x) + power(y) + 1e-12) * 2);
+    let sum = 0, top = 0, at = 0;
+    for (let i = 0; i < d.length; i++) {
+      sum += (d[i] - g * y[i]) ** 2 - (d[i] - g * x[i]) ** 2;
+      if (sum > top) { top = sum; at = i + 1; }
+    }
+    return a + at;
+  }
+  const SINC = Array.from({ length: PHASES + 1 }, (_, p) => {
+    const f = Float64Array.from({ length: TAPS_AT }, (_, i) => {
+      const t = i - TAPS_AT / 2 + 1 - p / PHASES;
+      return (t ? Math.sin(Math.PI * t) / (Math.PI * t) : 1) * (0.5 + 0.5 * Math.cos(2 * Math.PI * t / (TAPS_AT + 1)));
+    });
+    const sum = f.reduce((s, v) => s + v, 0);
+    return f.map((v) => v / sum);
+  });
+  // x, сдвинутый на delay отсчётов, на участке с места a; вне участка нули, длина как у x
+  function moved(x, a, delay) {
+    const out = new Float64Array(x.length);
+    for (let i = 0; i < delay.length; i++) {
+      const where = a + i - delay[i], whole = Math.floor(where), f = SINC[Math.round((where - whole) * PHASES)], from = whole - TAPS_AT / 2 + 1;
+      let sum = 0;
+      for (let k = Math.max(0, -from), n = Math.min(TAPS_AT, x.length - from); k < n; k++) sum += x[from + k] * f[k];
+      out[a + i] = sum;
+    }
+    return out;
   }
 
   // ---------- 3. передача ----------
-  // кадры спектра подряд; с delay кадр берётся из места start - delay (целая часть сдвигом, доля поворотом фазы)
-  function spectra(x, starts, delay) {
+  // кадры спектра подряд
+  function spectra(x, starts) {
     const re = new Float64Array(starts.length * BINS), im = new Float64Array(starts.length * BINS);
     starts.forEach((s, t) => {
-      const whole = delay ? even(delay[t]) : 0, [r, i] = rfft(cut(x, s - whole, WIN, HANN), WIN);
-      if (delay) {
-        const frac = delay[t] - whole;
-        for (let k = 0; k < BINS; k++) {
-          const c = Math.cos(OMEGA[k] * frac), sn = -Math.sin(OMEGA[k] * frac), a = r[k];
-          r[k] = a * c - i[k] * sn; i[k] = a * sn + i[k] * c;
-        }
-      }
+      const [r, i] = rfft(cut(x, s, WIN, HANN), WIN);
       re.set(r, t * BINS); im.set(i, t * BINS);
     });
     return { re, im };
@@ -308,16 +342,25 @@ function voiceDsp() {
     }
     return out;
   }
-  // ---------- 5. доверие: 0..1 на кадр, видно ли на самом деле оригинал внутри озвучки ----------
+  // ---------- 5. доверие: 0..1 на кадр, какая доля оригинала слышна внутри озвучки ----------
   const HEARD = [...MIDS.keys()].filter((b) => MIDS[b] * SR / WIN > VOICE[0] && MIDS[b] * SR / WIN < VOICE[1]);
-  function trusted(tie, Y) {
+  function shared(tie, Y) {
     const T = Y.re.length / BINS, p = byBand(T, (n) => Y.re[n] ** 2 + Y.im[n] ** 2);
     const share = Float64Array.from({ length: T }, (_, t) => {
       let got = 0, all = 0;
       for (const b of HEARD) { got += tie[t * BANDS + b] * p[t * BANDS + b]; all += p[t * BANDS + b]; }
       return got / (all + 1e-9);
     });
-    return smooth(share, 1, HALF).map((v) => ramp(v, TIE[0], TIE[1]));
+    return smooth(share, 1, HALF);
+  }
+  // та же доля, пока в оригинале говорят
+  function whileSaid(share, Z) {
+    const power = share.map((_, t) => {
+      let v = 0;
+      for (let k = 0; k < BINS; k++) if (HZ[k] > VOICE[0] && HZ[k] < VOICE[1]) v += Z.re[t * BINS + k] ** 2 + Z.im[t * BINS + k] ** 2;
+      return v;
+    }), top = power.reduce((a, b) => Math.max(a, b), 0);
+    return [...share].filter((_, t) => power[t] > 0.1 * top);
   }
 
   // ---------- 6. что вычесть: речь и шум сжатия, который остался на её месте ----------
@@ -352,7 +395,7 @@ function voiceDsp() {
 
   function clean(dub, orig, speech, left, right) {
     const n = dub.length - left - right, size = n + Math.min(FADE, right);
-    const done = (y, sure, matched) => ({ out: y.slice(0, n), tail: y.slice(n, size), sure, matched });
+    const said = [], done = (y, sure, matched) => ({ out: y.slice(0, n), tail: y.slice(n, size), sure, fit: said.length ? median(said) : 0, matched });
     const asIs = (sure) => done(Float64Array.from(dub.subarray(left, left + size)), sure, false);
     let power = 0;
     for (const v of speech) power += v * v;
@@ -364,16 +407,16 @@ function voiceDsp() {
     parts.forEach(([, , base], i) => {
       const lo = i === 0 ? 0 : parts[i - 1][1];                 // до последней точки соседнего монтажа: где связь сильнее, тот и прав
       const hi = i === parts.length - 1 ? dub.length : parts[i + 1][0];
-      const [at, path] = track(dub, orig, base, lo, hi);
       const mine = [];
       starts.forEach((s, t) => { if (s + WIN > lo && s < hi) mine.push(t); });
       if (!mine.length) return;
-      const where = mine.map((t) => starts[t]), delay = where.map((s) => interp(s + WIN / 2, at, path));
+      const where = mine.map((t) => starts[t]), delay = track(dub, orig, base, lo, hi);
       // кадры монтажа идут подряд
       const from0 = mine[0] * BINS, to0 = from0 + mine.length * BINS;
       const own = { re: X.re.subarray(from0, to0), im: X.im.subarray(from0, to0) };
-      const Y = spectra(orig, where, delay), Z = spectra(speech, where, delay), { H, tie } = transfer(own, Y);
-      const seen = trusted(tie, Y), got = removed(own, Y, Z, H);
+      const [Y, Z] = [orig, speech].map((x) => spectra(moved(x, lo, delay), where)), { H, tie } = transfer(own, Y);
+      const share = shared(tie, Y), seen = share.map((v) => ramp(v, TIE[0], TIE[1])), got = removed(own, Y, Z, H);
+      said.push(...whileSaid(share, Z));
       mine.forEach((t, j) => {
         if (seen[j] <= trust[t]) return;
         trust[t] = seen[j];

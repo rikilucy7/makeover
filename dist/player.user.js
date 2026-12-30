@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.25.3
+// @version      3.25.4
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1322,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.25.3" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.25.4" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -1649,7 +1649,9 @@ function rikiAddon(R, o) {
     return false;
   };
   function sync() {
-    const u = player(), want = !!u && R.val(o.key) && fits(u);
+    const u = player();
+    if (u && u.addons) u.addons[R.id] = R.version;             // старый Плеер версий не показывает
+    const want = !!u && R.val(o.key) && fits(u);
     if (!want) { if (life && life.live) { life.pause(); note(false); } return; }
     if (life) { if (!life.live) { life.resume(); note(true); } return; }
     life = rikiLife();
@@ -1781,7 +1783,9 @@ MODULES.player = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteVal
 
     // ---------- API для улучшалок ----------
     const handlers = {};
+    const myVersion = () => (typeof R === 'object' && R.version) || VERSION;      // версия скрипта, какой её видит Violentmonkey
     const api = {
+      addons: {},                               // версии допов, отмечаются сами (addon.js)
       version: VERSION, claimed: false, ready: false, video: null, root: null, art: null, media: null, source: null,
       on(n, f) { (handlers[n] || (handlers[n] = [])).push(f); return api; },
       off(n, f) { handlers[n] = (handlers[n] || []).filter((x) => x !== f); return api; },
@@ -2033,6 +2037,8 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
 .up-root .up-set{display:grid;grid-template-columns:1fr auto;gap:.35em 1em;padding:8px 10px;white-space:nowrap}
 .up-root .up-set input{grid-column:1/-1;width:100%;height:1.6em;margin:0;accent-color:var(--up-accent);cursor:pointer}
 .up-root .up-set input[type=checkbox]{grid-column:auto;width:1.35em;height:1.35em;align-self:center}
+.up-root .up-set:has(>input[type=checkbox]){border-radius:var(--rk-r-xs);cursor:pointer}
+.up-root .up-set:has(>input[type=checkbox]):hover{background:rgba(255,255,255,.1)}
 .up-root .up-set small{grid-column:1/-1;white-space:normal;opacity:.75}
 .up-root .up-set.up-off b,.up-root .up-set.up-off input,.up-root .up-set.up-off .up-seg{opacity:.35}
 .up-root .up-seg{grid-column:1/-1;display:flex;gap:var(--rk-s-4)}
@@ -2250,11 +2256,12 @@ html[data-bs-theme=dark] .up-root::after,html[data-kvt=dark] .up-root::after{bor
   contain:layout style;opacity:0;visibility:hidden;transition:opacity var(--rk-t-base);text-shadow:0 0 2px rgba(0,0,0,.95),0 1px 5px rgba(0,0,0,.85)}
 .up-root .up-fps-row{display:flex;align-items:baseline}
 .up-root .up-fps-row[hidden]{display:none}
-.up-root .up-fps-row b{flex:none;width:4.6em;font-weight:var(--rk-fw-medium);opacity:.55;font-size:.9em;text-transform:uppercase;letter-spacing:.04em}
+.up-root .up-fps-row b{flex:none;width:5.8em;font-weight:var(--rk-fw-medium);opacity:.55;font-size:.9em;text-transform:uppercase;letter-spacing:.04em}
 .up-root .up-fps-row span{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;width:var(--up-fps-w,auto);min-width:0;white-space:pre;overflow:hidden;text-overflow:ellipsis}
 .up-root .art-video-player.art-control-show .up-fps,.up-root .art-video-player.art-hover .up-fps,.up-root.up-menu-open .up-fps{opacity:.9;visibility:visible}
 .up-root .up-fps.up-low .up-fps-f,.up-root .up-fps-e{color:#ffc53d}
 .up-root .up-fps-x span{opacity:.6}
+.up-root .up-fps-i span{color:#ffc53d;font-weight:var(--rk-fw-medium)}
 .up-root .up-fps-row b:hover{opacity:1}
 .up-root.up-idle .art-video-player .up-fps{visibility:hidden}
 /* закреплены щелчком: видны и без кнопок, и на паузе *∕
@@ -3221,7 +3228,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       // нет соотношения и у родителя нет своей высоты: 16:9
       const ownH = mp.parent.getBoundingClientRect().height;
       if (mp.before && mp.before.parentNode === mp.parent) mp.parent.insertBefore(host, mp.before); else mp.parent.appendChild(host);
-      S.host = host; paintLook();
+      S.host = host; paintLook(); rikiTips(host);
       if (mp.mount) mp.mount(host);   // адаптер задаёт размер (Kinopub: как у родной оболочки, 16:9 но не выше 80% окна)
       if (mp.ratio) {
         S.parentEl = mp.parent;
@@ -3827,6 +3834,77 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
     }
     function uiWake() { if (!UI.timer && !S.destroyed) UI.timer = setInterval(uiTick, 1000); }
 
+  const rikiTips = (root) => {
+    const WAIT = 500, AGAIN = 400, GAP = 8;      // мс до показа; мс, пока соседняя подсказка появляется сразу; отступ, px
+    const WINDOW = '.up-menu, .up-ext, .dropdown-menu, [role=menu], [role=dialog]';
+    const CONTROL = 'a, button, input, select, textarea, label, summary, [role=button], [title], .up-btn, .up-it';
+    const LOOK = 'all:initial;position:fixed;inset:auto;margin:0;box-sizing:border-box;width:max-content;max-width:min(24em,60vw);padding:.45em .75em;border-radius:.6em;'
+      + 'background:rgba(18,17,14,.95);color:#f3efe7;box-shadow:0 10px 28px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.08);'
+      + 'font:500 clamp(13px,.95vw,26px)/1.35 var(--rk-font,system-ui),system-ui,sans-serif;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none;';
+    let cur = null, text = '', timer = 0, box = null, hidAt = -1e9;
+
+    const shown = () => !!box && box.matches(':popover-open');
+    const hide = () => { clearTimeout(timer); if (shown()) { box.hidePopover(); hidAt = performance.now(); } };
+    // скрипт сменил подсказку, пока мышь над элементом
+    const watch = new MutationObserver(() => {
+      const t = cur && cur.getAttribute('title');
+      if (!t) return;
+      text = t; cur.removeAttribute('title');
+      if (shown()) show();
+    });
+    const release = () => {
+      hide(); watch.disconnect();
+      if (cur && !cur.hasAttribute('title')) cur.setAttribute('title', text);
+      cur = null;
+    };
+    const claim = (el) => {
+      cur = el; text = el.getAttribute('title');
+      el.removeAttribute('title');
+      watch.observe(el, { attributes: true, attributeFilter: ['title'] });
+      timer = setTimeout(show, performance.now() - hidAt < AGAIN ? 0 : WAIT);
+    };
+    // то же самое уже написано на элементе и видно целиком
+    const plain = (s) => s.replace(/\s+/g, ' ').trim();
+    const same = (el) => plain(el.innerText || '') === plain(text) && ![el, ...el.querySelectorAll('*')].some((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflowX !== 'visible');
+
+    function show() {
+      if (!cur || !cur.isConnected || !text.trim() || same(cur)) return hide();
+      if (!box) { box = document.createElement('div'); box.popover = 'manual'; box.setAttribute('role', 'tooltip'); box.style.cssText = LOOK; }
+      if (!box.isConnected) document.documentElement.appendChild(box);
+      box.textContent = text;
+      if (!shown()) box.showPopover();      // верхний слой: видно и на весь экран, и поверх любых окон
+      const at = place(cur.getBoundingClientRect(), cur.closest(WINDOW), box.getBoundingClientRect());
+      if (!at) return hide();
+      box.style.left = at[0] + 'px'; box.style.top = at[1] + 'px';
+    }
+    // первое место, где подсказка помещается и не закрывает другие кнопки; такого нет: первое, где помещается
+    function place(r, win, b) {
+      const W = innerWidth, H = innerHeight, o = win ? win.getBoundingClientRect() : r;
+      const keep = (v, max) => Math.max(GAP, Math.min(v, max - GAP)), x = keep(r.left + (r.width - b.width) / 2, W - b.width), y = keep(r.top + (r.height - b.height) / 2, H - b.height);
+      const above = [x, o.top - GAP - b.height], below = [x, o.bottom + GAP], left = [o.left - GAP - b.width, y], right = [o.right + GAP, y];
+      const fits = (win ? [left, right, above, below] : [above, below, right, left])
+        .filter(([l, t]) => l >= GAP && t >= GAP && l + b.width <= W - GAP && t + b.height <= H - GAP);
+      const free = ([l, t]) => [.05, .5, .95].every((i) => [.1, .9].every((j) => {
+        const under = document.elementFromPoint(l + b.width * i, t + b.height * j), c = under && under.closest(CONTROL);
+        return !c || c.contains(cur) || cur.contains(c);
+      }));
+      return fits.find(free) || fits[0];
+    }
+
+    root.addEventListener('pointerover', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      let el = e.target;
+      while (el && el !== cur && !(el.getAttribute && el.getAttribute('title'))) el = el.parentElement;
+      if (el === cur) return;
+      release();
+      if (el && root.contains(el)) claim(el);
+    });
+    root.addEventListener('pointerout', (e) => { if (!e.relatedTarget || !root.contains(e.relatedTarget)) release(); });
+    // щелчок, клавиша, прокрутка: подсказка больше не нужна, пока мышь не уйдёт и не вернётся
+    for (const ev of ['pointerdown', 'keydown', 'wheel', 'scroll']) window.addEventListener(ev, hide, { capture: true, passive: true });
+    window.addEventListener('blur', hide);
+  };
+
     // ---------- меню (качество, озвучка, субтитры, скорость) ----------
     function closeMenus() {
       for (const m of D.querySelectorAll('#uniplayer .up-menu.up-open')) m.classList.remove('up-open');
@@ -3844,9 +3922,9 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       art.controls.add({
         name: o.name, position: o.position || 'right', index: o.index, html: '',
         mounted: ($el) => {
-          if (o.tooltip) $el.setAttribute('title', o.tooltip);
           $el.classList.add('art-control-up-' + o.name);
           const btn = el('div', { class: 'up-btn ' + (o.cls || '') }, o.html);
+          if (o.tooltip) btn.title = o.tooltip;      // не на $el: меню лежит в нём, и подсказка всплывала бы поверх пунктов
           const menu = el('div', { class: 'up-menu' });
           $el.appendChild(btn); $el.appendChild(menu);
           let parts = [];
@@ -3950,7 +4028,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
         sw.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
         row.appendChild(sw);
       }
-      row.addEventListener('pointerenter', () => { row.title = btn.title; });   // доп меняет подсказку на ходу
+      row.addEventListener('pointerover', () => { row.title = btn.title; });   // доп меняет подсказку на ходу
       row.addEventListener('click', plain ? toggle : () => { closeMenus(); btn.click(); addBack(btn); });
       list.insertBefore(row, [...list.children].find((n) => +n.dataset.index > index) || null);
       return row;
@@ -6491,24 +6569,23 @@ return wasm_bindgen;
 }
 
 // Функция самодостаточна: в Worker уходит её текст. Всё моно, 48 кГц, Float32Array или Float64Array.
-// clean(dub, orig, speech, left, right) -> { out, tail, sure, matched }: dub = [сосед | кусок | сосед], orig то же место оригинала,
+// clean(dub, orig, speech, left, right) -> { out, tail, sure, fit, matched }: dub = [сосед | кусок | сосед], orig то же место оригинала,
 // speech речь, найденная сетью в orig; left, right отсчёты соседей. tail: ещё FADE отсчётов после куска, для стыка со следующим.
+// fit 0..1: какая доля оригинала узнаётся в озвучке, пока в нём говорят; выше 0,9 речь убрана, ниже дорожки совпадают лишь местами.
 // Убирать нечего или дорожки не совпали: matched = false, out и tail как были.
 function voiceDsp() {
   const SR = 48000, WIN = 2048, HOP = 512, BINS = WIN / 2 + 1;
-  const DOWN = 4, TAPS = 63, FAR = SR / DOWN, LOOK = 6 * SR / DOWN, LOOK_STEP = SR / DOWN, LOOK_FFT = 2 ** 17, LOOK_BAND = [150, 5000], SURE = 8, SAME = 144;
-  const FINE = 16384, FINE_STEP = 4096, NEAR = 192, FINE_BAND = [200, 6000], JUMP = 8, JUMP_COST = 0.02, CALM = 2;
-  const HALF = 12, BAND_MIN = 8, BAND_GROW = 0.1, PASSES = 2, LOUDEST = 4;
+  const DOWN = 4, TAPS = 63, FAR = SR / DOWN, LOOK = 6 * SR / DOWN, LOOK_STEP = SR / DOWN, LOOK_FFT = 2 ** 17, LOOK_BAND = [150, 5000], SURE = 8, SAME = 1200;
+  const FINE = 8192, FINE_STEP = 1024, NEAR = 1200, FINE_BAND = [200, 6000], JUMP = 3, JUMP_COST = 0.1, LEAP = 12, CALM = 4, TAPS_AT = 16, PHASES = 64;
+  const HALF = 12, BAND_MIN = 8, BAND_GROW = 0.1, PASSES = 2, LOUDEST = 8;
   const LOW = 0.05, FULL = 0.5, VOICE = [200, 4000], SAID = [0.3, 0.7], HISS = [3000, 4000], AROUND = 14, BODY = [60, 2000];
   const SHOT = [0.1, 0.4], BEFORE = 40, STILL = 4;
   const TIE = [0.12, 0.25], SILENT = 1e-8, REACH = 64, FADE = 1024;
   const DIRT = [0.08, 3], FLOOR = [0.25, 0.03], TALK = [200, 3000], TALKS = [0.2, 0.6];
   const hann = (n, div) => Float64Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / div));
-  const HANN = hann(WIN, WIN), OMEGA = Float64Array.from({ length: BINS }, (_, k) => 2 * Math.PI * k / WIN), HZ = Float64Array.from({ length: BINS }, (_, k) => k * SR / WIN);
+  const HANN = hann(WIN, WIN), HZ = Float64Array.from({ length: BINS }, (_, k) => k * SR / WIN);
   const clip = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
   const ramp = (x, lo, hi) => clip((x - lo) / (hi - lo), 0, 1);
-  // np.round: половина к чётному
-  const even = (x) => { const r = Math.round(x); return r - x === 0.5 && r % 2 ? r - 1 : r; };
 
   // ---------- БПФ ----------
   const tables = new Map();
@@ -6650,24 +6727,24 @@ function voiceDsp() {
     return runs.filter((r) => r.length > 1 || points.length === 1).map((r) => [r[0][0], r[r.length - 1][0], Math.trunc(median(r.map((x) => x[1])))]);
   }
 
-  // ---------- 2. точный сдвиг: путь без скачков (Витерби) ----------
+  // ---------- 2. точный сдвиг (Витерби) ----------
+  // Для каждого отсчёта [a, b). Между скачками сдвиг плывёт плавно. Скачки бывают, если озвучку растягивали под другую скорость фильма:
+  // она склеена из блоков 0,1-0,2 с, и у каждого свой сдвиг
   function track(dub, orig, base, a, b) {
     const at = [], C = [], w = hann(FINE, FINE - 1), size = 2 * NEAR + 1;
     for (let t = a; t < Math.max(a + 1, b); t += FINE_STEP) {
       at.push(t);
       C.push(gcc(cut(dub, t - FINE / 2, FINE, w), cut(orig, t - FINE / 2 - base, FINE, w), 2 * FINE, FINE_BAND, SR, NEAR, 0.8));
     }
-    let cost = Float64Array.from(C[0]);
+    let cost = C[0];
     const back = [];
     for (let i = 1; i < C.length; i++) {
-      const next = new Float64Array(size), from = new Int16Array(size);
+      const next = new Float64Array(size), from = new Int16Array(size), top = argmax(cost), leap = cost[top] - LEAP;
       for (let n = 0; n < size; n++) {
-        let best = -Infinity, arg = n;
-        for (let s = -JUMP; s <= JUMP; s++) {
-          const f = n + s;
-          if (f < 0 || f >= size) continue;
-          const v = cost[f] - JUMP_COST * s * s;
-          if (v > best) { best = v; arg = f; }
+        let best = leap, arg = top;
+        for (let s = Math.max(-JUMP, -n); s <= JUMP && n + s < size; s++) {
+          const v = cost[n + s] - JUMP_COST * s * s;
+          if (v >= best) { best = v; arg = n + s; }
         }
         from[n] = arg; next[n] = best + C[i][n];
       }
@@ -6678,32 +6755,67 @@ function voiceDsp() {
     path.reverse();
     const peak = Float64Array.from(path, (k, i) => {      // вершина между отсчётами: парабола по трём точкам
       const p = clip(k, 1, size - 2), l = C[i][p - 1], m = C[i][p], r = C[i][p + 1];
-      return p + clip(0.5 * (l - r) / Math.min(l - 2 * m + r, -1e-9), -0.5, 0.5) - NEAR;
+      return base - NEAR + p + clip(0.5 * (l - r) / Math.min(l - 2 * m + r, -1e-9), -0.5, 0.5);
     });
-    return [at, smooth(peak, 1, CALM).map((v) => base + v)];
+    const runs = [];
+    for (let i = 0, from = 0; i < path.length; i++) {
+      if (i + 1 < path.length && Math.abs(path[i + 1] - path[i]) <= JUMP) continue;
+      runs.push({ at: at.slice(from, i + 1), lag: smooth(peak.subarray(from, i + 1), 1, CALM) });
+      from = i + 1;
+    }
+    const delay = new Float64Array(b - a);
+    let start = a;
+    runs.forEach((run, j) => {
+      const next = runs[j + 1], n = run.at.length - 1;
+      const end = next ? border(dub, orig, Math.max(start, run.at[n] - FINE / 4), next.at[0] + FINE / 4, run.lag[n], next.lag[0]) : b;
+      for (let i = start, k = 0; i < end; i++) {
+        while (k < n && run.at[k + 1] < i) k++;
+        const u = k < n ? clip((i - run.at[k]) / FINE_STEP, 0, 1) : 0;
+        delay[i - a] = u ? run.lag[k] * (1 - u) + run.lag[k + 1] * u : run.lag[k];
+      }
+      start = end;
+    });
+    return delay;
   }
-  function interp(x, xs, ys) {
-    if (x <= xs[0]) return ys[0];
-    const n = xs.length;
-    if (x >= xs[n - 1]) return ys[n - 1];
-    let i = 1;
-    while (xs[i] < x) i++;
-    return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+  // где внутри [a, b) сдвиг before сменяется на after: слева больше похоже одно, справа другое
+  function border(dub, orig, a, b, before, after) {
+    // разность соседних отсчётов: иначе решают одни низы
+    const step = (x, lag) => { const c = cut(x, a - 1 - Math.round(lag), b - a + 1); return c.subarray(1).map((v, i) => v - c[i]); };
+    const d = step(dub, 0), x = step(orig, before), y = step(orig, after), power = (v) => v.reduce((s, q) => s + q * q, 0);
+    const g = Math.sqrt(power(d) / (power(x) + power(y) + 1e-12) * 2);
+    let sum = 0, top = 0, at = 0;
+    for (let i = 0; i < d.length; i++) {
+      sum += (d[i] - g * y[i]) ** 2 - (d[i] - g * x[i]) ** 2;
+      if (sum > top) { top = sum; at = i + 1; }
+    }
+    return a + at;
+  }
+  const SINC = Array.from({ length: PHASES + 1 }, (_, p) => {
+    const f = Float64Array.from({ length: TAPS_AT }, (_, i) => {
+      const t = i - TAPS_AT / 2 + 1 - p / PHASES;
+      return (t ? Math.sin(Math.PI * t) / (Math.PI * t) : 1) * (0.5 + 0.5 * Math.cos(2 * Math.PI * t / (TAPS_AT + 1)));
+    });
+    const sum = f.reduce((s, v) => s + v, 0);
+    return f.map((v) => v / sum);
+  });
+  // x, сдвинутый на delay отсчётов, на участке с места a; вне участка нули, длина как у x
+  function moved(x, a, delay) {
+    const out = new Float64Array(x.length);
+    for (let i = 0; i < delay.length; i++) {
+      const where = a + i - delay[i], whole = Math.floor(where), f = SINC[Math.round((where - whole) * PHASES)], from = whole - TAPS_AT / 2 + 1;
+      let sum = 0;
+      for (let k = Math.max(0, -from), n = Math.min(TAPS_AT, x.length - from); k < n; k++) sum += x[from + k] * f[k];
+      out[a + i] = sum;
+    }
+    return out;
   }
 
   // ---------- 3. передача ----------
-  // кадры спектра подряд; с delay кадр берётся из места start - delay (целая часть сдвигом, доля поворотом фазы)
-  function spectra(x, starts, delay) {
+  // кадры спектра подряд
+  function spectra(x, starts) {
     const re = new Float64Array(starts.length * BINS), im = new Float64Array(starts.length * BINS);
     starts.forEach((s, t) => {
-      const whole = delay ? even(delay[t]) : 0, [r, i] = rfft(cut(x, s - whole, WIN, HANN), WIN);
-      if (delay) {
-        const frac = delay[t] - whole;
-        for (let k = 0; k < BINS; k++) {
-          const c = Math.cos(OMEGA[k] * frac), sn = -Math.sin(OMEGA[k] * frac), a = r[k];
-          r[k] = a * c - i[k] * sn; i[k] = a * sn + i[k] * c;
-        }
-      }
+      const [r, i] = rfft(cut(x, s, WIN, HANN), WIN);
       re.set(r, t * BINS); im.set(i, t * BINS);
     });
     return { re, im };
@@ -6799,16 +6911,25 @@ function voiceDsp() {
     }
     return out;
   }
-  // ---------- 5. доверие: 0..1 на кадр, видно ли на самом деле оригинал внутри озвучки ----------
+  // ---------- 5. доверие: 0..1 на кадр, какая доля оригинала слышна внутри озвучки ----------
   const HEARD = [...MIDS.keys()].filter((b) => MIDS[b] * SR / WIN > VOICE[0] && MIDS[b] * SR / WIN < VOICE[1]);
-  function trusted(tie, Y) {
+  function shared(tie, Y) {
     const T = Y.re.length / BINS, p = byBand(T, (n) => Y.re[n] ** 2 + Y.im[n] ** 2);
     const share = Float64Array.from({ length: T }, (_, t) => {
       let got = 0, all = 0;
       for (const b of HEARD) { got += tie[t * BANDS + b] * p[t * BANDS + b]; all += p[t * BANDS + b]; }
       return got / (all + 1e-9);
     });
-    return smooth(share, 1, HALF).map((v) => ramp(v, TIE[0], TIE[1]));
+    return smooth(share, 1, HALF);
+  }
+  // та же доля, пока в оригинале говорят
+  function whileSaid(share, Z) {
+    const power = share.map((_, t) => {
+      let v = 0;
+      for (let k = 0; k < BINS; k++) if (HZ[k] > VOICE[0] && HZ[k] < VOICE[1]) v += Z.re[t * BINS + k] ** 2 + Z.im[t * BINS + k] ** 2;
+      return v;
+    }), top = power.reduce((a, b) => Math.max(a, b), 0);
+    return [...share].filter((_, t) => power[t] > 0.1 * top);
   }
 
   // ---------- 6. что вычесть: речь и шум сжатия, который остался на её месте ----------
@@ -6843,7 +6964,7 @@ function voiceDsp() {
 
   function clean(dub, orig, speech, left, right) {
     const n = dub.length - left - right, size = n + Math.min(FADE, right);
-    const done = (y, sure, matched) => ({ out: y.slice(0, n), tail: y.slice(n, size), sure, matched });
+    const said = [], done = (y, sure, matched) => ({ out: y.slice(0, n), tail: y.slice(n, size), sure, fit: said.length ? median(said) : 0, matched });
     const asIs = (sure) => done(Float64Array.from(dub.subarray(left, left + size)), sure, false);
     let power = 0;
     for (const v of speech) power += v * v;
@@ -6855,16 +6976,16 @@ function voiceDsp() {
     parts.forEach(([, , base], i) => {
       const lo = i === 0 ? 0 : parts[i - 1][1];                 // до последней точки соседнего монтажа: где связь сильнее, тот и прав
       const hi = i === parts.length - 1 ? dub.length : parts[i + 1][0];
-      const [at, path] = track(dub, orig, base, lo, hi);
       const mine = [];
       starts.forEach((s, t) => { if (s + WIN > lo && s < hi) mine.push(t); });
       if (!mine.length) return;
-      const where = mine.map((t) => starts[t]), delay = where.map((s) => interp(s + WIN / 2, at, path));
+      const where = mine.map((t) => starts[t]), delay = track(dub, orig, base, lo, hi);
       // кадры монтажа идут подряд
       const from0 = mine[0] * BINS, to0 = from0 + mine.length * BINS;
       const own = { re: X.re.subarray(from0, to0), im: X.im.subarray(from0, to0) };
-      const Y = spectra(orig, where, delay), Z = spectra(speech, where, delay), { H, tie } = transfer(own, Y);
-      const seen = trusted(tie, Y), got = removed(own, Y, Z, H);
+      const [Y, Z] = [orig, speech].map((x) => spectra(moved(x, lo, delay), where)), { H, tie } = transfer(own, Y);
+      const share = shared(tie, Y), seen = share.map((v) => ramp(v, TIE[0], TIE[1])), got = removed(own, Y, Z, H);
+      said.push(...whileSaid(share, Z));
       mine.forEach((t, j) => {
         if (seen[j] <= trust[t]) return;
         trust[t] = seen[j];
@@ -6889,7 +7010,7 @@ function voiceDsp() {
 
 // Всё нужное приходит аргументами: функции уходят в Worker своим текстом. df: wasm_bindgen из libDF, dsp: voiceDsp(),
 // pesFromTs из hls-audio.js. Запросы: { init, wasm, model } один раз, потом { id, dub: [сосед|null, кусок, сосед|null], orig: [куски], amount }.
-// Ответы: { id, data: ArrayBuffer|null, matched, sure, ms } или { id, error: 'format'|'failed', message }.
+// Ответы: { id, data: ArrayBuffer|null, matched, sure, fit, ms } или { id, error: 'format'|'failed', message }.
 function voiceJob(df, dsp, pesFromTs) {
   const SR = 48000, AAC = 1024, HOP = 512, LAP = Math.floor(3 * SR / HOP) * HOP, DF_HOP = 480, DF_LAG = 1440;
   // битрейты по порядку: берём первый, который умеет браузер. На Windows можно только 96, 128, 160 и 192 тысячи, и для 5.1 это на каждый канал
@@ -7070,7 +7191,7 @@ function voiceJob(df, dsp, pesFromTs) {
       if (heard.size > 8) heard.delete(heard.keys().next().value);
     }
     const found = known.matched ? { ...known, out: known.out.slice() } : known;
-    if (!found.matched) { tail = null; return { data: null, matched: false, sure: found.sure }; }
+    if (!found.matched) { tail = null; return { data: null, matched: false, sure: found.sure, fit: found.fit }; }
 
     let code = codes.get(ch);
     if (!code) codes.set(ch, code = await calibrate(ch));
@@ -7093,7 +7214,7 @@ function voiceJob(df, dsp, pesFromTs) {
     tail = { end: cur.at + n, mix: found.tail, planes: input.map((x) => x.slice(n, pre + n)) };
     const frames = await encode(code.take.map((c) => input[c]));
     if (frames.length < skip + cur.frames.length) throw new Error('кодировщик отдал не всё');
-    return { data: mux(cur, frames.slice(skip, skip + cur.frames.length)), matched: true, sure: found.sure };
+    return { data: mux(cur, frames.slice(skip, skip + cur.frames.length)), matched: true, sure: found.sure, fit: found.fit };
   }
 
   let queue = Promise.resolve();
@@ -7122,8 +7243,9 @@ function voiceJob(df, dsp, pesFromTs) {
     // Только отдельная дорожка AAC в MPEG-TS (Kinopub). Фильм чистку не ждёт: загрузчик придерживает кусок звука, только пока впереди
     // есть звук в буфере, не успели или сомневаемся: отдаётся исходный. Выключено: ни запросов, ни таймера, а Worker живёт ещё WARM.
     const VOICE_FILES = {"wasm": {"url": "https://raw.githubusercontent.com/rikilucy7/makeover/main/models/dfn3.wasm.gz", "size": 2293923, "sha": "31a142d17348f1d5aa962bf11dfb974d4590b386b5e085536b9beee2a45261a6"}, "model": {"url": "https://raw.githubusercontent.com/rikilucy7/makeover/main/models/DeepFilterNet3_onnx.tar.gz", "size": 7983136, "sha": "c94d91f70911001c946e0fabb4aa9adc37045f45a03b56008cb0c8244cb63616"}};      // сеть: { wasm, model: { url, size, sha } }, подставляет сборка
-    const VOICE_TICK = 250, VOICE_LEAD = 3, VOICE_NEAR = 0.6, VOICE_WARM = 60000, VOICE_AHEAD = 90, VOICE_HOLD = 8, VOICE_SAFE = 10, VOICE_BAD = 6, VOICE_JOB = 30000;
+    const VOICE_TICK = 250, VOICE_LEAD = 3, VOICE_NEAR = 0.6, VOICE_WARM = 60000, VOICE_AHEAD = 90, VOICE_HOLD = 8, VOICE_SAFE = 10, VOICE_BAD = 6, VOICE_FIT = 0.8, VOICE_JOB = 30000;
     // LEAD: сколько секунд должно остаться играть куску, чтобы его стоило чистить; NEAR: насколько близко к текущему месту меняем звук;
+    // BAD: по стольким кускам судим, подходит ли дорожка; FIT: с такой долей узнанного оригинала речь правда убрана (voice-dsp.js);
     // WARM: сколько мс после выключения Worker и чистые куски ждут, что включат снова
     const voiceId = () => String((S.media && (S.media.film || S.media.id)) || '');
     const voicePref = () => (store.get('voice', {}) || {})[voiceId()] || {};
@@ -7132,6 +7254,14 @@ function voiceJob(df, dsp, pesFromTs) {
       store.set('voice', keepLast(store.get('voice', {}), voiceId(), next.on || next.orig ? next : null));
     }
     const voiceAmount = () => { const n = +store.get('voiceAmount', 100); return n >= 10 && n <= 100 ? n : 100; };
+    // что вышло с куском: [начало строки в углу, пояснение]; % подставляется
+    const VOICE_HOW = {
+      ok: ['оригинал тише на %', ''],
+      weak: ['оригинал убран плохо', 'звук озвучки здесь не совпадает с оригиналом'],
+      off: ['оригинал не убран', 'озвучка здесь не совпала с оригиналом'],
+      quiet: ['оригинал', 'здесь молчит, убирать нечего'],
+      wait: ['оригинал', 'здесь ещё не готово'],
+    };
     const VOICE_AC3 = (t) => /(^|[^a-z])e?c-?3/i.test((t.audioCodec || '') + ' ' + (t.name || ''));
 
     // ----- сеть и Worker: одни на страницу, пока чистка включена -----
@@ -7181,11 +7311,16 @@ function voiceJob(df, dsp, pesFromTs) {
     // ----- один поток hls.js -----
     function makeVoice(far) {
       let hls = null;
-      const done = new Map();       // ключ куска озвучки → { data: ArrayBuffer|null, tag, start, end }
+      const done = new Map();       // ключ куска озвучки → { data: ArrayBuffer|null, tag, start, end, how (VOICE_HOW) }
       const given = new Map();      // что отдано плееру: ключ → { tag ('' = исходный), start, end }
       const raw = new Map(), theirs = new Map(), flushed = new Set();
-      let timer = 0, cool = 0, ready = false, busy = false, gone = false, held = null, orig = null, origName = '', dubUrl = '', flushTag = '', bad = 0, good = false, fails = 0, again = 0, gen = 0, took = 0;
+      let timer = 0, cool = 0, ready = false, busy = false, gone = false, held = null, orig = null, origName = '', dubUrl = '', flushTag = '', fails = 0, again = 0, gen = 0, took = 0;
       let why = '', note = '';
+      const hows = [];              // что вышло с кусками, где в оригинале говорят, по порядку
+      const alien = () => hows.length >= VOICE_BAD && hows.every((x) => x === 'off');
+      // чистим дальше, но человеку говорим, что толку почти нет
+      const hint = () => (hows.length >= VOICE_BAD && hows.slice(-VOICE_BAD).filter((x) => x !== 'ok').length > VOICE_BAD / 2
+        ? 'Почти не действует: звук этой озвучки не совпадает с оригиналом. Попробуйте другую озвучку' : '');
       const keyOf = (f) => farKey(f.url, f.byteRange[0], f.byteRange[1]);
       // с какой силой и по какой дорожке почищено: другая метка = кусок устарел
       const tagNow = () => voiceAmount() + ' ' + origName;
@@ -7240,15 +7375,15 @@ function voiceJob(df, dsp, pesFromTs) {
         if (gone || mine !== gen || net !== voiceNet) return;
         const r = their.length ? await net.ask({ dub, orig: their, amount: amount / 100 }) : { data: null, matched: false };
         if (gone || mine !== gen) return;
-        done.set(keyOf(f), { data: r.data || null, tag: amount + ' ' + origName, start: f.start, end: f.start + f.duration });
+        // sure = 0: сеть не нашла в оригинале речи
+        const how = r.matched ? (r.fit < VOICE_FIT ? 'weak' : 'ok') : r.sure ? 'off' : 'quiet';
+        done.set(keyOf(f), { data: r.data || null, tag: amount + ' ' + origName, start: f.start, end: f.start + f.duration, how });
         if (r.error === 'format') { fails = 3; return say('Формат этой дорожки чистить нельзя'); }
         if (r.error) { log('чистка звука:', r.message); if (++fails >= 3) say('Не получается почистить звук'); return; }
         fails = 0;
-        // дорожка хоть раз совпала: она та, тихие куски без совпадения её не отменяют
-        good = good || !!r.matched;
-        bad = good ? 0 : bad + 1;
-        if (bad >= VOICE_BAD) say('Оригинал не совпал: другой монтаж или не та дорожка');
-        else if (r.matched) say('');
+        if (how !== 'quiet') hows.push(how);
+        if (alien()) say('Оригинал не совпал: другой монтаж или не та дорожка');
+        voice.paint();
         if (r.ms) { took = r.ms; log('кусок ' + Math.round(f.start) + ' с почищен за ' + Math.round(r.ms) + ' мс'); }
       }
 
@@ -7278,8 +7413,8 @@ function voiceJob(df, dsp, pesFromTs) {
         if (!d) return;
         if (d.live || !d.fragments.length || d.fragments[0].encrypted) return say('Этот поток чистить нельзя');
         if (p.orig.name !== origName) { drop(); origName = p.orig.name; }
-        if (p.dub.url !== dubUrl) { dubUrl = p.dub.url; bad = fails = 0; good = false; say(''); }
-        if (bad >= VOICE_BAD || fails >= 3) return;
+        if (p.dub.url !== dubUrl) { dubUrl = p.dub.url; fails = 0; hows.length = 0; say(''); }
+        if (alien() || fails >= 3) return;
         const now = S.video.currentTime, amount = voiceAmount(), main = hls.mainForwardBufferInfo;
         say('');
         const tag = tagNow();
@@ -7310,7 +7445,7 @@ function voiceJob(df, dsp, pesFromTs) {
         } finally { busy = false; }
       }
       // другая дорожка оригинала: всё посчитанное и скачанное не годится
-      function drop() { gen++; done.clear(); theirs.clear(); flushed.clear(); orig = null; origName = ''; bad = fails = 0; good = false; why = ''; release(null); }
+      function drop() { gen++; done.clear(); theirs.clear(); flushed.clear(); orig = null; origName = ''; fails = 0; hows.length = 0; why = ''; release(null); }
 
       // включить или выключить по выбору человека; зовётся при загрузке потока и из меню
       async function sync() {
@@ -7348,7 +7483,7 @@ function voiceJob(df, dsp, pesFromTs) {
         attach(h) { hls = h; sync(); },
         paint() {},
         refresh() { drop(); voice.sync(); },
-        line: () => why || note,
+        line: () => why || note || hint(),
         // для панели в углу: что с тем местом, которое играет, и на сколько секунд вперёд всё готово; null: выключено
         info() {
           if (!voicePref().on) return null;
@@ -7356,7 +7491,8 @@ function voiceJob(df, dsp, pesFromTs) {
           const here = [...given.values()].find(inside), found = [...done.values()].find(inside);
           let end = now;
           for (const x of [...done.values()].sort((a, b) => a.start - b.start)) if (x.start <= end + 0.1 && x.end > end && (!x.data || x.tag === tag)) end = x.end;
-          return { amount: voiceAmount(), note: why || note, state: found && !found.data ? 'здесь убирать нечего' : here && here.tag === tag ? 'работает' : 'здесь ещё не готово', ahead: end - now, took };
+          const [head, tail] = VOICE_HOW[found && (!found.data || (here && here.tag === tag)) ? found.how : 'wait'];
+          return { head: why || note ? '' : head.replace('%', voiceAmount() + ' %'), state: why || note || tail, ahead: end - now, took };
         },
         tracks,
         // название дорожки, которую берём оригиналом; '' если взять нечего
@@ -7433,7 +7569,7 @@ function voiceJob(df, dsp, pesFromTs) {
         const manual = voice.tracks().some((t) => t.name === voicePref().orig);
         const pick = view('Оригинал', 'voice', 'up-fwd');
         const name = manual ? voicePref().orig : voice.picked();
-        pick.append(el('span', { class: 'up-extra' }, (manual ? '' : name ? 'Сам: ' : 'Сам') + (name ? audioName(name).label : '')));
+        pick.append(el('span', { class: 'up-extra' }, name ? (manual ? '' : 'Авто: ') + audioName(name).label : 'Не найден'));
         more.append(setSlider('Насколько', 'voiceAmount', voiceAmount(), 10, 100, 5, (n) => n + '%'), pick);
       };
       voice.paint = paint;
@@ -7442,13 +7578,13 @@ function voiceJob(df, dsp, pesFromTs) {
       paint();
       menu.appendChild(box);
     }
-    // список дорожек: «Сам» или любая вручную
+    // список дорожек: подобрать автоматически или любая вручную
     function voiceList(menu) {
       const voice = voiceHere();
       if (!voice) return;
       const cur = voice.tracks().some((t) => t.name === voicePref().orig) ? voicePref().orig : '';
       for (const name of ['', ...voice.tracks().map((t) => t.name)]) {
-        const n = audioName(name || 'Сам'), row = menuRow(n.label, name === cur, () => { closeMenus(); voiceSave({ orig: name }); voice.refresh(); });
+        const n = audioName(name || 'Подобрать автоматически'), row = menuRow(n.label, name === cur, () => { closeMenus(); voiceSave({ orig: name }); voice.refresh(); });
         if (n.extra) row.append(el('span', { class: 'up-extra' }, n.extra));
         menu.appendChild(row);
       }
@@ -9583,7 +9719,7 @@ function voiceJob(df, dsp, pesFromTs) {
 
     function saveJournal() {
       const ua = /(Chrome|Firefox|Version)\/(\d+)/.exec(navigator.userAgent) || [];
-      const head = { журнал: 'просадки Плеера', плеер: typeof R === 'object' && R.version ? R.version : VERSION, браузер: ua.slice(1).join(' '), система: jrText(navigator.platform), ядер: navigator.hardwareConcurrency || 0, экран: [screen.width, screen.height, W.devicePixelRatio], сохранён_сек: Math.round((performance.now() - JR.t0) / 1000) };
+      const head = { журнал: 'просадки Плеера', плеер: myVersion(), браузер: ua.slice(1).join(' '), система: jrText(navigator.platform), ядер: navigator.hardwareConcurrency || 0, экран: [screen.width, screen.height, W.devicePixelRatio], сохранён_сек: Math.round((performance.now() - JR.t0) / 1000) };
       const rows = JR.rows.slice(JR.at).concat(JR.rows.slice(0, JR.at));
       const text = '{"о": ' + JSON.stringify(head) + ',\n"строки": [\n' + rows.map((r) => JSON.stringify(r)).join(',\n') + '\n]}\n';
       const d = new Date(), p = (n) => String(n).padStart(2, '0');
@@ -9602,12 +9738,14 @@ function voiceJob(df, dsp, pesFromTs) {
     // САМОГО фильма: когда видео замедляется вслед за звуком, браузер пропусков не считает, а первое число падает.
     const FPS_N = 3, FPS_NARROW = 600;
     const FPS_LINE = 56, FPS_LINE_NARROW = 23;   // длиннее строку не делаем: переносим целыми значениями
-    // буквы от ширины плеера, чтобы читалось с дивана; сколько их влезает в свою половину кадра (см. .up-fps: поля 32, подпись 4.2em, буква 0.605em)
+    // буквы от ширины плеера, чтобы читалось с дивана; сколько их влезает в свою половину кадра (см. .up-fps: поля 32, подпись 5.3em, буква 0.605em)
     const fpsFont = (w) => Math.min(40, Math.max(11, w * 0.0094));
-    const fpsFit = (w, f) => Math.min(FPS_LINE, Math.floor((w * 0.49 - 32 - 4.2 * f) / (0.605 * f)));
+    const fpsFit = (w, f) => Math.min(FPS_LINE, Math.floor((w * 0.49 - 32 - 5.3 * f) / (0.605 * f)));
     // строки сверху вниз и буква класса для стилей
-    const FPS_ROWS = { время: 't', кадры: 'f', видео: 'v', GPU: 'g', вкл: 'o', выкл: 'x', снято: 'e', нейро: 'r', сеть: 'n', звук: 'a', голос: 's', субт: 'u', метки: 'm' };
-    const FPS = { on: store.get('fps', true) !== false, pin: store.get('fpsPin', false) === true, fold: new Set(store.get('fpsFold', [])), el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
+    const FPS_ROWS = { версия: 'i', время: 't', кадры: 'f', видео: 'v', GPU: 'g', вкл: 'o', выкл: 'x', снято: 'e', нейро: 'r', сеть: 'n', звук: 'a', голос: 's', субт: 'u', метки: 'm' };
+    const FPS_WIDE = 5000;         // мс: столько блок помнит ширину исчезнувшей длинной строки
+    const FPS_ADDONS = { 'player-picture': 'Картинка', 'player-sound': 'Звук', udar: 'Удар' };
+    const FPS = { on: store.get('fps', true) !== false, pin: store.get('fpsPin', false) === true, fold: new Set(store.get('fpsFold', [])), el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], wide: [], narrow: false, max: FPS_LINE, battery: false };
     function fpsSample(ms, shown, tot, drop, run) {
       if (FPS.skip) { FPS.skip = false; return; }      // секунда, в которую начали, перемотали или сменили скорость, неполная
       if (run > 0 && run < ms * (S.rate || 1) / 500) { FPS.frames += tot; FPS.secs += run; }
@@ -9692,6 +9830,7 @@ function voiceJob(df, dsp, pesFromTs) {
       try { const f = JR.probes.get('звук'); snd = f && f(true); } catch (x) { /* то же *∕ }
       try { const f = JR.probes.get('удар'); hit = f && f(); } catch (x) { /* то же *∕ }
       try { const f = JR.probes.get('кадр'); frame = f && f(); } catch (x) { /* то же *∕ }
+      out.версия = fpsLines([[main('Плеер ' + myVersion())], Object.keys(FPS_ADDONS).filter((id) => api.addons[id]).map((id) => ext(FPS_ADDONS[id] + ' ' + api.addons[id]))]);
       const at = S.video, end = at.duration;
       if (!blind()) out.время = fpsLines([[main(fmt(at.currentTime) + (end > 0 && isFinite(end) ? ' / ' + fmt(end) : ''))], [ext(S.rate && S.rate !== 1 ? 'скорость ' + String(S.rate).replace('.', ',') + '×' : '')]]);
       const canvas = fpsCanvas(pic);
@@ -9751,7 +9890,7 @@ function voiceJob(df, dsp, pesFromTs) {
       const vo = voiceHere(), got = vo && vo.info();
       if (got) {
         out.голос = fpsLines([
-          [main('оригинал тише на ' + got.amount + ' %'), main(got.note || got.state)],
+          [main(got.head), main(got.state)],
           [ext(got.ahead >= 1 ? 'готово на ' + Math.round(got.ahead) + ' с вперёд' : ''), ext(got.took ? 'счёт ' + (got.took / 1000).toFixed(1).replace('.', ',') + ' с на кусок' : '')],
         ]);
       }
@@ -9767,14 +9906,17 @@ function voiceJob(df, dsp, pesFromTs) {
       FPS.at = t;
       if (!FPS.hz) fpsScreen();
       const { out, low } = fpsRows();
+      let widest = 0;
       for (const k in FPS.rows) {
         const r = FPS.rows[k], text = out[k] && FPS.fold.has(k) ? '…' : out[k];
         if (r.text.textContent !== text) r.text.textContent = text;
         if (r.row.hidden !== !text) r.row.hidden = !text;
-        // ширина блока только растёт: цифры меняются каждую секунду, а блок не должен ходить туда-сюда
-        const w = Math.max(...text.split('\n').map((l) => l.length));
-        if (w > FPS.w) { FPS.w = w; FPS.el.style.setProperty('--up-fps-w', w + 'ch'); }
+        widest = Math.max(widest, ...text.split('\n').map((l) => l.length));
       }
+      // ширина: самая длинная строка за последние секунды. Цифры меняются каждую секунду, а блок не должен ходить туда-сюда
+      FPS.wide = FPS.wide.filter((x) => t - x[0] < FPS_WIDE);
+      FPS.wide.push([t, widest]);
+      FPS.el.style.setProperty('--up-fps-w', Math.max(...FPS.wide.map((x) => x[1])) + 'ch');
       FPS.el.classList.toggle('up-low', low);
       FPS.el.classList.toggle('up-slow', NW.on);
       S.host.classList.add('up-fps-on');
@@ -9823,7 +9965,7 @@ function voiceJob(df, dsp, pesFromTs) {
       S.video.addEventListener('playing', () => { if (FPS.pin) wake(true); });      // закреплённые появляются и без мыши: старт, новая серия
       for (const ev of ['pause', 'seeked']) S.video.addEventListener(ev, () => wake(true));
       S.video.addEventListener('emptied', () => {
-        fpsGap(); FPS.lost = FPS.frames = FPS.secs = FPS.w = 0; S.host.classList.remove('up-fps-on');
+        fpsGap(); FPS.lost = FPS.frames = FPS.secs = FPS.wide.length = 0; S.host.classList.remove('up-fps-on');
         for (const k in FPS.rows) FPS.rows[k].row.hidden = true;
       });
       // узкий плеер: только главное. Ширину отдаёт сам наблюдатель, вёрстку не читаем
@@ -9832,7 +9974,7 @@ function voiceJob(df, dsp, pesFromTs) {
         if (!width) return;
         const n = width < FPS_NARROW, f = fpsFont(width), max = n ? FPS_LINE_NARROW : fpsFit(width, f);
         for (const e of [FPS.el, NW.el]) e.style.fontSize = n ? '' : f + 'px';
-        if (max !== FPS.max) { FPS.narrow = n; FPS.max = max; FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w'); }
+        if (max !== FPS.max) { FPS.narrow = n; FPS.max = max; FPS.wide.length = 0; }
         S.host.classList.toggle('up-narrow', n);
       }).observe(art.template.$player); } catch (x) { /* без наблюдателя показываем всё *∕ }
     }
@@ -9840,7 +9982,7 @@ function voiceJob(df, dsp, pesFromTs) {
     function fpsFold(k) {
       if (!FPS.fold.delete(k)) FPS.fold.add(k);
       store.set('fpsFold', [...FPS.fold]);
-      FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w');
+      FPS.wide.length = 0;
       fpsPaint(true);
     }
     function setPin(on, quiet) {

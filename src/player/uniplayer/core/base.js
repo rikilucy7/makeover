@@ -25,7 +25,9 @@
 
     // ---------- API для улучшалок ----------
     const handlers = {};
+    const myVersion = () => (typeof R === 'object' && R.version) || VERSION;      // версия скрипта, какой её видит Violentmonkey
     const api = {
+      addons: {},                               // версии допов, отмечаются сами (addon.js)
       version: VERSION, claimed: false, ready: false, video: null, root: null, art: null, media: null, source: null,
       on(n, f) { (handlers[n] || (handlers[n] = [])).push(f); return api; },
       off(n, f) { handlers[n] = (handlers[n] || []).filter((x) => x !== f); return api; },

@@ -16,9 +16,9 @@
       art.controls.add({
         name: o.name, position: o.position || 'right', index: o.index, html: '',
         mounted: ($el) => {
-          if (o.tooltip) $el.setAttribute('title', o.tooltip);
           $el.classList.add('art-control-up-' + o.name);
           const btn = el('div', { class: 'up-btn ' + (o.cls || '') }, o.html);
+          if (o.tooltip) btn.title = o.tooltip;      // не на $el: меню лежит в нём, и подсказка всплывала бы поверх пунктов
           const menu = el('div', { class: 'up-menu' });
           $el.appendChild(btn); $el.appendChild(menu);
           let parts = [];

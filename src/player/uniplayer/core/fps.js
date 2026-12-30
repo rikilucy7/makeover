@@ -1,4 +1,4 @@
-//! панель в правом верхнем углу: место фильма, кадры, видео, видеокарта, что включено и что снято, нейросеть, сеть, звук, чистка голоса. Счёт кадров даёт журнал, остальное autoState() и пробы допов
+//! панель в правом верхнем углу: версии, место фильма, кадры, видео, видеокарта, что включено и что снято, нейросеть, сеть, звук, чистка голоса. Счёт кадров даёт журнал, остальное autoState() и пробы допов
     // ---------- панель ----------
     // Видна ровно тогда же, когда нижняя панель; пока не видна, ничего не считаем и DOM не трогаем. Показываем только измеренное:
     // чего не знаем, того в строке нет. На узком плеере остаётся главное (второстепенное помечено ext).
@@ -6,12 +6,14 @@
     // САМОГО фильма: когда видео замедляется вслед за звуком, браузер пропусков не считает, а первое число падает.
     const FPS_N = 3, FPS_NARROW = 600;
     const FPS_LINE = 56, FPS_LINE_NARROW = 23;   // длиннее строку не делаем: переносим целыми значениями
-    // буквы от ширины плеера, чтобы читалось с дивана; сколько их влезает в свою половину кадра (см. .up-fps: поля 32, подпись 4.2em, буква 0.605em)
+    // буквы от ширины плеера, чтобы читалось с дивана; сколько их влезает в свою половину кадра (см. .up-fps: поля 32, подпись 5.3em, буква 0.605em)
     const fpsFont = (w) => Math.min(40, Math.max(11, w * 0.0094));
-    const fpsFit = (w, f) => Math.min(FPS_LINE, Math.floor((w * 0.49 - 32 - 4.2 * f) / (0.605 * f)));
+    const fpsFit = (w, f) => Math.min(FPS_LINE, Math.floor((w * 0.49 - 32 - 5.3 * f) / (0.605 * f)));
     // строки сверху вниз и буква класса для стилей
-    const FPS_ROWS = { время: 't', кадры: 'f', видео: 'v', GPU: 'g', вкл: 'o', выкл: 'x', снято: 'e', нейро: 'r', сеть: 'n', звук: 'a', голос: 's', субт: 'u', метки: 'm' };
-    const FPS = { on: store.get('fps', true) !== false, pin: store.get('fpsPin', false) === true, fold: new Set(store.get('fpsFold', [])), el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], w: 0, narrow: false, max: FPS_LINE, battery: false };
+    const FPS_ROWS = { версия: 'i', время: 't', кадры: 'f', видео: 'v', GPU: 'g', вкл: 'o', выкл: 'x', снято: 'e', нейро: 'r', сеть: 'n', звук: 'a', голос: 's', субт: 'u', метки: 'm' };
+    const FPS_WIDE = 5000;         // мс: столько блок помнит ширину исчезнувшей длинной строки
+    const FPS_ADDONS = { 'player-picture': 'Картинка', 'player-sound': 'Звук', udar: 'Удар' };
+    const FPS = { on: store.get('fps', true) !== false, pin: store.get('fpsPin', false) === true, fold: new Set(store.get('fpsFold', [])), el: null, rows: null, win: [], lost: 0, n: 0, skip: true, frames: 0, secs: 0, at: 0, hz: 0, timing: false, cv: [], wide: [], narrow: false, max: FPS_LINE, battery: false };
     function fpsSample(ms, shown, tot, drop, run) {
       if (FPS.skip) { FPS.skip = false; return; }      // секунда, в которую начали, перемотали или сменили скорость, неполная
       if (run > 0 && run < ms * (S.rate || 1) / 500) { FPS.frames += tot; FPS.secs += run; }
@@ -96,6 +98,7 @@
       try { const f = JR.probes.get('звук'); snd = f && f(true); } catch (x) { /* то же */ }
       try { const f = JR.probes.get('удар'); hit = f && f(); } catch (x) { /* то же */ }
       try { const f = JR.probes.get('кадр'); frame = f && f(); } catch (x) { /* то же */ }
+      out.версия = fpsLines([[main('Плеер ' + myVersion())], Object.keys(FPS_ADDONS).filter((id) => api.addons[id]).map((id) => ext(FPS_ADDONS[id] + ' ' + api.addons[id]))]);
       const at = S.video, end = at.duration;
       if (!blind()) out.время = fpsLines([[main(fmt(at.currentTime) + (end > 0 && isFinite(end) ? ' / ' + fmt(end) : ''))], [ext(S.rate && S.rate !== 1 ? 'скорость ' + String(S.rate).replace('.', ',') + '×' : '')]]);
       const canvas = fpsCanvas(pic);
@@ -155,7 +158,7 @@
       const vo = voiceHere(), got = vo && vo.info();
       if (got) {
         out.голос = fpsLines([
-          [main('оригинал тише на ' + got.amount + ' %'), main(got.note || got.state)],
+          [main(got.head), main(got.state)],
           [ext(got.ahead >= 1 ? 'готово на ' + Math.round(got.ahead) + ' с вперёд' : ''), ext(got.took ? 'счёт ' + (got.took / 1000).toFixed(1).replace('.', ',') + ' с на кусок' : '')],
         ]);
       }
@@ -171,14 +174,17 @@
       FPS.at = t;
       if (!FPS.hz) fpsScreen();
       const { out, low } = fpsRows();
+      let widest = 0;
       for (const k in FPS.rows) {
         const r = FPS.rows[k], text = out[k] && FPS.fold.has(k) ? '…' : out[k];
         if (r.text.textContent !== text) r.text.textContent = text;
         if (r.row.hidden !== !text) r.row.hidden = !text;
-        // ширина блока только растёт: цифры меняются каждую секунду, а блок не должен ходить туда-сюда
-        const w = Math.max(...text.split('\n').map((l) => l.length));
-        if (w > FPS.w) { FPS.w = w; FPS.el.style.setProperty('--up-fps-w', w + 'ch'); }
+        widest = Math.max(widest, ...text.split('\n').map((l) => l.length));
       }
+      // ширина: самая длинная строка за последние секунды. Цифры меняются каждую секунду, а блок не должен ходить туда-сюда
+      FPS.wide = FPS.wide.filter((x) => t - x[0] < FPS_WIDE);
+      FPS.wide.push([t, widest]);
+      FPS.el.style.setProperty('--up-fps-w', Math.max(...FPS.wide.map((x) => x[1])) + 'ch');
       FPS.el.classList.toggle('up-low', low);
       FPS.el.classList.toggle('up-slow', NW.on);
       S.host.classList.add('up-fps-on');
@@ -227,7 +233,7 @@
       S.video.addEventListener('playing', () => { if (FPS.pin) wake(true); });      // закреплённые появляются и без мыши: старт, новая серия
       for (const ev of ['pause', 'seeked']) S.video.addEventListener(ev, () => wake(true));
       S.video.addEventListener('emptied', () => {
-        fpsGap(); FPS.lost = FPS.frames = FPS.secs = FPS.w = 0; S.host.classList.remove('up-fps-on');
+        fpsGap(); FPS.lost = FPS.frames = FPS.secs = FPS.wide.length = 0; S.host.classList.remove('up-fps-on');
         for (const k in FPS.rows) FPS.rows[k].row.hidden = true;
       });
       // узкий плеер: только главное. Ширину отдаёт сам наблюдатель, вёрстку не читаем
@@ -236,7 +242,7 @@
         if (!width) return;
         const n = width < FPS_NARROW, f = fpsFont(width), max = n ? FPS_LINE_NARROW : fpsFit(width, f);
         for (const e of [FPS.el, NW.el]) e.style.fontSize = n ? '' : f + 'px';
-        if (max !== FPS.max) { FPS.narrow = n; FPS.max = max; FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w'); }
+        if (max !== FPS.max) { FPS.narrow = n; FPS.max = max; FPS.wide.length = 0; }
         S.host.classList.toggle('up-narrow', n);
       }).observe(art.template.$player); } catch (x) { /* без наблюдателя показываем всё */ }
     }
@@ -244,7 +250,7 @@
     function fpsFold(k) {
       if (!FPS.fold.delete(k)) FPS.fold.add(k);
       store.set('fpsFold', [...FPS.fold]);
-      FPS.w = 0; FPS.el.style.removeProperty('--up-fps-w');
+      FPS.wide.length = 0;
       fpsPaint(true);
     }
     function setPin(on, quiet) {
