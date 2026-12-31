@@ -465,57 +465,56 @@ ${around.map(([dx, dy]) => `  {
   // ---- пыль и царапины: пятно есть только в одном кадре --------------------------------------------------------------------------------
   // Известны прошлый чистый (cur + d1) и следующий (base + d2), оба сдвинуты на место текущего. Пятно отличается от обоих в одну сторону,
   // они между собой совпадают, и кольцо вокруг совпадает тоже (движение найдено верно, лишнее только само пятно)
-  const DG_DUST = { thr: 0.1, same: 0.03, most: 0.018, room: 0.3 };
+  const DG_DUST = { thr: 0.1, same: 0.035, most: 0.018, room: 0.3 };
   // поле следующий → текущий, перевёрнутое: второго поиска нет
   const dgMirrorSrc = () => dgKernel([dgSamp, dgTex('flow'), dgOut('dst')], `  var b = -${dgSample('flow', 'uv')}.xy;
   b = -${dgSample('flow', 'uv + b / vec2f(dim)')}.xy;
   b = -${dgSample('flow', 'uv + b / vec2f(dim)')}.xy;
   textureStore(dst, p, vec4f(b, 0.0, 0.0));`);
-  const dgHitSrc = () => dgKernel([dgTex('cur'), dgTex('base'), dgTex('d1'), dgTex('d2'), dgOut('dst')], `  var s1 = 0.0;
-  var s2 = 0.0;
-  for (var y = -1; y <= 1; y++) {
-    for (var x = -1; x <= 1; x++) {
-      let at = clamp(p + vec2i(x, y), vec2i(0), dim - vec2i(1));
-      s1 += dot(textureLoad(d1, at, 0).rgb, LW);
-      s2 += dot(textureLoad(cur, at, 0).rgb - textureLoad(base, at, 0).rgb - textureLoad(d2, at, 0).rgb, LW);
-    }
-  }
-  let a = -s1 / 9.0;
-  let b = s2 / 9.0;
+  // поиск идёт на половинном размере: пятно меньше двух точек всё равно неотличимо от зерна. Четыре выборки = сглаженный квадрат 4×4 с краями
+  const dgHitSrc = () => dgKernel([dgSamp, dgTex('cur'), dgTex('base'), dgTex('d1'), dgTex('d2'), dgOut('dst')], `  let px = 0.9 / vec2f(textureDimensions(cur));
+  var one = vec3f(0.0);
+  var two = vec3f(0.0);
+${[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => `  {
+    let at = uv + vec2f(${x}.0, ${y}.0) * px;
+    one += ${dgSample('d1', 'at')}.rgb;
+    two += ${dgSample('cur', 'at')}.rgb - ${dgSample('base', 'at')}.rgb - ${dgSample('d2', 'at')}.rgb;
+  }`).join('\n')}
+  let a = -0.25 * dot(one, LW);
+  let b = 0.25 * dot(two, LW);
   let gap = abs(b - a);
   let hit = a * b > 0.0 && min(abs(a), abs(b)) > ${DG_DUST.thr} && gap < ${DG_DUST.same};
   textureStore(dst, p, vec4f(select(0.0, 1.0, hit), max(abs(a), gap), 0.0, 0.0));`, 'dst', DG_LUMA);
-  // пятно расширяется на 3 точки: наибольшее по строке, потом по столбцу
-  const dgGrowSrc = (dx, dy) => dgKernel([dgTex('src'), dgOut('dst')], `  var m = 0.0;
-  for (var k = -3; k <= 3; k++) { m = max(m, textureLoad(src, clamp(p + k * vec2i(${dx}, ${dy}), vec2i(0), dim - vec2i(1)), 0).r); }
-  textureStore(dst, p, vec4f(m, 0.0, 0.0, 0.0));`);
-  // кольцо на половинном размере: средняя разница вне пятен и доля точек вне пятен в окне 18×18
-  const dgRingXSrc = () => dgKernel([dgTex('mark'), dgTex('grown'), dgOut('dst')], `  let hi = vec2i(textureDimensions(mark)) - 1;
-  var s = vec2f(0.0);
-  for (var k = -4; k <= 4; k++) {
-    for (var j = 0; j < 4; j++) {
-      let at = clamp(2 * (p + vec2i(k, 0)) + vec2i(j & 1, j >> 1), vec2i(0), hi);
-      let off = 1.0 - textureLoad(grown, at, 0).r;
-      s += vec2f(textureLoad(mark, at, 0).g * off, off);
+  // пятно расширяется на r точек половинного размера: перед проверкой кольца на одну (иначе кольца не остаётся), перед вырезанием на две
+  const dgGrowSrc = (r) => dgKernel([dgTex('src'), dgOut('dst')], `  var m = 0.0;
+  for (var y = -${r}; y <= ${r}; y++) {
+    for (var x = -${r}; x <= ${r}; x++) {
+      if (abs(x) + abs(y) < ${r + 2}) { m = max(m, textureLoad(src, clamp(p + vec2i(x, y), vec2i(0), dim - vec2i(1)), 0).r); }
     }
   }
-  textureStore(dst, p, vec4f(s / 36.0, 0.0, 0.0));`);
+  textureStore(dst, p, vec4f(m, 0.0, 0.0, 0.0));`);
+  // кольцо: средняя разница вне пятен и доля точек вне пятен в окне 9×9 (18×18 на полном)
+  const dgRingXSrc = () => dgKernel([dgTex('mark'), dgTex('grown'), dgOut('dst')], `  var s = vec2f(0.0);
+  for (var k = -4; k <= 4; k++) {
+    let at = clamp(p + vec2i(k, 0), vec2i(0), dim - vec2i(1));
+    let off = 1.0 - textureLoad(grown, at, 0).r;
+    s += vec2f(textureLoad(mark, at, 0).g * off, off);
+  }
+  textureStore(dst, p, vec4f(s / 9.0, 0.0, 0.0));`);
   const dgRingYSrc = () => dgKernel([dgTex('src'), dgOut('dst')], `  var s = vec2f(0.0);
   for (var k = -4; k <= 4; k++) { s += textureLoad(src, clamp(p + vec2i(0, k), vec2i(0), dim - vec2i(1)), 0).xy; }
   textureStore(dst, p, vec4f(s / 9.0, 0.0, 0.0));`);
-  const dgDecideSrc = () => dgKernel([dgSamp, dgTex('mark'), dgTex('ring'), dgOut('dst')], `  let r = ${dgSample('ring', 'uv')}.xy;
+  const dgDecideSrc = () => dgKernel([dgTex('mark'), dgTex('ring'), dgOut('dst')], `  let r = textureLoad(ring, p, 0).xy;
   let hit = textureLoad(mark, p, 0).r > 0.5 && r.x / max(r.y, 0.05) < ${DG_DUST.most} && r.y > ${DG_DUST.room};
   textureStore(dst, p, vec4f(select(0.0, 1.0, hit), 0.0, 0.0, 0.0));`);
-  // вырезать пятна и из показа, и из накопленного: на их месте середина прошлого и следующего
-  const dgCutSrc = () => dgKernel([dgTex('cur'), dgTex('base'), dgTex('d1'), dgTex('d2'), dgTex('shown'), dgTex('grown'), dgOut('state'), dgOut('dst')], `  var m = 0.0;
-  for (var y = -1; y <= 1; y++) {
-    for (var x = -1; x <= 1; x++) { m += textureLoad(grown, clamp(p + vec2i(x, y), vec2i(0), dim - vec2i(1)), 0).r; }
-  }
-  m /= 9.0;
+  // вырезать пятна и из показа, и из накопленного: на их месте середина прошлого и следующего. Остальные точки проходят насквозь
+  const dgCutSrc = () => dgKernel([dgSamp, dgTex('cur'), dgTex('base'), dgTex('d1'), dgTex('d2'), dgTex('shown'), dgTex('grown'), dgOut('state'), dgOut('dst')], `  let m = ${dgSample('grown', 'uv')}.r;
   let b = textureLoad(base, p, 0);
+  let c = textureLoad(shown, p, 0).rgb;
+  if (m <= 0.0) { textureStore(state, p, b); textureStore(dst, p, vec4f(c, 0.0)); return; }
   let fill = 0.5 * (textureLoad(cur, p, 0).rgb + textureLoad(d1, p, 0).rgb + b.rgb + textureLoad(d2, p, 0).rgb);
   textureStore(state, p, vec4f(mix(b.rgb, fill, m), b.a * (1.0 - m) + m));
-  textureStore(dst, p, vec4f(mix(textureLoad(shown, p, 0).rgb, fill, m), m));`);
+  textureStore(dst, p, vec4f(mix(c, fill, m), m));`);
 
   // крупный кадр чистится вполцены (на кадре 1/2): здесь к полному прибавляется увеличенная разница «чистый − ужатый», мелочь остаётся как есть
   const dgExpandSrc = (type) => dgKernel([dgSamp, `var src: ${type}`, dgTex('clean'), dgTex('small'), dgOut('dst')], `  let c = textureSampleBaseClampToEdge(src, samp, uv).rgb + ${dgSample('clean', 'uv')}.rgb - ${dgSample('small', 'uv')}.rgb;

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.7.5
+// @version      1.7.6
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1319,7 +1319,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.7.5" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.7.6" }, {
     id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -14993,57 +14993,56 @@ ${around.map(([dx, dy]) => `  {
   // ---- пыль и царапины: пятно есть только в одном кадре --------------------------------------------------------------------------------
   // Известны прошлый чистый (cur + d1) и следующий (base + d2), оба сдвинуты на место текущего. Пятно отличается от обоих в одну сторону,
   // они между собой совпадают, и кольцо вокруг совпадает тоже (движение найдено верно, лишнее только само пятно)
-  const DG_DUST = { thr: 0.1, same: 0.03, most: 0.018, room: 0.3 };
+  const DG_DUST = { thr: 0.1, same: 0.035, most: 0.018, room: 0.3 };
   // поле следующий → текущий, перевёрнутое: второго поиска нет
   const dgMirrorSrc = () => dgKernel([dgSamp, dgTex('flow'), dgOut('dst')], `  var b = -${dgSample('flow', 'uv')}.xy;
   b = -${dgSample('flow', 'uv + b / vec2f(dim)')}.xy;
   b = -${dgSample('flow', 'uv + b / vec2f(dim)')}.xy;
   textureStore(dst, p, vec4f(b, 0.0, 0.0));`);
-  const dgHitSrc = () => dgKernel([dgTex('cur'), dgTex('base'), dgTex('d1'), dgTex('d2'), dgOut('dst')], `  var s1 = 0.0;
-  var s2 = 0.0;
-  for (var y = -1; y <= 1; y++) {
-    for (var x = -1; x <= 1; x++) {
-      let at = clamp(p + vec2i(x, y), vec2i(0), dim - vec2i(1));
-      s1 += dot(textureLoad(d1, at, 0).rgb, LW);
-      s2 += dot(textureLoad(cur, at, 0).rgb - textureLoad(base, at, 0).rgb - textureLoad(d2, at, 0).rgb, LW);
-    }
-  }
-  let a = -s1 / 9.0;
-  let b = s2 / 9.0;
+  // поиск идёт на половинном размере: пятно меньше двух точек всё равно неотличимо от зерна. Четыре выборки = сглаженный квадрат 4×4 с краями
+  const dgHitSrc = () => dgKernel([dgSamp, dgTex('cur'), dgTex('base'), dgTex('d1'), dgTex('d2'), dgOut('dst')], `  let px = 0.9 / vec2f(textureDimensions(cur));
+  var one = vec3f(0.0);
+  var two = vec3f(0.0);
+${[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => `  {
+    let at = uv + vec2f(${x}.0, ${y}.0) * px;
+    one += ${dgSample('d1', 'at')}.rgb;
+    two += ${dgSample('cur', 'at')}.rgb - ${dgSample('base', 'at')}.rgb - ${dgSample('d2', 'at')}.rgb;
+  }`).join('\n')}
+  let a = -0.25 * dot(one, LW);
+  let b = 0.25 * dot(two, LW);
   let gap = abs(b - a);
   let hit = a * b > 0.0 && min(abs(a), abs(b)) > ${DG_DUST.thr} && gap < ${DG_DUST.same};
   textureStore(dst, p, vec4f(select(0.0, 1.0, hit), max(abs(a), gap), 0.0, 0.0));`, 'dst', DG_LUMA);
-  // пятно расширяется на 3 точки: наибольшее по строке, потом по столбцу
-  const dgGrowSrc = (dx, dy) => dgKernel([dgTex('src'), dgOut('dst')], `  var m = 0.0;
-  for (var k = -3; k <= 3; k++) { m = max(m, textureLoad(src, clamp(p + k * vec2i(${dx}, ${dy}), vec2i(0), dim - vec2i(1)), 0).r); }
-  textureStore(dst, p, vec4f(m, 0.0, 0.0, 0.0));`);
-  // кольцо на половинном размере: средняя разница вне пятен и доля точек вне пятен в окне 18×18
-  const dgRingXSrc = () => dgKernel([dgTex('mark'), dgTex('grown'), dgOut('dst')], `  let hi = vec2i(textureDimensions(mark)) - 1;
-  var s = vec2f(0.0);
-  for (var k = -4; k <= 4; k++) {
-    for (var j = 0; j < 4; j++) {
-      let at = clamp(2 * (p + vec2i(k, 0)) + vec2i(j & 1, j >> 1), vec2i(0), hi);
-      let off = 1.0 - textureLoad(grown, at, 0).r;
-      s += vec2f(textureLoad(mark, at, 0).g * off, off);
+  // пятно расширяется на r точек половинного размера: перед проверкой кольца на одну (иначе кольца не остаётся), перед вырезанием на две
+  const dgGrowSrc = (r) => dgKernel([dgTex('src'), dgOut('dst')], `  var m = 0.0;
+  for (var y = -${r}; y <= ${r}; y++) {
+    for (var x = -${r}; x <= ${r}; x++) {
+      if (abs(x) + abs(y) < ${r + 2}) { m = max(m, textureLoad(src, clamp(p + vec2i(x, y), vec2i(0), dim - vec2i(1)), 0).r); }
     }
   }
-  textureStore(dst, p, vec4f(s / 36.0, 0.0, 0.0));`);
+  textureStore(dst, p, vec4f(m, 0.0, 0.0, 0.0));`);
+  // кольцо: средняя разница вне пятен и доля точек вне пятен в окне 9×9 (18×18 на полном)
+  const dgRingXSrc = () => dgKernel([dgTex('mark'), dgTex('grown'), dgOut('dst')], `  var s = vec2f(0.0);
+  for (var k = -4; k <= 4; k++) {
+    let at = clamp(p + vec2i(k, 0), vec2i(0), dim - vec2i(1));
+    let off = 1.0 - textureLoad(grown, at, 0).r;
+    s += vec2f(textureLoad(mark, at, 0).g * off, off);
+  }
+  textureStore(dst, p, vec4f(s / 9.0, 0.0, 0.0));`);
   const dgRingYSrc = () => dgKernel([dgTex('src'), dgOut('dst')], `  var s = vec2f(0.0);
   for (var k = -4; k <= 4; k++) { s += textureLoad(src, clamp(p + vec2i(0, k), vec2i(0), dim - vec2i(1)), 0).xy; }
   textureStore(dst, p, vec4f(s / 9.0, 0.0, 0.0));`);
-  const dgDecideSrc = () => dgKernel([dgSamp, dgTex('mark'), dgTex('ring'), dgOut('dst')], `  let r = ${dgSample('ring', 'uv')}.xy;
+  const dgDecideSrc = () => dgKernel([dgTex('mark'), dgTex('ring'), dgOut('dst')], `  let r = textureLoad(ring, p, 0).xy;
   let hit = textureLoad(mark, p, 0).r > 0.5 && r.x / max(r.y, 0.05) < ${DG_DUST.most} && r.y > ${DG_DUST.room};
   textureStore(dst, p, vec4f(select(0.0, 1.0, hit), 0.0, 0.0, 0.0));`);
-  // вырезать пятна и из показа, и из накопленного: на их месте середина прошлого и следующего
-  const dgCutSrc = () => dgKernel([dgTex('cur'), dgTex('base'), dgTex('d1'), dgTex('d2'), dgTex('shown'), dgTex('grown'), dgOut('state'), dgOut('dst')], `  var m = 0.0;
-  for (var y = -1; y <= 1; y++) {
-    for (var x = -1; x <= 1; x++) { m += textureLoad(grown, clamp(p + vec2i(x, y), vec2i(0), dim - vec2i(1)), 0).r; }
-  }
-  m /= 9.0;
+  // вырезать пятна и из показа, и из накопленного: на их месте середина прошлого и следующего. Остальные точки проходят насквозь
+  const dgCutSrc = () => dgKernel([dgSamp, dgTex('cur'), dgTex('base'), dgTex('d1'), dgTex('d2'), dgTex('shown'), dgTex('grown'), dgOut('state'), dgOut('dst')], `  let m = ${dgSample('grown', 'uv')}.r;
   let b = textureLoad(base, p, 0);
+  let c = textureLoad(shown, p, 0).rgb;
+  if (m <= 0.0) { textureStore(state, p, b); textureStore(dst, p, vec4f(c, 0.0)); return; }
   let fill = 0.5 * (textureLoad(cur, p, 0).rgb + textureLoad(d1, p, 0).rgb + b.rgb + textureLoad(d2, p, 0).rgb);
   textureStore(state, p, vec4f(mix(b.rgb, fill, m), b.a * (1.0 - m) + m));
-  textureStore(dst, p, vec4f(mix(textureLoad(shown, p, 0).rgb, fill, m), m));`);
+  textureStore(dst, p, vec4f(mix(c, fill, m), m));`);
 
   // крупный кадр чистится вполцены (на кадре 1/2): здесь к полному прибавляется увеличенная разница «чистый − ужатый», мелочь остаётся как есть
   const dgExpandSrc = (type) => dgKernel([dgSamp, `var src: ${type}`, dgTex('clean'), dgTex('small'), dgOut('dst')], `  let c = textureSampleBaseClampToEdge(src, samp, uv).rgb + ${dgSample('clean', 'uv')}.rgb - ${dgSample('small', 'uv')}.rgb;
@@ -15133,7 +15132,7 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
     });
     if (dust) {
       Object.assign(src, {
-        warpA: () => dgWarpSrc(true), mergeA: () => dgMergeSrc(true), mirror: dgMirrorSrc, hit: dgHitSrc, growX: () => dgGrowSrc(1, 0), growY: () => dgGrowSrc(0, 1),
+        warpA: () => dgWarpSrc(true), mergeA: () => dgMergeSrc(true), mirror: dgMirrorSrc, hit: dgHitSrc, grow1: () => dgGrowSrc(1), grow2: () => dgGrowSrc(2),
         ringX: dgRingXSrc, ringY: dgRingYSrc, decide: dgDecideSrc, cut: dgCutSrc, tidyD: () => dgTidySrc(f16, 0.7), assembleD: () => dgAssembleSrc(f16, true),
         expandT: () => dgExpandSrc('texture_2d<f32>'),
       });
@@ -15179,8 +15178,8 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
         levels[l] = { f: tex(size[l]), g: tex(size[l]), tmp: tex(size[l]), a: tex(size[l], layers), b: tex(size[l], layers) };
       }
       const hint = tex(size[2]), coarse = size[2].map((x) => Math.ceil(x / DG_CELL)), cells = tex(coarse), wide = tex(coarse);
-      // только для пыли: чистый без следующего кадра, разница со следующим, с ним, без пятен, маска, перевёрнутое поле
-      const extra = dust ? { base: full(), ahead: full(), mixed: full(), shown: full(), mark: full(), back: tex(size[2]) } : null;
+      // только для пыли: чистый без следующего кадра, разница со следующим, с ним, без пятен, перевёрнутое поле
+      const extra = dust ? { base: full(), ahead: full(), mixed: full(), shown: full(), back: tex(size[2]) } : null;
       const blockBytes = bw * bh * 64 * (gpu.f16 ? 2 : 4);
       const coef = buf(blockBytes), pix = buf(blockBytes);
       const hist = buf(4 * (64 * 256 + 1), GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
@@ -15248,22 +15247,20 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
           blend(P.warp, P.merge, cur, prev, field, diff, next);
           pyramid(next, ref);                       // к следующему кадру
         } else {
-          const { base, ahead, mixed, mark, back } = extra, nxt = raw[1 - i];
+          const { base, ahead, mixed, back } = extra, nxt = raw[1 - i];
           blend(P.warp, P.merge, cur, prev, field, diff, base);     // поле найдено на прошлом шаге
           pyramid(base, ref);
           motion(nxt);
           on(P.mirror, [sampler, field, back], size[2]);
           blend(P.warpA, P.mergeA, base, nxt, back, ahead, mixed);
-          // пятна: big и out здесь свободны (out пишется последним), половинные sA и sC тоже
-          on(P.hit, [cur, base, diff, ahead, big], size[0]);
-          on(P.growX, [big, out], size[0]);
-          on(P.growY, [out, mark], size[0]);
-          on(P.ringX, [big, mark, sA], size[1]);
-          on(P.ringY, [sA, sC], size[1]);
-          on(P.decide, [sampler, big, sC, out], size[0]);
-          on(P.growX, [out, big], size[0]);
-          on(P.growY, [big, mark], size[0]);
-          on(P.cut, [cur, base, diff, ahead, mixed, mark, next, extra.shown], size[0]);
+          // пятна: половинные текстуры наложения здесь уже свободны
+          on(P.hit, [sampler, cur, base, diff, ahead, sA], size[1]);
+          on(P.grow1, [sA, sC], size[1]);
+          on(P.ringX, [sA, sC, tA], size[1]);
+          on(P.ringY, [tA, tC], size[1]);
+          on(P.decide, [sA, tC, wA], size[1]);
+          on(P.grow2, [wA, wC], size[1]);
+          on(P.cut, [sampler, cur, base, diff, ahead, mixed, wC, next, extra.shown], size[0]);
           shown = extra.shown;
           counted = base;
         }

@@ -58,7 +58,7 @@
     });
     if (dust) {
       Object.assign(src, {
-        warpA: () => dgWarpSrc(true), mergeA: () => dgMergeSrc(true), mirror: dgMirrorSrc, hit: dgHitSrc, growX: () => dgGrowSrc(1, 0), growY: () => dgGrowSrc(0, 1),
+        warpA: () => dgWarpSrc(true), mergeA: () => dgMergeSrc(true), mirror: dgMirrorSrc, hit: dgHitSrc, grow1: () => dgGrowSrc(1), grow2: () => dgGrowSrc(2),
         ringX: dgRingXSrc, ringY: dgRingYSrc, decide: dgDecideSrc, cut: dgCutSrc, tidyD: () => dgTidySrc(f16, 0.7), assembleD: () => dgAssembleSrc(f16, true),
         expandT: () => dgExpandSrc('texture_2d<f32>'),
       });
@@ -104,8 +104,8 @@
         levels[l] = { f: tex(size[l]), g: tex(size[l]), tmp: tex(size[l]), a: tex(size[l], layers), b: tex(size[l], layers) };
       }
       const hint = tex(size[2]), coarse = size[2].map((x) => Math.ceil(x / DG_CELL)), cells = tex(coarse), wide = tex(coarse);
-      // только для пыли: чистый без следующего кадра, разница со следующим, с ним, без пятен, маска, перевёрнутое поле
-      const extra = dust ? { base: full(), ahead: full(), mixed: full(), shown: full(), mark: full(), back: tex(size[2]) } : null;
+      // только для пыли: чистый без следующего кадра, разница со следующим, с ним, без пятен, перевёрнутое поле
+      const extra = dust ? { base: full(), ahead: full(), mixed: full(), shown: full(), back: tex(size[2]) } : null;
       const blockBytes = bw * bh * 64 * (gpu.f16 ? 2 : 4);
       const coef = buf(blockBytes), pix = buf(blockBytes);
       const hist = buf(4 * (64 * 256 + 1), GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
@@ -173,22 +173,20 @@
           blend(P.warp, P.merge, cur, prev, field, diff, next);
           pyramid(next, ref);                       // к следующему кадру
         } else {
-          const { base, ahead, mixed, mark, back } = extra, nxt = raw[1 - i];
+          const { base, ahead, mixed, back } = extra, nxt = raw[1 - i];
           blend(P.warp, P.merge, cur, prev, field, diff, base);     // поле найдено на прошлом шаге
           pyramid(base, ref);
           motion(nxt);
           on(P.mirror, [sampler, field, back], size[2]);
           blend(P.warpA, P.mergeA, base, nxt, back, ahead, mixed);
-          // пятна: big и out здесь свободны (out пишется последним), половинные sA и sC тоже
-          on(P.hit, [cur, base, diff, ahead, big], size[0]);
-          on(P.growX, [big, out], size[0]);
-          on(P.growY, [out, mark], size[0]);
-          on(P.ringX, [big, mark, sA], size[1]);
-          on(P.ringY, [sA, sC], size[1]);
-          on(P.decide, [sampler, big, sC, out], size[0]);
-          on(P.growX, [out, big], size[0]);
-          on(P.growY, [big, mark], size[0]);
-          on(P.cut, [cur, base, diff, ahead, mixed, mark, next, extra.shown], size[0]);
+          // пятна: половинные текстуры наложения здесь уже свободны
+          on(P.hit, [sampler, cur, base, diff, ahead, sA], size[1]);
+          on(P.grow1, [sA, sC], size[1]);
+          on(P.ringX, [sA, sC, tA], size[1]);
+          on(P.ringY, [tA, tC], size[1]);
+          on(P.decide, [sA, tC, wA], size[1]);
+          on(P.grow2, [wA, wC], size[1]);
+          on(P.cut, [sampler, cur, base, diff, ahead, mixed, wC, next, extra.shown], size[0]);
           shown = extra.shown;
           counted = base;
         }
