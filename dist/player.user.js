@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.25.5
+// @version      3.25.6
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1322,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.25.5" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.25.6" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -3836,32 +3836,35 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
 
   const rikiTips = (root) => {
     const WAIT = 500, AGAIN = 400, GAP = 8;      // мс до показа; мс, пока соседняя подсказка появляется сразу; отступ, px
+    const NAMES = ['title', 'data-bs-original-title'];
+    const caption = (el) => el.getAttribute(NAMES[0]) || el.getAttribute(NAMES[1]);
+    const strip = (el) => { for (const n of NAMES) el.removeAttribute(n); };
     const WINDOW = '.up-menu, .up-ext, .dropdown-menu, [role=menu], [role=dialog]';
     const CONTROL = 'a, button, input, select, textarea, label, summary, [role=button], [title], .up-btn, .up-it';
     const LOOK = 'all:initial;position:fixed;inset:auto;margin:0;box-sizing:border-box;width:max-content;max-width:min(24em,60vw);padding:.45em .75em;border-radius:.6em;'
       + 'background:rgba(18,17,14,.95);color:#f3efe7;box-shadow:0 10px 28px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.08);'
       + 'font:500 clamp(13px,.95vw,26px)/1.35 var(--rk-font,system-ui),system-ui,sans-serif;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none;';
-    let cur = null, text = '', timer = 0, box = null, hidAt = -1e9;
+    let cur = null, text = '', timer = 0, guard = 0, box = null, hidAt = -1e9;
 
     // прячем, убирая со страницы: all:initial в LOOK сильнее правила браузера «закрытый popover не виден»
     const shown = () => !!box && box.isConnected;
-    const hide = () => { clearTimeout(timer); if (shown()) { box.remove(); hidAt = performance.now(); } };
+    const hide = () => { clearTimeout(timer); clearInterval(guard); if (shown()) { box.remove(); hidAt = performance.now(); } };
     // скрипт сменил подсказку, пока мышь над элементом
     const watch = new MutationObserver(() => {
-      const t = cur && cur.getAttribute('title');
+      const t = cur && caption(cur);
       if (!t) return;
-      text = t; cur.removeAttribute('title');
+      text = t; strip(cur);
       if (shown()) show();
     });
     const release = () => {
       hide(); watch.disconnect();
-      if (cur && !cur.hasAttribute('title')) cur.setAttribute('title', text);
+      if (cur && !caption(cur)) cur.setAttribute('title', text);
       cur = null;
     };
     const claim = (el) => {
-      cur = el; text = el.getAttribute('title');
-      el.removeAttribute('title');
-      watch.observe(el, { attributes: true, attributeFilter: ['title'] });
+      cur = el; text = caption(el);
+      strip(el);
+      watch.observe(el, { attributes: true, attributeFilter: NAMES });
       timer = setTimeout(show, performance.now() - hidAt < AGAIN ? 0 : WAIT);
     };
     // то же самое уже написано на элементе и видно целиком
@@ -3876,6 +3879,9 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       const at = place(cur.getBoundingClientRect(), cur.closest(WINDOW), box.getBoundingClientRect());
       if (!at) return hide();
       box.style.left = at[0] + 'px'; box.style.top = at[1] + 'px';
+      // элемент убрали или спрятали под неподвижной мышью: события ухода не будет
+      clearInterval(guard);
+      guard = setInterval(() => { if (!cur || !cur.checkVisibility({ opacityProperty: true, visibilityProperty: true })) release(); }, 200);
     }
     // первое место, где подсказка помещается и не закрывает другие кнопки; такого нет: первое, где помещается
     function place(r, win, b) {
@@ -3894,7 +3900,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
     root.addEventListener('pointerover', (e) => {
       if (e.pointerType !== 'mouse') return;
       let el = e.target;
-      while (el && el !== cur && !(el.getAttribute && el.getAttribute('title'))) el = el.parentElement;
+      while (el && el !== cur && !(el.getAttribute && caption(el))) el = el.parentElement;
       if (el === cur) return;
       release();
       if (el && root.contains(el)) claim(el);

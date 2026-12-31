@@ -4,6 +4,8 @@
   'use strict';
   /*@include ../../shared/tip.js*/
   rikiTips(document);
+  // подсказка на странице одна, наша: Bootstrap свою не показывает. Кроме «скопировано» — это ответ на щелчок, а не подпись
+  document.addEventListener('show.bs.tooltip', (e) => { if (!e.target.hasAttribute('data-kp-copied')) e.preventDefault(); });
   GM_addStyle(`
     /* --- плашки под названием: спокойный тон без рамок; важное (4K, HDR, AC3) темнее и жирнее, а не цветом --- */
     html .kp-chips { gap: var(--rk-s-6); }
