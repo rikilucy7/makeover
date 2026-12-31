@@ -38,7 +38,7 @@
     if (hdrC && newFrame) hdrIdleClock(st, hIdle);
     if (basePass) { setVisible(false, away); if (newFrame && st.eased.length) easeProbe(st); return; }   // ничего не меняем: показываем само видео (оно 1:1 как без скрипта)
     // видеокарта не успевает: три кадра ещё не готовы, этот не отправляем (иначе очередь растёт, и картинка отстаёт всё сильнее)
-    if (st.inFlight >= 3) { st.held = true; return; }
+    if (st.inFlight >= 3) { st.held = true; if (newFrame) lagSkip(st); return; }
     layout();
     const an = anime ? anFrame(st) : null;          // готовый набор сетей (пока новый собирается, идёт прежний или обычная картинка)
     // «Пыль и царапины» показывают кадр с отставанием: что читает <video> помимо чистки и стоит дорого, с ними не уживается
@@ -201,7 +201,7 @@
     let tsB = ts ? { querySet: st.qs, beginningOfPassWriteIndex: 0 } : null;
     const take = () => { const t = tsB; tsB = null; return t; };   // метка начала ставится на самом первом проходе
     // метка начала до чистки: проходы цепочки ждут её кадр, и при своей метке позже время чистки прибавлялось бы второй раз
-    if (dg && tsB) enc.beginComputePass({ timestampWrites: take() }).end();
+    if (dg && tsB) tinyPass(enc, st, take());
     const caught = late && dg.behind && v.paused;   // пауза: показ с пылью сейчас догонит <video>, кадр для «Глубины» новый
     if (dg) {                                       // чистка раньше сетей: они берут её кадр
       const first = !gpu.ts && an ? device.createCommandEncoder() : enc;      // без timestamp-query «Аниме» отправляет свои проходы само и раньше
@@ -381,7 +381,7 @@
     device.queue.onSubmittedWorkDone().then(() => {
       done();
       const lag = performance.now() - t0;
-      if (!ts) ema(lag);
+      if (!gpu.ts) ema(lag);      // задержка ответа вместо времени работы, только где меток нет совсем: метка есть не на каждом кадре
       if (newFrame) lagSeen(cur, lag);
     }, done);
 

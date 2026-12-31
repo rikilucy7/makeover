@@ -26,7 +26,7 @@
     st = {
       video, canvas, ctx, dead: false, frame: 0, ms: 0, msSrc: g.ts ? 'gpu' : 'wall', raf: 0, cssKey: '',
       outW: 0, outH: 0, pw: 0, ph: 0, vw: 0, cuts: 0, vis: false, pageFilter: '', pass: false,
-      fi: 1000 / 24, lastMT: -1, msHist: [], eased: [], easeT: 0, dropLog: [], lagLog: [], calmT: 0, probeN: 0, probeTex: null, quietUntil: 0, base: 0, baseT: 0, fiLog: [], fiDrop: 0, lastW: 0, jump: false, trial: 0, soft: false, fadeT: 0,   // интервал кадров видео, последние замеры GPU, шаги облегчения, потерянные кадры за окно
+      fi: 1000 / 24, lastMT: -1, msHist: [], born: 0, eased: [], cut: null, vain: {}, easeT: 0, dropLog: [], lagLog: [], calmT: 0, probeN: 0, probeTex: null, quietUntil: 0, base: 0, baseT: 0, fiLog: [], fiDrop: 0, lastW: 0, jump: false, trial: 0, soft: false, fadeT: 0,   // интервал кадров видео, последние замеры GPU, шаги облегчения, потерянные кадры за окно
       A: { ...AUTO_START }, scene: null, prevNorm: null, statsT: 0,
       ubDown: ub(16), ubBlurH: ub(16), ubBlurV: ub(16), ubCoef: ub(16), ubP: ub(192),
       planHead: 0, planAcc: 0, hdrKey: '',          // ресурсы HDR создаёт hdrEnsure по первой карте источников

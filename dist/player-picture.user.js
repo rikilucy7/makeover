@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.7.6
+// @version      1.7.7
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1319,7 +1319,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.7.6" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.7.7" }, {
     id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -7183,7 +7183,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     st = {
       video, canvas, ctx, dead: false, frame: 0, ms: 0, msSrc: g.ts ? 'gpu' : 'wall', raf: 0, cssKey: '',
       outW: 0, outH: 0, pw: 0, ph: 0, vw: 0, cuts: 0, vis: false, pageFilter: '', pass: false,
-      fi: 1000 / 24, lastMT: -1, msHist: [], eased: [], easeT: 0, dropLog: [], lagLog: [], calmT: 0, probeN: 0, probeTex: null, quietUntil: 0, base: 0, baseT: 0, fiLog: [], fiDrop: 0, lastW: 0, jump: false, trial: 0, soft: false, fadeT: 0,   // интервал кадров видео, последние замеры GPU, шаги облегчения, потерянные кадры за окно
+      fi: 1000 / 24, lastMT: -1, msHist: [], born: 0, eased: [], cut: null, vain: {}, easeT: 0, dropLog: [], lagLog: [], calmT: 0, probeN: 0, probeTex: null, quietUntil: 0, base: 0, baseT: 0, fiLog: [], fiDrop: 0, lastW: 0, jump: false, trial: 0, soft: false, fadeT: 0,   // интервал кадров видео, последние замеры GPU, шаги облегчения, потерянные кадры за окно
       A: { ...AUTO_START }, scene: null, prevNorm: null, statsT: 0,
       ubDown: ub(16), ubBlurH: ub(16), ubBlurV: ub(16), ubCoef: ub(16), ubP: ub(192),
       planHead: 0, planAcc: 0, hdrKey: '',          // ресурсы HDR создаёт hdrEnsure по первой карте источников
@@ -7931,28 +7931,38 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   const EASE_COOLDOWN = 4000;       // мс между шагами: чтобы увидеть эффект предыдущего
   const DROP_WINDOW = 5000;         // мс, окно подсчёта потерянных кадров
   const DROP_LIMIT = 3;             // столько потерянных кадров за окно считается «просадками»
+  const dropLimit = (s) => Math.max(DROP_LIMIT, DROP_WINDOW / s.fi / 20);    // и не меньше двадцатой доли: пара потерянных за 5 с не видна
   const GPU_SHARE = 0.7;            // доля интервала кадра видео, выше которой GPU считается перегруженным
   // Отставание холста: время от отправки кадра до готовности на видеокарте. Без посторонней нагрузки 9 мс, худшее 28 мс (M4, полный экран);
   // при ней четверть кадров и больше приходит позже своего срока, хотя сам <video> кадров почти не теряет.
   const LAG_WINDOW = 2500, LAG_MIN = 30;                     // мс и число кадров для вывода; при показе реже 12 к/с хватает полного по времени окна
   const LATE_HOLD = 6000;           // мс: при свободной видеокарте короткий рывок (чужая программа, занятая страница) ничего не снимает
   const HEAVY_MS = 1500, HEAVY_SHARE = 0.6;                  // тяжёлая просадка: столько мс большинство кадров опаздывает в полтора срока и больше
-  const FREE_SHARE = 0.5;           // видеокарта занята меньше: потерянные кадры не от «Картинки», если и холст успевает
+  const FREE_SHARE = 0.7;           // видеокарта занята меньше: потерянные кадры не от «Картинки», если и холст успевает
   const LAG_SHARE = 0.25;                                    // столько опоздавших кадров = холст не успевает
   const CALM_SHARE = 0.15, CALM_MIN = 10;                    // не больше стольких медленных кадров = спокойно
   const lagLimit = (s) => Math.max(s.fi, 30);                // при 60 к/с один кадр в очереди ещё не опоздание
+  // Ровная задержка не рывок: на Windows ответ видеокарты может всегда идти 80–90 мс (сбавила частоту, очередь драйвера), а кадры сменяются
+  // плавно. Опоздал тот, кто пришёл заметно позже обычного (LAG_JUMP срока), кого пришлось пропустить, или когда холст отстал от звука
+  const LAG_JUMP = 0.6, LAG_SYNC = 150, LAG_SKIP = 1000;     // доля срока; мс; пометка пропущенного кадра
+  const lagUsual = (s) => { const l = s.lagLog.map((x) => x[1]).sort((a, b) => a - b); return l[l.length >> 2] || 0; };
+  const lateFrom = (s, lim) => Math.max(lim, Math.min(LAG_SYNC, lagUsual(s) + s.fi * LAG_JUMP));
   // Спокойно = как обычно на этой машине и этом видео: s.base, 90-й процентиль задержки до облегчения. 4K на M4: в покое 18–25 мс, под чужими
   // заданиями по 30 мс 130–240. Без холста меряем крошечной пробой, у неё в покое 2 мс
   const calmLimit = (s) => (s.eased.includes('canvas') ? 10 : Math.min(lagLimit(s), Math.max(s.base * 1.3, lagLimit(s) * 0.7)));
-  const BACK_HOLD = 30000, BACK_HOLD_MAX = 120000;           // мс спокойствия перед возвратом одного шага; повторная просадка удваивает
+  const BACK_HOLD = 15000, BACK_HOLD_MAX = 60000;            // мс спокойствия перед возвратом одного шага; повторная просадка удваивает
   const BACK_FORGET = 300000;                                // столько без просадок после возврата: ожидание снова самое короткое
   const TRIAL_MS = 1500, BACK_WATCH = 10000;                 // репетиция возврата холста; сразу после возврата следим строже
+  // Шаг должен помочь: если после него кадры опаздывают почти так же, дело не в нём. Возвращаем и VAIN_HOLD не трогаем
+  const VAIN_SHARE = 0.8, VAIN_HOLD = 600000;
   const EASE = { hold: BACK_HOLD, backT: -1e9, last: '' };   // общее для всех видео на странице
   const HDR_TAU_UP = 4, HDR_TAU_DOWN = 150;   // мс: карта HDR растёт мгновенно (дульная вспышка 1–3 кадра успевает), спадает за ~150 мс (без мерцания)
   const HDR_GLOW_K = 3;                       // «Свечение» 100% = избыточная энергия источника × 3 после размытия
   const droppedOf = (s) => s.video.getVideoPlaybackQuality?.().droppedVideoFrames || 0;
 
-  function quiet(s, ms = 2500) { const now = performance.now(); s.quietUntil = now + ms; s.dropLog.length = 0; s.lagLog.length = 0; s.calmT = now + ms; s.hdrReset = true; s.znReset = true; s.srReset = true; if (s.trial) s.trial = now; }
+  // первые секунды фильма всё запускается сразу (шейдеры, чистка, разгон видеокарты), и провал в них о нагрузке не говорит
+  const START_QUIET = 8000;
+  function quiet(s, ms = 2500) { const now = performance.now(); if (!s.video.paused) s.born ||= now; s.quietUntil = Math.max(now + ms, s.quietUntil, s.born ? s.born + START_QUIET : 0); s.dropLog.length = 0; s.lagLog.length = 0; s.calmT = s.quietUntil; s.hdrReset = true; s.znReset = true; s.srReset = true; if (s.trial) s.trial = now; }
   function easeFresh(s, now) { s.easeT = s.calmT = now; s.msHist = []; s.dropLog.length = 0; s.lagLog.length = 0; easeTell(); }
   // ---- договор с «Авто» Плеера: сначала уходим с 4K, потом снимаем видимое ----------------------------------------
   const RESIZE_QUIET = 5000;        // столько после смены качества нагрузку не судим
@@ -7977,7 +7987,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (s.vh && h !== s.vh) { s.relieved = false; s.waitQ = 0; quiet(s, RESIZE_QUIET); s.base = 0; s.baseT = 0; }
     s.vh = h;
   }
-  function resetEase(s) { if (s.eased.includes('hdr') || s.eased.includes('canvas')) hdrAgain(s); s.eased = []; s.trial = 0; easeFresh(s, performance.now()); }
+  function resetEase(s) { if (s.eased.includes('hdr') || s.eased.includes('canvas')) hdrAgain(s); s.eased = []; s.trial = 0; s.cut = null; s.vain = {}; easeFresh(s, performance.now()); }
   // зритель сам что-то переключил: нагрузка другая, и Плеер может пробовать 4K, не досиживая прежний отдых
   function easeChanged() {
     if (!st) return;
@@ -7992,13 +8002,13 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   }
   // мешают ли потери вернуть шаг. HDR, холст и плавность снимаются только по отставанию, поэтому редкие потери самого видео им не помеха:
   // считаем с десятой доли кадров
-  const lossy = (s) => { const x = EASE_STEPS.find((y) => y[0] === s.eased[s.eased.length - 1]); return losing(s, x && x[3] ? Math.max(DROP_LIMIT, DROP_WINDOW / s.fi / 10) : DROP_LIMIT); };
+  const lossy = (s) => { const x = EASE_STEPS.find((y) => y[0] === s.eased[s.eased.length - 1]); return losing(s, x && x[3] ? Math.max(DROP_LIMIT, DROP_WINDOW / s.fi / 10) : dropLimit(s)); };
   // кадры теряются, и облегчение может помочь. Chrome теряет их и сам (сеть, чужая программа, занятая страница): тогда видеокарта
   // свободна, холст приходит вовремя, и снимать нечего
   const lagKnown = (s) => s.lagLog.length >= LAG_MIN || (s.lagLog.length >= 10 && lagSpan(s) >= LAG_WINDOW * 0.8);
   const gpuFree = (s) => { const g = gpuLoad(s); return !!g && g.load < FREE_SHARE; };
   const late = (s, share = lagShare(s, lagLimit(s))) => lagKnown(s) && share >= LAG_SHARE;
-  function losing(s, limit = DROP_LIMIT) { return droppedRecent(s) >= limit && lagKnown(s) && (!gpuFree(s) || lagShare(s, lagLimit(s)) > CALM_SHARE); }
+  function losing(s, limit = dropLimit(s)) { return droppedRecent(s) >= limit && lagKnown(s) && (!gpuFree(s) || lagShare(s, lagLimit(s)) > CALM_SHARE); }
   // опоздания, о которых пора судить: видеокарта занята или это длится уже LATE_HOLD
   function lateLong(s, now, is) {
     if (!is) { s.lateT = 0; return false; }
@@ -8025,6 +8035,12 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     checkEase(cur);
     easeBack(cur, now, dt);
   }
+  // новый кадр не нарисован: видеокарта ещё занята тремя прошлыми
+  function lagSkip(cur) {
+    const now = performance.now();
+    if (cur.video.paused || cur.video.seeking || document.hidden || now < cur.quietUntil) return;
+    cur.lagLog.push([now, LAG_SKIP]);
+  }
   // обычная задержка этой машины на этом видео: учимся, пока ничего не снято и кадры успевают
   function learnBase(s, now) {
     if (s.eased.length || s.lagLog.length < LAG_MIN || now - s.baseT < 1000 || lagShare(s, lagLimit(s)) > 0.1) return;
@@ -8041,15 +8057,19 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     s.fiDrop = d;
     if (s.fiLog.push(ms) >= 24) { s.fi = ms; s.fiLog.length = 0; }
   }
-  const lagShare = (s, lim) => s.lagLog.reduce((n, [, l]) => n + (l > lim ? 1 : 0), 0) / Math.max(1, s.lagLog.length);
+  const lagShare = (s, lim) => { const from = lateFrom(s, lim); return s.lagLog.reduce((n, [, l]) => n + (l > from ? 1 : 0), 0) / Math.max(1, s.lagLog.length); };
 
+  // крошечная работа для видеокарты: проба или место для метки времени (в совсем пустом проходе Metal метку не ставит)
+  function tinyPass(enc, s, timestampWrites) {
+    s.probeTex ||= mkTex(8, 8, 'rgba8unorm');
+    enc.beginRenderPass({ colorAttachments: [{ view: s.probeTex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }], ...(timestampWrites && { timestampWrites }) }).end();
+  }
   // холст убран облегчением: сколько ждёт видеокарта, узнаём крошечной работой раз в 2 кадра
   function easeProbe(cur) {
     if (!gpu || ++cur.probeN % 2) return;
     const { device } = gpu;
-    cur.probeTex ||= mkTex(8, 8, 'rgba8unorm');
     const enc = device.createCommandEncoder();
-    enc.beginRenderPass({ colorAttachments: [{ view: cur.probeTex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] }).end();
+    tinyPass(enc, cur);
     const t0 = performance.now();
     device.queue.submit([enc.finish()]);
     device.queue.onSubmittedWorkDone().then(() => lagSeen(cur, performance.now() - t0)).catch(() => {});
@@ -8060,7 +8080,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   // большинство кадров за последние HEAVY_MS опаздывает намного: ждать по шагу незачем, сразу обычное видео
   function heavy(s, now) {
     if (lagSpan(s) < HEAVY_MS) return false;
-    const l = s.lagLog.filter((x) => now - x[0] <= HEAVY_MS), lim = lagLimit(s) * 1.5;
+    const l = s.lagLog.filter((x) => now - x[0] <= HEAVY_MS), lim = lateFrom(s, lagLimit(s) * 1.5);
     return l.length >= 8 && l.filter((x) => x[1] > lim).length / l.length >= HEAVY_SHARE;
   }
   function harder(now) {
@@ -8075,7 +8095,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     dropSeen(cur, now);
     if (cur === st && anDrop(cur)) return;        // «Аниме» на «Авто» сначала уменьшает свою сеть
     if (!S.autoEase || cur !== st) return;
-    const share = lagShare(cur, lagLimit(cur)), rife = rifeOn(cur), can = (x) => !cur.eased.includes(x[0]) && x[1]();
+    const share = lagShare(cur, lagLimit(cur)), rife = rifeOn(cur), can = (x) => !cur.eased.includes(x[0]) && !(cur.vain[x[0]] > now) && x[1]();
     const isLate = !rife && late(cur, share), hard = !rife && heavy(cur, now), judge = lateLong(cur, now, isLate || hard);
     let steps = [], isHeavy = false;
     const back = EASE_STEPS.find((x) => x[0] === EASE.last);
@@ -8086,11 +8106,12 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     const med = cur.msHist.length >= 9 ? cur.msHist.slice().sort((a, b) => a - b)[4] : 0;   // медиана: разовые скачки (компиляция) не в счёт
     const dn = droppedRecent(cur);
     // долгий расчёт сам по себе не беда: свободная видеокарта сбавляет частоту и считает дольше, но к сроку. Снимаем, только если это видно по кадрам
-    const busy = med > GPU_SHARE * cur.fi && (rife || share > CALM_SHARE || dn >= DROP_LIMIT);
+    const busy = med > GPU_SHARE * cur.fi && (rife || share > CALM_SHARE || dn >= dropLimit(cur));
     if (!steps.length) {
       if (now - cur.easeT < EASE_COOLDOWN) return;
       const lagging = isLate && judge;
       if (!busy && !lagging && !(losing(cur) && (judge || !gpuFree(cur)))) return;
+      if (easeVain(cur, now, badness(cur, share))) return;
       const step = EASE_STEPS.find((x) => can(x) && (!x[3] || (lagging && share >= (x[4] || 0))));
       if (!step) return;
       steps = [step];
@@ -8105,7 +8126,23 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
       easeNote('просим 1080p вместо 4K', { late: Math.round(share * 100), drop: dn });
       if (!isHeavy) { easeFresh(cur, now); return; }
     }
+    cur.cut = { keys: steps.map((x) => x[0]), bad: badness(cur, share) };
     easeCut(cur, steps, { late: Math.round(share * 100), med: busy ? Math.round(med) : 0, drop: dn });
+  }
+  // насколько плохо идут кадры: доля опоздавших и доля потерянных
+  const badness = (s, share) => share + droppedRecent(s) * s.fi / DROP_WINDOW;
+  function easeVain(cur, now, bad) {
+    const cut = cur.cut;
+    cur.cut = null;
+    if (!cut || bad < cut.bad * VAIN_SHARE || cut.keys.includes('canvas') || !cut.keys.every((k) => cur.eased.includes(k))) return false;
+    cur.eased = cur.eased.filter((k) => !cut.keys.includes(k));
+    for (const k of cut.keys) cur.vain[k] = now + VAIN_HOLD;
+    if (cut.keys.includes('hdr')) hdrAgain(cur);
+    easeNote('не помогло, возвращено: ' + EASE_STEPS.filter((x) => cut.keys.includes(x[0])).map((x) => x[2]).join(', '), { late: Math.round(bad * 100) });
+    easeFresh(cur, now);
+    syncUi();
+    kick();
+    return true;
   }
   function easeCut(cur, steps, data = {}) {
     const now = performance.now();
@@ -8232,7 +8269,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (hdrC && newFrame) hdrIdleClock(st, hIdle);
     if (basePass) { setVisible(false, away); if (newFrame && st.eased.length) easeProbe(st); return; }   // ничего не меняем: показываем само видео (оно 1:1 как без скрипта)
     // видеокарта не успевает: три кадра ещё не готовы, этот не отправляем (иначе очередь растёт, и картинка отстаёт всё сильнее)
-    if (st.inFlight >= 3) { st.held = true; return; }
+    if (st.inFlight >= 3) { st.held = true; if (newFrame) lagSkip(st); return; }
     layout();
     const an = anime ? anFrame(st) : null;          // готовый набор сетей (пока новый собирается, идёт прежний или обычная картинка)
     // «Пыль и царапины» показывают кадр с отставанием: что читает <video> помимо чистки и стоит дорого, с ними не уживается
@@ -8395,7 +8432,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     let tsB = ts ? { querySet: st.qs, beginningOfPassWriteIndex: 0 } : null;
     const take = () => { const t = tsB; tsB = null; return t; };   // метка начала ставится на самом первом проходе
     // метка начала до чистки: проходы цепочки ждут её кадр, и при своей метке позже время чистки прибавлялось бы второй раз
-    if (dg && tsB) enc.beginComputePass({ timestampWrites: take() }).end();
+    if (dg && tsB) tinyPass(enc, st, take());
     const caught = late && dg.behind && v.paused;   // пауза: показ с пылью сейчас догонит <video>, кадр для «Глубины» новый
     if (dg) {                                       // чистка раньше сетей: они берут её кадр
       const first = !gpu.ts && an ? device.createCommandEncoder() : enc;      // без timestamp-query «Аниме» отправляет свои проходы само и раньше
@@ -8575,7 +8612,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     device.queue.onSubmittedWorkDone().then(() => {
       done();
       const lag = performance.now() - t0;
-      if (!ts) ema(lag);
+      if (!gpu.ts) ema(lag);      // задержка ответа вместо времени работы, только где меток нет совсем: метка есть не на каждом кадре
       if (newFrame) lagSeen(cur, lag);
     }, done);
 
@@ -15286,6 +15323,7 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
       if (err) throw err;
       if (!alive()) return freeSet(set);
       d.set = set;
+      quiet(s, RESIZE_QUIET);         // первые кадры новой чистки дольше обычных
       syncUi();
       kick();
     } catch (e) {

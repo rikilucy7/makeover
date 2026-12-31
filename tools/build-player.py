@@ -4,7 +4,7 @@
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '3.25.6'
+VERSION = '3.25.7'
 NAME = 'Плеер'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player.user.js')   # адрес публикации: L.PUBLISH
 

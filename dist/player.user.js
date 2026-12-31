@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.25.6
+// @version      3.25.7
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1322,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.25.6" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.25.7" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -9862,9 +9862,10 @@ function voiceJob(df, dsp, pesFromTs) {
       out.нейро = fpsLines([list('нейро')]);
       const st = S.engine && S.engine.autoState && S.engine.autoState();
       const q = (st && st.shown) || (S.engine && S.engine.currentQuality()) || S.video.videoHeight;
-      const w = aqWidth(), v = S.video;
+      const w = aqWidth(), v = S.video, size = (width) => Math.round(width) + '×' + Math.round(width * v.videoHeight / v.videoWidth);
       out.видео = fpsLines([
-        [main(q ? q + 'p' : ''), ext(w && v.videoWidth ? '→ ' + Math.round(w) + '×' + Math.round(w * v.videoHeight / v.videoWidth) : '')],
+        [main([q >= 2160 ? '4K' : q ? q + 'p' : '', v.videoWidth ? size(v.videoWidth) : ''].filter(Boolean).join(', '))],
+        [ext(w && v.videoWidth ? 'на экране ' + size(w) : '')],
         [ext(st && codecName(st.codec)), ext(st && st.bitrate ? mbit(st.bitrate) + ' Мбит/с' : '')],
         [ext(st && st.mode === 'auto' ? whyReason(st) : '')],
         about4k(q).map(ext),

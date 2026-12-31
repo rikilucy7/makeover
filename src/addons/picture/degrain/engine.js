@@ -212,6 +212,7 @@
       if (err) throw err;
       if (!alive()) return freeSet(set);
       d.set = set;
+      quiet(s, RESIZE_QUIET);         // первые кадры новой чистки дольше обычных
       syncUi();
       kick();
     } catch (e) {
