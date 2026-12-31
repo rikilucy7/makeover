@@ -315,7 +315,7 @@
       const dropped = droppedOf(st) - st.dropped0;
       const out = lines;
       if (st.pass) out.push(st.hIdleOn ? 'HDR ждёт источник: показано исходное видео' : 'нейтрально: показано исходное видео, GPU не занят');
-      else out.push(`${st.msSrc === 'gpu' ? 'GPU' : '≈'} ${(st.msSrc === 'gpu' && dgMs(st) ? srSum(st.ms, netMs(st)) : st.ms).toFixed(1)} мс из ${st.fi.toFixed(1)} мс на кадр`, `обработка ${st.pw}×${st.ph} → вывод ${st.outW}×${st.outH}`);
+      else out.push(`${st.msSrc === 'gpu' ? 'GPU' : '≈'} ${st.ms.toFixed(1)} мс из ${st.fi.toFixed(1)} мс на кадр`, `обработка ${st.pw}×${st.ph} → вывод ${st.outW}×${st.outH}`);
       out.push(`пропуск: ${droppedRecent(st)} за ${DROP_WINDOW / 1000} с, ${dropped} всего`);
       if (S.pf && st.pageFilter && !st.pass) out.push('фильтр страницы перенесён на холст');
       if (S.dehazeOn && st.dh) out.push(`дымка: A = (${st.dh.A.map((x) => x.toFixed(2)).join(', ')}) · t̄ ${st.dh.tmean.toFixed(2)}`);

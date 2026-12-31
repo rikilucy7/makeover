@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.7.4
+// @version      1.7.5
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1319,7 +1319,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.7.4" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.7.5" }, {
     id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -8085,10 +8085,12 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     else if (!rife && back && now - EASE.backT < BACK_WATCH && lagSpan(cur) >= 1000 && cur.lagLog.length >= 8 && share >= 0.4 && can(back)) steps = [back];
     const med = cur.msHist.length >= 9 ? cur.msHist.slice().sort((a, b) => a - b)[4] : 0;   // медиана: разовые скачки (компиляция) не в счёт
     const dn = droppedRecent(cur);
+    // долгий расчёт сам по себе не беда: свободная видеокарта сбавляет частоту и считает дольше, но к сроку. Снимаем, только если это видно по кадрам
+    const busy = med > GPU_SHARE * cur.fi && (rife || share > CALM_SHARE || dn >= DROP_LIMIT);
     if (!steps.length) {
       if (now - cur.easeT < EASE_COOLDOWN) return;
       const lagging = isLate && judge;
-      if (!(med > GPU_SHARE * cur.fi) && !lagging && !(losing(cur) && (judge || !gpuFree(cur)))) return;
+      if (!busy && !lagging && !(losing(cur) && (judge || !gpuFree(cur)))) return;
       const step = EASE_STEPS.find((x) => can(x) && (!x[3] || (lagging && share >= (x[4] || 0))));
       if (!step) return;
       steps = [step];
@@ -8103,7 +8105,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
       easeNote('просим 1080p вместо 4K', { late: Math.round(share * 100), drop: dn });
       if (!isHeavy) { easeFresh(cur, now); return; }
     }
-    easeCut(cur, steps, { late: Math.round(share * 100), med: Math.round(med), drop: dn });
+    easeCut(cur, steps, { late: Math.round(share * 100), med: busy ? Math.round(med) : 0, drop: dn });
   }
   function easeCut(cur, steps, data = {}) {
     const now = performance.now();
@@ -8156,8 +8158,8 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     const film = 1000 / s.fi, smooth = s.frc.lastDraw && performance.now() - s.frc.lastDraw < 1000 && s.frc.hz > 0;
     const need = Math.max(film, smooth ? Math.min(S.frcFps || s.frc.hz, s.frc.hz) : 0);
     const net = gpu.ts ? netMs(s) : 0;
-    // без плавности метки времени цепочки и сети на части видеокарт накладываются: та же поправка, что в панели сетей
-    const chain = smooth || s.ms < net ? s.ms : Math.max(0, s.ms - net);
+    // с чисткой время цепочки включает всё; без неё метки цепочки и сети накладываются на части видеокарт: та же поправка, что в панели сетей
+    const chain = smooth || (!dgMs(s) && s.ms < net) ? s.ms : Math.max(0, s.ms - net);
     const load = (chain * need + net * film) / 1000;
     return { load, ms: load * 1000 / need, chain };
   }
@@ -8559,8 +8561,8 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     const cur = st;
     const ema = (ms) => {
       cur.ms = cur.ms ? cur.ms * 0.9 + ms * 0.1 : ms;
-      const net = dgMs(cur) ? netMs(cur) : cur.srOn && cur.sr ? cur.sr.ms : 0;      // меряются отдельно от цепочки
-      cur.msHist.push(ts && net ? srSum(ms, net) : ms);
+      // с чисткой метка начала стоит до неё: и чистка, и сети уже внутри ms
+      cur.msHist.push(ts && !dgMs(cur) && cur.srOn && cur.sr ? srSum(ms, cur.sr.ms) : ms);
       if (cur.msHist.length > 9) cur.msHist.shift();
       checkEase(cur);
     };
@@ -9473,7 +9475,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
       const dropped = droppedOf(st) - st.dropped0;
       const out = lines;
       if (st.pass) out.push(st.hIdleOn ? 'HDR ждёт источник: показано исходное видео' : 'нейтрально: показано исходное видео, GPU не занят');
-      else out.push(`${st.msSrc === 'gpu' ? 'GPU' : '≈'} ${(st.msSrc === 'gpu' && dgMs(st) ? srSum(st.ms, netMs(st)) : st.ms).toFixed(1)} мс из ${st.fi.toFixed(1)} мс на кадр`, `обработка ${st.pw}×${st.ph} → вывод ${st.outW}×${st.outH}`);
+      else out.push(`${st.msSrc === 'gpu' ? 'GPU' : '≈'} ${st.ms.toFixed(1)} мс из ${st.fi.toFixed(1)} мс на кадр`, `обработка ${st.pw}×${st.ph} → вывод ${st.outW}×${st.outH}`);
       out.push(`пропуск: ${droppedRecent(st)} за ${DROP_WINDOW / 1000} с, ${dropped} всего`);
       if (S.pf && st.pageFilter && !st.pass) out.push('фильтр страницы перенесён на холст');
       if (S.dehazeOn && st.dh) out.push(`дымка: A = (${st.dh.A.map((x) => x.toFixed(2)).join(', ')}) · t̄ ${st.dh.tmean.toFixed(2)}`);

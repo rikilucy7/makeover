@@ -367,8 +367,8 @@
     const cur = st;
     const ema = (ms) => {
       cur.ms = cur.ms ? cur.ms * 0.9 + ms * 0.1 : ms;
-      const net = dgMs(cur) ? netMs(cur) : cur.srOn && cur.sr ? cur.sr.ms : 0;      // меряются отдельно от цепочки
-      cur.msHist.push(ts && net ? srSum(ms, net) : ms);
+      // с чисткой метка начала стоит до неё: и чистка, и сети уже внутри ms
+      cur.msHist.push(ts && !dgMs(cur) && cur.srOn && cur.sr ? srSum(ms, cur.sr.ms) : ms);
       if (cur.msHist.length > 9) cur.msHist.shift();
       checkEase(cur);
     };

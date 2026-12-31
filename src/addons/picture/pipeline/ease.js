@@ -178,10 +178,12 @@
     else if (!rife && back && now - EASE.backT < BACK_WATCH && lagSpan(cur) >= 1000 && cur.lagLog.length >= 8 && share >= 0.4 && can(back)) steps = [back];
     const med = cur.msHist.length >= 9 ? cur.msHist.slice().sort((a, b) => a - b)[4] : 0;   // медиана: разовые скачки (компиляция) не в счёт
     const dn = droppedRecent(cur);
+    // долгий расчёт сам по себе не беда: свободная видеокарта сбавляет частоту и считает дольше, но к сроку. Снимаем, только если это видно по кадрам
+    const busy = med > GPU_SHARE * cur.fi && (rife || share > CALM_SHARE || dn >= DROP_LIMIT);
     if (!steps.length) {
       if (now - cur.easeT < EASE_COOLDOWN) return;
       const lagging = isLate && judge;
-      if (!(med > GPU_SHARE * cur.fi) && !lagging && !(losing(cur) && (judge || !gpuFree(cur)))) return;
+      if (!busy && !lagging && !(losing(cur) && (judge || !gpuFree(cur)))) return;
       const step = EASE_STEPS.find((x) => can(x) && (!x[3] || (lagging && share >= (x[4] || 0))));
       if (!step) return;
       steps = [step];
@@ -196,7 +198,7 @@
       easeNote('просим 1080p вместо 4K', { late: Math.round(share * 100), drop: dn });
       if (!isHeavy) { easeFresh(cur, now); return; }
     }
-    easeCut(cur, steps, { late: Math.round(share * 100), med: Math.round(med), drop: dn });
+    easeCut(cur, steps, { late: Math.round(share * 100), med: busy ? Math.round(med) : 0, drop: dn });
   }
   function easeCut(cur, steps, data = {}) {
     const now = performance.now();
@@ -249,8 +251,8 @@
     const film = 1000 / s.fi, smooth = s.frc.lastDraw && performance.now() - s.frc.lastDraw < 1000 && s.frc.hz > 0;
     const need = Math.max(film, smooth ? Math.min(S.frcFps || s.frc.hz, s.frc.hz) : 0);
     const net = gpu.ts ? netMs(s) : 0;
-    // без плавности метки времени цепочки и сети на части видеокарт накладываются: та же поправка, что в панели сетей
-    const chain = smooth || s.ms < net ? s.ms : Math.max(0, s.ms - net);
+    // с чисткой время цепочки включает всё; без неё метки цепочки и сети накладываются на части видеокарт: та же поправка, что в панели сетей
+    const chain = smooth || (!dgMs(s) && s.ms < net) ? s.ms : Math.max(0, s.ms - net);
     const load = (chain * need + net * film) / 1000;
     return { load, ms: load * 1000 / need, chain };
   }
