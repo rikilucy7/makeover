@@ -11,8 +11,9 @@
       + 'font:500 clamp(13px,.95vw,26px)/1.35 var(--rk-font,system-ui),system-ui,sans-serif;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none;';
     let cur = null, text = '', timer = 0, box = null, hidAt = -1e9;
 
-    const shown = () => !!box && box.matches(':popover-open');
-    const hide = () => { clearTimeout(timer); if (shown()) { box.hidePopover(); hidAt = performance.now(); } };
+    // прячем, убирая со страницы: all:initial в LOOK сильнее правила браузера «закрытый popover не виден»
+    const shown = () => !!box && box.isConnected;
+    const hide = () => { clearTimeout(timer); if (shown()) { box.remove(); hidAt = performance.now(); } };
     // скрипт сменил подсказку, пока мышь над элементом
     const watch = new MutationObserver(() => {
       const t = cur && cur.getAttribute('title');
@@ -38,9 +39,8 @@
     function show() {
       if (!cur || !cur.isConnected || !text.trim() || same(cur)) return hide();
       if (!box) { box = document.createElement('div'); box.popover = 'manual'; box.setAttribute('role', 'tooltip'); box.style.cssText = LOOK; }
-      if (!box.isConnected) document.documentElement.appendChild(box);
       box.textContent = text;
-      if (!shown()) box.showPopover();      // верхний слой: видно и на весь экран, и поверх любых окон
+      if (!shown()) { document.documentElement.appendChild(box); box.showPopover(); }      // верхний слой: видно и на весь экран, и поверх любых окон
       const at = place(cur.getBoundingClientRect(), cur.closest(WINDOW), box.getBoundingClientRect());
       if (!at) return hide();
       box.style.left = at[0] + 'px'; box.style.top = at[1] + 'px';

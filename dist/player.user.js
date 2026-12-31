@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.25.4
+// @version      3.25.5
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1322,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.25.4" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.25.5" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -3843,8 +3843,9 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       + 'font:500 clamp(13px,.95vw,26px)/1.35 var(--rk-font,system-ui),system-ui,sans-serif;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none;';
     let cur = null, text = '', timer = 0, box = null, hidAt = -1e9;
 
-    const shown = () => !!box && box.matches(':popover-open');
-    const hide = () => { clearTimeout(timer); if (shown()) { box.hidePopover(); hidAt = performance.now(); } };
+    // прячем, убирая со страницы: all:initial в LOOK сильнее правила браузера «закрытый popover не виден»
+    const shown = () => !!box && box.isConnected;
+    const hide = () => { clearTimeout(timer); if (shown()) { box.remove(); hidAt = performance.now(); } };
     // скрипт сменил подсказку, пока мышь над элементом
     const watch = new MutationObserver(() => {
       const t = cur && cur.getAttribute('title');
@@ -3870,9 +3871,8 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
     function show() {
       if (!cur || !cur.isConnected || !text.trim() || same(cur)) return hide();
       if (!box) { box = document.createElement('div'); box.popover = 'manual'; box.setAttribute('role', 'tooltip'); box.style.cssText = LOOK; }
-      if (!box.isConnected) document.documentElement.appendChild(box);
       box.textContent = text;
-      if (!shown()) box.showPopover();      // верхний слой: видно и на весь экран, и поверх любых окон
+      if (!shown()) { document.documentElement.appendChild(box); box.showPopover(); }      // верхний слой: видно и на весь экран, и поверх любых окон
       const at = place(cur.getBoundingClientRect(), cur.closest(WINDOW), box.getBoundingClientRect());
       if (!at) return hide();
       box.style.left = at[0] + 'px'; box.style.top = at[1] + 'px';
