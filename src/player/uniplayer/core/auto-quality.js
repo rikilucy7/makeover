@@ -67,6 +67,7 @@
       if ((AQ.saved += ms) >= 30000) netSave();
       if (!eng.setAutoTop) return;
       if (eng.mode() !== 'auto') return;
+      eng.jump();
       const top = eng.top4k();
       if (!top) return;
       const wide = aqWidth() >= AQ_WIDTH;
@@ -80,10 +81,10 @@
       if (AQ.rest) AQ.calm = AQ.busy.size || aqLossy(ms, tot, drop) ? 0 : AQ.calm + ms;
       AQ.wide = wide ? AQ.wide + ms : 0;
       const why = aqWhy(top);
-      if (!why) aqTopSet(2160, 'скорость и экран', aqFast(top)); else if (why === 'check' && AQ.can === null) aqDecode(top);
+      if (!why) aqTopSet(2160, 'скорость и экран'); else if (why === 'check' && AQ.can === null) aqDecode(top);
     }
-    // линия с двойным запасом: 4K открываем рано и сразу заменяем накачанное вперёд 1080p, а не доигрываем его до минуты
-    function aqFast(top) { const s = S.engine.stats(); return !!s && s.bandwidth >= 2 * top.maxBitrate; }
+    // линия с двойным запасом: 4K открываем рано
+    function aqFast(top) { const s = S.engine.stats(); return !!s && s.bandwidth >= AUTO.rich * top.maxBitrate; }
     // '' = можно открывать 4K, иначе код причины: решение и подпись в меню из одной функции
     function aqWhy(top) {
       const s = S.engine.stats();

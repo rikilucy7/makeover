@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер
 // @namespace    riki.player
-// @version      3.25.7
+// @version      3.25.8
 // @description  Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1322,7 +1322,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер", version: "3.25.7" }, {
+const R = rikiInit(Object.assign({ name: "Плеер", version: "3.25.8" }, {
     id: 'player', icon: 'M7 4.500v15l12.500-7.500z', order: 5, was: ['krasview-player', 'kinopub-player', 'player-2'], provides: { api: [1, 1] },
     roles: [{ id: 'kinopub-player', title: 'Плеер на Kinopub', rank: 3, on: 'kinopub' }, { id: 'krasview-player', title: 'Плеер на Krasview', rank: 3, on: 'krasview' }],
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
@@ -2664,9 +2664,10 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
 
     // Замер скорости и выбор уровня штатные, здесь только «когда переключаться»: вниз, когда после следующего куска в буфере останется
     // меньше safe секунд (на ускоренном фильме safeFast); вверх, когда в буфере не меньше upBuf и прошло hold после спуска (качели удваивают hold);
-    // три куска подряд в 1,5 раза быстрее оценки обновляют её сразу. Штатных настроек не хватает: они дают те же переключения на средней сети.
+    // три куска подряд в 1,5 раза быстрее оценки обновляют её сразу. Линия тянет уровень с запасом rich: не ждём ни того, ни другого, скачанное
+    // хуже него стираем (jump в engine-hls.js), если его впереди больше swap секунд. Штатных настроек не хватает: они дают те же переключения на средней сети.
     // _abandonRulesCheck, forcedAutoLevel, lastLoadedFragLevel не из публичного API: при обновлении hls.js проверять.
-    const AUTO = { safe: 12, safeFast: 18, upBuf: 12, hold: 15000, holdMax: 120000, calm: 25, regain: 1 };
+    const AUTO = { safe: 12, safeFast: 18, upBuf: 12, hold: 15000, holdMax: 120000, calm: 25, regain: 1, rich: 2, swap: 12 };
     function makeAutoAbr(Hls, P) {
       const Base = Hls.DefaultConfig.abrController;
       return class extends Base {
@@ -2725,12 +2726,14 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
           if (next < cur && !L[cur].loadError) {
             if (buf - dur * L[cur].averageBitrate / bw >= (hls.media && hls.media.playbackRate > 1 ? P.safeFast : P.safe)) return say('hold', cur);       // запаса хватает переждать
             if (now - a.downT > 30000) a.hold = now - a.upT < 60000 ? Math.min(P.holdMax, a.hold * 2) : P.hold;
-            a.downT = now;
+            a.downT = now; a.jump = 0;
             return say('down', next);
           }
           if (next < cur) return say('error', next);                     // уровень отвечает ошибкой: держаться за него нельзя
-          if (buf < P.upBuf && !(now < a.jump)) return say('buffer', cur);        // jump: запас сами сбросили ради 4K
-          if (now - a.downT < a.hold) return say('wait', cur);
+          if (!(now < a.jump)) {                                        // jump: запас сбросили сами, линия с избытком
+            if (buf < P.upBuf) return say('buffer', cur);
+            if (now - a.downT < a.hold) return say('wait', cur);
+          }
           a.upT = now;
           return say('up', next);
         }
@@ -3108,15 +3111,25 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
             }),
           };
         },
-        // flush: накачанное заменить сразу, а не доиграть: вниз — видеокарта не тянет, вверх — линия с большим запасом
+        // flush: накачанное заменить сразу, а не доиграть: видеокарта не тянет
         setAutoTop(n, flush) {
           autoTop = n; detour = -1;
           if (!hls || mode !== 'auto') return;
           const idx = wanted();
           hls.autoLevelCapping = idx;
-          if (!flush || idx < 0 || hls.currentLevel === idx) return;
-          const a = hls.abrController && hls.abrController.aq;
-          if (hls.currentLevel < idx) { if (!a) return; a.jump = performance.now() + 20000; }
+          if (flush && idx >= 0 && hls.currentLevel > idx) hls.nextLevel = -1;
+        },
+        // «Авто», раз в секунду: на экране хуже, чем линия тянет с запасом. Стираем скачанное впереди и берём лучшее сразу. Где стирать без
+        // остановки, считает hls.js. После качелей (hold удвоен) ждём, как обычно
+        jump() {
+          const c = hls && hls.abrController, a = c && c.aq, now = performance.now(), cur = hls ? hls.currentLevel : -1;
+          if (!a || !a.at || mode !== 'auto' || detour >= 0 || cur < 0 || now < a.jump || (a.hold > AUTO.hold && now - a.downT < a.hold)) return;
+          const L = levels();
+          let to = wanted();
+          while (to > cur && !(hls.bandwidthEstimate >= AUTO.rich * L[to].maxBitrate)) to--;
+          if (to <= cur || L[to].loadError || L[to].fragmentError || (c.lastLoadedFragLevel >= to && ahead && ahead.start - video.currentTime < AUTO.swap)) return;     // лучшее уже скачано и вот-вот начнётся
+          a.jump = now + 20000;
+          jrPut({ что: 'авто: сразу лучше', было: this.currentQuality(), стало: nominalOf(L[to].width || 0, L[to].height || 0), скорость: Math.round(hls.bandwidthEstimate) });
           hls.nextLevel = -1;
         },
         // субтитры из master: [{id, label, lang, forced, url}]
@@ -3682,6 +3695,7 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       if ((AQ.saved += ms) >= 30000) netSave();
       if (!eng.setAutoTop) return;
       if (eng.mode() !== 'auto') return;
+      eng.jump();
       const top = eng.top4k();
       if (!top) return;
       const wide = aqWidth() >= AQ_WIDTH;
@@ -3695,10 +3709,10 @@ if (![...document.fonts].some((f) => f.family.includes('Riki Sans'))) {
       if (AQ.rest) AQ.calm = AQ.busy.size || aqLossy(ms, tot, drop) ? 0 : AQ.calm + ms;
       AQ.wide = wide ? AQ.wide + ms : 0;
       const why = aqWhy(top);
-      if (!why) aqTopSet(2160, 'скорость и экран', aqFast(top)); else if (why === 'check' && AQ.can === null) aqDecode(top);
+      if (!why) aqTopSet(2160, 'скорость и экран'); else if (why === 'check' && AQ.can === null) aqDecode(top);
     }
-    // линия с двойным запасом: 4K открываем рано и сразу заменяем накачанное вперёд 1080p, а не доигрываем его до минуты
-    function aqFast(top) { const s = S.engine.stats(); return !!s && s.bandwidth >= 2 * top.maxBitrate; }
+    // линия с двойным запасом: 4K открываем рано
+    function aqFast(top) { const s = S.engine.stats(); return !!s && s.bandwidth >= AUTO.rich * top.maxBitrate; }
     // '' = можно открывать 4K, иначе код причины: решение и подпись в меню из одной функции
     function aqWhy(top) {
       const s = S.engine.stats();

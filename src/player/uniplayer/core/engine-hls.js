@@ -325,15 +325,25 @@
             }),
           };
         },
-        // flush: накачанное заменить сразу, а не доиграть: вниз — видеокарта не тянет, вверх — линия с большим запасом
+        // flush: накачанное заменить сразу, а не доиграть: видеокарта не тянет
         setAutoTop(n, flush) {
           autoTop = n; detour = -1;
           if (!hls || mode !== 'auto') return;
           const idx = wanted();
           hls.autoLevelCapping = idx;
-          if (!flush || idx < 0 || hls.currentLevel === idx) return;
-          const a = hls.abrController && hls.abrController.aq;
-          if (hls.currentLevel < idx) { if (!a) return; a.jump = performance.now() + 20000; }
+          if (flush && idx >= 0 && hls.currentLevel > idx) hls.nextLevel = -1;
+        },
+        // «Авто», раз в секунду: на экране хуже, чем линия тянет с запасом. Стираем скачанное впереди и берём лучшее сразу. Где стирать без
+        // остановки, считает hls.js. После качелей (hold удвоен) ждём, как обычно
+        jump() {
+          const c = hls && hls.abrController, a = c && c.aq, now = performance.now(), cur = hls ? hls.currentLevel : -1;
+          if (!a || !a.at || mode !== 'auto' || detour >= 0 || cur < 0 || now < a.jump || (a.hold > AUTO.hold && now - a.downT < a.hold)) return;
+          const L = levels();
+          let to = wanted();
+          while (to > cur && !(hls.bandwidthEstimate >= AUTO.rich * L[to].maxBitrate)) to--;
+          if (to <= cur || L[to].loadError || L[to].fragmentError || (c.lastLoadedFragLevel >= to && ahead && ahead.start - video.currentTime < AUTO.swap)) return;     // лучшее уже скачано и вот-вот начнётся
+          a.jump = now + 20000;
+          jrPut({ что: 'авто: сразу лучше', было: this.currentQuality(), стало: nominalOf(L[to].width || 0, L[to].height || 0), скорость: Math.round(hls.bandwidthEstimate) });
           hls.nextLevel = -1;
         },
         // субтитры из master: [{id, label, lang, forced, url}]

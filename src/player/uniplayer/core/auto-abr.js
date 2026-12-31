@@ -1,9 +1,10 @@
 //! «Авто»: надстройка над штатным выбором уровня hls.js
     // Замер скорости и выбор уровня штатные, здесь только «когда переключаться»: вниз, когда после следующего куска в буфере останется
     // меньше safe секунд (на ускоренном фильме safeFast); вверх, когда в буфере не меньше upBuf и прошло hold после спуска (качели удваивают hold);
-    // три куска подряд в 1,5 раза быстрее оценки обновляют её сразу. Штатных настроек не хватает: они дают те же переключения на средней сети.
+    // три куска подряд в 1,5 раза быстрее оценки обновляют её сразу. Линия тянет уровень с запасом rich: не ждём ни того, ни другого, скачанное
+    // хуже него стираем (jump в engine-hls.js), если его впереди больше swap секунд. Штатных настроек не хватает: они дают те же переключения на средней сети.
     // _abandonRulesCheck, forcedAutoLevel, lastLoadedFragLevel не из публичного API: при обновлении hls.js проверять.
-    const AUTO = { safe: 12, safeFast: 18, upBuf: 12, hold: 15000, holdMax: 120000, calm: 25, regain: 1 };
+    const AUTO = { safe: 12, safeFast: 18, upBuf: 12, hold: 15000, holdMax: 120000, calm: 25, regain: 1, rich: 2, swap: 12 };
     function makeAutoAbr(Hls, P) {
       const Base = Hls.DefaultConfig.abrController;
       return class extends Base {
@@ -62,12 +63,14 @@
           if (next < cur && !L[cur].loadError) {
             if (buf - dur * L[cur].averageBitrate / bw >= (hls.media && hls.media.playbackRate > 1 ? P.safeFast : P.safe)) return say('hold', cur);       // запаса хватает переждать
             if (now - a.downT > 30000) a.hold = now - a.upT < 60000 ? Math.min(P.holdMax, a.hold * 2) : P.hold;
-            a.downT = now;
+            a.downT = now; a.jump = 0;
             return say('down', next);
           }
           if (next < cur) return say('error', next);                     // уровень отвечает ошибкой: держаться за него нельзя
-          if (buf < P.upBuf && !(now < a.jump)) return say('buffer', cur);        // jump: запас сами сбросили ради 4K
-          if (now - a.downT < a.hold) return say('wait', cur);
+          if (!(now < a.jump)) {                                        // jump: запас сбросили сами, линия с избытком
+            if (buf < P.upBuf) return say('buffer', cur);
+            if (now - a.downT < a.hold) return say('wait', cur);
+          }
           a.upT = now;
           return say('up', next);
         }
