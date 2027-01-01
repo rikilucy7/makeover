@@ -1,6 +1,6 @@
 //! «Глубина»: карта глубины на устройстве «Картинки» и краска по ней (после «Экстра», до резкости)
   // Пока «Глубина» на нуле или модели нет, здесь нет ни текстур, ни сети, ни проходов: картинка прежняя до бита.
-  // Модель общая с «Ударом»: та же база IndexedDB, тот же ключ и вид, скачанное одним читает другой (адреса сайта одни).
+  // Имя базы не менять: в ней лежит уже скачанная модель, иначе 99 МБ придётся качать заново.
   const DB = 'udar-ml', DB_KEY = 'da2s-f16-v1';
   function idb() { return new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('w'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
   async function dbDo(mode, fn) {
@@ -264,7 +264,7 @@
   const state = () => (R ? { k: PL.k, depthK: R.depthK, ok: R.ok, fade: R.fade, got: R.got, done: R.done, net: R.key, t: R.t } : { k: PL.k, none: true, missing, weights: !!weights });
   return {
     want, encode, post, free, save, del, stored, state,
-    has: () => { if (!weights) missing = false; load(); },      // модель могла появиться (скачали, скачал «Удар»)
+    has: () => { if (!weights) missing = false; load(); },      // модель могла появиться (скачали)
     ready: () => !!(R && R.seen && R.got),
     on: () => !!R,
   };

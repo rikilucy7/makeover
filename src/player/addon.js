@@ -1,34 +1,40 @@
 // ======================================================================================================================
 // ДОП К ПЛЕЕРУ: общий код (вставляют сборщики: tools/rikilib.py, addon_bundle). Работает в мире страницы, функций GM здесь нет.
 //
-// ИНТЕРФЕЙС ПЛЕЕРА. window.__uniplayer (src/player/uniplayer/; в сборке «Плеер» свойство нельзя подменить):
+// ИНТЕРФЕЙС ПЛЕЕРА. window.__uniplayer (мост нового плеера, включается в src/player/host/; в сборке «Плеер» свойство нельзя подменить):
 //   contract: { v, min }     версия интерфейса; Плеер понимает допы с номером от min до v. Меняется что-то несовместимо: v и min растут
 //   claimed, ready           страница занята плеером; плеер собран
-//   video, root, art, media  один <video> на страницу, смена серии меняет только источник
+//   video, root, media       один <video> на страницу, смена серии меняет только источник
 //   addButton({ name, index, html, toggle })          строка в меню «Улучшения»: html = готовый элемент допа (название из его
 //                            aria-label, подсказка из title, щелчок по строке жмёт его), toggle() = выключатель, положение
 //                            рисуется по классу is-on / on самого элемента. Убрать: html.remove()
 //   on(имя, f) / события window 'uniplayer:<имя>'     ready, source, fullscreen, audio, quality, subtitle, destroy
 //   journal                  журнал просадок: add(кто, что, {числа, короткие строки}), probe(кто, f); без адресов и названий
-//   CSS на root: --up-accent (цвет плеера), --up-on-accent (читаемый текст на нём), --up-ui (масштаб интерфейса)
+//   CSS на root: переменные темы --up-* (--up-accent, --up-on-accent, --up-over-video, --up-over-video-text) и --up-ui (масштаб)
 //   класс up-ext на панели допа: клики и колесо над ней плеер не трогает
 // Функции GM и настройки через этот интерфейс не передаются.
 //
-// rikiAddon(R, { api, key, buttons, run(LIFE) })
+// rikiAddon(R, { api, title, icon, parts, key, buttons, run(LIFE) })
 //   api      номер интерфейса, под который написан доп
 //   key      настройка-выключатель (живая)
-//   buttons  [[ключ настройки, селектор внутри .up-root]]: спрятать кнопку, не выключая доп
+//   parts    чужие части внутри допа, { name, url, author, licence, use? }: встают в «О плеере»; use (что делает) есть только у нейросетей
+//   icon     имя значка (design/icons.js): тот же, что у строки допа в «Улучшениях», встаёт в список разделов окна
+//   title    раздел в окне настроек плеера: пункты берутся из описания настроек (R.describe); старый Плеер окна не имеет
+//   buttons  [[ключ настройки, селектор внутри .up-root]]: спрятать кнопку (строка меню: .up-row-<name>), не выключая доп
 //   run      запускается один раз, когда плеер готов (раньше или позже допа, порядок загрузки любой). Всё, что держит доп живым, он берёт
 //            из LIFE: LIFE.listen(цель, событие, f, опции), LIFE.setInterval, LIFE.MutationObserver, LIFE.addStyle. Выключение снимает
 //            их все и зовёт off() из LIFE.hook({ off, on }); включение ставит обратно и зовёт on(). Фильм при этом не останавливается.
 //
-// SEE.watch(pop, раздел): «показывать в плеере». Зовётся в конце сборки панели допа, раздел = куда вести на странице настроек.
+// SEE.watch(pop, раздел): «показывать в плеере». Зовётся в конце сборки панели допа; раздел = куда вести на странице настроек, если у
+// Плеера нет своего окна настроек.
 //   data-see="ключ родитель…"  пункт панели. Скрыт, если скрыт он сам или любой родитель (без выключателя его ползунок не нужен).
 //                              Ключ = поле see пункта в описании настроек
 //   data-see-box               группа: исчезает, когда в ней не осталось видимых пунктов
 //   Верхнюю строку с выключателем допа не помечать: она видна всегда. Скрытие только в CSS: значения и работа допа не меняются.
 //   Список скрытого = настройка 'hide' (её добавляет src/shared/settings/), меняется на ходу.
 // ======================================================================================================================
+/*@include ../shared/design/icons.js*/
+
 function rikiSee(R) {
   'use strict';
   const all = new Set();
@@ -57,6 +63,7 @@ function rikiSee(R) {
       more.className = 'rk-more'; more.target = '_blank'; more.rel = 'noopener'; // раздел может зависеть от выбранного в панели (наушники или телевизор): адрес берётся в момент нажатия
       const link = () => { more.href = R.url + '#riki/' + R.id + '/' + (typeof section === 'function' ? section() : section); };
       link(); for (const e of ['pointerdown', 'focus']) more.addEventListener(e, link);
+      more.addEventListener('click', (e) => { const u = window.__uniplayer; if (u && u.openSettings && u.openSettings(R.id)) e.preventDefault(); });
       pop.appendChild(more);
       const w = { pop, more }; all.add(w); paint(w);
     },
@@ -87,7 +94,7 @@ function rikiLife() {
 
 function rikiAddon(R, o) {
   'use strict';
-  let life = null, told = false;
+  let life = null, told = false, handed = false;
   const player = () => { const u = window.__uniplayer; return u && u.claimed && u.ready && u.contract ? u : null; };
   const fits = (u) => {
     const c = u.contract; if (o.api >= c.min && o.api <= c.v) return true;
@@ -97,7 +104,14 @@ function rikiAddon(R, o) {
   function sync() {
     const u = player();
     if (u && u.addons) u.addons[R.id] = R.version;             // старый Плеер версий не показывает
-    const want = !!u && R.val(o.key) && fits(u);
+    const ok = !!u && fits(u);
+    if (ok && !handed && u.addSettings) {
+      handed = true;
+      const icon = document.createElement('i');
+      icon.innerHTML = rkIcon(o.icon);
+      u.addSettings({ id: R.id, icon: icon.firstChild, parts: o.parts, title: () => o.title, rows: () => R.describe(), set: (k, v) => R.set(k, v), watch: (f) => R.watch(f) });
+    }
+    const want = ok && R.val(o.key);
     if (!want) { if (life && life.live) { life.pause(); note(false); } return; }
     if (life) { if (!life.live) { life.resume(); note(true); } return; }
     life = rikiLife();
@@ -108,7 +122,7 @@ function rikiAddon(R, o) {
   const note = (on) => { try { window.__uniplayer.journal.add('доп ' + R.id, on ? 'включён' : 'выключен'); } catch (e) { /* старый Плеер */ } };
   const later = () => setTimeout(sync, 0);
   window.addEventListener('uniplayer:ready', later);
-  window.addEventListener('uniplayer:destroy', later);
+  window.addEventListener('uniplayer:destroy', () => { handed = false; later(); });   // у нового плеера своё окно
   R.on(o.key, sync);
   if (o.buttons && o.buttons.length) {
     const st = document.createElement('style');

@@ -340,7 +340,7 @@
     if (document.visibilityState !== 'visible' || (navigator.connection && navigator.connection.saveData)) return false;
     return ![...document.querySelectorAll('video')].some((v) => !v.paused && !v.ended);
   }
-  // один раз на документ: разобрать Artplayer и hls.js, пока браузер свободен
+  // один раз на документ: разобрать код плеера, пока браузер свободен
   function preparePlayer() {
     if (prepared) return;
     prepared = true;

@@ -9,6 +9,9 @@
   const DG_CELL = 8, DG_AROUND = 2;         // округа для общего движения: клетка в точках поля и радиус в клетках
   const DG_OWN = 0.1;                       // своё движение начинает перевешивать общее, когда точнее на столько (0,1 = 10 %)
   const DG_LINE = 1.5 * 0.28;               // порог для линий; 0,28 = доля зерна в среднем по пяти блокам, перекрытым наполовину
+  // на коже остаётся эта доля исходного кадра: поры, потерянные в зерне, иначе выглядят как мыло
+  const DG_SKIN = 0.3;
+  const DG_BITE = 0.75;                      // резкость выборки накопленного (см. dgSharp)
   const DG_LO = -28, DG_PER = 256 / 24;     // гистограмма энергии узора: log2 от 2^-28 до 2^-4, 256 корзин
 
   const DG_LUMA = 'const LW = vec3f(0.2126, 0.7152, 0.0722);';
@@ -144,14 +147,15 @@ ${again ? `      let off = f - ${dgSample('wide', '(vec2f(q) + vec2f(0.5)) / vec
   textureStore(dst, p, vec4f(mix(${dgHintAt(1)}, textureLoad(flow, p, 0).xy, own), 0.0, 0.0));`);
 
   // ---- слияние ---------------------------------------------------------------------------------------------------------------------------
-  // выборка Catmull-Rom за пять билинейных: обычная чуть мылит, а здесь она повторяется каждый кадр
-  const DG_SHARP = `fn sharp(img: texture_2d<f32>, at: vec2f) -> vec4f {
+  // кубическая выборка Киса за пять билинейных. Обычная мылит, а здесь она повторяется каждый кадр и мелкая фактура тает
+  // (поры кожи при дробном сдвиге). a: боковые доли, 0,5 = Catmull-Rom, больше = резче
+  const dgSharp = (a) => `fn sharp(img: texture_2d<f32>, at: vec2f) -> vec4f {
   let px = 1.0 / vec2f(textureDimensions(img));
   let c = floor(at - 0.5) + 0.5;
   let f = at - c;
-  let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
-  let w3 = f * f * (-0.5 + 0.5 * f);
-  let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+  let w0 = f * (-${a} + f * (${2 * a} - ${a} * f));
+  let w3 = f * f * (-${a} + ${a} * f);
+  let w2 = f * (${a} + f * (${3 - 2 * a} - ${2 - a} * f));
   let w = 1.0 - w0 - w3;
   let a = (c - 1.0) * px;
   let b = (c + w2 / w) * px;
@@ -168,7 +172,7 @@ ${again ? `      let off = f - ${dgSample('wide', '(vec2f(q) + vec2f(0.5)) / vec
 `}  let f = ${dgSample('flow', 'uv')}.xy * 4.0;
   let m = sharp(prev, vec2f(p) + 0.5 + f);
   let now = textureLoad(cur, p, 0);
-  textureStore(dst, p, vec4f(m.rgb - now.rgb, ${ahead ? '1.0 / max(now.a, 1.0)' : `clamp(m.a, 1.0, ${DG_CAP}.0)`}));`, 'dst', DG_U + '\n' + DG_SHARP);
+  textureStore(dst, p, vec4f(m.rgb - now.rgb, ${ahead ? '1.0 / max(now.a, 1.0)' : `clamp(m.a, 1.0, ${DG_CAP}.0)`}));`, 'dst', DG_U + '\n' + dgSharp(ahead ? 0.5 : DG_BITE));
   // разница: крупное (окно 5×5, девять билинейных выборок) и яркостная разница, сглаженная 3×3 (четыре)
   const dgBandsSrc = () => {
     const five = [[-1.5, 0.4], [0, 0.2], [1.5, 0.4]];
@@ -292,17 +296,19 @@ ${taps.join('\n')}
   const DG_AT = 'fn mirror(a: vec2i, hi: vec2i) -> vec2i { return select(a, 2 * hi - a, a > hi); }';
   const DG_GRID = 'fn blocks(dim: vec2i) -> vec2i { return dim / 4 + vec2i(1); }';
   const DG_COUNT = `${DG_GRID}
-// средний счётчик кадров в своей доле кадра под блоком
-fn counted(b: vec2i, dim: vec2i) -> f32 {
+// средний счётчик кадров в своей доле кадра под блоком. Точки доли разобраны по всем 16 потокам блока: когда их читает один поток,
+// остальные ждут его, и это половина всей чистки узоров. tally читает и отдаёт делитель, counted берёт итог после барьера
+var<workgroup> sums: array<atomic<u32>, ${DG_PER_GROUP}>;       // в долях 1/4096
+fn tally(b: vec2i, dim: vec2i, k: u32, i: u32) -> f32 {
   let n = blocks(dim);
   let lo = b * dim / n;
-  let hi = ((b + vec2i(1)) * dim + n - vec2i(1)) / n;
-  var s = 0.0;
-  for (var y = lo.y; y < hi.y; y++) {
-    for (var x = lo.x; x < hi.x; x++) { s += textureLoad(st, vec2i(x, y), 0).a; }
-  }
-  return max(s / f32((hi.x - lo.x) * (hi.y - lo.y)), 1.0);
-}`;
+  let size = ((b + vec2i(1)) * dim + n - vec2i(1)) / n - lo;
+  var s = 0u;
+  for (var t = i32(i); t < size.x * size.y; t += 16) { s += u32(textureLoad(st, lo + vec2i(t % size.x, t / size.x), 0).a * 4096.0 + 0.5); }
+  atomicAdd(&sums[k], s);
+  return f32(size.x * size.y) * 4096.0;
+}
+fn counted(k: u32, area: f32) -> f32 { return max(f32(atomicLoad(&sums[k])) / area, 1.0); }`;
   const dgGroup = (decls, head, body) => `${head}
 ${decls.map((d, i) => `@group(0) @binding(${i}) ${d};`).join('\n')}
 @compute @workgroup_size(${16 * DG_PER_GROUP}) fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) li: u32) {
@@ -333,24 +339,24 @@ ${dgForward('dot(textureLoad(st, mirror(a, hi), 0).rgb, LW)')}
     `${dgHead(f16)}
 ${DG_COUNT}
 var<workgroup> px: array<f32, ${64 * DG_PER_GROUP}>;
-var<workgroup> tr: array<f32, ${64 * DG_PER_GROUP}>;
-var<workgroup> frames: array<f32, ${DG_PER_GROUP}>;`, `  let dim = vec2i(textureDimensions(st));
+var<workgroup> tr: array<f32, ${64 * DG_PER_GROUP}>;`, `  let dim = vec2i(textureDimensions(st));
   let b = vec2i(i32(wg.x * ${DG_PER_GROUP}u + k), i32(wg.y)) * 2;
   let hi = dim - vec2i(1);
   let inside = b.x < blocks(dim).x;
-  if (i == 0u) { frames[k] = counted(b, dim); }
+  let area = tally(b, dim, k, i);
 ${dgForward('dot(textureLoad(cur, mirror(a, hi), 0).rgb - textureLoad(st, mirror(a, hi), 0).rgb, LW)')}
   // накопленный кадр сам содержит долю этого: вычитаем
-  let counts = workgroupUniformLoad(&frames);
+  workgroupBarrier();
   if (!inside) { return; }
-  let n = counts[k];
+  let n = counted(k, area);
   let d = coef * min(n / max(n - 1.0, 0.5), 2.0);
   let bin = clamp(vec4i((log2(max(d * d, vec4f(1e-12))) - vec4f(${DG_LO}.0)) * ${DG_PER}), vec4i(0), vec4i(255));
   for (var j = 0u; j < 4u; j++) { atomicAdd(&hist[(i * 4u + j) * 256u + u32(bin[j])], 1u); }
   if (i == 0u) { atomicAdd(&hist[16384], u32(n * 256.0 + 0.5)); }`);
 
-  // сила зерна по каждому узору: нижние 30 % разниц; сглаживается по времени. spec[64] = 1: накоплено достаточно, чистим
-  const dgReduceSrc = () => `
+  // сила зерна по каждому узору: нижние 30 % разниц. spec[64] = 1: накоплено достаточно, чистим.
+  // Частые замеры (после сброса) сглаживаются; редкий берётся как есть: иначе смена зерна между сценами доходила бы секундами
+  const dgReduceSrc = (rare) => `
 @group(0) @binding(0) var<storage, read_write> hist: array<atomic<u32>>;
 @group(0) @binding(1) var<storage, read_write> spec: array<f32>;
 @compute @workgroup_size(64) fn main(@builtin(local_invocation_index) p: u32) {
@@ -358,7 +364,7 @@ ${dgForward('dot(textureLoad(cur, mirror(a, hi), 0).rgb - textureLoad(st, mirror
   for (var i = 0u; i < 256u; i++) { total += atomicLoad(&hist[p * 256u + i]); }
   let frames = f32(atomicLoad(&hist[16384])) / (256.0 * f32(max(total, 1u)));
   let use_ = total > 0u && frames >= 1.5;
-  if (p == 0u) { spec[64] = select(0.0, 1.0, use_); }
+  if (p == 0u${rare ? ' && use_' : ''}) { spec[64] = select(0.0, 1.0, use_); }
   if (!use_) { return; }
   let target_ = 0.3 * f32(total - 1u);
   var below = 0u;
@@ -373,8 +379,8 @@ ${dgForward('dot(textureLoad(cur, mirror(a, hi), 0).rgb - textureLoad(st, mirror
   }
   // 0,1485 = та же доля для квадрата чисто случайного числа с разбросом 1
   let got = clamp(q / 0.1485, 2e-7, 3e-2);
-  let old = spec[p];
-  spec[p] = select(got, mix(old, min(got, old * 3.0), 0.3), old > 0.0);
+  ${rare ? 'spec[p] = got;' : `let old = spec[p];
+  spec[p] = select(got, mix(old, min(got, old * 3.0), 0.3), old > 0.0);`}
 }`;
 
   // чистка внутри блока: узоры слабее остатка зерна гасятся (соседние блоки и узоры голосуют вместе), рисунок остаётся; обратная DCT.
@@ -389,7 +395,6 @@ ${DG_COUNT}
 var<workgroup> en: array<f32, ${64 * DG_PER_GROUP}>;
 var<workgroup> cut: array<vec4f, ${16 * DG_PER_GROUP}>;
 var<workgroup> tr: array<f32, ${64 * DG_PER_GROUP}>;
-var<workgroup> frames: array<f32, ${DG_PER_GROUP}>;
 var<workgroup> lines: array<f32, ${16 * DG_PER_GROUP}>;    // на блок: 8 вертикальных, 8 горизонтальных
 fn line(at: u32, f: u32) -> f32 {
   return (lines[at + max(f, 2u) - 1u] + lines[at + f] + lines[at + min(f + 1u, 7u)]) / 3.0;
@@ -401,7 +406,7 @@ fn vote(m: i32, a: i32, b: i32) -> f32 {
   let nb = blocks(dim);
   let inside = bp.x < nb.x;
   let block = u32(bp.y * nb.x + min(bp.x, nb.x - 1)) * 16u;
-  if (i == 0u) { frames[k] = counted(bp, dim); }
+  let area = tally(bp, dim, k, i);
   var e = vec4f(0.0);
   var seen = 0.0;
 ${around.map(([dx, dy]) => `  {
@@ -433,8 +438,8 @@ ${around.map(([dx, dy]) => `  {
     if (across) { for (var j = 0u; j < 4u; j++) { lines[k * 16u + 8u + low + j] = along[j] * along[j]; } }
     else { lines[k * 16u + col] = along.x * along.x; }
   }
-  let counts = workgroupUniformLoad(&frames);
-  let n = counts[k] + ${more.toFixed(1)};
+  workgroupBarrier();
+  let n = counted(k, area) + ${more.toFixed(1)};
   var gain = vec4f(1.0);
   var back = vec4f(0.0);
   if (spec[64] > 0.5) {
@@ -520,6 +525,9 @@ ${[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => `  {
   const dgExpandSrc = (type) => dgKernel([dgSamp, `var src: ${type}`, dgTex('clean'), dgTex('small'), dgOut('dst')], `  let c = textureSampleBaseClampToEdge(src, samp, uv).rgb + ${dgSample('clean', 'uv')}.rgb - ${dgSample('small', 'uv')}.rgb;
   textureStore(dst, p, vec4f(clamp(c, vec3f(0.0), vec3f(1.0)), 1.0));`);
 
+  const DG_COLOR = `
+/*@include ../shaders/picture/color.wgsl*/`;
+
   // сборка: каждая точка из четырёх блоков с окном, сверху поправка цвета и смешивание с исходным по «насколько убирать»
   // dust: в альфе st лежит маска пятен, там сила чистки всегда полная
   const dgAssembleSrc = (f16, dust) => dgKernel(['var<storage, read> blocks_: array<V>', dgTex('st'), dgTex('cur'), dgTex('tint'), dgSamp, dgUni, dgOut('dst')], `  let now = textureLoad(cur, p, 0).rgb;
@@ -544,4 +552,5 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
   let base = textureLoad(st, p, 0).rgb;
   let c = ${dgSample('tint', '(vec2f(p) + vec2f(0.5)) / (2.0 * vec2f(textureDimensions(tint)))')}.xy;
   let clean = base + vec3f(c.x, -(0.2126 * c.x + 0.0722 * c.y) / 0.7152, c.y) + vec3f(y / total - dot(base, LW));
-  textureStore(dst, p, vec4f(clamp(mix(now, clean, ${dust ? 'mix(u.k, 1.0, textureLoad(st, p, 0).a)' : 'u.k'}), vec3f(0.0), vec3f(1.0)), 1.0));`, 'dst', `${f16 ? 'enable f16;\n' : ''}alias V = ${f16 ? 'vec4<f16>' : 'vec4f'};\n${DG_LUMA}\n${DG_U}`);
+  let keep = u.k * (1.0 - DG_SKIN * skinOf(oklab(toLin(clamp(clean, vec3f(0.0), vec3f(1.0))))));
+  textureStore(dst, p, vec4f(clamp(mix(now, clean, ${dust ? 'mix(keep, 1.0, textureLoad(st, p, 0).a)' : 'keep'}), vec3f(0.0), vec3f(1.0)), 1.0));`, 'dst', `${f16 ? 'enable f16;\n' : ''}alias V = ${f16 ? 'vec4<f16>' : 'vec4f'};\n${DG_LUMA}\n${DG_U}\nconst DG_SKIN = ${DG_SKIN};${DG_COLOR}`);

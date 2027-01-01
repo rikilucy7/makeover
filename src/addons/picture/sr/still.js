@@ -110,7 +110,7 @@ fn at(h: vec2i) -> f32 {
     });
   }
 
-  function stFreeVariant(x) { x.res.destroy(); x.sru.destroy(); x.tw.destroy(); }
+  function stFreeVariant(x) { x.res.destroy(); x.low.destroy(); x.sru.destroy(); x.tw.destroy(); }
 
   // всё убрать: снова идёт фильм с прежними настройками
   function srStillDrop() {
@@ -196,7 +196,7 @@ fn at(h: vec2i) -> f32 {
     z.err = '';
     syncUi();
     const temp = [], { device } = gpu;
-    let res = null, sru = null, twb = null, kept = false, scope = false;
+    let res = null, low = null, sru = null, twb = null, kept = false, scope = false;
     const t0 = performance.now();
     const alive = () => st === s && s.still === z && !job.cancel;
     try {
@@ -224,6 +224,7 @@ fn at(h: vec2i) -> f32 {
       for (let i = 0; i < plan.slots; i++) maps.push(tex([ST_ROOM * patch, ST_ROOM * patch, G], 'rgba16float', GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING));
       const view = maps.map((t) => t.createView({ dimension: '2d-array' }));
       res = device.createTexture({ size: [vw, vh], format: 'rgba16float', usage: RT });
+      low = srLowTex(gw, gh);
       const part = d > 1 ? tex([gw, gh], 'rgba16float', RT) : res;
       const org = buf(8 * (slots + 1)), list = buf(4 * blocks), args = buf(48), su = buf(48, UNI), wts = buf(4 * N), k = buf(16, UNI);
       scope = false;
@@ -269,7 +270,7 @@ fn at(h: vec2i) -> f32 {
         P.steps.forEach((x) => {
           for (const c of x.chunks) run(c.pipe, [[0, srB(x.wts)], [1, L], [2, x.ext ? inView : view[x.in]], [3, view[x.out]], [4, srB(org)]], all);
         });
-        const fin = [[0, srB(su)], [1, L], [2, srB(wts)], [3, view[plan.out]], [4, part.createView()], [7, srB(org)]];
+        const fin = [[0, srB(su)], [1, L], [2, srB(wts)], [3, view[plan.out]], [4, part.createView()], [5, low.createView()], [7, srB(org)]];
         run(P.finish, fin, all);
         cp.end();
         const tb = performance.now();
@@ -298,7 +299,7 @@ fn at(h: vec2i) -> f32 {
       twb = device.createBuffer({ size: Math.ceil(4 * N / 16) * 16, usage: STORE | GPUBufferUsage.COPY_SRC });
       device.queue.writeBuffer(twb, 0, weights);
       const label = `${SR_NETS[net].name}, ${ST_WHERE[where]}${where === 2 ? (d === 2 ? ' (слабо)' : ' (сильно)') : ''}${where ? ' ' + pct + '%' : ''}`;
-      z.variants.push({ key, label, still: true, res, resV: res.createView(), sru, tw: twb, cols, rows, N, zw: [vw / d, vh / d], tiles: todo.length, sec: (performance.now() - t0) / 1000 });
+      z.variants.push({ key, label, still: true, res, resV: res.createView(), low, lowV: low.createView(), sru, tw: twb, cols, rows, N, zw: [vw / d, vh / d], tiles: todo.length, sec: (performance.now() - t0) / 1000 });
       kept = true;
       z.show = z.variants.length - 1;
       s.srHide = false;
@@ -309,7 +310,7 @@ fn at(h: vec2i) -> f32 {
       if (st === s) toast('Стоп-кадр: ' + z.err, 3500, true);
     } finally {
       for (const x of temp) x.destroy();
-      if (!kept) { res?.destroy(); sru?.destroy(); twb?.destroy(); }
+      if (!kept) { res?.destroy(); low?.destroy(); sru?.destroy(); twb?.destroy(); }
       if (z.job === job) z.job = null;
       if (st === s) { syncUi(); kick(); }
     }

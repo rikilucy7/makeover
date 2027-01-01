@@ -216,11 +216,11 @@
   }
 
   const JUMP_EV = ['seeking', 'pause', 'emptied'];
-  function jumpEvent(e) { if (st) { st.jump = true; if (e.type === 'pause' && st.dg && st.dg.set && st.dg.set.behind) kick(); if (e.type === 'emptied') { DEPTH.free(); r4Free(st); pilotReset(st, true); if (st.dg && st.dg.set) st.dg.set.have = false; st.srHide = false; if (st.an) { st.an.quit = false; st.an.vkey = ''; st.an.want = ''; st.an.token++; }st.fi = 1000 / 24; st.fiLog.length = 0; st.base = 0; st.waitQ = 0; st.relieved = false; st.vh = 0; } } }
+  function jumpEvent(e) { if (st) { st.jump = true; if (e.type === 'pause' && st.dg && st.dg.set && st.dg.set.behind) kick(); if (e.type === 'emptied') { DEPTH.free(); r4Free(st); pilotReset(st, true); if (st.dg && st.dg.set) st.dg.set.have = false; dgWake(st, 'новый фильм', false); st.srHide = false; if (st.an) { st.an.quit = false; st.an.vkey = ''; st.an.want = ''; st.an.token++; }st.fi = 1000 / 24; st.fiLog.length = 0; st.base = 0; st.waitQ = 0; st.relieved = false; st.vh = 0; } } }
 
   // кадр сменился не по rVFC (перемотка, новый файл, смена размера): карту HDR считаем заново, без сглаживания с прошлым
   function vidEvent(e) {
-    if (st) { if (e.type === 'seeked') pilotReset(st); easeVideo(st); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; if (st.sr) st.sr.have = false; if (st.an && st.an.set) st.an.set.have = false; if (st.dg && st.dg.set) st.dg.set.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
+    if (st) { if (e.type === 'seeked') { pilotReset(st); dgWake(st, 'перемотка', false); } easeVideo(st); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; if (st.sr) st.sr.have = false; if (st.an && st.an.set) st.an.set.have = false; if (st.dg && st.dg.set) st.dg.set.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
     kick();
   }
 
@@ -239,6 +239,7 @@
     if (on === st.vis) return;
     if (on) syncPageFilter();
     st.vis = on;
+    if (!on) lagPublish(0);                  // играет само видео: звуку ждать нечего
     const c = st.canvas.style;
     clearTimeout(st.fadeT);
     c.transition = soft ? `opacity ${FADE}ms linear` : 'none';
@@ -442,7 +443,7 @@
 
     if (ow !== st.outW || oh !== st.outH) {
       st.outW = ow; st.outH = oh;
-      if (!st.trial) resetEase(st);                // другой размер холста: прошлое облегчение уже не показатель (в репетиции холст просто догоняет размер)
+      if (!st.trial) easeRemeasure(st);            // другой размер холста: замеры заново, снятое остаётся (в репетиции холст просто догоняет размер)
       canvas.width = ow; canvas.height = oh;
     }
 

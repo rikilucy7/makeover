@@ -3,20 +3,20 @@
     .ka-pop :is(.ka-lab, .ka-note) { margin-bottom: 2px; }
     .ka-pop .ka-lab { font-size: var(--rk-fs-xs); }
     .ka-pop .ka-reset { margin-top: 6px; }
-    #uniplayer .ka-now { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.12); font-size: var(--rk-fs-xs); line-height: 1.5; font-variant-numeric: tabular-nums; }
+    #uniplayer .ka-now { margin-top: 8px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--rk-on-over) 12%, transparent); font-size: var(--rk-fs-xs); line-height: 1.5; font-variant-numeric: tabular-nums; }
     #uniplayer .ka-now div { overflow-wrap: anywhere; }
     #uniplayer .ka-now b { display: inline-block; width: 7em; font-weight: var(--rk-fw-normal); opacity: .55; }
-    #uniplayer .ka-now .ka-bar i { display: inline-block; width: 90px; height: 4px; margin-right: 8px; vertical-align: middle; border-radius: var(--rk-r-full); background: rgba(255,255,255,.15); overflow: hidden; }
+    #uniplayer .ka-now .ka-bar i { display: inline-block; width: 90px; height: 4px; margin-right: 8px; vertical-align: middle; border-radius: var(--rk-r-full); background: color-mix(in srgb, var(--rk-on-over) 15%, transparent); overflow: hidden; }
     #uniplayer .ka-now .ka-bar i i { display: block; margin: 0; height: 4px; background: var(--up-accent, #ff7a1a); }
-    .ka-btn.is-err { color: #ff6b6b; }
+    .ka-btn.is-err { color: var(--up-bad, #ff6b6b); }
     .ka-feat { margin: 10px 0; }
-    .ka-ft { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); color: #e8e8ec; font-weight: var(--rk-fw-medium); }
+    .ka-ft { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); color: var(--rk-on-over); font-weight: var(--rk-fw-medium); }
     .ka-sl { margin-top: 4px; }
-    .ka-ends { display: flex; justify-content: space-between; gap: var(--rk-s-12); color: #8f909a; font-size: var(--rk-fs-xs); line-height: 1.3; }
+    .ka-ends { display: flex; justify-content: space-between; gap: var(--rk-s-12); color: color-mix(in srgb, var(--rk-on-over) 64%, transparent); font-size: var(--rk-fs-xs); line-height: 1.3; }
     .ka-ends span:last-child { text-align: right; }
     .ka-feat.ka-off .ka-sl, .ka-feat:not(.ka-off) .ka-short { display: none; }
-    .ka-sub { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; color: #b9bac3; font-size: var(--rk-fs-xs); }
-    .ka-prof { color: #b9bac3; font-size: var(--rk-fs-xs); margin-top: 6px; }
-    .ka-prof b { color: #fff; }
-    .ka-hold { width: 100%; margin-top: 8px; border: 1px solid rgba(255, 255, 255, .15); border-radius: var(--rk-r-xs); padding: 6px 0; background: rgba(255, 255, 255, .06); color: #e8e8ec; font: inherit; cursor: pointer; }
+    .ka-sub { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; color: color-mix(in srgb, var(--rk-on-over) 80%, transparent); font-size: var(--rk-fs-xs); }
+    .ka-prof { color: color-mix(in srgb, var(--rk-on-over) 80%, transparent); font-size: var(--rk-fs-xs); margin-top: 6px; }
+    .ka-prof b { color: var(--up-text-strong, #fff); }
+    .ka-hold { width: 100%; margin-top: 8px; border: 1px solid color-mix(in srgb, var(--rk-on-over) 15%, transparent); border-radius: var(--rk-r-xs); padding: 6px 0; background: color-mix(in srgb, var(--rk-on-over) 6%, transparent); color: var(--rk-on-over); font: inherit; cursor: pointer; }
     .ka-hold.on, .ka-hold:active { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }

@@ -2,8 +2,8 @@
 // node tools/dfn-wasm/build.mjs пустая_рабочая_папка
 // Нужны: git, cargo с целью wasm32-unknown-unknown (rustup target add wasm32-unknown-unknown) и
 // wasm-bindgen 0.2.92 в PATH (cargo install wasm-bindgen-cli --version 0.2.92).
-// Пишет: src/player/uniplayer/core/voice-glue.js, models/dfn3.wasm.gz, models/DeepFilterNet3_onnx.tar.gz и их размеры и SHA-256
-// (вписать в VOICE в tools/rikilib.py).
+// Пишет: models/dfn3.wasm.gz, models/DeepFilterNet3_onnx.tar.gz и их размеры и SHA-256 (вписать в VOICE в tools/rikilib.py)
+// и пустая_рабочая_папка/voice-glue.js: обвязку держит репозиторий плеера, при смене COMMIT перенести туда.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -32,7 +32,7 @@ run('wasm-bindgen', ['--target', 'no-modules', '--no-typescript', '--out-dir', o
   join(work, 'target/wasm32-unknown-unknown/release-lto/df.wasm')]);
 
 const glue = readFileSync(join(out, 'df.js'), 'utf8').replace(/\/\*\*[\s\S]*?\*\/\n/g, '').replace(/\n{2,}/g, '\n');
-writeFileSync(join(ROOT, 'src/player/uniplayer/core/voice-glue.js'),
+writeFileSync(join(work, 'voice-glue.js'),
   '//! обвязка libDF (DeepFilterNet, MIT / Apache-2.0) от wasm-bindgen; создана tools/dfn-wasm/build.mjs, руками не править\n'
   + '// уходит в Worker текстом функции: await df(байты wasm), потом df.df_create(модель, 100) и df.df_process_frame\nfunction voiceGlue() {\n' + glue + 'return wasm_bindgen;\n}\n');
 

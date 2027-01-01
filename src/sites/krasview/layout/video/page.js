@@ -59,9 +59,9 @@
     } catch (e) { /* ignore */ }
   }
 
-  // перед нашим плеером мелькали родной постер (<video id="video-flash" poster>, ~150 мс до сборки Uniplayer) и кадр постера
-  // самого <video> Artplayer (до появления обложки): прячем их и заливаем область фоном. Снимаем, когда есть обложка Uniplayer
-  // (.up-root.up-cv-on) или родной плеер (.mejs-container: Uniplayer выкл/не взял страницу), через 0,7 с после .up-root
+  // перед нашим плеером мелькали родной постер (<video id="video-flash" poster>, ~150 мс до сборки Плеера) и кадр постера
+  // самого <video> плеера (до появления обложки): прячем их и заливаем область фоном. Снимаем, когда есть обложка Плеера
+  // (.up-root[data-up-cover]) или родной плеер (.mejs-container: Плеер выкл/не взял страницу), через 0,7 с после .up-root
   // (обложки нет: старт без клика), по load + 0,3 с или через 4 с. Выбран родной плеер на странице (sessionStorage
   // up-native): не включаем.
   function playerGate() {
@@ -75,7 +75,7 @@
       root.classList.remove('kvl-pl'); if (mo) mo.disconnect(); clearTimeout(t); clearTimeout(t2); st.remove();
     };
     const check = () => {
-      if (D.querySelector('.up-root.up-cv-on, .mejs-container')) { done(); return true; }
+      if (D.querySelector('.up-root[data-up-cover], .mejs-container')) { done(); return true; }
       if (!t2 && D.querySelector('.up-root')) t2 = setTimeout(done, 700);
       return false;
     };

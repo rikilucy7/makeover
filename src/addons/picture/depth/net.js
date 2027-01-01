@@ -1,4 +1,4 @@
-//! сеть глубины: Depth Anything V2 Small на WGSL (перенесено из «Удара», src/addons/udar/light.js)
+//! сеть глубины: Depth Anything V2 Small на WGSL
 const F32 = new Float32Array(1), I32 = new Int32Array(F32.buffer);
 function toHalf(v) {
   F32[0] = v; const x = I32[0], s = (x >> 16) & 0x8000; let e = ((x >> 23) & 255) - 112, m = x & 0x7fffff;

@@ -27,7 +27,7 @@
   const sect = (panel, title, body, { open = false, flag = '' } = {}) =>
     `<details class="vx-more" data-see-box name="vx-${panel}"${open ? ' open' : ''}${flag ? ` data-flag="${flag}"` : ''}><summary>${title}</summary>${body}</details>`;
   const headHtml = (title, k, hint) =>
-    `<div class="vx-head"${k ? tip(k) : ''}><span>${title}</span>${k ? `<label class="vx-switch"${hint ? ` title="${hint}"` : ''}><input type="checkbox" data-k="${k}"><i></i></label>` : ''}</div>`;
+    `<div class="vx-head" data-up-row${k ? tip(k) : ''}><span>${title}</span>${k ? `<label class="vx-switch"${hint ? ` title="${hint}"` : ''}><input type="checkbox" data-k="${k}"><i></i></label>` : ''}</div>`;
   const footHtml = () =>
     `<div class="vx-foot" data-see-box><span data-stat data-see="stat"></span><button type="button" class="vx-reset" data-see="reset" data-reset${tip('reset')}>Сбросить</button></div>`;
 
@@ -39,6 +39,7 @@
     const p = PANELS[id];
     const pop = document.createElement('div');
     pop.className = 'vx-pop vx-pop-' + id + (p.wide ? ' rk-wide' : '');
+    pop.dataset.upPicture = '';   // пока тянут его ползунок, Плеер убирает всё остальное
     pop.innerHTML = p.build();
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'wheel', 'keydown', 'keyup', 'touchstart', 'touchend']) {
       pop.addEventListener(ev, (e) => e.stopPropagation());
@@ -124,10 +125,10 @@
     if (id) syncUi();
   }
 
-  function newButton(h, id) {
+  function newButton(id) {
     const p = PANELS[id];
-    const btn = document.createElement(h.up ? 'div' : 'button');
-    if (!h.up) { btn.type = 'button'; btn.className = 'control-button vx-btn'; } else btn.className = 'vx-btn';
+    const btn = document.createElement('div');
+    btn.className = 'vx-btn';
     btn.setAttribute('aria-label', p.title);
     btn.title = p.title + (p.key ? ` (${MOD}${p.key} вкл/выкл)` : '');
     btn.innerHTML = p.icon;
@@ -146,11 +147,11 @@
   }
 
   function mountPanel(h, id) {
-    const p = PANELS[id], btn = newButton(h, id);
+    const p = PANELS[id], btn = newButton(id);
     if (!HOST.addButton(h, btn, p.btn, p.index, p.toggle)) return false;
     BTN[id] = btn;
     const pop = POP[id] = buildPanel(id);
-    if (h.up) HOST.isolate(pop);
+    HOST.isolate(pop);
     h.root.appendChild(pop);
     if (p.mounted) p.mounted(pop);
     return true;
@@ -202,7 +203,7 @@
     ['Цвет', [['vibrance', 'Живые цвета', 'vibrance'], ['bsat', 'Насыщенность', 'bsat', -50], ['eDense', 'Плотность', 'eDense'], ['eApart', 'Цвет врозь', 'eApart'], ['nature', 'Память цвета'],
       ['sat', 'Цветность'], ['toneS', 'Цвет теней', 'eTone'], ['toneL', 'Цвет светов', 'eTone']]],
     ['Детали', [['detail', 'Чёткость', 'detail'], ['sharp', 'Резкость', 'sharp'], ['volume', 'Объём', 'volume'], ['fine', 'Фактура', 'fine'], ['calm', 'Спокойный фон'], ['deband', 'Ступеньки']]],
-    ['Плёнка', [['grain', 'Зерно', 'grain'], ['hal', 'Ореол у ламп']]],
+    ['Плёнка', [['grain', 'Добавить зерно', 'grain'], ['hal', 'Ореол у ламп']]],
     ['Стили', ['Плёнка', 'Серебро', 'Огонь и лёд', 'Золотой час', 'Пустынный зной', 'Трёхцветка', 'Лунный холод', 'Холодный триллер', 'Северный холод', 'Неон', 'Ночной город'].map((n) => [n, n])],
   ];
   const pilotListHtml = () => PILOT_LIST.map(([group, rows], g) => `<label class="vx-pg"><input type="checkbox" data-pgroup="${g}"> <b>${group}</b></label>`
@@ -285,15 +286,15 @@
         </div>
         <div class="vx-side" data-see-box>
           <div data-manual>${sw('ml', 'Объём')}${slider('volume', 'Сила', { dep: 'ml' })}</div>
-          ${sw('dehazeOn', 'Убирать дымку')}${slider('dehaze', 'Сила', { dep: 'dehazeOn' })}
           <div data-manual>${sw('tone', 'Свет и контраст')}
           ${slider('bgamma', 'Яркость', { dep: 'tone', min: -100 })}
           ${slider('bcontrast', 'Контраст', { dep: 'tone', min: -100 })}
           ${slider('bsat', 'Насыщенность', { dep: 'tone', min: -100 })}</div>
-          ${slider('grain', 'Зерно')}
-          ${sw('degrain', 'Убирать зерно')}${slider('degrainK', 'Насколько', { dep: 'degrain' })}${sw('degrainDust', 'Пыль и царапины', { dep: 'degrain' })}
+          ${sw('degrain', 'Убирать зерно')}${slider('degrainK', 'Сила', { dep: 'degrain' })}${sw('degrainDust', 'Пыль и царапины', { dep: 'degrain' })}
+          ${sw('dehazeOn', 'Убирать дымку')}${slider('dehaze', 'Сила', { dep: 'dehazeOn' })}
           <div class="vx-s vx-pick" ${seeAttr('scaler')}${tip('scaler')}><span>Увеличение</span><select data-k="scaler">${SCALER_LIST.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></div>
           <div class="vx-note" data-scnow ${seeAttr('scaler')}></div>
+          ${slider('grain', 'Добавить зерно')}
         </div>
       </div>
       ${footHtml()}`,

@@ -91,8 +91,6 @@
   /*@include styles.css*/
   `);
 
-  /*@include ../../shared/design/icons.js*/
-
   /*@include panel.js*/
 
   /*@include style-strip.js*/
@@ -141,6 +139,8 @@
   /*@include anime/panel.js*/
   /*@include degrain/shaders.js*/
   /*@include degrain/engine.js*/
+
+  /*@include degrain/sleep.js*/
   /*@include real4k.js*/
   /*@include host.js*/
 

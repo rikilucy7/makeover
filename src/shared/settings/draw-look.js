@@ -1,16 +1,16 @@
-//! страница настроек: тема, цвет плеера, значки
+//! страница настроек: тема, цвет плеера по теме, значки
     // ---------- тема и цвет ----------
     const UI_ITEM = { key: 'ui.theme', type: 'choice', def: 'auto', label: 'Тема этой страницы', options: [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']], live: true };
     const mq = matchMedia('(prefers-color-scheme: dark)');
-    const ACCENTS = { orange: '#ff7a1a', blue: '#7ab0ff', green: '#2fc277', red: '#ef4136', white: '#ffffff' };   // как в плеере (core/look.js)
+    const ACCENTS = { gold: '#d9ae62', ice: '#7fbfe9', paper: '#58c4a4' };   // цвета тем плеера
     const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
     const lum = (c) => { const [r, g, b] = c.map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     function theme() {
       const v = get('shared/ui.theme', UI_ITEM), dark = v === 'auto' ? mq.matches : v === 'dark', root = D.documentElement;
-      const a = index['player/accent'] ? get('player/accent', index['player/accent'].it) : 'orange', o = index['player/accentOwn'];
-      let c = rgb((a === 'own' && o ? get('player/accentOwn', o.it) : ACCENTS[a]) || ACCENTS.orange);
-      // цвет плеера рассчитан на тёмный фон: сдвигаем, пока переключатель не станет виден на этой странице (контраст 3:1)
+      const t = index['player/theme'] ? get('player/theme', index['player/theme'].it) : 'gold';
+      let c = rgb(ACCENTS[t] || ACCENTS.gold);
+      // цвет темы плеера рассчитан на тёмный фон: сдвигаем, пока переключатель не станет виден на этой странице (контраст 3:1)
       const bg = dark ? [18, 18, 20] : [255, 255, 255], to = dark ? 255 : 0;
       for (let i = 0; i < 40 && ratio(c, bg) < 3; i++) c = c.map((x) => Math.round(x + (to - x) * 0.06));
       root.dataset.th = dark ? 'dark' : 'light';

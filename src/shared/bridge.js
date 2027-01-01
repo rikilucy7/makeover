@@ -2,10 +2,12 @@
 // МОСТ: модули, которым нужен мир страницы (плееры, перехват функций сайта), работают в нём БЕЗ функций GM.
 // Скрипт стоит в мире расширения (@inject-into content): там проверка адреса, настройки и хранилище, страница туда не дотягивается.
 // В мир страницы уходит inline-<script> с кодом модулей и снимком их собственных настроек (rikiPage в page.js). Обратно по событиям
-// DOM (detail = строка JSON) приходят только четыре просьбы:
+// DOM (detail = строка JSON) приходят только такие просьбы:
 //   { set: ключ, v }   записать родной ключ модуля: только из списка keys (точное имя или «начало*»), не больше 1 МБ
 //   { del: ключ }      удалить такой же ключ
 //   { lib: имя }       текст библиотеки из @resource, объявленной этим скриптом
+//   { describe: 1 }    свои пункты для окна настроек плеера (src/shared/settings/describe.js)
+//   { opt: ключ, v }   изменить один из них, как на странице настроек
 //   { menu: имя }      показать пункт меню Violentmonkey из списка menu этого скрипта (подпись задаёт сборка); нажатие приходит обратно { cmd: имя }
 // Адреса сайтов, чужие настройки и запросы в сеть через мост получить нельзя. На чужом сайте до моста дело не доходит.
 // ======================================================================================================================
@@ -24,13 +26,17 @@ function rikiBridge(R, code, o) {
     if (!m || typeof m !== 'object') return;
     if (m.hi) alive = true;
     else if (typeof m.lib === 'string') { if (o.libs.includes(m.lib)) { let t = ''; try { t = GM_getResourceText(m.lib); } catch (x) { /* ignore */ } send({ lib: m.lib, text: t || '' }); } }
+    else if (m.describe) send({ rows: R.describe() });
+    else if (typeof m.opt === 'string') { if (ids.includes(m.opt) && e.detail.length < 1e5) R.set(m.opt, m.v); }
     else if (typeof m.menu === 'string') {
       if (!Object.hasOwn(o.menu || {}, m.menu) || shown.has(m.menu) || typeof GM_registerMenuCommand !== 'function') return;
       shown.add(m.menu); GM_registerMenuCommand(o.menu[m.menu], () => send({ cmd: m.menu }));
     } else if ('set' in m) { if (allowed(m.set) && m.v !== undefined && e.detail.length < 1e6) G.GM_setValue(m.set, m.v); }
     else if ('del' in m) { if (allowed(m.del)) G.GM_deleteValue(m.del); }
   });
-  for (const k of ids) R.on(k, (v) => send({ on: k, v, vals: vals() }));
+  // изменение со страницы настроек в этой же вкладке: модулям нужен и родной ключ (повтор своей записи страница отбрасывает)
+  const native = (k) => { const it = R._.own[R.id + '/' + k]; if (it && it.gm && allowed(it.gm)) send({ gm: it.gm, v: G.GM_getValue(it.gm) }); };
+  for (const k of ids) R.on(k, (v) => { send({ on: k, v, vals: vals() }); native(k); });
   const gm = {};
   for (const k of G.GM_listValues()) if (allowed(k)) gm[k] = G.GM_getValue(k);
   for (const k of o.keys) if (!k.endsWith('*')) R.listen(k, (v) => send({ gm: k, v }));

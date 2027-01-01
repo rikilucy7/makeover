@@ -264,25 +264,37 @@ fn on(bx: i32, by: i32) -> bool {
 ${[0, 1, 2, 3].slice(0, maxLevel + 1).map((l) => `  if (d <= ${l}) { l${l}[atomicAdd(&args[${l * 3}], 1u)] = e; }`).join('\n')}
 }`;
 
-  // добавка к яркости из выхода сети, с мягким краем кусков
+  // добавка к яркости из выхода сети, с мягким краем кусков. low: средняя добавка каждого блока 8×8, её вычитает главный проход
   const srFinishSrc = (atlas) => `${SR_SU}
 @group(0) @binding(0) var<uniform> su: SU;
 @group(0) @binding(1) var<storage, read> list: array<u32>;
 @group(0) @binding(2) var<storage, read> tw: array<f32>;
 @group(0) @binding(3) var net: texture_2d_array<f32>;
 @group(0) @binding(4) var dst: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(5) var low: texture_storage_2d<rgba16float, write>;
+var<workgroup> part: array<vec2f, 64>;
 ${atlas ? '@group(0) @binding(7) var<storage, read> org: array<vec2i>;' : ''}
 ${srWeightSrc('tw', 'su.cols', 'su.rows')}
-@compute @workgroup_size(8, 8) fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) li: vec3u) {
+@compute @workgroup_size(8, 8) fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) li: vec3u, @builtin(local_invocation_index) n: u32) {
   let e = list[wg.x];
   let m = vec2i(vec2u(e & 0xffffu, e >> 16u) * 8u + li.xy);       // место в картах сети
 ${atlas ? `  let pc = m / ${SR_PATCH};
   let lp = m - pc * ${SR_PATCH};
-  if (any(lp < vec2i(${SR_HALO})) || any(lp >= vec2i(${SR_HALO + SR_TILE}))) { return; }
-  let q = org[1 + pc.y * (i32(textureDimensions(net).x) / ${SR_PATCH}) + pc.x] + lp;` : '  let q = m;'}
-  if (any(q >= vec2i(textureDimensions(dst)))) { return; }
-  let weight = srWeight(vec2f(q) + vec2f(0.5));
-  textureStore(dst, q, textureLoad(net, m, 0, 0) * weight);
+  let inner = all(lp >= vec2i(${SR_HALO})) && all(lp < vec2i(${SR_HALO + SR_TILE}));     // запас куска в кадр не идёт (блок целиком)
+  let q = org[1 + pc.y * (i32(textureDimensions(net).x) / ${SR_PATCH}) + pc.x] + lp;` : `  let inner = true;
+  let q = m;`}
+  part[n] = vec2f(0.0);
+  if (inner && all(q < vec2i(textureDimensions(dst)))) {
+    let v = textureLoad(net, m, 0, 0) * srWeight(vec2f(q) + vec2f(0.5));
+    textureStore(dst, q, v);
+    part[n] = vec2f(dot(v, vec4f(0.25)), 1.0);
+  }
+  workgroupBarrier();
+  if (n == 0u) {
+    var s = vec2f(0.0);
+    for (var i = 0u; i < 64u; i++) { s += part[i]; }
+    if (s.y > 0.0) { textureStore(low, q / 8, vec4f(s.x / s.y)); }
+  }
 }`;
 
   // ---- правка главного и итогового проходов ------------------------------------------------------------------------------------------------
@@ -291,11 +303,20 @@ struct SRU { a: vec4f, b: vec4f, c: vec4f };   // a: сила, левее это
 `;
   // главный проход видит кадр уже с поправкой сети (среднее 4 подточек = то, что выразимо в размере видео)
   function srPatchMain(src) {
-    src = rep1(src, '@group(0) @binding(5) var big: texture_2d<f32>;', '@group(0) @binding(5) var big: texture_2d<f32>;\n@group(0) @binding(10) var srT: texture_2d<f32>;\n@group(0) @binding(11) var<uniform> sru: SRU;' + SR_U);
+    src = rep1(src, '@group(0) @binding(5) var big: texture_2d<f32>;', '@group(0) @binding(5) var big: texture_2d<f32>;\n@group(0) @binding(10) var srT: texture_2d<f32>;\n@group(0) @binding(11) var<uniform> sru: SRU;\n@group(0) @binding(17) var srLow: texture_2d<f32>;' + SR_U);
     return rep1(src, 'fn px(uv: vec2f) -> vec3f { return textureSampleBaseClampToEdge(src, samp, uv).rgb; }', `fn px(uv: vec2f) -> vec3f {
   let c = textureSampleBaseClampToEdge(src, samp, uv).rgb;
   if (uv.x < sru.a.y) { return c; }
-  return c + vec3f(dot(textureSampleLevel(srT, samp, uv, 0.0), vec4f(0.25)) * sru.a.x);
+  return c + vec3f((dot(textureSampleLevel(srT, samp, uv, 0.0), vec4f(0.25)) - srShift(uv)) * sru.a.x);
+}
+// веса сети темнят кадр (до полууровня, тем сильнее, чем светлее): снимаем местное среднее добавки.
+// Средние блоков 8×8, четыре билинейные выборки на полтекселя = шатёр 3×3
+fn srShift(uv: vec2f) -> f32 {
+  let dim = vec2f(textureDimensions(srLow));
+  let t = uv * sru.b.zw / (8.0 * dim);
+  let h = vec2f(0.5, -0.5) / dim;
+  return 0.25 * (textureSampleLevel(srLow, samp, t - h.xx, 0.0).x + textureSampleLevel(srLow, samp, t + h.xx, 0.0).x
+    + textureSampleLevel(srLow, samp, t + h.xy, 0.0).x + textureSampleLevel(srLow, samp, t + h.yx, 0.0).x);
 }`);
   }
   // итоговый проход добавляет мелочь в пределах точки кадра (то, что есть только у ×2): сетка 2× из четырёх каналов минус её среднее

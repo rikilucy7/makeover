@@ -19,7 +19,6 @@ LICENSES = {
                                'Anime4K (MIT, Copyright (c) 2019-2021 bloc97)', 'https://github.com/bloc97/Anime4K, тег v4.0.1', 'hzwer/Practical-RIFE, MIT',
                                'Copyright (c) 2021 Advanced Micro Devices, Inc.', 'GPUOpen-Effects/FidelityFX-FSR',
                                'https://huggingface.co/PianoNic/LiveActionSR-2x', 'MIT License, Copyright (c) 2026 PianoNic', '(CC) Blender Foundation | mango.blender.org'],
-    'udar.user.js': ['Depth Anything V2 Small (Apache-2.0'],
     'krasview-redesign.user.js': ['Bootstrap Icons, bi-search, MIT', 'bootstrap-icons hand-thumbs-up-fill, MIT'],
 }
 

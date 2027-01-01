@@ -86,7 +86,7 @@
     const cut = cur.cutT && now - cur.cutT < 500;
     const dt = dh.t ? (now - dh.t) / 1000 : 1;
     dh.t = now;
-    const k = 1 - Math.exp(-dt / (cut ? 0.12 : 1.0));
+    const k = cur.video.paused ? 1 : 1 - Math.exp(-dt / (cut ? 0.12 : 1.0));      // на паузе замер один: берём целиком
     if (!dh.have && valid) { dh.A = est.slice(); dh.have = true; }
     else if (valid) for (let i = 0; i < 3; i++) dh.A[i] += (est[i] - dh.A[i]) * k;
     dh.mul += (mulT - dh.mul) * k;

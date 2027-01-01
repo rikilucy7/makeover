@@ -17,7 +17,7 @@
     'chevron-left': 'left', 'chevron-right': 'right', 'chevron-down': 'down', 'trash': 'trash', 'pencil': 'pencil', 'search': 'search', 'list': 'menu', 'gear': 'gear',
     'sliders2': 'tune', 'sliders': 'fine', 'arrow-counterclockwise': 'undo', 'box-arrow-right': 'exit', 'person': 'person', 'person-circle': 'personRing', 'clock': 'clock',
     'badge-cc': 'cc', 'badge-hd': 'hd', 'receipt': 'receipt', 'phone': 'phone', 'mouse': 'mouse', 'dice-5': 'dice', 'bug': 'bug', 'geo-alt': 'pin', 'hourglass-split': 'hourglass',
-    'image': 'image', 'lightning': 'udar', 'pause-btn': 'away', 'sun': 'hdr', 'sunset': 'sunset', 'moon-stars': 'moon', 'circle-half': 'half',
+    'image': 'image', 'lightning': 'bolt', 'pause-btn': 'away', 'sun': 'hdr', 'sunset': 'sunset', 'moon-stars': 'moon', 'circle-half': 'half',
   };
   // те же классы в меню и вкладках: там это разделы (кисть = аниме, глаз = «Я смотрю»)
   const MENU = { 'brush': 'anime', 'eye': 'watch', 'trophy': 'ball' };

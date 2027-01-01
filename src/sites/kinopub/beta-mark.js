@@ -2,7 +2,7 @@
 //! Номер каждого скрипта лежит на <html> в data-riki-beta-<id> (ставит L.bundle). У скрипта, который отстал или не менялся, свой номер пишем рядом
 (function () {
   'use strict';
-  const NAMES = { player: 'плеер', 'player-sound': 'звук', 'player-picture': 'картинка', udar: 'удар' };
+  const NAMES = { player: 'плеер', 'player-sound': 'звук', 'player-picture': 'картинка' };
   const num = (id) => document.documentElement.getAttribute('data-riki-beta-' + id);
   GM_addStyle(`.kpr-beta-mark { flex: none; align-self: center; margin-right: var(--kp-space-1); padding: 5px 10px; border-radius: var(--rk-r-full); background: var(--kpr-on-bg); color: var(--kpr-on-fg); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-medium); line-height: 1.2; white-space: nowrap; }`);
 

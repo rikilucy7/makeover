@@ -19,7 +19,7 @@ fn xStyle(col: vec3f, uv: vec2f) -> vec3f {
   let hues = any(xs.h0 != vec4f(0.0)) || any(xs.h1 != vec4f(0.0)) || any(xs.h2 != vec4f(0.0)) || any(xs.h3 != vec4f(0.0));
   if (hues) {
     var lab = oklab(toLin(o));
-    let sk = xSkin(lab);
+    let sk = skinOf(lab);
     let ch = length(lab.yz);
     let hue = atan2(lab.z, lab.y);
     let w = smoothstep(0.015, 0.06, ch) * vec4f(xBand(hue, 25.0, 45.0), xBand(hue, 90.0, 48.0), xBand(hue, 145.0, 55.0), xBand(hue, 262.0, 95.0));
@@ -42,7 +42,7 @@ fn xStyle(col: vec3f, uv: vec2f) -> vec3f {
   }
   if (any(xs.c1.xy != vec2f(0.0))) {
     let lab = oklab(toLin(o));
-    let m = smoothstep(0.12, 0.45, lab.x) * (1.0 - smoothstep(0.62, 0.95, lab.x)) * (1.0 - 0.7 * xSkin(lab));
+    let m = smoothstep(0.12, 0.45, lab.x) * (1.0 - smoothstep(0.62, 0.95, lab.x)) * (1.0 - 0.7 * skinOf(lab));
     o = xRgb(xGamut(fromOklab(vec3f(lab.x, lab.yz + xs.c1.xy * m))));
   }
   if (xs.c0.w > 0.0) {

@@ -116,13 +116,9 @@ fn chromaFix(c: vec3f, uv: vec2f) -> vec3f {
   let bp = p.blackPt;
   var b2 = max(base - bp, 0.0) / (1.0 - bp);
   b2 = b2 + p.shadowK * b2 * pow(1.0 - b2, 4.0);
-  // кожа: оттенок примерно 17–83° в OKLab, умеренная насыщенность, не самые тёмные и светлые места
   let lab = oklab(toLin(c));
-  let hue = atan2(lab.z, lab.y);
+  let skin = skinOf(lab);
   let chroma = length(lab.yz);
-  let skin = smoothstep(0.30, 0.50, hue) * (1.0 - smoothstep(1.25, 1.45, hue))
-           * smoothstep(0.015, 0.035, chroma) * (1.0 - smoothstep(0.16, 0.22, chroma))
-           * smoothstep(0.25, 0.40, lab.x) * (1.0 - smoothstep(0.88, 0.97, lab.x));
 
   // слабую текстуру (поры, шум) почти не усиливаем, крупные перепады — как надо;
   // на коже, в пересветах и в самом чёрном усиление слабее

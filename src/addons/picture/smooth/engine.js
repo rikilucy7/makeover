@@ -144,7 +144,7 @@
   function frcPlan(s) {
     const fr = s.frc;
     const lvl = frcEff(s);
-    if (!S.on || lvl <= 0 || !gpu || frcErr() || s.eased.includes('smooth')) return 0;
+    if (!S.on || lvl <= 0 || !gpu || frcErr()) return 0;
     if (!frcInit()) return 0;
     const fps = 1000 / s.fi;
     const target = S.frcFps ? Math.min(S.frcFps, fr.hz * 1.05) : fr.hz;
@@ -347,10 +347,10 @@
 
   // снятые ступени плавности возвращаются так же, как шаги в ease.js: спокойно дольше hold — на ступень назад;
   // снова тяжело вскоре после возврата — ждём вдвое дольше
-  function frcBack(s, now, util) {
+  function frcBack(s, now) {
     const fr = s.frc;
     if (!fr.back.length) return;
-    if (util > 0.3 || fr.miss.length >= 3 || fr.pressure === 'serious' || fr.pressure === 'critical' || s.eased.includes('smooth')
+    if (fr.miss.length >= 3 || fr.pressure === 'serious' || fr.pressure === 'critical'
       || droppedRecent(s) >= DROP_LIMIT || (s.lagLog.length >= CALM_MIN && lagShare(s, calmLimit(s)) > CALM_SHARE)) { fr.calmT = now; return; }
     if (now - fr.calmT < fr.hold) return;
     Object.assign(fr, fr.back.pop());
@@ -364,6 +364,24 @@
   }
   // настройку плавности сменили: облегчение начинается с чистого листа
   function frcFresh(fr) { fr.cap = 99; fr.tlStep = 0; fr.back.length = 0; fr.hold = BACK_HOLD; }
+
+  // ступенью ниже (судья самой плавности и общее облегчение)
+  function frcLower(s) {
+    const fr = s.frc, now = performance.now();
+    const cur = frcEff(s);
+    if (now - fr.backT < BACK_HOLD) fr.hold = Math.min(BACK_HOLD_MAX, fr.hold * 2);
+    else if (now - fr.backT > BACK_FORGET) fr.hold = BACK_HOLD;
+    fr.back.push({ cap: fr.cap, tlStep: fr.tlStep });
+    fr.calmT = now;
+    if (fr.tlOn && fr.cap > 3) tlEaseNext(fr);   // кусков RIFE: сначала доля тайлов 20→10→5→2%, потом один прогон на пару, потом «Классика+»
+    else fr.cap = Math.max(0, cur - 1);
+    fr.easeT = now;
+    fr.miss.length = 0;
+    fr.msFlow = 0; fr.msDraw = 0; fr.rfWin = null; fr.tlWin = null; TL.ms = 0;
+    fr.have = false;
+    frcSyncUi();
+    easeNote('облегчено: плавность', { уровень: frcEff(s) });
+  }
 
   // раз в секунду: скорость входа и выхода, цена, облегчение
   const FRC_EASE_COOLDOWN = 4000, RF_WARM = 6000;
@@ -379,12 +397,13 @@
     while (fr.miss.length && now - fr.miss[0] > 5000) fr.miss.shift();
     if (S.frc > 0) frcPublish(frcPlan(s) && fr.have ? s.fi + (fr.rfOn ? RF.D : 0) : 0);
     if (s.video.paused || document.hidden || now < s.quietUntil || !S.autoEase) { fr.calmT = now; return; }
-    if (!frcPlan(s)) { frcBack(s, now, 0); return; }        // облегчение сняло плавность целиком: ждём спокойствия без неё
+    if (!frcPlan(s)) { frcBack(s, now); return; }        // облегчение убавило плавность до нуля: ждём спокойствия без неё
     if (!fr.have) return;
     if (now - fr.easeT < FRC_EASE_COOLDOWN) return;
     const util = (fr.msFlow * fr.srcFps + fr.msDraw * fr.outFps) / 1000;
     // у RIFE целым кадром время с ожиданием очереди и чтением через CPU, эти пороги для него всегда превышены: его судит доля пропущенных пар ниже
-    let heavy = !fr.rfOn && (util > 0.45 || fr.msFlow > s.fi * 0.6);
+    // одно время видеокарты не повод: свободная сбавляет частоту, и метки завышены. Нужны и пропущенные показы
+    let heavy = !fr.rfOn && fr.miss.length >= 4 && (util > 0.45 || fr.msFlow > s.fi * 0.6);
     if (fr.tlOn) {                               // куски RIFE: сеть не укладывается в интервал пары или не успевает брать пары (скользящее окно ~5 с)
       const w = fr.tlWin || (fr.tlWin = []);
       w.push([TL.jobs, TL.skipped]);
@@ -400,17 +419,6 @@
       heavy = heavy || (dj + dd >= 24 && dd / (dj + dd) > 0.3);
     } else fr.rfWin = null;
     if (heavy || fr.miss.length >= 8 || fr.pressure === 'serious' || fr.pressure === 'critical') {
-      const cur = frcEff(s);
-      if (now - fr.backT < BACK_HOLD) fr.hold = Math.min(BACK_HOLD_MAX, fr.hold * 2);
-      else if (now - fr.backT > BACK_FORGET) fr.hold = BACK_HOLD;
-      fr.back.push({ cap: fr.cap, tlStep: fr.tlStep });
-      fr.calmT = now;
-      if (fr.tlOn && fr.cap > 3) tlEaseNext(fr);   // кусков RIFE: сначала доля тайлов 20→10→5→2%, потом один прогон на пару, потом «Классика+»
-      else fr.cap = Math.max(0, cur - 1);
-      fr.easeT = now;
-      fr.miss.length = 0;
-      fr.msFlow = 0; fr.msDraw = 0; fr.rfWin = null; fr.tlWin = null; TL.ms = 0;
-      fr.have = false;
-      frcSyncUi();
-    } else frcBack(s, now, util);
+      frcLower(s);
+    } else frcBack(s, now);
   }

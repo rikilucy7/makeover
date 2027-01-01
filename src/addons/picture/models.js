@@ -21,9 +21,9 @@
       sha: () => 'f868843c6adade58d293943d90653ae273b72bd1e652b783209d9cbb1e02d0e6', key: () => 'rife425_h', own: (k) => /^rife425(_h)?$/.test(k),
       then: () => ML.loadOrt(), drop: (k) => k.startsWith('ort-wasm:'),
     },
-    // общая с «Ударом»: хранится там же и в том же виде (depth/engine.js), а не в хранилище остальных моделей
+    // хранится отдельно от остальных моделей (depth/engine.js)
     depth: {
-      name: 'Модель глубины', why: 'Depth Anything V2 Small, Apache-2.0, с huggingface.co. Общая с «Ударом»', hint: 'Нужна для «Глубины». Скачивается один раз для каждого сайта.',
+      name: 'Модель глубины', why: 'Depth Anything V2 Small, Apache-2.0, с huggingface.co', hint: 'Нужна для «Глубины». Скачивается один раз для каждого сайта.',
       url: () => 'https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf/resolve/main/model.safetensors', size: () => 99173660,
       sha: () => '3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70',
       has: async () => { const here = await DEPTH.stored(); if (here) DEPTH.has(); return here; }, save: (buf) => DEPTH.save(buf), del: () => DEPTH.del(),

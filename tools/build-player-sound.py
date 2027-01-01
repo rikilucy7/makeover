@@ -4,12 +4,12 @@ import re
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '1.4.1'
+VERSION = '1.5.0'
 NAME = 'Плеер: звук'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player-sound.user.js')
 
 src = read('addons/sound/index.js')
-au = L.addon_module(src, [('ka', 11)])
+au = L.addon_module(src)
 au = L.clean_source(au, 'node = origCreate.call(ownCtx, video);', 'node = cleanSource(W, ownCtx, video);')
 au = au.replace("(function () {\n  'use strict';\n", "(function () {\n  'use strict';\n" + L.OWN_BRIDGE, 1)
 au = au.replace('__kpa', '__rka')     # метки на <video> свои: старый скрипт звука их не увидит
@@ -70,7 +70,7 @@ schema = """{
       ] },
     ],
   }""" % (L.ADDON_WHEN, L.KP_HOSTS, L.NATIVE_PAGES,
-          '\n'.join([item('master', 'Улучшать звук', d['master'], 'on', type='bool', hint='Быстро сравнить с исходным: ⌥X'),
+          '\n'.join([item('master', 'Улучшать звук', d['master'], 'on', type='bool', main=True, hint='Быстро сравнить с исходным: ⌥X'),
                      item('mode', 'Где слушаете', d['mode'], 'on', type='choice', see=True, main=True, options=[['hp', 'Наушники'], ['tv', 'Телевизор']])]),
           profile('hp', 'Настройки для наушников'), profile('tv', 'Настройки для телевизора'))
 head = L.header(NAME, 'riki.player.sound', VERSION,
@@ -79,7 +79,7 @@ head = L.header(NAME, 'riki.player.sound', VERSION,
 comment = "%s: собрано tools/build-player-sound.py из kinopub-audio %s; не править руками. Без «Плеера» ничего не делает." % (NAME, ver(src))
 runner = """
 let LIFE = null;
-rikiAddon(R, { api: %d, key: 'on', buttons: [['btn', '.art-control-a-ka']], run(life) { LIFE = life; run('audio'); } });
+rikiAddon(R, { api: %d, title: 'Звук', icon: 'sound', key: 'on', buttons: [['btn', '.up-row-a-ka']], run(life) { LIFE = life; run('audio'); } });
 """ % L.CONTRACT[1]
 # 1.3.7: новые умолчания. Прежние значения лежали в объекте audio1 вместе со всем остальным и попали в настройки со временем 1:
 # человек их не выбирал, меняем на новые. Выбранное им самим имеет настоящее время и не трогается
@@ -89,4 +89,4 @@ init = """for (const [k, was, now] of [['hp.night.str', 35, 55], ['hp.speech.on'
 }
 """
 L.write('player-sound.user.js', L.bundle(head, comment, schema, [('audio', au)], runner, early=L.early_exit(L.KRASVIEW), frame=L.FRAME, prelude=L.addon_js(),
-        page=dict(keys=['audio1'], reload=True), init=init))
+        page=dict(keys=['audio1'], reload=True), init=init, window=True))

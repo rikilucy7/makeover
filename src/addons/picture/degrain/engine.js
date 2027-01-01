@@ -5,30 +5,108 @@
   // «Пыль и царапины» (set.dust): показ отстаёт на кадр. Движение ищется следующий → текущий чистый и переворачивается (оно же поиск
   // следующего шага), следующий кадр подмешивается, пятна вырезаются. На паузе и после перемотки виден кадр, который стоит в <video>
   const dgWanted = (s) => !!(S.on && S.degrain && s && !s.eased.includes('degrain'));
-  const dgMs = (s) => (dgWanted(s) && s.dg && s.dg.set ? s.dg.set.ms : 0);
+  const dgMs = (s) => (dgRuns(s) && s.dg && s.dg.set ? s.dg.set.ms : 0);
   // крупнее 1080p: чистка идёт на кадре 1/2 (зерно скана там вдвое крупнее, ей этого хватает; втрое быстрее и меньше памяти)
   const dgBig = (w, h) => w > 2048 || h > 1200;
+  const DG_OUT = 4;         // проход нужен только ради картинки (в пробе во сне не идёт)
+  // отпечаток зерна меняется медленно: после сброса он учится каждый кадр (DG_LEARN_WARM кадров), дальше раз в DG_LEARN_EVERY
+  const DG_LEARN_WARM = 6, DG_LEARN_EVERY = 12;
+  const DG_WARM = 1, DG_RARE = 2;        // на каком кадре учёбы идёт проход (биты)
+  const DG_HOLD_MS = 5 * 60000;         // столько на паузе держится готовый кадр выключенной чистки
 
   function dgFree(s) {
     gpuTimerFree(s.dgT); s.dgT = null;
     const d = s.dg;
     if (!d) return;
     d.token++;
+    clearTimeout(d.timer);
+    d.rb?.destroy();
     dgDropSet(d);
     s.dg = null;
   }
+  function dgDropNext(d) {
+    freeSet(d.next);
+    d.next = null;
+  }
   function dgDropSet(d) {
+    dgDropNext(d);
     if (d.set && d.set.dust) lagPublish(0);
     freeSet(d.set);
     d.set = null;
   }
 
-  // набор на этот размер видео; пока собирается (и если не вышло), картинка идёт без чистки
-  function dgFrame(s, dust) {
+  // На паузе готовый чистый кадр не выбрасываем: чистку (и весь доп, и «Пыль») можно выключать и включать, сравнивая. Кадр годен,
+  // пока это то же место того же фильма: at = где стояло видео, когда его придержали
+  function dgHold(s) {
+    const d = s.dg, set = d && d.set, v = s.video;
+    if (!set || !set.have || !v.paused || set.w !== v.videoWidth || set.h !== v.videoHeight || (d.at !== null && d.at !== v.currentTime)) return false;
+    d.at = v.currentTime;
+    return true;
+  }
+  // чистка не нужна (выключена, снята облегчением, выключен весь доп)
+  function dgIdle(s) {
+    if (!dgHold(s)) return dgFree(s);
+    if (s.dg.set.dust) lagPublish(0);         // показан не отстающий кадр: звуку ждать нечего
+    s.dg.timer ||= setTimeout(() => dgFree(s), DG_HOLD_MS);
+  }
+  // чистка снова нужна: если за это время фильм сдвинулся (играл в скрытой вкладке), накопленное чужое
+  function dgResume(s) {
+    const d = s.dg;
+    if (d.at === null) return;
+    if (d.set && d.at !== s.video.currentTime) d.set.have = false;
+    clearTimeout(d.timer);
+    d.timer = 0;
+    d.at = null;
+  }
+
+  // набор, собранный на смену работающему, берёт у него накопленное: прошлый чистый кадр, поле движения и замер зерна, так что
+  // переключение «Пыли» на ходу не показывает сырых кадров и не копит заново
+  function dgSwap(s, d) {
+    const from = d.set, to = d.next, { device } = gpu;
+    // набору с пылью нужен сам последний кадр (на 4K и в полном размере): его кладут на один кадр раньше смены
+    if (to.dust && from.have && from.frames !== to.fed + 1) {
+      const enc = device.createCommandEncoder(), cp = enc.beginComputePass();
+      dgRun(cp, to.copies[1 - to.i], 0, device.importExternalTexture({ source: s.video }));
+      cp.end();
+      device.queue.submit([enc.finish()]);
+      to.fed = from.frames;
+      return;
+    }
+    d.next = null;
+    if (from.have) {
+      const enc = device.createCommandEncoder();
+      const copy = (a, b) => enc.copyTextureToTexture({ texture: a.of }, { texture: b.of }, [a.of.width, a.of.height, a.of.depthOrArrayLayers]);
+      // с пылью следующий шаг покажет последний кадр набора без неё и ему нужен чистый перед ним; обратно берётся самый свежий чистый
+      copy(from.state[to.dust ? 1 - from.i : from.i], to.state[to.i]);
+      if (to.dust) copy(from.field, to.field);
+      else [2, 3, 4].forEach((l) => copy(from.ref[l], to.ref[l]));
+      copy(from.hint, to.hint);
+      enc.copyBufferToBuffer(from.specBuf, 0, to.specBuf, 0, 4 * 65);
+      device.queue.submit([enc.finish()]);
+      to.have = true;
+      to.frames = from.frames;
+    }
+    dgDropSet(d);
+    d.set = to;
+  }
+
+  // набор на этот размер видео; пока собирается первый (и если не вышло), картинка идёт без чистки
+  function dgFrame(s, dust, newFrame) {
     const w = s.video.videoWidth, h = s.video.videoHeight, key = w + 'x' + h + (dust ? ' пыль' : '');
-    const d = (s.dg ||= { set: null, want: '', token: 0, err: '' });
-    if (d.set && d.set.key !== key) dgDropSet(d);
-    if (d.want !== key) { d.want = key; d.err = ''; dgBuild(s, d, key, w, h, dust); }
+    const d = (s.dg ||= { set: null, next: null, want: '', token: 0, err: '', nap: dgNapNew(), epoch: 0, rb: null, copied: false, reading: false, sigma: 0, at: null, timer: 0 });
+    // переключили «Пыль» на паузе: другой набор начал бы с одного кадра, поэтому готовый отдаёт и этот вид
+    if (!(d.set && d.set.key !== key && dgHold(s))) {
+      dgResume(s);
+      if (d.set && (d.set.w !== w || d.set.h !== h)) dgDropSet(d);         // другой размер: переносить нечего
+      if (d.want !== key) {
+        d.want = key; d.err = '';
+        d.token++;                                                    // прежняя сборка больше не нужна
+        dgDropNext(d);
+        if (!d.set || d.set.key !== key) dgBuild(s, d, key, w, h, dust);      // пока собирается, работает прежний набор
+      }
+      if (d.next && newFrame && !s.video.paused) dgSwap(s, d);
+    }
+    if (d.set) d.set.noDust = d.set.dust && !dust;        // набор с пылью показывает кадр и без неё
     return d.set;
   }
 
@@ -41,7 +119,7 @@
       cells: () => dgCellsSrc(false), cellsAgain: () => dgCellsSrc(true), around: dgAroundSrc, own: () => dgOwnSrc(3),
       warp: dgWarpSrc, bands: dgBandsSrc, stats: dgStatsSrc, winX: () => dgWindowSrc(0), winY: () => dgWindowSrc(1), merge: dgMergeSrc,
       tintIn: dgTintInSrc, tint: dgTintSrc,
-      expand: () => dgExpandSrc('texture_external'), spectrum: () => dgSpectrumSrc(f16), learn: () => dgLearnSrc(f16), reduce: dgReduceSrc, tidy: () => dgTidySrc(f16), assemble: () => dgAssembleSrc(f16),
+      expand: () => dgExpandSrc('texture_external'), spectrum: () => dgSpectrumSrc(f16), learn: () => dgLearnSrc(f16), reduce: () => dgReduceSrc(false), reduceRare: () => dgReduceSrc(true), tidy: () => dgTidySrc(f16), assemble: () => dgAssembleSrc(f16),
     };
     DG_LADDER.forEach(([lv, step, reach, r], i) => {
       const layers = Math.ceil((2 * reach + 1) ** 2 / 4);
@@ -74,7 +152,8 @@
     const big2 = dgBig(w, h);       // вполцены: ww × wh = размер, на котором идёт вся цепочка
     const ww = big2 ? w >> 1 : w, wh = big2 ? h >> 1 : h;
     // copies[i]: кадр в текстуры перед шагом lists[i]; after[i]: увеличение до полного после него. В них null = сам кадр <video>
-    const set = { key, w, h, dust, res: [], copies: [[], []], lists: [], after: [[], []], i: 0, frames: 0, have: false, behind: false, sig: '', ms: 0 };
+    // lists: разбор нового кадра; tails: из чего собирается показ; bare: то же без «Пыли и царапин» (только у набора с ней)
+    const set = { key, w, h, dust, res: [], copies: [[], []], lists: [], tails: [], bare: [], tail: null, after: [[], []], i: 0, frames: 0, have: false, behind: false, noDust: false, fed: -2, sig: '', ms: 0 };
     let scoped = false;
     try {
       const P = await dgPipes(dust);
@@ -83,8 +162,10 @@
       device.pushErrorScope('validation');
       scoped = true;
       const keep = (x) => { set.res.push(x); return x; };
-      const tex = ([tw, th], layers) => keep(device.createTexture({ size: [tw, th, layers || 1], format: 'rgba16float',
-        usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING })).createView(layers ? { dimension: '2d-array' } : {});
+      const texture = ([tw, th], layers) => keep(device.createTexture({ size: [tw, th, layers || 1], format: 'rgba16float',
+        usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST }));
+      const view = (t, layers) => Object.assign(t.createView(layers ? { dimension: '2d-array' } : {}), { of: t });      // of: для переноса в другой набор
+      const tex = (size, layers) => view(texture(size, layers), layers);
       const buf = (size, usage = GPUBufferUsage.STORAGE) => ({ buffer: keep(device.createBuffer({ size, usage })) });
       // уровни пирамиды: 0 = кадр, дальше вдвое меньше с округлением вверх
       const size = [[ww, wh]];
@@ -109,16 +190,17 @@
       const blockBytes = bw * bh * 64 * (gpu.f16 ? 2 : 4);
       const coef = buf(blockBytes), pix = buf(blockBytes);
       const hist = buf(4 * (64 * 256 + 1), GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
-      const spec = buf(4 * 65, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
+      // field: поле движения последнего кадра, ref: пирамида прошлого чистого
+      const spec = buf(4 * 65, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC);
       const groups8 = ([dw, dh]) => [Math.ceil(dw / 8), Math.ceil(dh / 8)];
       const whole = big2 ? tex([w, h]) : null;
       const rawFull = dust && big2 ? [tex([w, h]), tex([w, h])] : null;
-      Object.assign(set, { outView: whole || out, u: u.buffer, hist: hist.buffer, spec: spec.buffer });
+      Object.assign(set, { outView: whole || out, u: u.buffer, hist: hist.buffer, specBuf: spec.buffer, state, ref, hint, field: levels[2].g });
 
       for (const i of [0, 1]) {
         const prev = state[i], next = state[1 - i], cur = raw[i], list = [];
-        const step = (pipe, res, x, y) => list.push([pipe, bindOf(pipe, res), x, y]);
-        const on = (pipe, res, at) => step(pipe, res, ...groups8(at));
+        const step = (pipe, res, x, y, when) => list.push([pipe, bindOf(pipe, res), x, y, when]);      // when: только на таких кадрах учёбы отпечатка
+        const on = (pipe, res, at, when) => step(pipe, res, ...groups8(at), when);
         const pyramid = (from, to) => {
           on(P.quarter, [sampler, from, to[2]], size[2]);
           on(P.halve, [to[2], to[3]], size[3]);
@@ -190,28 +272,35 @@
           shown = extra.shown;
           counted = base;
         }
-        on(P.tintIn, [shown, tintIn], size[1]);
-        on(P.tint, [tintIn, tint], size[1]);
         const groups = (n) => Math.ceil(n / DG_PER_GROUP);
-        step(P.spectrum, [shown, coef], groups(bw), bh);
-        step(P.learn, [cur, counted, hist], groups(Math.ceil(bw / 2)), Math.ceil(bh / 2));
-        step(P.reduce, [hist, spec], 1, 1);
-        step(dust ? P.tidyD : P.tidy, [coef, spec, counted, pix], groups(bw), bh);
-        on(dust ? P.assembleD : P.assemble, [pix, shown, cur, tint, sampler, u, out], size[0]);     // всегда последним: его (и увеличение) повторяют на паузе
+        step(P.learn, [cur, counted, hist], groups(Math.ceil(bw / 2)), Math.ceil(bh / 2), DG_WARM | DG_RARE);
+        step(P.reduce, [hist, spec], 1, 1, DG_WARM);
+        step(P.reduceRare, [hist, spec], 1, 1, DG_RARE);
+        const tail = (shown, counted, tidy, assemble) => {
+          const from = list.length;
+          on(P.tintIn, [shown, tintIn], size[1], DG_OUT);
+          on(P.tint, [tintIn, tint], size[1], DG_OUT);
+          step(P.spectrum, [shown, coef], groups(bw), bh, DG_OUT);
+          step(tidy, [coef, spec, counted, pix], groups(bw), bh, DG_OUT);
+          on(assemble, [pix, shown, cur, tint, sampler, u, out], size[0], DG_OUT);     // всегда последним: его (и увеличение) повторяют на паузе
+          return list.splice(from);
+        };
+        set.tails.push(tail(shown, counted, dust ? P.tidyD : P.tidy, dust ? P.assembleD : P.assemble));
+        if (dust) set.bare.push(tail(extra.base, extra.base, P.tidy, P.assemble));
         set.lists.push(list);
 
         const copy = (pipe, from, to, at) => set.copies[i].push([pipe, [sampler, from, to], ...groups8(at)]);
         const into = raw[1 - i];
         if (rawFull) { copy(P.copy, null, rawFull[1 - i], [w, h]); copy(P.copyTex, rawFull[1 - i], into, size[0]); }
         else copy(P.copy, null, into, size[0]);       // выборка в размер вдвое меньше = среднее 2×2
-        if (whole) set.after[i].push([rawFull ? P.expandT : P.expand, [sampler, rawFull && rawFull[i], out, cur, whole], ...groups8([w, h])]);
+        if (whole) set.after[i].push([rawFull ? P.expandT : P.expand, [sampler, rawFull && rawFull[i], out, cur, whole], ...groups8([w, h]), DG_OUT]);
       }
       const bad = [await device.popErrorScope(), await device.popErrorScope()];
       scoped = false;
       const err = bad[0] || bad[1];
       if (err) throw err;
       if (!alive()) return freeSet(set);
-      d.set = set;
+      if (d.set) d.next = set; else d.set = set;      // на смену работающему встаёт со следующего кадра
       quiet(s, RESIZE_QUIET);         // первые кадры новой чистки дольше обычных
       syncUi();
       kick();
@@ -226,11 +315,23 @@
     }
   }
 
-  // новый кадр = новый шаг накопления; перерисовка на паузе берёт готовый (и пересобирает вывод, если сменили силу или шторку).
+  // проходы набора по порядку; null в привязках = сам кадр <video>
+  function dgRun(cp, passes, mode, ext) {
+    for (const [pipe, res, x, y, when] of passes) {
+      if (when && !(when & mode)) continue;
+      cp.setPipeline(pipe);
+      cp.setBindGroup(0, Array.isArray(res) ? bindOf(pipe, res.map((r) => r || ext)) : res);
+      cp.dispatchWorkgroups(x, y);
+    }
+  }
+
+  // новый кадр = новый шаг накопления; перерисовка на паузе берёт готовый (и пересобирает вывод, если сменили силу, шторку или «Пыль»).
   // С пылью на паузе делается ещё один шаг с тем же кадром: показ догоняет <video>
   function dgEncode(enc, s, set, ext, newFrame) {
     const flush = set.behind && s.video.paused;
-    const step = newFrame || !set.have || flush, sig = S.degrainK + (S.split ? '|' : '');
+    const nap = s.dg.nap, strength = S.degrainK / 100 * nap.k;
+    const step = newFrame || !set.have || flush, sig = strength + (S.split ? '|' : '') + (set.noDust ? ' без пыли' : '');
+    if (set.dust) lagPublish(set.noDust && s.video.paused ? 0 : s.fi);      // звук ждёт картинку тем же мостом, что и при «Плавности»
     if (!step && set.sig === sig) return;
     const { device } = gpu;
     set.sig = sig;
@@ -238,31 +339,37 @@
     const i = step ? set.i : 1 - set.i;
     if (step) {
       set.frames = fresh ? 0 : set.frames + 1;      // 0 = сброс: прошлого нет
-      if (fresh) device.queue.writeBuffer(set.spec, 0, new Float32Array(65));
+      if (fresh) device.queue.writeBuffer(set.specBuf, 0, new Float32Array(65));
       set.have = true;
       set.i ^= 1;
       set.behind = set.dust && !fresh && !flush;
-      enc.clearBuffer(set.hist);
-      if (set.dust) lagPublish(s.fi);               // звук ждёт картинку тем же мостом, что и при «Плавности»
     }
+    // в пробе замер берётся с последнего её кадра, в обычной работе раз в DG_LEARN_EVERY
+    const learn = set.frames < DG_LEARN_WARM ? DG_WARM
+      : (nap.asleep ? set.frames === DG_PROBE_FRAMES - 1 : set.frames % DG_LEARN_EVERY === 0) ? DG_RARE : 0;
+    const mode = learn | (nap.asleep ? 0 : DG_OUT);
+    if (step && learn) enc.clearBuffer(set.hist);
     // на первом кадре после сброса поле движения ещё случайное: подсказкой оно годится только со второго.
     // С пылью первые два шага показывают один и тот же первый кадр
-    device.queue.writeBuffer(set.u, 0, new Float32Array([set.frames < (set.dust ? 2 : 1) ? 1 : 0, set.frames > 1 ? 1 : 0, S.degrainK / 100, S.split ? 1 : 0]));
+    device.queue.writeBuffer(set.u, 0, new Float32Array([set.frames < (set.dust ? 2 : 1) ? 1 : 0, set.frames > 1 ? 1 : 0, strength, S.split ? 1 : 0]));
     timedPass(enc, step && gpu.ts ? (s.dgT ||= gpuTimer()) : null, (cp) => {
-      const run = (passes) => {
-        for (const [pipe, res, x, y] of passes) {
-          cp.setPipeline(pipe);
-          cp.setBindGroup(0, Array.isArray(res) ? bindOf(pipe, res.map((r) => r || ext)) : res);
-          cp.dispatchWorkgroups(x, y);
-        }
-      };
+      const run = (passes) => dgRun(cp, passes, mode, ext);
       if (step) {
         run(set.copies[i]);
         if (fresh && set.dust) run(set.copies[1 - i]);      // показанный и следующий: один и тот же кадр
       }
-      run(step ? set.lists[i] : set.lists[i].slice(-1));
+      if (step) run(set.lists[i]);
+      const tail = (set.noDust ? set.bare : set.tails)[i];
+      run(step || set.tail !== tail ? tail : tail.slice(-1));      // тот же кадр и тот же вид: хватает сборки
+      set.tail = tail;
       run(set.after[i]);
     }, (ms) => { set.ms = set.ms ? set.ms * 0.8 + ms * 0.2 : ms; });
+    const d = s.dg;
+    if (step && learn === DG_RARE && !d.reading && !d.copied) {
+      d.rb ||= device.createBuffer({ size: 4 * 65, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+      enc.copyBufferToBuffer(set.specBuf, 0, d.rb, 0, 4 * 65);
+      d.copied = true;                          // читается после отправки (dgPost)
+    }
     if (set.behind && s.video.paused) kick();       // кадр пришёл уже после паузы
   }
 
@@ -271,6 +378,10 @@
     if (!st || !S.on || !S.degrain || st.eased.includes('degrain')) return '';
     const d = st.dg, dust = st.dustWhy ? '. «Пыль и царапины» не работают: ' + st.dustWhy : '';
     if (d && d.err) return 'Чистка зерна не работает: ' + d.err;
+    if (dgResting(st)) return 'Чистка зерна отдыхает: фильм чистый, убирать нечего';
     if (!d || !d.set) return 'Чистка зерна готовится…';
+    // на паузе после включения или перемотки копить не из чего
+    if (st.video.paused && d.set.frames < 2) return 'Чистка зерна заработает, когда фильм пойдёт: ей нужно несколько кадров';
+    if (st.video.paused && S.degrainDust && !st.dustWhy && !d.set.dust) return '«Пыль и царапины» заработают, когда фильм пойдёт';
     return 'Чистка зерна: ' + (d.set.ms ? msText(d.set.ms) + ' на кадр' : 'работает') + dust;
   }

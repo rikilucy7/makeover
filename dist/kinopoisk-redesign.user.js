@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Кинопоиск: редизайн
 // @namespace    riki.kinopoisk.redesign
-// @version      1.4.5
+// @version      1.4.6
 // @description  Тёмная и светлая темы Кинопоиска, без рекламы и лишних блоков, быстрая загрузка и кнопки «Смотреть» на Kinopub, HDRezka и Krasview на странице фильма. Настройки и адреса сайтов: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -723,15 +723,15 @@ main>.wide{max-width:1360px}
     // ---------- тема и цвет ----------
     const UI_ITEM = { key: 'ui.theme', type: 'choice', def: 'auto', label: 'Тема этой страницы', options: [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']], live: true };
     const mq = matchMedia('(prefers-color-scheme: dark)');
-    const ACCENTS = { orange: '#ff7a1a', blue: '#7ab0ff', green: '#2fc277', red: '#ef4136', white: '#ffffff' };   // как в плеере (core/look.js)
+    const ACCENTS = { gold: '#d9ae62', ice: '#7fbfe9', paper: '#58c4a4' };   // цвета тем плеера
     const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
     const lum = (c) => { const [r, g, b] = c.map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     function theme() {
       const v = get('shared/ui.theme', UI_ITEM), dark = v === 'auto' ? mq.matches : v === 'dark', root = D.documentElement;
-      const a = index['player/accent'] ? get('player/accent', index['player/accent'].it) : 'orange', o = index['player/accentOwn'];
-      let c = rgb((a === 'own' && o ? get('player/accentOwn', o.it) : ACCENTS[a]) || ACCENTS.orange);
-      // цвет плеера рассчитан на тёмный фон: сдвигаем, пока переключатель не станет виден на этой странице (контраст 3:1)
+      const t = index['player/theme'] ? get('player/theme', index['player/theme'].it) : 'gold';
+      let c = rgb(ACCENTS[t] || ACCENTS.gold);
+      // цвет темы плеера рассчитан на тёмный фон: сдвигаем, пока переключатель не станет виден на этой странице (контраст 3:1)
       const bg = dark ? [18, 18, 20] : [255, 255, 255], to = dark ? 255 : 0;
       for (let i = 0; i < 40 && ratio(c, bg) < 3; i++) c = c.map((x) => Math.round(x + (to - x) * 0.06));
       root.dataset.th = dark ? 'dark' : 'light';
@@ -1246,7 +1246,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Кинопоиск: редизайн", version: "1.4.5" }, {
+const R = rikiInit(Object.assign({ name: "Кинопоиск: редизайн", version: "1.4.6" }, {
     id: 'kinopoisk-redesign', icon: 'M12 3.500l2.600 5.400 5.900.800-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.800z', order: 3,
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },

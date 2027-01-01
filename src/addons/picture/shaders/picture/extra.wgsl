@@ -13,13 +13,6 @@ struct XT {
 @group(0) @binding(14) var xNear: texture_2d<f32>;   // избыток яркости узко (σ 12 px)
 @group(0) @binding(15) var<storage, read> xsv: array<f32>;   // числа плана (xt-stat): [0..3] цвет, [4] медиана, [5] сколько замеров
 
-fn xSkin(lab: vec3f) -> f32 {
-  let hue = atan2(lab.z, lab.y);
-  let ch = length(lab.yz);
-  return smoothstep(0.30, 0.50, hue) * (1.0 - smoothstep(1.25, 1.45, hue))
-       * smoothstep(0.015, 0.035, ch) * (1.0 - smoothstep(0.16, 0.22, ch))
-       * smoothstep(0.25, 0.40, lab.x) * (1.0 - smoothstep(0.88, 0.97, lab.x));
-}
 // из гаммы не выходим обрезанием: цвет сжимается к серому той же яркости
 fn xGamut(lin: vec3f) -> vec3f {
   let y = clamp(luma(lin), 0.0, 1.0);
@@ -61,7 +54,7 @@ fn xtra(col: vec3f, uv: vec2f, labO: vec3f, y: f32, base: f32) -> vec3f {
   }
 
   var lab = oklab(toLin(c));
-  let skin = xSkin(lab);
+  let skin = skinOf(lab);
   // цвет врозь: цвет пикселя отталкивается от цвета вокруг (разница берётся по исходному кадру)
   // в самых светлых местах выключено: у почти выбитого белого отталкивание давало зелёные пятна
   if (xt.k0.z > 0.0) {
@@ -128,7 +121,7 @@ fn xtra(col: vec3f, uv: vec2f, labO: vec3f, y: f32, base: f32) -> vec3f {
     b2 += (b - b2) * 0.45 * (1.0 - smoothstep(0.02, 0.16, b));      // половину потери в тенях возвращаем
     if (b2 > 0.72 && hdrOn < 0.5) { b2 = 0.72 + 0.28 * (1.0 - exp(-(b2 - 0.72) / 0.28)); }   // плечо вместо упора в белое
     let lb = oklab(toLin(o));
-    let sk = xSkin(lb);
+    let sk = skinOf(lb);
     let dd = Y - b;
     let dg = select(1.0, max(0.4, 1.0 + 0.10 * lg * (1.0 - 0.7 * sk)), abs(dd) > 0.006);
     let y2 = clamp(b2 + dd * dg * clamp(b2 / b, 0.6, 1.3), 0.0, 1.0);
@@ -153,7 +146,7 @@ fn xtra(col: vec3f, uv: vec2f, labO: vec3f, y: f32, base: f32) -> vec3f {
       o = clamp(o, vec3f(0.0), vec3f(1.0));
     }
     let lb = oklab(toLin(o));
-    let sk = xSkin(lb);
+    let sk = skinOf(lb);
     let sat = xt.k2.w;
     let g = (1.0 + sat * (1.0 - select(0.35, 0.6, sat > 0.0) * sk)) * (1.0 - xt.k3.x);
     let wS = (1.0 - smoothstep(0.15, 0.60, lb.x)) * smoothstep(0.03, 0.16, lb.x);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: звук
 // @namespace    riki.player.sound
-// @version      1.4.1
+// @version      1.5.0
 // @description  Дополнение к Плееру: ровная громкость (ночной режим), разборчивая речь, тихий режим, объём и бас, отдельно для наушников и телевизора. ⌥X звук вкл/выкл, ⌥N ровная громкость. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -423,6 +423,37 @@ function rikiInit(def) {
     },
     _: { text, merge, normDoc, own, get doc() { return doc; } },
   };
+R.set = (key, v) => { const id = full(key); if (own[id]) merge({ [id]: { v, t: stamp(id) } }); };
+  R.describe = describe;
+  // Повседневные пункты = main (не больше шести), остальное под «Ещё» под заголовками разделов. Выключатель 'on' не отдаётся: выключенный
+  // доп на сайте не запускается, и включить его из окна было бы нечем.
+  function describe() {
+    const rows = [], seeable = [];
+    let main = 0;
+    const row = (it, id, more, group) => {
+      const v = value(id), b = ownBlocked(id);
+      const hint = !more && it.hint ? it.hint.split(/(?<=\.)\s/)[0] : undefined;
+      rows.push({
+        key: id.slice(def.id.length + 1), label: it.label, value: v, fallback: it.def, changed: !same(v, it.def), more, group, order: rows.length, hint,
+        options: it.options && it.options.map((o) => ({ value: o[0], label: o[1] })),
+        min: it.min, max: it.max, step: it.step, unit: it.unit, div: it.div, color: it.type === 'color' || undefined, picture: def.picture, disabled: b ? b.text : undefined,
+      });
+    };
+    for (const s of def.sections || []) {
+      if (s.use && value(def.id + '/' + s.use[0]) !== s.use[1]) continue;   // раздел не того профиля
+      // для проверки, и разделы выключенной группы («Дополнительные возможности»): в плеере их не видно вовсе
+      if (s.quiet || blocked(def.id, def, s, {}, ownLook, () => true, 0)) continue;
+      for (const it of s.items) {
+        if (it.see) seeable.push([it.see === true ? it.key : it.see, it.label]);
+        if (it.key === 'on' || !['bool', 'choice', 'range', 'color', 'checks'].includes(it.type)) continue;
+        const more = !(it.main && main < 6);
+        if (!more) main++;
+        row(it, def.id + '/' + it.key, more, s.title);
+      }
+    }
+    if (seeable.length) row({ type: 'list', def: [], label: 'Что убрать из панели', options: seeable }, def.id + '/hide', true, 'Панель');
+    return rows.sort((a, b) => a.more - b.more);
+  }
 
   // ======================================================================================================================
   // Страница настроек
@@ -793,15 +824,15 @@ main>.wide{max-width:1360px}
     // ---------- тема и цвет ----------
     const UI_ITEM = { key: 'ui.theme', type: 'choice', def: 'auto', label: 'Тема этой страницы', options: [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']], live: true };
     const mq = matchMedia('(prefers-color-scheme: dark)');
-    const ACCENTS = { orange: '#ff7a1a', blue: '#7ab0ff', green: '#2fc277', red: '#ef4136', white: '#ffffff' };   // как в плеере (core/look.js)
+    const ACCENTS = { gold: '#d9ae62', ice: '#7fbfe9', paper: '#58c4a4' };   // цвета тем плеера
     const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
     const lum = (c) => { const [r, g, b] = c.map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     function theme() {
       const v = get('shared/ui.theme', UI_ITEM), dark = v === 'auto' ? mq.matches : v === 'dark', root = D.documentElement;
-      const a = index['player/accent'] ? get('player/accent', index['player/accent'].it) : 'orange', o = index['player/accentOwn'];
-      let c = rgb((a === 'own' && o ? get('player/accentOwn', o.it) : ACCENTS[a]) || ACCENTS.orange);
-      // цвет плеера рассчитан на тёмный фон: сдвигаем, пока переключатель не станет виден на этой странице (контраст 3:1)
+      const t = index['player/theme'] ? get('player/theme', index['player/theme'].it) : 'gold';
+      let c = rgb(ACCENTS[t] || ACCENTS.gold);
+      // цвет темы плеера рассчитан на тёмный фон: сдвигаем, пока переключатель не станет виден на этой странице (контраст 3:1)
       const bg = dark ? [18, 18, 20] : [255, 255, 255], to = dark ? 255 : 0;
       for (let i = 0; i < 40 && ratio(c, bg) < 3; i++) c = c.map((x) => Math.round(x + (to - x) * 0.06));
       root.dataset.th = dark ? 'dark' : 'light';
@@ -1316,8 +1347,8 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: звук", version: "1.4.1" }, {
-    id: 'player-sound', icon: 'M2 10v4M6 6v12M10 3v18M14 8v8M18 5v14M22 10v4', order: 5.1, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
+const R = rikiInit(Object.assign({ name: "Плеер: звук", version: "1.5.0" }, {
+    id: 'player-sound', icon: 'M2 10v4M6 6v12M10 3v18M14 8v8M18 5v14M22 10v4', order: 5.1, when: { script: 'player', name: 'Плеер', api: 2, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
     { key: 'kinopub.skip', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Где вы ответили «Не здесь»', move: 'kinopub.hosts', moveLabel: 'Включить',
@@ -1326,7 +1357,7 @@ const R = rikiInit(Object.assign({ name: "Плеер: звук", version: "1.4.1
     sections: [
       { id: 'main', title: 'Звук', items: [
         { key: 'on', type: 'bool', def: true, live: true, label: 'Включён', hint: 'Выключено: кнопка и обработка исчезают целиком. Сравнить с оригиналом на ходу: ⌥X в плеере.' },
-        { key: "master", gm: 'audio1', path: "master", live: true, needs: 'on', label: "Улучшать звук", def: true, type: "bool", hint: "Быстро сравнить с исходным: ⌥X" },
+        { key: "master", gm: 'audio1', path: "master", live: true, needs: 'on', label: "Улучшать звук", def: true, type: "bool", main: true, hint: "Быстро сравнить с исходным: ⌥X" },
         { key: "mode", gm: 'audio1', path: "mode", live: true, needs: 'on', label: "Где слушаете", def: "hp", type: "choice", see: true, main: true, options: [["hp", "Наушники"], ["tv", "Телевизор"]] },
       ] },
       { id: 'hp', title: "Настройки для наушников", use: ['mode', 'hp'], items: [
@@ -1379,10 +1410,12 @@ if (R.page) return;
 // МОСТ: модули, которым нужен мир страницы (плееры, перехват функций сайта), работают в нём БЕЗ функций GM.
 // Скрипт стоит в мире расширения (@inject-into content): там проверка адреса, настройки и хранилище, страница туда не дотягивается.
 // В мир страницы уходит inline-<script> с кодом модулей и снимком их собственных настроек (rikiPage в page.js). Обратно по событиям
-// DOM (detail = строка JSON) приходят только четыре просьбы:
+// DOM (detail = строка JSON) приходят только такие просьбы:
 //   { set: ключ, v }   записать родной ключ модуля: только из списка keys (точное имя или «начало*»), не больше 1 МБ
 //   { del: ключ }      удалить такой же ключ
 //   { lib: имя }       текст библиотеки из @resource, объявленной этим скриптом
+//   { describe: 1 }    свои пункты для окна настроек плеера (src/shared/settings/describe.js)
+//   { opt: ключ, v }   изменить один из них, как на странице настроек
 //   { menu: имя }      показать пункт меню Violentmonkey из списка menu этого скрипта (подпись задаёт сборка); нажатие приходит обратно { cmd: имя }
 // Адреса сайтов, чужие настройки и запросы в сеть через мост получить нельзя. На чужом сайте до моста дело не доходит.
 // ======================================================================================================================
@@ -1401,13 +1434,17 @@ function rikiBridge(R, code, o) {
     if (!m || typeof m !== 'object') return;
     if (m.hi) alive = true;
     else if (typeof m.lib === 'string') { if (o.libs.includes(m.lib)) { let t = ''; try { t = GM_getResourceText(m.lib); } catch (x) { /* ignore *∕ } send({ lib: m.lib, text: t || '' }); } }
+    else if (m.describe) send({ rows: R.describe() });
+    else if (typeof m.opt === 'string') { if (ids.includes(m.opt) && e.detail.length < 1e5) R.set(m.opt, m.v); }
     else if (typeof m.menu === 'string') {
       if (!Object.hasOwn(o.menu || {}, m.menu) || shown.has(m.menu) || typeof GM_registerMenuCommand !== 'function') return;
       shown.add(m.menu); GM_registerMenuCommand(o.menu[m.menu], () => send({ cmd: m.menu }));
     } else if ('set' in m) { if (allowed(m.set) && m.v !== undefined && e.detail.length < 1e6) G.GM_setValue(m.set, m.v); }
     else if ('del' in m) { if (allowed(m.del)) G.GM_deleteValue(m.del); }
   });
-  for (const k of ids) R.on(k, (v) => send({ on: k, v, vals: vals() }));
+  // изменение со страницы настроек в этой же вкладке: модулям нужен и родной ключ (повтор своей записи страница отбрасывает)
+  const native = (k) => { const it = R._.own[R.id + '/' + k]; if (it && it.gm && allowed(it.gm)) send({ gm: it.gm, v: G.GM_getValue(it.gm) }); };
+  for (const k of ids) R.on(k, (v) => { send({ on: k, v, vals: vals() }); native(k); });
   const gm = {};
   for (const k of G.GM_listValues()) if (allowed(k)) gm[k] = G.GM_getValue(k);
   for (const k of o.keys) if (!k.endsWith('*')) R.listen(k, (v) => send({ gm: k, v }));
@@ -1433,15 +1470,17 @@ function rikiPage(BOOT) {
   'use strict';
   const D = document, clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const G = BOOT.gm, subs = {}, hooks = {}, libs = {};
-  let vals = BOOT.vals;
+  const any = new Set();   // окно настроек: любое изменение своих пунктов
+  let vals = BOOT.vals, rows = [];
   const ask = (m) => D.dispatchEvent(new CustomEvent(BOOT.ch + 'c', { detail: JSON.stringify(m) }));
   const each = (l, f) => { for (const x of l || []) { try { f(x); } catch (e) { console.error('[' + BOOT.id + ']', e); } } };
   D.addEventListener(BOOT.ch + 'p', (e) => {
     const m = JSON.parse(e.detail);
     if ('lib' in m) libs[m.lib] = m.text;
+    else if ('rows' in m) rows = m.rows;
     else if ('cmd' in m) each(subs['cmd:' + m.cmd], (f) => f());
-    else if ('on' in m) { vals = m.vals; each(subs[m.on], (f) => f(m.v)); }
-    else if ('gm' in m) { const old = G[m.gm]; if (m.v === undefined) delete G[m.gm]; else G[m.gm] = m.v; each(hooks[m.gm], (f) => f(old, clone(m.v), true)); }
+    else if ('on' in m) { vals = m.vals; each(subs[m.on], (f) => f(m.v)); each(any, (f) => f()); }
+    else if ('gm' in m) { const old = G[m.gm]; if (JSON.stringify(old) === JSON.stringify(m.v)) return; if (m.v === undefined) delete G[m.gm]; else G[m.gm] = m.v; each(hooks[m.gm], (f) => f(old, clone(m.v), true)); }
   });
   ask({ hi: 1 });
   const here = (path) => location.hostname.replace(/^www\./, '') + (path || location.pathname).replace(/\/+$/, '');
@@ -1449,6 +1488,10 @@ function rikiPage(BOOT) {
     id: BOOT.id, version: BOOT.version, url: BOOT.url, page: false, settings: false,
     val: (k) => clone(vals[k]),
     on(k, f, now) { (subs[k] = subs[k] || []).push(f); if (now) f(clone(vals[k])); },
+    // мост отвечает сразу, внутри того же события
+    describe() { ask({ describe: 1 }); return rows; },
+    set: (k, v) => ask({ opt: k, v }),
+    watch(f) { any.add(f); return () => any.delete(f); },
     command: (name) => ask({ menu: name }),                        // пункт меню Violentmonkey; нажатие: on('cmd:' + name)
     isKinopub: (h) => h === location.hostname && BOOT.kinopub,     // сами адреса странице не отдаём
     nativePage: (path) => BOOT.native.includes(here(path)),        // без path: эта страница
@@ -1472,34 +1515,82 @@ const R = rikiPage(BOOT);
 // ======================================================================================================================
 // ДОП К ПЛЕЕРУ: общий код (вставляют сборщики: tools/rikilib.py, addon_bundle). Работает в мире страницы, функций GM здесь нет.
 //
-// ИНТЕРФЕЙС ПЛЕЕРА. window.__uniplayer (src/player/uniplayer/; в сборке «Плеер» свойство нельзя подменить):
+// ИНТЕРФЕЙС ПЛЕЕРА. window.__uniplayer (мост нового плеера, включается в src/player/host/; в сборке «Плеер» свойство нельзя подменить):
 //   contract: { v, min }     версия интерфейса; Плеер понимает допы с номером от min до v. Меняется что-то несовместимо: v и min растут
 //   claimed, ready           страница занята плеером; плеер собран
-//   video, root, art, media  один <video> на страницу, смена серии меняет только источник
+//   video, root, media       один <video> на страницу, смена серии меняет только источник
 //   addButton({ name, index, html, toggle })          строка в меню «Улучшения»: html = готовый элемент допа (название из его
 //                            aria-label, подсказка из title, щелчок по строке жмёт его), toggle() = выключатель, положение
 //                            рисуется по классу is-on / on самого элемента. Убрать: html.remove()
 //   on(имя, f) / события window 'uniplayer:<имя>'     ready, source, fullscreen, audio, quality, subtitle, destroy
 //   journal                  журнал просадок: add(кто, что, {числа, короткие строки}), probe(кто, f); без адресов и названий
-//   CSS на root: --up-accent (цвет плеера), --up-on-accent (читаемый текст на нём), --up-ui (масштаб интерфейса)
+//   CSS на root: переменные темы --up-* (--up-accent, --up-on-accent, --up-over-video, --up-over-video-text) и --up-ui (масштаб)
 //   класс up-ext на панели допа: клики и колесо над ней плеер не трогает
 // Функции GM и настройки через этот интерфейс не передаются.
 //
-// rikiAddon(R, { api, key, buttons, run(LIFE) })
+// rikiAddon(R, { api, title, icon, parts, key, buttons, run(LIFE) })
 //   api      номер интерфейса, под который написан доп
 //   key      настройка-выключатель (живая)
-//   buttons  [[ключ настройки, селектор внутри .up-root]]: спрятать кнопку, не выключая доп
+//   parts    чужие части внутри допа, { name, url, author, licence, use? }: встают в «О плеере»; use (что делает) есть только у нейросетей
+//   icon     имя значка (design/icons.js): тот же, что у строки допа в «Улучшениях», встаёт в список разделов окна
+//   title    раздел в окне настроек плеера: пункты берутся из описания настроек (R.describe); старый Плеер окна не имеет
+//   buttons  [[ключ настройки, селектор внутри .up-root]]: спрятать кнопку (строка меню: .up-row-<name>), не выключая доп
 //   run      запускается один раз, когда плеер готов (раньше или позже допа, порядок загрузки любой). Всё, что держит доп живым, он берёт
 //            из LIFE: LIFE.listen(цель, событие, f, опции), LIFE.setInterval, LIFE.MutationObserver, LIFE.addStyle. Выключение снимает
 //            их все и зовёт off() из LIFE.hook({ off, on }); включение ставит обратно и зовёт on(). Фильм при этом не останавливается.
 //
-// SEE.watch(pop, раздел): «показывать в плеере». Зовётся в конце сборки панели допа, раздел = куда вести на странице настроек.
+// SEE.watch(pop, раздел): «показывать в плеере». Зовётся в конце сборки панели допа; раздел = куда вести на странице настроек, если у
+// Плеера нет своего окна настроек.
 //   data-see="ключ родитель…"  пункт панели. Скрыт, если скрыт он сам или любой родитель (без выключателя его ползунок не нужен).
 //                              Ключ = поле see пункта в описании настроек
 //   data-see-box               группа: исчезает, когда в ней не осталось видимых пунктов
 //   Верхнюю строку с выключателем допа не помечать: она видна всегда. Скрытие только в CSS: значения и работа допа не меняются.
 //   Список скрытого = настройка 'hide' (её добавляет src/shared/settings/), меняется на ходу.
 // ======================================================================================================================
+  // Часть рисунков из Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software
+  // for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+  // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE. Остальные свои
+  const rkLine = (d) => `<path d="${d}"/>`, rkFill = (d) => `<path fill="currentColor" d="${d}"/>`;
+  const rkRing = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`, rkDot = (x, y, r) => `<circle fill="currentColor" cx="${x}" cy="${y}" r="${r}"/>`;
+  const rkBox = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
+  // стрелка по кругу и надпись внутри; dir: -1 назад, 1 вперёд
+  const rkTurn = (dir, text) => rkLine(dir < 0 ? 'M11.5 4a8.8 8.8 0 1 1-8.3 8.8M14.6 1L11.3 4l3.3 3' : 'M12.5 4a8.8 8.8 0 1 0 8.3 8.8M9.4 1l3.3 3-3.3 3')
+    + `<text x="12" y="15.7" text-anchor="middle" fill="currentColor" stroke="none" font-size="8.4" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">${text}</text>`;
+  const RK_SPEAKER = rkFill('M11.5 4.5L7 8.5H4a1.5 1.5 0 0 0-1.5 1.5v4A1.5 1.5 0 0 0 4 15.5h3l4.5 4z');
+  const RK_ICON = {
+    // ---------- полоса и обложка плеера ----------
+    play: '<path fill="currentColor" stroke="none" transform="translate(-.083)" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/>',
+    prev: rkLine('M5 5v14') + rkFill('M19.5 5.5v13L9.5 12z'),
+    next: rkLine('M19 5v14') + rkFill('M4.5 5.5v13l10-6.5z'),
+    // дальняя волна гаснет, когда тише половины (up-vol-low)
+    vol: RK_SPEAKER + rkLine('M15.3 9a4.3 4.3 0 0 1 0 6') + '<path class="up-vol-far" d="M18.4 5.8a8.8 8.8 0 0 1 0 12.4"/>',
+    volOff: RK_SPEAKER + rkLine('M16 9.5l5 5M21 9.5l-5 5'),
+    full: rkLine('M14.5 3.5h6v6M20.5 3.5l-6.5 6.5M9.5 20.5h-6v-6M3.5 20.5l6.5-6.5'),
+    fullOff: rkLine('M20 10h-6V4M14 10l6.5-6.5M4 14h6v6M10 14l-6.5 6.5'),
+    mic: rkLine('M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3'),
+    tune: rkLine('M20 7h-9M14 17H5') + rkRing(17, 17, 3) + rkRing(7, 7, 3),
+    skipBack: rkTurn(-1, 15), skipFwd: rkTurn(1, 15), orig: rkTurn(-1, 'ор'),
+    // ---------- меню «Улучшения» ----------
+    sound: rkLine('M3 10.5v3M7.5 7v10M12 3v18M16.5 7v10M21 10.5v3'),
+    picture: rkRing(12, 12, 9.5) + rkLine('M14.3 8l5.5 9.5M9.7 8h10.9M7.4 12l5.5-9.5M9.7 16L4.2 6.5M14.3 16H3.4M16.6 12l-5.5 9.5'),
+    extra: rkLine('M10.5 4.5l1.8 5a2.5 2.5 0 0 0 1.5 1.5l5 1.8-5 1.8a2.5 2.5 0 0 0-1.5 1.5l-1.8 5-1.8-5a2.5 2.5 0 0 0-1.5-1.5l-5-1.8 5-1.8a2.5 2.5 0 0 0 1.5-1.5z')
+      + '<path fill="currentColor" stroke="none" d="M19 1.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/>',
+    fine: rkLine('M5 3v9M5 17v4M12 3v3M12 11v10M19 3v11M19 19v2') + rkDot(5, 14.5, 2.5) + rkDot(12, 8.5, 2.5) + rkDot(19, 16.5, 2.5),
+    hdr: rkDot(12, 12, 4.2) + rkLine('M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8'),
+    hfx: rkLine('M1.5 12h21M18 5.5l1-1M5 19.5l1-1M18 18.5l1 1M5 4.5l1 1') + rkFill('M12 4.5l1.7 5.8L17.5 12l-3.8 1.7L12 19.5l-1.7-5.8L6.5 12l3.8-1.7z'),
+    smooth: rkDot(16, 12, 5.5) + rkLine('M2 12h5M4.5 7.5h5M4.5 16.5h5'),
+    nets: rkDot(12, 12, 3) + rkRing(4.5, 5, 2) + rkRing(19.5, 5, 2) + rkRing(4.5, 19, 2) + rkRing(19.5, 19, 2) + rkLine('M6 6.4l3.7 3.5M18 6.4l-3.7 3.5M6 17.6l3.7-3.5M18 17.6l-3.7-3.5'),
+    anime: rkLine('M2.5 4.5c5 1.6 14 1.6 19 0M5 10.5h14M7.5 6v15M16.5 6v15M12 6v4.5'),
+    frame: rkBox(2.5, 4, 19, 16, 2.5) + '<path fill="currentColor" stroke="none" d="M2.5 9V6.5A2.5 2.5 0 0 1 5 4h14a2.5 2.5 0 0 1 2.5 2.5V9zM2.5 15v2.5A2.5 2.5 0 0 0 5 20h14a2.5 2.5 0 0 0 2.5-2.5V15z"/>',
+    bolt: rkFill('M13.5 2L4.5 13.5H11L9.5 22l10-12.5H13z'),
+    skip: rkLine('M3 13.5a9 9 0 0 1 17.5-2.5M21 5.5V11h-5.5') + rkDot(12, 17, 2.5),
+    away: rkBox(2.5, 4, 19, 16, 2.5) + '<path stroke-width="2.6" d="M9.7 9.3v5.4M14.3 9.3v5.4"/>',
+    // ---------- общие ----------
+    check: rkLine('M4.5 12.5l5 5 10-11'), left: rkLine('M15 5l-7 7 7 7'), right: rkLine('M9 5l7 7-7 7'),
+    eye: rkLine('M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z') + rkDot(12, 12, 3),
+  };
+  const rkIcon = (name, line = 1.75, size = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${line}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RK_ICON[name]}</svg>`;
+
 function rikiSee(R) {
   'use strict';
   const all = new Set();
@@ -1528,6 +1619,7 @@ function rikiSee(R) {
       more.className = 'rk-more'; more.target = '_blank'; more.rel = 'noopener'; // раздел может зависеть от выбранного в панели (наушники или телевизор): адрес берётся в момент нажатия
       const link = () => { more.href = R.url + '#riki/' + R.id + '/' + (typeof section === 'function' ? section() : section); };
       link(); for (const e of ['pointerdown', 'focus']) more.addEventListener(e, link);
+      more.addEventListener('click', (e) => { const u = window.__uniplayer; if (u && u.openSettings && u.openSettings(R.id)) e.preventDefault(); });
       pop.appendChild(more);
       const w = { pop, more }; all.add(w); paint(w);
     },
@@ -1558,7 +1650,7 @@ function rikiLife() {
 
 function rikiAddon(R, o) {
   'use strict';
-  let life = null, told = false;
+  let life = null, told = false, handed = false;
   const player = () => { const u = window.__uniplayer; return u && u.claimed && u.ready && u.contract ? u : null; };
   const fits = (u) => {
     const c = u.contract; if (o.api >= c.min && o.api <= c.v) return true;
@@ -1568,7 +1660,14 @@ function rikiAddon(R, o) {
   function sync() {
     const u = player();
     if (u && u.addons) u.addons[R.id] = R.version;             // старый Плеер версий не показывает
-    const want = !!u && R.val(o.key) && fits(u);
+    const ok = !!u && fits(u);
+    if (ok && !handed && u.addSettings) {
+      handed = true;
+      const icon = document.createElement('i');
+      icon.innerHTML = rkIcon(o.icon);
+      u.addSettings({ id: R.id, icon: icon.firstChild, parts: o.parts, title: () => o.title, rows: () => R.describe(), set: (k, v) => R.set(k, v), watch: (f) => R.watch(f) });
+    }
+    const want = ok && R.val(o.key);
     if (!want) { if (life && life.live) { life.pause(); note(false); } return; }
     if (life) { if (!life.live) { life.resume(); note(true); } return; }
     life = rikiLife();
@@ -1579,7 +1678,7 @@ function rikiAddon(R, o) {
   const note = (on) => { try { window.__uniplayer.journal.add('доп ' + R.id, on ? 'включён' : 'выключен'); } catch (e) { /* старый Плеер *∕ } };
   const later = () => setTimeout(sync, 0);
   window.addEventListener('uniplayer:ready', later);
-  window.addEventListener('uniplayer:destroy', later);
+  window.addEventListener('uniplayer:destroy', () => { handed = false; later(); });   // у нового плеера своё окно
   R.on(o.key, sync);
   if (o.buttons && o.buttons.length) {
     const st = document.createElement('style');
@@ -2151,7 +2250,7 @@ registerProcessor('kpa-ess', KpaEss);
     }
     if (frcLagMs() > 0) resumeOwn();      // звук ещё не наш, а плавности нужна задержка
   });
-  let sndAsked = false;                   // vx или «Удар» спрашивали удары в басу
+  let sndAsked = false;                   // vx спрашивал удары в басу
   // для vx: удар в звуке у источника этого видео (null, если звук этого видео не наш)
   try {
     ownBridge('__kaSnd', LIFE.snd = {
@@ -2396,7 +2495,7 @@ registerProcessor('kpa-ess', KpaEss);
   // Стили
   // ======================================================================
   LIFE.addStyle(`
-    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop, .kf-toast, .ka-toast, .vx-toast, .udar-toast, .udar-note) {
+    :is(.ka-pop, .vx-pop, .ka-toast, .vx-toast) {
       --rk-u: 1px;   /* размер под интерфейс плеера окну даёт zoom ниже *∕
 /* единицу --rk-u задаёт место до вставки: на сайте .0625rem (1px при обычном шрифте), в плеере calc(1px * var(--up-ui, 1)) *∕
 /* буквы: 12 нижняя граница *∕
@@ -2416,125 +2515,91 @@ registerProcessor('kpa-ess', KpaEss);
 --rk-t-fast: .15s; --rk-t-base: .25s; --rk-ease: cubic-bezier(.2, 0, 0, 1);
 /* поверх картинки, в обеих темах одинаково: подложка, она же под курсором, буквы, окно над фильмом *∕
 --rk-over: rgba(9, 8, 7, .8); --rk-over-hi: rgba(9, 8, 7, .95); --rk-on-over: #f3efe7; --rk-win: rgba(18, 17, 14, .95);
+      /* окно из той же семьи, что меню плеера: подложка и буквы темы; у сообщения на кадре свои *∕
+      --rk-on-over: var(--up-text, #e6e8ea);
+      --rk-over: var(--up-over-video, rgb(8 9 10 / .8));
+      --rk-win: var(--up-surface-solid, #121315);   /* сплошной, как меню плеера: иначе просвечивает кнопка «играть» *∕
     }
-    #uniplayer :is(.kf-btn, .ka-btn, .vx-btn, .kf-pop, .ka-pop, .vx-pop) { --kp-accent: var(--art-theme, #7ab0ff); }
-    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop) {
-      position: absolute; right: 12px; bottom: calc(var(--player-bottom-height, 84px) + 8px); z-index: 60; box-sizing: border-box;
-      width: 300px; max-height: calc(100% - var(--player-bottom-height, 84px) - 24px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
-      padding: var(--rk-s-12); border: 0; border-radius: var(--rk-r-md);
-      background: var(--rk-win); box-shadow: var(--rk-shadow-3); backdrop-filter: blur(12px);
-      color: #e6e2da; font: 13px/1.35 var(--rk-ff, system-ui, sans-serif); text-align: left; text-shadow: none;
+    :is(.ka-pop, .vx-pop) { --kp-accent: var(--up-accent); }
+    /* шапку с «назад» и крестиком рисует плеер; в нашем окне у неё наш фон и наши отступы *∕
+    #uniplayer :is(.ka-pop, .vx-pop) > .up-bridge__head { top: calc(-1 * var(--rk-s-12)); margin: calc(-1 * var(--rk-s-12)) calc(-1 * var(--rk-s-12)) 8px; padding: var(--up-gap-3, 6px); background: var(--up-surface-solid, #121315); }
+    :is(.ka-pop, .vx-pop) {
+      position: absolute; right: 12px; bottom: 60px; z-index: 85; box-sizing: border-box; zoom: var(--up-ui, 1);   /* низ и масштаб те же, что у меню плеера *∕
+      width: 300px; max-width: calc(100% - 24px); max-height: min(calc(100% - 80px), 640px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+      padding: var(--rk-s-12); border: 0; border-radius: var(--up-window-radius, 10px);
+      background: var(--rk-win); box-shadow: var(--up-shadow-3, var(--rk-shadow-3)); scrollbar-color: var(--up-switch-off, auto) transparent;
+      color: var(--rk-on-over); font: 14px/1.35 var(--up-font, system-ui, sans-serif); text-align: left; text-shadow: none;
       display: none; cursor: default; user-select: none;
+      /* появляется и уходит как меню плеера *∕
+      opacity: 0; translate: 0 6px;
+      transition: opacity var(--up-window-time, .18s) var(--up-ease, ease), translate var(--up-window-time, .18s) var(--up-ease, ease), display var(--up-window-time, .18s) allow-discrete;
     }
-    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).open { display: block; }
+    :is(.ka-pop, .vx-pop):not(.open) { pointer-events: none; }
+    :is(.ka-pop, .vx-pop).open { display: block; opacity: 1; translate: 0 0; }
+    @starting-style { :is(.ka-pop, .vx-pop).open { opacity: 0; translate: 0 6px; } }
+    @media (prefers-reduced-motion: reduce) { :is(.ka-pop, .vx-pop) { transition: none; } }
     /* высокое окно: содержимое в две колонки. Не хватает ширины или одна колонка спрятана: в одну *∕
-    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).rk-wide:not(:has(.rk-cols > .rk-no)) { width: 592px; }
+    :is(.ka-pop, .vx-pop).rk-wide:not(:has(.rk-cols > .rk-no)) { width: 592px; }
     .rk-cols { display: flex; flex-flow: row wrap; align-items: flex-start; gap: 0 var(--rk-s-16); }
     .rk-cols > div { flex: 1 1 260px; min-width: 0; }
-    #uniplayer :is(.kf-pop, .ka-pop, .vx-pop) {
-      z-index: 85; zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) *∕
-      bottom: 52px; max-width: calc(100% - 24px); max-height: min(calc(100% - 72px), 640px);   /* низ там же, где у меню плеера *∕
-    }
-    :is(.kf-head, .ka-head, .vx-head) { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); margin-bottom: 8px; font-size: var(--rk-fs-md); font-weight: var(--rk-fw-medium); }
-    :is(.kf-lab, .ka-lab, .vx-lab) { display: flex; justify-content: space-between; margin-bottom: 4px; color: #b8b2a6; }
-    :is(.kf-lab, .ka-lab, .vx-lab) b { color: #fff; font-weight: var(--rk-fw-medium); font-variant-numeric: tabular-nums; }
-    :is(.kf-pop, .ka-pop, .vx-pop) input[type=range] { width: 100%; margin: 0; accent-color: var(--kp-accent, #2ecc71); cursor: pointer; }
-    :is(.kf-off, .ka-body.ka-off, .vx-off) { opacity: .4; pointer-events: none; }
+    :is(.ka-head, .vx-head) { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); margin-bottom: 8px; font-size: var(--up-size-3, 14px); font-weight: var(--up-weight-bold, 600); }
+    :is(.ka-lab, .vx-lab) { display: flex; justify-content: space-between; margin-bottom: 4px; color: color-mix(in srgb, var(--rk-on-over) 74%, transparent); }
+    :is(.ka-lab, .vx-lab) b { color: var(--up-text-strong, #fff); font-weight: var(--rk-fw-medium); font-variant-numeric: tabular-nums; }
+    :is(.ka-pop, .vx-pop) input[type=range] { width: 100%; margin: 0; accent-color: var(--kp-accent, #2ecc71); cursor: pointer; }
+    :is(.ka-body.ka-off, .vx-off) { opacity: .4; pointer-events: none; }
 
     /* выбор одного из нескольких *∕
-    :is(.kf-seg, .ka-seg, .vx-seg) { display: flex; flex-wrap: wrap; gap: var(--rk-s-4); padding: 3px; border-radius: calc(var(--rk-r-xs) + 3px); background: rgba(255, 255, 255, .06); }
-    :is(.kf-seg, .ka-seg, .vx-seg) button { flex: 1; padding: 5px 0; border: 0; border-radius: var(--rk-r-xs); background: transparent; color: #cbc5b9; font: inherit; cursor: pointer; }
-    :is(.kf-seg, .ka-seg, .vx-seg) button:hover { background: rgba(255, 255, 255, .08); }
-    :is(.kf-seg, .ka-seg, .vx-seg) button.on { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
+    :is(.ka-seg, .vx-seg) { display: flex; flex-wrap: wrap; gap: var(--rk-s-4); padding: 3px; border-radius: calc(var(--rk-r-xs) + 3px); background: color-mix(in srgb, var(--rk-on-over) 6%, transparent); }
+    :is(.ka-seg, .vx-seg) button { flex: 1; padding: 5px 0; border: 0; border-radius: var(--rk-r-xs); background: transparent; color: color-mix(in srgb, var(--rk-on-over) 82%, transparent); font: inherit; cursor: pointer; }
+    :is(.ka-seg, .vx-seg) button:hover { background: color-mix(in srgb, var(--rk-on-over) 8%, transparent); }
+    :is(.ka-seg, .vx-seg) button.on { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
 
-    /* выключатель *∕
-    :is(.kf-switch, .ka-switch, .vx-switch) { position: relative; flex: none; width: 36px; height: 20px; cursor: pointer; }
-    :is(.kf-switch, .ka-switch, .vx-switch) input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-    :is(.kf-switch, .ka-switch, .vx-switch) i { position: absolute; inset: 0; border-radius: var(--rk-r-full); background: rgba(255, 255, 255, .18); transition: background var(--rk-t-fast); pointer-events: none; }
-    :is(.kf-switch, .ka-switch, .vx-switch) i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform var(--rk-t-fast); }
-    :is(.kf-switch, .ka-switch, .vx-switch) input:checked + i { background: var(--kp-accent, #2ecc71); }
-    :is(.kf-switch, .ka-switch, .vx-switch) input:checked + i::after { background: var(--up-on-accent, #fff); transform: translateX(16px); }
+    /* выключатель: тот же, что у плеера *∕
+    :is(.ka-switch, .vx-switch) { position: relative; flex: none; width: var(--up-switch-width, 34px); height: var(--up-switch-height, 20px); cursor: pointer; }
+    :is(.ka-switch, .vx-switch) input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+    :is(.ka-switch, .vx-switch) i { position: absolute; inset: 0; border-radius: var(--rk-r-full); background: var(--up-switch-off, rgb(255 255 255 / .24)); transition: background var(--rk-t-fast); pointer-events: none; }
+    :is(.ka-switch, .vx-switch) i::after { content: ""; position: absolute; top: 2px; left: 2px; width: var(--up-switch-knob, 16px); height: var(--up-switch-knob, 16px); border-radius: 50%; background: var(--rk-on-over); transition: transform var(--rk-t-fast); }
+    :is(.ka-switch, .vx-switch) input:checked + i { background: var(--up-accent-on-surface, var(--kp-accent, #2ecc71)); }
+    :is(.ka-switch, .vx-switch) input:checked + i::after { background: var(--up-surface-solid, #121315); transform: translateX(calc(var(--up-switch-width, 34px) - var(--up-switch-height, 20px))); }
 
-    :is(.kf-note, .ka-note, .vx-note) { margin: 4px 0 6px; color: #a8a297; font-size: var(--rk-fs-xs); line-height: 1.4; }
-    :is(.kf-sep, .ka-sep, .vx-sep) { height: 1px; margin: 10px 0; background: rgba(255, 255, 255, .08); }
-    :is(.kf-pop, .ka-pop, .vx-pop) kbd { padding: 1px 4px; border-radius: 4px; background: rgba(255, 255, 255, .1); color: #dcd7cc; font: 12px ui-monospace, monospace; }   /* design: клавиша мельче плашки, 6 на ней уже круг *∕
-    :is(.kf-foot, .ka-foot, .vx-foot) { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .08); color: #a8a297; font-size: var(--rk-fs-xs); font-variant-numeric: tabular-nums; }
-    :is(.kf-foot, .vx-foot) { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--rk-s-8); }
+    :is(.ka-note, .vx-note) { margin: 4px 0 6px; color: color-mix(in srgb, var(--rk-on-over) 66%, transparent); font-size: var(--rk-fs-xs); line-height: 1.4; }
+    :is(.ka-sep, .vx-sep) { height: 1px; margin: 10px 0; background: color-mix(in srgb, var(--rk-on-over) 8%, transparent); }
+    :is(.ka-pop, .vx-pop) kbd { padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--rk-on-over) 10%, transparent); color: color-mix(in srgb, var(--rk-on-over) 88%, transparent); font: 12px ui-monospace, monospace; }   /* design: клавиша мельче плашки, 6 на ней уже круг *∕
+    :is(.ka-foot, .vx-foot) { margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--rk-on-over) 8%, transparent); color: color-mix(in srgb, var(--rk-on-over) 66%, transparent); font-size: var(--rk-fs-xs); font-variant-numeric: tabular-nums; }
+    :is(.vx-foot) { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--rk-s-8); }
     :is(.ka-foot, .vx-foot) .err { color: #ff8a80; }
-    :is(.kf-reset, .ka-reset, .vx-reset) { flex: none; padding: 0; border: 0; background: none; color: #b8b2a6; font: inherit; cursor: pointer; }
-    :is(.kf-reset, .ka-reset, .vx-reset):hover { color: #fff; text-decoration: underline; }
+    :is(.ka-reset, .vx-reset) { flex: none; padding: 0; border: 0; background: none; color: color-mix(in srgb, var(--rk-on-over) 74%, transparent); font: inherit; cursor: pointer; }
+    :is(.ka-reset, .vx-reset):hover { color: var(--up-text-strong, #fff); text-decoration: underline; }
+
+    /* пока открыто окно, сообщение не ложится на его заголовок *∕
+    .up-root:has(.up-settings:not([data-up-leaving]), :is(.ka-pop, .vx-pop).open) :is(.ka-toast, .vx-toast) { visibility: hidden; }
 
     /* короткое сообщение вверху кадра *∕
-    :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) {
-      position: absolute; top: 20px; left: 50%; z-index: 61; transform: translateX(-50%); padding: 7px 14px; border-radius: var(--rk-r-sm);
-      background: var(--rk-over); color: #fff; font: 600 14px/1.3 var(--rk-ff, system-ui, sans-serif); pointer-events: none;
+    :is(.ka-toast, .vx-toast) {
+      position: absolute; top: 20px; left: 50%; z-index: 90; transform: translateX(-50%); padding: 7px 14px; border-radius: var(--rk-r-sm);
+      background: var(--rk-over); color: #fff; font: 600 14px/1.3 var(--up-font, system-ui, sans-serif); pointer-events: none;
     }
-    #uniplayer :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) { z-index: 90; }
     .ka-pop :is(.ka-lab, .ka-note) { margin-bottom: 2px; }
     .ka-pop .ka-lab { font-size: var(--rk-fs-xs); }
     .ka-pop .ka-reset { margin-top: 6px; }
-    #uniplayer .ka-now { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.12); font-size: var(--rk-fs-xs); line-height: 1.5; font-variant-numeric: tabular-nums; }
+    #uniplayer .ka-now { margin-top: 8px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--rk-on-over) 12%, transparent); font-size: var(--rk-fs-xs); line-height: 1.5; font-variant-numeric: tabular-nums; }
     #uniplayer .ka-now div { overflow-wrap: anywhere; }
     #uniplayer .ka-now b { display: inline-block; width: 7em; font-weight: var(--rk-fw-normal); opacity: .55; }
-    #uniplayer .ka-now .ka-bar i { display: inline-block; width: 90px; height: 4px; margin-right: 8px; vertical-align: middle; border-radius: var(--rk-r-full); background: rgba(255,255,255,.15); overflow: hidden; }
+    #uniplayer .ka-now .ka-bar i { display: inline-block; width: 90px; height: 4px; margin-right: 8px; vertical-align: middle; border-radius: var(--rk-r-full); background: color-mix(in srgb, var(--rk-on-over) 15%, transparent); overflow: hidden; }
     #uniplayer .ka-now .ka-bar i i { display: block; margin: 0; height: 4px; background: var(--up-accent, #ff7a1a); }
-    .ka-btn.is-err { color: #ff6b6b; }
+    .ka-btn.is-err { color: var(--up-bad, #ff6b6b); }
     .ka-feat { margin: 10px 0; }
-    .ka-ft { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); color: #e8e8ec; font-weight: var(--rk-fw-medium); }
+    .ka-ft { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); color: var(--rk-on-over); font-weight: var(--rk-fw-medium); }
     .ka-sl { margin-top: 4px; }
-    .ka-ends { display: flex; justify-content: space-between; gap: var(--rk-s-12); color: #8f909a; font-size: var(--rk-fs-xs); line-height: 1.3; }
+    .ka-ends { display: flex; justify-content: space-between; gap: var(--rk-s-12); color: color-mix(in srgb, var(--rk-on-over) 64%, transparent); font-size: var(--rk-fs-xs); line-height: 1.3; }
     .ka-ends span:last-child { text-align: right; }
     .ka-feat.ka-off .ka-sl, .ka-feat:not(.ka-off) .ka-short { display: none; }
-    .ka-sub { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; color: #b9bac3; font-size: var(--rk-fs-xs); }
-    .ka-prof { color: #b9bac3; font-size: var(--rk-fs-xs); margin-top: 6px; }
-    .ka-prof b { color: #fff; }
-    .ka-hold { width: 100%; margin-top: 8px; border: 1px solid rgba(255, 255, 255, .15); border-radius: var(--rk-r-xs); padding: 6px 0; background: rgba(255, 255, 255, .06); color: #e8e8ec; font: inherit; cursor: pointer; }
+    .ka-sub { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; color: color-mix(in srgb, var(--rk-on-over) 80%, transparent); font-size: var(--rk-fs-xs); }
+    .ka-prof { color: color-mix(in srgb, var(--rk-on-over) 80%, transparent); font-size: var(--rk-fs-xs); margin-top: 6px; }
+    .ka-prof b { color: var(--up-text-strong, #fff); }
+    .ka-hold { width: 100%; margin-top: 8px; border: 1px solid color-mix(in srgb, var(--rk-on-over) 15%, transparent); border-radius: var(--rk-r-xs); padding: 6px 0; background: color-mix(in srgb, var(--rk-on-over) 6%, transparent); color: var(--rk-on-over); font: inherit; cursor: pointer; }
     .ka-hold.on, .ka-hold:active { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
   `);
-
-  // Часть рисунков из Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software
-  // for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
-  // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE. Остальные свои
-  const rkLine = (d) => `<path d="${d}"/>`, rkFill = (d) => `<path fill="currentColor" d="${d}"/>`;
-  const rkRing = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`, rkDot = (x, y, r) => `<circle fill="currentColor" cx="${x}" cy="${y}" r="${r}"/>`;
-  const rkBox = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
-  // стрелка по кругу и надпись внутри; dir: -1 назад, 1 вперёд
-  const rkTurn = (dir, text) => rkLine(dir < 0 ? 'M11.5 4a8.8 8.8 0 1 1-8.3 8.8M14.6 1L11.3 4l3.3 3' : 'M12.5 4a8.8 8.8 0 1 0 8.3 8.8M9.4 1l3.3 3-3.3 3')
-    + `<text x="12" y="15.7" text-anchor="middle" fill="currentColor" stroke="none" font-size="8.4" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">${text}</text>`;
-  const RK_SPEAKER = rkFill('M11.5 4.5L7 8.5H4a1.5 1.5 0 0 0-1.5 1.5v4A1.5 1.5 0 0 0 4 15.5h3l4.5 4z');
-  const RK_ICON = {
-    // ---------- полоса и обложка плеера ----------
-    play: '<path fill="currentColor" stroke="none" transform="translate(-.083)" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/>',
-    prev: rkLine('M5 5v14') + rkFill('M19.5 5.5v13L9.5 12z'),
-    next: rkLine('M19 5v14') + rkFill('M4.5 5.5v13l10-6.5z'),
-    // дальняя волна гаснет, когда тише половины (up-vol-low)
-    vol: RK_SPEAKER + rkLine('M15.3 9a4.3 4.3 0 0 1 0 6') + '<path class="up-vol-far" d="M18.4 5.8a8.8 8.8 0 0 1 0 12.4"/>',
-    volOff: RK_SPEAKER + rkLine('M16 9.5l5 5M21 9.5l-5 5'),
-    full: rkLine('M14.5 3.5h6v6M20.5 3.5l-6.5 6.5M9.5 20.5h-6v-6M3.5 20.5l6.5-6.5'),
-    fullOff: rkLine('M20 10h-6V4M14 10l6.5-6.5M4 14h6v6M10 14l-6.5 6.5'),
-    mic: rkLine('M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3'),
-    tune: rkLine('M20 7h-9M14 17H5') + rkRing(17, 17, 3) + rkRing(7, 7, 3),
-    skipBack: rkTurn(-1, 15), skipFwd: rkTurn(1, 15), orig: rkTurn(-1, 'ор'),
-    // ---------- меню «Улучшения» ----------
-    sound: rkLine('M3 10.5v3M7.5 7v10M12 3v18M16.5 7v10M21 10.5v3'),
-    picture: rkRing(12, 12, 9.5) + rkLine('M14.3 8l5.5 9.5M9.7 8h10.9M7.4 12l5.5-9.5M9.7 16L4.2 6.5M14.3 16H3.4M16.6 12l-5.5 9.5'),
-    extra: rkLine('M10.5 4.5l1.8 5a2.5 2.5 0 0 0 1.5 1.5l5 1.8-5 1.8a2.5 2.5 0 0 0-1.5 1.5l-1.8 5-1.8-5a2.5 2.5 0 0 0-1.5-1.5l-5-1.8 5-1.8a2.5 2.5 0 0 0 1.5-1.5z')
-      + '<path fill="currentColor" stroke="none" d="M19 1.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/>',
-    fine: rkLine('M5 3v9M5 17v4M12 3v3M12 11v10M19 3v11M19 19v2') + rkDot(5, 14.5, 2.5) + rkDot(12, 8.5, 2.5) + rkDot(19, 16.5, 2.5),
-    hdr: rkDot(12, 12, 4.2) + rkLine('M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8'),
-    hfx: rkLine('M1.5 12h21M18 5.5l1-1M5 19.5l1-1M18 18.5l1 1M5 4.5l1 1') + rkFill('M12 4.5l1.7 5.8L17.5 12l-3.8 1.7L12 19.5l-1.7-5.8L6.5 12l3.8-1.7z'),
-    smooth: rkDot(16, 12, 5.5) + rkLine('M2 12h5M4.5 7.5h5M4.5 16.5h5'),
-    nets: rkDot(12, 12, 3) + rkRing(4.5, 5, 2) + rkRing(19.5, 5, 2) + rkRing(4.5, 19, 2) + rkRing(19.5, 19, 2) + rkLine('M6 6.4l3.7 3.5M18 6.4l-3.7 3.5M6 17.6l3.7-3.5M18 17.6l-3.7-3.5'),
-    anime: rkLine('M2.5 4.5c5 1.6 14 1.6 19 0M5 10.5h14M7.5 6v15M16.5 6v15M12 6v4.5'),
-    frame: rkBox(2.5, 4, 19, 16, 2.5) + '<path fill="currentColor" stroke="none" d="M2.5 9V6.5A2.5 2.5 0 0 1 5 4h14a2.5 2.5 0 0 1 2.5 2.5V9zM2.5 15v2.5A2.5 2.5 0 0 0 5 20h14a2.5 2.5 0 0 0 2.5-2.5V15z"/>',
-    udar: rkFill('M13.5 2L4.5 13.5H11L9.5 22l10-12.5H13z'),
-    skip: rkLine('M3 13.5a9 9 0 0 1 17.5-2.5M21 5.5V11h-5.5') + rkDot(12, 17, 2.5),
-    away: rkBox(2.5, 4, 19, 16, 2.5) + '<path stroke-width="2.6" d="M9.7 9.3v5.4M14.3 9.3v5.4"/>',
-    // ---------- общие ----------
-    check: rkLine('M4.5 12.5l5 5 10-11'), left: rkLine('M15 5l-7 7 7 7'), right: rkLine('M9 5l7 7-7 7'),
-    eye: rkLine('M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z') + rkDot(12, 12, 3),
-  };
-  const rkIcon = (name, line = 1.75, size = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${line}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RK_ICON[name]}</svg>`;
 
   // ======================================================================
   // Панель в плеере
@@ -2717,34 +2782,20 @@ registerProcessor('kpa-ess', KpaEss);
     if (v) syncUi();
   }
 
+    // ======================================================================
+  // Плеер
   // ======================================================================
-  // Хост плеера: общий плеер Uniplayer (Kinopub и Krasview) или родной плеер Kinopub (Vidstack)
-  // ======================================================================
-  // Uniplayer живёт в мире страницы (window.__uniplayer): claimed = он занял страницу, родной плеер скрыт и пуст.
-  // Пока Uniplayer собирается (нет video/root), ничего не делаем. Если он не поднялся и вернул родной (claimed = false),
-  // работаем с родным, как раньше.
+  // claimed = Плеер занял страницу. Пока он собирается (нет video/root), ничего не делаем.
   const UW = (typeof unsafeWindow !== 'undefined' && unsafeWindow) || window;
   const HOST = {
-    up() { const u = UW.__uniplayer; return u && u.claimed && u.contract ? u : null; },
-    find() {
-      const u = HOST.up();
-      if (u) return u.video && u.root ? { up: u, root: u.root, video: u.video } : null;
-      return null;
-    },
-    // кнопка: у Uniplayer строка в меню «Улучшения» (toggle = выключатель в строке), у родного плеера в ряду перед «Настройки»;
-    // false = ставить ещё некуда
+    up() { try { const u = UW.__uniplayer; return u && u.claimed && u.contract ? u : null; } catch (e) { return null; } },
+    find() { const u = HOST.up(); return u && u.video && u.root ? { up: u, root: u.root, video: u.video } : null; },
+    // строка в меню «Улучшения» (toggle = выключатель в строке); false = меню ещё нет, пробуем позже
     addButton(h, btn, name, index, toggle) {
-      if (h.up) {
-        btn.classList.add('up-btn');
-        h.up.addButton({ name, index, html: btn, toggle });
-        return btn.isConnected;
-      }
-      const row = h.root.querySelector('.player-controls-row');
-      if (!row) return false;
-      row.insertBefore(btn, row.querySelector('.btn-settings') || null);
-      return true;
+      h.up.addButton({ name, index, html: btn, toggle });
+      return btn.isConnected;
     },
-    // панель внутри Uniplayer: события не доходят до плеера (клик не ставит паузу), колесо не меняет громкость (.up-ext)
+    // панель внутри плеера: события не доходят до него (клик не ставит паузу), колесо не меняет громкость (.up-ext)
     isolate(pop) {
       pop.classList.add('up-ext');
       for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'touchstart']) pop.addEventListener(ev, (e) => e.stopPropagation());
@@ -2755,8 +2806,8 @@ registerProcessor('kpa-ess', KpaEss);
     const player = h.root;
     if (ui && ui.player === player && ui.btn.isConnected && player.contains(ui.pop)) return;
     if (ui) { ui.btn.remove(); ui.pop.remove(); }
-    const btn = document.createElement(h.up ? 'div' : 'button');
-    if (!h.up) { btn.type = 'button'; btn.className = 'control-button ka-btn'; } else btn.className = 'ka-btn';
+    const btn = document.createElement('div');
+    btn.className = 'ka-btn';
     btn.setAttribute('aria-label', 'Звук');
     btn.title = `Звук (${MOD}X вкл/выкл, ${MOD}N ровная громкость)`;
     btn.innerHTML = rkIcon('sound');
@@ -2764,7 +2815,7 @@ registerProcessor('kpa-ess', KpaEss);
     btn.addEventListener('click', (e) => { e.stopPropagation(); openPop(!ui.pop.classList.contains('open')); });
     if (!HOST.addButton(h, btn, 'a-ka', 11, toggleMaster)) return;
     const pop = buildPop();
-    if (h.up) HOST.isolate(pop);
+    HOST.isolate(pop);
     player.appendChild(pop);
     ui = { player, btn, pop };
     syncUi();
@@ -2940,7 +2991,7 @@ function run(name, prefix) {
 }
 function whenReady(f) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(f, 0), { once: true }); else setTimeout(f, 0); }
 let LIFE = null;
-rikiAddon(R, { api: 1, key: 'on', buttons: [['btn', '.art-control-a-ka']], run(life) { LIFE = life; run('audio'); } });
+rikiAddon(R, { api: 2, title: 'Звук', icon: 'sound', key: 'on', buttons: [['btn', '.up-row-a-ka']], run(life) { LIFE = life; run('audio'); } });
 
 */};
   const text = (f) => { const t = f.toString(); return t.slice(t.indexOf('/*') + 2, t.lastIndexOf('*/')).replaceAll('*\u2215', '*/'); };

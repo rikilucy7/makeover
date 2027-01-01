@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
-"""Собирает dist/player.user.js «Плеер»: Uniplayer (Kinopub и Krasview) + кадр (полосы и подсветка). Картинка, звук и «Удар» отдельными допами.
-Запуск: python3 tools/build-player.py   (исходники uniplayer и kinopub-frame остаются источником правды, сборку руками не править)."""
+"""Собирает dist/player.user.js «Плеер» (Kinopub и Krasview). Картинка и звук отдельными допами.
+Сам плеер: готовый файл в src/vendor/player/ (обновляется tools/vendor-player.py, руками не править). Здесь: шапка, пункты страницы
+настроек, сторона хоста (src/player/host/) и адаптеры сайтов (src/player/adapters/).
+Запуск: python3 tools/build-player.py
+Стенд: вместе с RIKI_PUBLISH и RIKI_DIST переменная RIKI_PLAYER_ADAPTERS=<файл> подменяет адаптеры проверочными."""
+import json, os, pathlib
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '3.25.8'
+VERSION = '4.0.0'
 NAME = 'Плеер'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player.user.js')   # адрес публикации: L.PUBLISH
 
-usrc, fsrc = read('player/uniplayer/index.js'), read('player/frame/index.js')
-fr = L.addon_module(fsrc, [('kf', 13)])
-fr = rep(fr, "  const save = () => {", "  let muteSave = false;\n  const save = () => { if (muteSave) return;")
-fr = L.before_end(fr, '\n' + read('player/frame/as-module.js'))
+vendor = (L.SRC / 'vendor/player/standalone.js').read_text(encoding='utf-8')
+claim = (L.SRC / 'vendor/player/claim.js').read_text(encoding='utf-8')
+source = json.loads((L.SRC / 'vendor/player/source.json').read_text(encoding='utf-8'))
 
-buttons = L.BUTTONS + [('kf', '.art-control-a-kf', 'Кадр: полосы и подсветка')]
-btn = ',\n        '.join("{ key: 'btn.%s', type: 'bool', def: %s, live: true,%s label: %s }" % (k, js(k not in L.HIDDEN_BUTTONS), " needs: 'frame'," if k == 'kf' else '', js(l)) for k, _, l in buttons)
-fd = L.defaults(fsrc)
+# «Кадр» в настройках отдельным выключателем прячет и свою кнопку
+buttons = L.BUTTONS + [('kf', 'Кадр: полосы и подсветка')]
+btn = ',\n        '.join("{ key: 'btn.%s', type: 'bool', def: %s, live: true,%s label: %s }" % (k, js(k not in L.HIDDEN_BUTTONS), " needs: 'frame'," if k == 'kf' else '', js(l)) for k, l in buttons)
+# умолчания «Кадра»: те же, что у плеера
+fd = {'zoom': True, 'mode': 'bars', 'maxCrop': 10, 'extra': 100, 'ambi': True, 'cont': False, 'soft': True, 'adapt': True, 'bright': 20,
+      'blur': 30, 'fall': 60, 'spill': True, 'spillK': 30, 'motion': True, 'seam': False, 'seamW': 3}
 def kf(k, label, needs, hint='', **kw):     # пункт «Кадра»: значение лежит в его родном объекте settings
     v = fd[k]; t = 'bool' if isinstance(v, bool) else kw.pop('type', 'range')
     f = ''.join(', %s: %s' % (a, js(b)) for a, b in kw.items())
@@ -48,9 +54,8 @@ schema = """{
     shared: [%s, %s],
     sections: [
       { id: 'look', title: 'Вид', items: [
-        { key: 'accent', gm: 'accent', type: 'choice', def: 'orange', live: true, label: 'Цвет плеера', hint: 'Полоса, отметки в меню и включённые кнопки дополнений. На Kinopub с редизайном плеер всегда золотой, как сайт.',
-          options: [['orange', 'Оранжевый'], ['blue', 'Синий'], ['green', 'Зелёный'], ['red', 'Красный'], ['white', 'Белый'], ['own', 'Свой цвет']] },
-        { key: 'accentOwn', gm: 'accentOwn', type: 'color', def: '#ff7a1a', live: true, when: { on: 'accent', eq: 'own', why: 'Выберите выше «Свой цвет»' }, label: 'Свой цвет' },
+        { key: 'theme', gm: 'theme', type: 'choice', def: 'gold', live: true, label: 'Тема плеера', find: 'золотая, цвета, светлая, оформление', hint: 'Все цвета плеера разом: панель, меню, обложка, акцент. Фильм не прерывается.',
+          options: [['gold', 'Золотая'], ['ice', 'Ледяная'], ['paper', 'Светлая']] },
         { key: 'bar', gm: 'bar', type: 'choice', def: 'normal', live: true, label: 'Толщина полосы', options: [['thin', 'Тонкая'], ['normal', 'Обычная'], ['thick', 'Толстая']] },
         { key: 'barFrames', gm: 'barFrames', type: 'bool', def: true, live: true, label: 'Кадр над полосой', find: 'превью, миниатюры, перемотка', hint: 'Ведёте по полосе перемотки и видите, что в этом месте фильма. Работает на Kinopub.' },
       ] },
@@ -77,6 +82,7 @@ schema = """{
         { key: 'pausehide', gm: 'pausehide', type: 'bool', def: true, live: true, label: 'Прятать большой значок на паузе' },
         { key: 'timeLeft', gm: 'timeLeft', type: 'bool', def: true, live: true, label: 'Сколько осталось и во сколько закончится' },
         { key: 'hideTime', gm: 'hideTime', type: 'bool', def: false, live: true, label: 'Скрыть время и полосу', find: 'время, полоса, осталось, прошло, длительность', hint: 'Не видно, сколько прошло и сколько осталось. То же самое в плеере: щёлкните по времени, вернуть — «Показать время».' },
+        { key: 'peekReturn', gm: 'peekReturn', type: 'choice', def: 'move', live: true, label: 'Меню после настройки картинки', find: 'ползунок, выключатель, прячется, исчезает, яркость, чёткость, субтитры', hint: 'Пока вы меняете картинку, всё остальное уходит с кадра. «Ждёт движения мыши»: можно смотреть сколько угодно и щёлкать выключателем, меню вернётся, когда вы поведёте мышью.', options: [['move', 'Ждёт движения мыши'], ['auto', 'Возвращается само']] },
         { key: 'fps', gm: 'fps', type: 'bool', def: true, live: true, label: 'Сведения о видео в углу', find: 'скрыть, убрать, цифры, инфо, правый верхний угол, fps, гпу, сеть', hint: 'Кадры, качество, сеть и звук. Видны вместе с кнопками; щёлкните по ним, и они останутся. Жёлтая строка: кадры теряются. Выключено: в углу ничего нет.' },
       ] },
       { id: 'subs', title: 'Субтитры', hint: 'Общий вид для обычных субтитров и «Как в оригинале». То же есть в плеере: значок микрофона, «Вид и сдвиг субтитров». Сдвиг там же или клавишами G и H, свой файл — «Открыть файл…» или бросить на плеер.', items: [
@@ -123,16 +129,10 @@ schema = """{
   }""" % (js(L.CONTRACT), L.KP_HOSTS, L.NATIVE_PAGES, L.KP_WHEN, js(fd['zoom']), frame, L.KP_WHEN, prewarm_kp, prewarm_kv, btn)
 
 head = L.header(NAME, 'riki.player', VERSION,
-  'Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка, звук и «Удар» ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: ' + L.PAGE,
-  L.player_matches(), resources=L.resources(usrc), inject='content', noframes=False, author=L.AUTHOR, update=UPDATE_URL, download=DOWNLOAD_URL)
-comment = """%s: собрано tools/build-player.py из uniplayer %s и kinopub-frame %s; не править руками.
-Забирает страницу у любого старого экземпляра Uniplayer при любом порядке загрузки. Допы подключаются через window.__uniplayer, интерфейс %d–%d
-(описание в src/player/addon.js).""" % (NAME, ver(usrc), ver(fsrc), *L.CONTRACT)
-runner = """
-run('player');
-let LIFE = null;
-rikiAddon(R, { api: %d, key: 'frame', run(life) { LIFE = life; run('frame'); } });
-""" % L.CONTRACT[1]
+  'Свой плеер для Kinopub и Krasview: озвучки, качество, субтитры, серии, «до HH:MM (N мин)», кадр без чёрных полос и подсветка. Картинка и звук ставятся отдельными дополнениями. Настройки и свой адрес Kinopub: ' + L.PAGE,
+  L.player_matches(), inject='content', noframes=False, author=L.AUTHOR, update=UPDATE_URL, download=DOWNLOAD_URL)
+comment = """%s: собрано tools/build-player.py, не править руками.
+Сам плеер: версия %s, исходники https://github.com/rikilucy7/parda/tree/%s (src/vendor/player/). Допы подключаются через window.__uniplayer, интерфейс %d–%d.""" % (NAME, source['version'], source['commit'][:12], *L.CONTRACT)
 # 3.3.0: «Мягкий шов» по умолчанию выключен. Прежнее true лежало в объекте settings само (он пишется целиком) и попадает в настройки
 # со временем 1; кто включал шов сам, у того время настоящее, его не трогаем
 # 3.11.3: новые умолчания «Кадра». Прежние значения лежали в объекте settings вместе со всем остальным и попали в настройки со временем 1:
@@ -146,6 +146,26 @@ for (const [k, was, now] of [['maxCrop', 25, 10], ['cont', true, false], ['brigh
   if (x && x.t === 1 && x.v === was) R._.merge({ [id]: { v: now, t: 2 } });
 }
 """
-L.write('player.user.js', L.bundle(head, comment, schema, [('player', L.uniplayer()), ('frame', fr)], runner,
-        early=L.early_exit(L.KRASVIEW), frame=L.FRAME, prelude=L.LIBS_JS + 'R.buttons = %s;\n' % js([[k, s] for k, s, _ in buttons]) + L.addon_js(),
-        page=dict(keys=L.PLAYER_KEYS, libs=['artplayer', 'shaka', 'hls'], reload=True, menu={'journal': 'Сохранить журнал просадок в файл'}), init=init))
+# страница: занять её (маленький файл, сразу), готовый плеер (выполняется при первом обращении, чтобы страницы без фильма его не
+# разбирали), хост и адаптеры
+loader = '''  let PLAYER = null;
+  const loadPlayer = () => PLAYER || (PLAYER = (function () {
+%s
+  return %s;
+  }).call(window));
+''' % (vendor.rstrip(), source['global'])
+loader += '''  const claimPage = (function () {
+%s
+  return %sClaim.claimPage;
+  }).call(window);
+''' % (claim.rstrip(), source['global'])
+own_adapters = os.environ.get('RIKI_PLAYER_ADAPTERS') if L.LOCAL else None
+adapters = pathlib.Path(own_adapters).read_text(encoding='utf-8') if own_adapters else read('player/adapters/index.js')
+host = read('player/host/index.js')
+host = rep(host, "'__SKIPDATA__'", js(L.DATA))   # метки пропуска (tools/skipdb/) лежат в той же папке data/
+host = rep(host, "'__VOICEFILES__'", js({k: {'url': L.MODEL_BASE + n, 'size': s, 'sha256': h} for k, (n, s, h) in L.VOICE.items()}))
+player = '\n'.join([loader, host, adapters, '  start(ADAPTERS);'])
+
+L.write('player.user.js', L.bundle(head, comment, schema, [('player', player)], "run('player');",
+        early=L.early_exit(L.KRASVIEW), frame=L.FRAME, prelude='R.buttons = %s;\n' % js([k for k, _ in buttons if k != 'kf']),
+        page=dict(keys=L.PLAYER_KEYS, reload=True, menu={'journal': 'Сохранить журнал просадок в файл'}), init=init, window=True))

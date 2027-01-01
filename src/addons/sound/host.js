@@ -1,53 +1,20 @@
-//! хост плеера (Uniplayer или родной Vidstack), кнопка, подпись
-  // ======================================================================
-  // Хост плеера: общий плеер Uniplayer (Kinopub и Krasview) или родной плеер Kinopub (Vidstack)
-  // ======================================================================
-  // Uniplayer живёт в мире страницы (window.__uniplayer): claimed = он занял страницу, родной плеер скрыт и пуст.
-  // Пока Uniplayer собирается (нет video/root), ничего не делаем. Если он не поднялся и вернул родной (claimed = false),
-  // работаем с родным, как раньше.
-  const UW = (typeof unsafeWindow !== 'undefined' && unsafeWindow) || window;
-  const HOST = {
-    up() { try { const u = UW.__uniplayer; return u && u.claimed ? u : null; } catch (e) { return null; } },
-    find() {
-      const u = HOST.up();
-      if (u) return u.video && u.root ? { up: u, root: u.root, video: u.video } : null;
-      const root = document.querySelector('media-player');
-      return root ? { up: null, root, video: root.querySelector('media-provider video') } : null;
-    },
-    // кнопка: у Uniplayer строка в меню «Улучшения» (toggle = выключатель в строке), у родного плеера в ряду перед «Настройки»;
-    // false = ставить ещё некуда
-    addButton(h, btn, name, index, toggle) {
-      if (h.up) {
-        btn.classList.add('up-btn');
-        h.up.addButton({ name, index, html: btn, toggle });
-        return btn.isConnected;
-      }
-      const row = h.root.querySelector('.player-controls-row');
-      if (!row) return false;
-      row.insertBefore(btn, row.querySelector('.btn-settings') || null);
-      return true;
-    },
-    // панель внутри Uniplayer: события не доходят до плеера (клик не ставит паузу), колесо не меняет громкость (.up-ext)
-    isolate(pop) {
-      pop.classList.add('up-ext');
-      for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'touchstart']) pop.addEventListener(ev, (e) => e.stopPropagation());
-    },
-  };
+//! кнопка, панель и подпись в Плеере
+  /*@include ../host.js*/
 
   function mountUi(h) {
     const player = h.root;
     if (ui && ui.player === player && ui.btn.isConnected && player.contains(ui.pop)) return;
     if (ui) { ui.btn.remove(); ui.pop.remove(); }
-    const btn = document.createElement(h.up ? 'div' : 'button');
-    if (!h.up) { btn.type = 'button'; btn.className = 'control-button ka-btn'; } else btn.className = 'ka-btn';
+    const btn = document.createElement('div');
+    btn.className = 'ka-btn';
     btn.setAttribute('aria-label', 'Звук');
     btn.title = `Звук (${MOD}X вкл/выкл, ${MOD}N ровная громкость)`;
     btn.innerHTML = rkIcon('sound');
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'dblclick']) btn.addEventListener(ev, (e) => e.stopPropagation());
     btn.addEventListener('click', (e) => { e.stopPropagation(); openPop(!ui.pop.classList.contains('open')); });
-    if (!HOST.addButton(h, btn, 'ka', 11, toggleMaster)) return;
+    if (!HOST.addButton(h, btn, 'a-ka', 11, toggleMaster)) return;
     const pop = buildPop();
-    if (h.up) HOST.isolate(pop);
+    HOST.isolate(pop);
     player.appendChild(pop);
     ui = { player, btn, pop };
     syncUi();

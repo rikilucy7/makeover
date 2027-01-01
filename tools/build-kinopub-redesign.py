@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import rikilib as L
 from rikilib import read, body, rep, js
 
-VERSION = '1.26.13'
+VERSION = '1.26.14'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('kinopub-redesign.user.js')   # адреса публикации: L.PUBLISH
 
 softnav, sidebar, light, colors, durations, sliders, jump = (body(read('sites/kinopub/%s.js' % n)) for n in ('softnav', 'sidebar', 'light-theme', 'colors', 'durations', 'range-sliders', 'search-jump'))
@@ -62,7 +62,7 @@ schema = """{
     shared: KPSHARED = [%s],
     sections: KPSEC = [
       { id: 'color', title: 'Цвет', items: [
-        { key: 'paintPlayer', type: 'bool', def: true, live: true, label: 'Плеер того же золота', find: 'цвет плеера, цвет сайта, акцент', hint: 'Плеер и дополнения на Kinopub берут цвет сайта. Выключено: у плеера свой цвет из настроек «Плеера».' },
+        { key: 'paintPlayer', type: 'bool', def: true, live: true, label: 'Плеер того же золота', find: 'цвет плеера, цвет сайта, акцент', hint: 'Плеер в золотой теме и дополнения берут цвет сайта. Выключено: плеер берёт цвет своей темы.' },
       ] },
       { id: 'menu', title: 'Пункты меню слева', items: [
         { key: 'menu.hidden', type: 'checks', def: ['/concert', '/documovie', '/docuserial', '/tvshow', '/sport', '/watchlist', '/media/new-serial-episodes', '/kinoblog', '/plugin', '/donate', '/contact', '/telegram', 'ext:Спидтест', 'ext:Статус сайта'], live: true, label: 'Показывать в меню', hint: 'Выключенный пункт пропадёт из меню. Сама страница по ссылке открывается.',

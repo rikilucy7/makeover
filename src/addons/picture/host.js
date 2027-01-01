@@ -1,38 +1,5 @@
-//! хост плеера (Uniplayer или родной Vidstack), кнопка и всплывающая подпись
-  // ======================================================================
-  // Хост плеера: общий плеер Uniplayer (Kinopub и Krasview) или родной плеер Kinopub (Vidstack)
-  // ======================================================================
-  // Uniplayer живёт в мире страницы (window.__uniplayer): claimed = он занял страницу, родной плеер скрыт и пуст.
-  // Пока Uniplayer собирается (нет video/root), ничего не делаем. Если он не поднялся и вернул родной (claimed = false),
-  // работаем с родным, как раньше.
-  const UW = (typeof unsafeWindow !== 'undefined' && unsafeWindow) || window;
-  const HOST = {
-    up() { try { const u = UW.__uniplayer; return u && u.claimed ? u : null; } catch (e) { return null; } },
-    find() {
-      const u = HOST.up();
-      if (u) return u.video && u.root ? { up: u, root: u.root, video: u.video } : null;
-      const root = document.querySelector('media-player');
-      return root ? { up: null, root, video: root.querySelector('media-provider video') } : null;
-    },
-    // кнопка: у Uniplayer строка в меню «Улучшения» (toggle = выключатель в строке), у родного плеера в ряду перед «Настройки»;
-    // false = ставить ещё некуда
-    addButton(h, btn, name, index, toggle) {
-      if (h.up) {
-        btn.classList.add('up-btn');
-        h.up.addButton({ name, index, html: btn, toggle });
-        return btn.isConnected;
-      }
-      const row = h.root.querySelector('.player-controls-row');
-      if (!row) return false;
-      row.insertBefore(btn, row.querySelector('.btn-settings') || null);
-      return true;
-    },
-    // панель внутри Uniplayer: события не доходят до плеера (клик не ставит паузу), колесо не меняет громкость (.up-ext)
-    isolate(pop) {
-      pop.classList.add('up-ext');
-      for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'touchstart']) pop.addEventListener(ev, (e) => e.stopPropagation());
-    },
-  };
+//! кнопка, панель и всплывающая подпись в Плеере
+  /*@include ../host.js*/
 
   // щелчок мимо панели и кнопок закрывает её
   document.addEventListener('pointerdown', (e) => {

@@ -149,7 +149,7 @@ function rikiCatalog(R, urls) {
     return out;
   }
   // с этих версий у скрипта другой @namespace: установка по ссылке положит вторую копию, а обновление из самого Violentmonkey заменит старую на месте
-  const RENAMED = { udar: '1.4.8', 'kinopub-redesign': '1.10.1' };
+  const RENAMED = { 'kinopub-redesign': '1.10.1' };
   const newsOpen = new Set();   // у кого раскрыто «Что нового»
 
   function draw(api) {

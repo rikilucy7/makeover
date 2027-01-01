@@ -8,6 +8,13 @@
   const AN_UP = 1.2;                        // порог увеличения из шейдеров автора (WHEN OUTPUT / MAIN > 1,200)
   const AN_UP2 = 2;                         // второй Upscale: вывод больше чем вдвое крупнее видео
   const AN_WARM = 3, AN_SAMPLES = 8;        // замеры после смены размера: столько пропускаем и столько копим
+  const AN_EVERY = 5;
+  const AN_SHARE = 24;                      // кадров на оценку доли посчитанных
+  // повтор кадра (рисунок держится 2–3 кадра): ни один кусок 4×4 кадра 1/4 не отличается в среднем от последнего ПОСЧИТАННОГО больше чем
+  // на AN_SAME уровней из 255; сети тогда не идут. Куски 8×8 пропускали слабое движение губ. Дольше AN_HOLD кадров подряд не держим
+  // Затемнение меняет весь кадр понемногу и под порог куска не попадает: ещё средняя по кадру разность со знаком не больше AN_DRIFT уровней
+  // (шум сжатия у повтора в среднем гасится: до 0,1; самое медленное затемнение на тёмном кадре от 0,13 за кадр)
+  const AN_SAME = 2.25, AN_DRIFT = 0.12, AN_HOLD = 3;
   let anBroken = '';                        // сеть уронила видеокарту: до перезагрузки страницы не включаем
 
   const anMedia = () => { const u = HOST.up(); return (u && u.media) || {}; };
@@ -151,6 +158,52 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
   textureStore(dst, p, vec4f(m, 0.0, 0.0, 0.0));
 }`;
 
+  // ---- повтор кадра: сравнение, косвенный запуск сетей, запоминание посчитанного кадра --------------------------------------------------
+  const AN_ST = 'struct St { moved: atomic<u32>, held: u32, drift: atomic<i32>, ran: u32 }';
+  // сумма разностей со знаком копится целыми в четвертях уровня
+  const anCmpSrc = () => `${AN_ST}
+@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(1) var<storage, read> seen: array<f32>;
+@group(0) @binding(2) var<storage, read_write> s: St;
+var<workgroup> d: array<f32, 16>;
+@compute @workgroup_size(4, 4) fn main(@builtin(global_invocation_id) g: vec3u, @builtin(local_invocation_index) li: u32) {
+  let dim = textureDimensions(src);
+  let p = min(g.xy, dim - vec2u(1u));
+  d[li] = textureLoad(src, p, 0).r - seen[p.y * dim.x + p.x];
+  workgroupBarrier();
+  if (li > 0u) { return; }
+  var sum = 0.0;
+  var drift = 0.0;
+  for (var i = 0u; i < 16u; i++) { sum += abs(d[i]); drift += d[i]; }
+  if (sum > ${(AN_SAME * 16 / 255).toFixed(5)}) { atomicStore(&s.moved, 1u); }
+  atomicAdd(&s.drift, i32(round(drift * 1020.0)));
+}`;
+
+  // args[i] = группы i-го размера или нули (повтор). u.y = 1: считать в любом случае; u.z = предел суммы разностей со знаком
+  const anGoSrc = () => `${AN_ST}
+@group(0) @binding(0) var<storage, read_write> s: St;
+@group(0) @binding(1) var<storage, read> sizes: array<vec4u>;
+@group(0) @binding(2) var<storage, read_write> args: array<vec4u>;
+@group(0) @binding(3) var<uniform> u: vec4f;
+@compute @workgroup_size(1) fn main() {
+  let moved = atomicExchange(&s.moved, 0u) > 0u;
+  let drift = f32(abs(atomicExchange(&s.drift, 0))) > u.z;
+  let run = moved || drift || u.y > 0.5 || s.held >= ${AN_HOLD}u;
+  s.held = select(s.held + 1u, 0u, run);
+  for (var i = 0u; i < arrayLength(&sizes); i++) { args[i] = select(vec4u(0u), sizes[i], run); }
+  s.ran += u32(run);
+  args[0].w = s.ran;                            // четвёртое слово запуску не нужно: по нему считается доля посчитанных
+}`;
+
+  const anKeepSrc = () => `
+@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(1) var<storage, read_write> seen: array<f32>;
+@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let dim = textureDimensions(src);
+  if (any(g.xy >= dim)) { return; }
+  seen[g.y * dim.x + g.x] = textureLoad(src, g.xy, 0).r;
+}`;
+
   // ---- конвейеры на устройство (сборка асинхронная: картинка в это время идёт с прежним набором) ------------------------------------------------
   function anPipes(name) {
     const c = (gpu.an ||= new Map());
@@ -178,7 +231,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     freeSet(a.set);
     a.set = null;
     a.want = '';
-    if (!a.quit) s.an = null;                 // «не тянет» помним до смены ролика или настроек
+    if (!a.quit) s.an = null;                 // «не тянет» помним до повторной попытки, смены ролика или настроек
   }
   // сменили режим или размер: прежние выводы «Авто» и ошибки не в счёт, набор на экране остаётся до готовности нового
   function anChanged() {
@@ -189,19 +242,20 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     if (a.set) a.set.have = false;
   }
   function anState(s) {
-    return (s.an ||= { set: null, want: '', token: 0, quit: false, err: '', idx: 0, ceil: AN_SIZES.length - 1, vkey: '', wkey: '' });
+    return (s.an ||= { set: null, want: '', token: 0, quit: false, err: '', idx: 0, ceil: AN_SIZES.length - 1, wait: AN_RETRY, calm: 0, tried: false, vkey: '', wkey: '' });
   }
 
   async function anBuild(s, a, spec) {
     const token = ++a.token, { device } = gpu;
     const alive = () => st === s && !s.dead && s.an === a && a.token === token;
-    const { mode, z, k, w, h } = spec;
+    const { mode, z, k, w, h, qw, qh } = spec;
     const chain = anChain(mode, z, k);
-    const set = { ...spec, res: [], run: [], have: false, sig: '', n: 0, ms: 0, log: [], proven: false };
+    const set = { ...spec, res: [], run: [], have: false, sig: '', n: 0, at: 0, ms: 0, seen: 0, share: 1, mark: [0, 0], log: [], proven: false };
     let scoped = false;
     try {
       const nets = await Promise.all(chain.map((x) => anPipes(x.name)));
       const [copyVideo, copyClean, statH, statV] = await Promise.all([csCopy('texture_external'), csCopy('texture_2d<f32>'), csShared('statH', () => anStatSrc(0)), csShared('statV', () => anStatSrc(1))]);
+      const [cmp, go, keepSeen] = await Promise.all([csShared('an cmp', anCmpSrc), csShared('an go', anGoSrc), csShared('an keep', anKeepSrc)]);
       const outs = await Promise.all(chain.map((x, i) => {
         const up = x.up, rgb = AN_W[x.name].qf === 3, last = i === chain.length - 1;
         return csShared(`out ${+up} ${+rgb} ${+last}`, () => anOutSrc(up, rgb, last));
@@ -214,12 +268,20 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
       const tex = (tw, th, layers = 1) => keep(device.createTexture({ size: [tw, th, layers], format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING }));
       const bind = (pipe, list) => device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: list.map(([binding, resource]) => ({ binding, resource })) });
       const u = keep(device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
-      const step = (pipe, entries, dw, dh) => set.run.push([pipe, bind(pipe, entries), Math.ceil(dw / 8), Math.ceil(dh / 8)]);
+      // все проходы сетей косвенные: группы каждого размера видеокарта берёт из args, а там на повторе нули
+      const sizes = [];
+      const at = (dw, dh) => {
+        const x = Math.ceil(dw / 8), y = Math.ceil(dh / 8), i = sizes.findIndex((s) => s[0] === x && s[1] === y);
+        return 16 * (i < 0 ? sizes.push([x, y, 1, 0]) - 1 : i);
+      };
+      const step = (pipe, entries, dw, dh) => set.run.push([pipe, bind(pipe, entries), at(dw, dh)]);
       const in0 = tex(w, h).createView(), s1 = tex(w, h).createView(), stats = tex(w, h).createView();
       set.u = u;
       set.in0 = in0;
       set.copyVideo = copyVideo;
       set.copyClean = copyClean;
+      set.copyAt = at(w, h);
+      const keepAt = at(qw, qh);
       step(statH, [[0, in0], [1, s1]], w, h);
       step(statV, [[0, s1], [1, stats]], w, h);
       const pairs = new Map();                  // промежуточные слои: две стопки на размер входа, общие для сетей этого размера
@@ -244,6 +306,12 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
         src = out; cw = ow; ch = oh;
       });
       set.outView = src;
+      const buf = (size, usage = 0) => keep(device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | usage }));
+      const seen = buf(qw * qh * 4), state = buf(16), list = buf(sizes.length * 16, GPUBufferUsage.COPY_DST);
+      set.args = buf(sizes.length * 16, GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_SRC);
+      device.queue.writeBuffer(list, 0, new Uint32Array(sizes.flat()));
+      set.same = { cmp, seen, state, keepSeen, keepAt, cw: Math.ceil(qw / 4), ch: Math.ceil(qh / 4),
+        go, goBg: bind(go, [[0, { buffer: state }], [1, { buffer: list }], [2, { buffer: set.args }], [3, { buffer: u }]]) };
       set.aw = cw; set.ah = ch;
       const bad = [await device.popErrorScope(), await device.popErrorScope()];
       scoped = false;
@@ -253,9 +321,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
       freeSet(a.set);
       a.set = set;
       a.err = '';
-      const noClean = s.eased.includes('degrain');
-      resetEase(s);                             // цена кадра изменилась: прежние потери не в счёт
-      if (noClean) s.eased.push('degrain');      // снятая из-за нехватки чистка новой сетью не возвращается
+      easeRemeasure(s);                         // цена кадра изменилась: прежние потери не в счёт, снятое остаётся снятым
       syncUi();
       kick();
     } catch (e) {
@@ -264,7 +330,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
       if (!alive()) return;
       const oom = typeof GPUOutOfMemoryError === 'function' && e instanceof GPUOutOfMemoryError;
       console.warn('[vx] аниме', e);
-      if (oom && !S.asize && z > 0) { a.ceil = z - 1; a.idx = z - 1; a.want = ''; }
+      if (oom && !S.asize && z > 0) { anBack(a); a.ceil = z - 1; a.idx = z - 1; a.want = ''; }
       else { a.err = oom ? 'не хватило памяти видеокарты' : String((e && e.message) || e).slice(0, 160); freeSet(a.set); a.set = null; anSay('fail'); }
       syncUi();
       kick();
@@ -280,36 +346,59 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     const vkey = [w, h, k].join(), wkey = Math.round(s.needW / 64) + 'x' + Math.round(s.needH / 64);
     if (vkey !== a.vkey) { a.vkey = vkey; a.wkey = wkey; a.idx = 0; a.ceil = AN_SIZES.length - 1; a.want = ''; a.err = ''; }
     else if (wkey !== a.wkey) { a.wkey = wkey; a.ceil = AN_SIZES.length - 1; if (a.set) a.set.log.length = 0; }     // окно другое: оцениваем заново
-    const z = S.asize ? S.asize - 1 : a.idx;
+    const z = S.asize ? Math.min(S.asize - 1, a.ceil) : a.idx;      // и выбранный размер уступает нехватке
     const key = [vkey, mode, z].join();
     if (a.want !== key) {
       a.want = key;
-      if (!a.set || a.set.key !== key) { anSay('start'); anBuild(s, a, { key, mode, z, k, w, h }); }
+      if (!a.set || a.set.key !== key) { anSay('start'); anBuild(s, a, { key, mode, z, k, w, h, qw: s.qw, qh: s.qh }); }
     }
     return a.set;
   }
 
   // ---- проходы и замер ----------------------------------------------------------------------------------------------------------------------
-  // clean = набор чистки зерна, если сети идут по чистому кадру (сменили её силу: на паузе считаем заново)
-  function anEncode(enc, s, set, ext, clean, newFrame) {
+  // clean = набор чистки зерна, если сети идут по чистому кадру (сменили её силу: на паузе считаем заново).
+  // quarter(e) кладёт кадр 1/4 этого кадра в st.qY: по нему видеокарта сама решает, повтор ли это, и на повторе оставляет прошлый результат
+  function anEncode(enc, s, set, ext, clean, newFrame, quarter) {
     const sig = (S.split ? '1' : '0') + (clean ? clean.sig : '');
-    if (!newFrame && set.have && set.sig === sig) return;
-    const { device } = gpu;
+    if (!newFrame && set.have && set.sig === sig) return quarter(enc);
+    const { device } = gpu, { same } = set;
+    // после разогрева раз в AN_EVERY кадров: считаем от удачного замера, а не от номера кадра, чтобы не попадать всё время на повтор
+    const measure = newFrame && (set.n < AN_WARM + AN_SAMPLES || s.frame - set.at >= AN_EVERY);
+    const own = !gpu.ts && measure;                     // без timestamp-query: своя отправка и время до готовности
+    const force = !set.have || set.sig !== sig || own;  // прошлого результата нет, сменились настройки или меряем по очереди: считаем
     set.sig = sig;
     set.have = true;
     anSay('ready');
-    device.queue.writeBuffer(set.u, 0, new Float32Array([S.split ? 1 : 0, 0, 0, 0]));
-    const measure = newFrame && (set.n < AN_WARM + AN_SAMPLES || s.frame % 6 === 0);
-    const own = !gpu.ts && measure;                     // без timestamp-query: своя отправка и время до готовности
+    device.queue.writeBuffer(set.u, 0, new Float32Array([S.split ? 1 : 0, force ? 1 : 0, AN_DRIFT * 4 * s.qw * s.qh, 0]));
     const e = own ? device.createCommandEncoder() : enc;
-    timedPass(e, measure && gpu.ts ? (s.anT ||= gpuTimer()) : null, (cp) => {
+    quarter(e);
+    const qY = s.qY.createView(), seen = { buffer: same.seen };
+    const cp = e.beginComputePass();
+    cp.setPipeline(same.cmp);
+    cp.setBindGroup(0, bindOf(same.cmp, [qY, seen, { buffer: same.state }]));
+    cp.dispatchWorkgroups(same.cw, same.ch);
+    cp.setPipeline(same.go);
+    cp.setBindGroup(0, same.goBg);
+    cp.dispatchWorkgroups(1);
+    cp.setPipeline(same.keepSeen);
+    cp.setBindGroup(0, bindOf(same.keepSeen, [qY, seen]));
+    cp.dispatchWorkgroupsIndirect(set.args, same.keepAt);
+    cp.end();
+    const seenNow = ++set.seen;
+    timedPass(e, measure && gpu.ts ? (s.anT ||= gpuTimer()) : null, (np) => {
       const copy = clean ? set.copyClean : set.copyVideo;
-      cp.setPipeline(copy);
-      cp.setBindGroup(0, bindOf(copy, [gpu.sampler, clean ? clean.outView : ext, set.in0]));
-      cp.dispatchWorkgroups(Math.ceil(set.w / 8), Math.ceil(set.h / 8));
-      for (const [pipe, bg, x, y] of set.run) { cp.setPipeline(pipe); cp.setBindGroup(0, bg); cp.dispatchWorkgroups(x, y); }
-    }, (ms) => anTime(s, set, ms));
+      np.setPipeline(copy);
+      np.setBindGroup(0, bindOf(copy, [gpu.sampler, clean ? clean.outView : ext, set.in0]));
+      np.dispatchWorkgroupsIndirect(set.args, set.copyAt);
+      for (const [pipe, bg, off] of set.run) { np.setPipeline(pipe); np.setBindGroup(0, bg); np.dispatchWorkgroupsIndirect(set.args, off); }
+    }, (ms, [groups, , , ran]) => {
+      // доля посчитанных за прошедшую секунду или около того: для оценки загрузки видеокарты (gpuLoad)
+      const [at, was] = set.mark;
+      if (seenNow - at >= AN_SHARE) { set.share = (ran - was) / (seenNow - at); set.mark = [seenNow, ran]; }
+      if (groups) anTime(s, set, ms);           // повтор стоит почти ничего: «Авто» судит по посчитанным
+    }, set.args);
     if (own) {
+      set.at = s.frame;                                 // пока замер в пути, следующие кадры не считаются принудительно
       const t0 = performance.now();
       device.queue.submit([e.finish()]);
       device.queue.onSubmittedWorkDone().then(() => anTime(s, set, performance.now() - t0)).catch(() => {});
@@ -320,6 +409,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
   function anTime(s, set, ms) {
     const a = s.an;
     if (s !== st || !a || a.set !== set) return;
+    set.at = s.frame;
     if (++set.n <= AN_WARM) { set.ms = ms; return; }
     set.log.push(ms);
     if (set.log.length > AN_SAMPLES) set.log.shift();
@@ -328,29 +418,48 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     set.ms = l[gpu.ts ? l.length >> 1 : l.length >> 3];
     if (S.asize || s.video.paused || set.log.length < AN_SAMPLES || a.want !== set.key) return;
     const budget = AN_BUDGET * s.fi, z = set.z, clean = dgMs(s);
+    const kept = dgWanted(s) && s.dg?.set ? s.dg.set.ms : 0;      // и спящей чистке место остаётся: проснётся
     if (set.ms + clean > budget * (set.proven ? 1.2 : 1)) anShort(s, set);
     else {
       set.proven = true;
       // пока чистка снята из-за нехватки, сеть не растёт в освободившееся место: иначе чистке уже не вернуться
-      if (z < a.ceil && !s.eased.includes('dust') && !s.eased.includes('degrain') && set.ms * anCost(set.mode, z + 1, set.k) / anCost(set.mode, z, set.k) + clean < budget * 0.9) a.idx = z + 1;
+      if (z < a.ceil && !s.eased.includes('dust') && !s.eased.includes('degrain') && set.ms * anCost(set.mode, z + 1, set.k) / anCost(set.mode, z, set.k) + kept < budget * 0.9) a.idx = z + 1;
       if (a.idx !== z) kick();
     }
   }
-  // ступенью ниже и больше сюда не поднимаемся; ниже S некуда: на этом ролике выключаем
+  const AN_RETRY = 60000;        // столько спокойной игры до повторной попытки
+  // отступили: ждём спокойной игры заново; не удалась и повторная попытка — ждём вдвое дольше
+  function anBack(a) {
+    if (a.tried) a.wait *= 2;
+    a.tried = false; a.calm = 0;
+  }
+  // минуту (после неудач дольше) кадры идут в срок: пробуем снова ступенью выше
+  function anRetry(s) {
+    const a = s.an;
+    if (!a || (!a.quit && a.ceil === AN_SIZES.length - 1)) return;
+    if (late(s) || losing(s)) a.calm = 0;
+    else if ((a.calm += s.fi) >= a.wait) {
+      a.calm = 0; a.tried = true;
+      if (a.quit) { a.quit = false; syncUi(); } else a.ceil++;
+    }
+  }
+  // ступенью ниже; ниже S некуда: выключаем. Потом пробуем снова (anRetry)
   function anLower(s, set) {
     const a = s.an;
     set.log.length = 0;
+    anBack(a);
     if (set.z > 0) { a.ceil = a.idx = set.z - 1; }
     else { a.quit = true; freeSet(a.set); a.set = null; a.want = ''; a.token++; anSay('slow'); }
-    s.dropLog.length = 0;
+    easeNote(a.quit ? '«Аниме» выключено: видеокарта не успевает' : '«Аниме»: сеть меньше', { размер: a.quit ? '' : AN_SIZES[a.ceil] });
+    easeRemeasure(s);
     syncUi();
     kick();
   }
   // не укладываемся: сначала уходит пыль, потом чистка зерна, потом сеть ступенью ниже
   function anShort(s, set) {
-    if (!S.autoEase || !dgWanted(s)) return anLower(s, set);
+    if (!S.autoEase || !dgRuns(s)) return anLower(s, set);
     set.log.length = 0;
-    easeCut(s, [EASE_STEPS.find((x) => x[1]())]);       // первые две ступени: пыль и чистка
+    easeCut(s, [EASE_STEPS.find((x) => x[1]())]);       // пыль, потом чистка (сети чёткости рядом с «Аниме» нет)
   }
   // потерянные кадры при «Авто»: сначала чистка и меньшая сеть, и только потом общее облегчение. true = своё сделали
   function anDrop(s) {
@@ -372,7 +481,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     if (anBroken) return ['Не работает: видеокарта не справилась, перезагрузите страницу'];
     if (!st || !S.on) return [S.on ? 'Ждём видео…' : 'Выключена вся «Картинка»'];
     const a = st.an;
-    if (a && a.quit) return ['Не тянет: на этом ролике выключено. Видеокарта не успевает даже с размером S'];
+    if (a && a.quit) return ['Не тянет: видеокарта не успевает даже с размером S. Попробуем снова, когда станет спокойно'];
     if (st.eased.includes('canvas')) return ['Компьютер не успевает: показано обычное видео'];
     if (stillShown(st)) return ['Показан стоп-кадр из «Нейросетей»: «Аниме» на нём не действует'];
     if (a && a.err) return ['Не работает: ' + a.err];

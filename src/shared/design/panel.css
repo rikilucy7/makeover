@@ -1,58 +1,68 @@
-//! окна настроек плеера и допов («Кадр», «Звук», «Картинка», «Удар»): одно окно, один набор деталей. Своё у каждого лежит в его styles.css. Файл приходит с каждым дополнением, последнее перебивает соседа: своё правило писать сильнее (.ka-pop .ka-lab)
-    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop, .kf-toast, .ka-toast, .vx-toast, .udar-toast, .udar-note) {
+//! окна настроек плеера и допов («Звук», «Картинка»): одно окно, один набор деталей. Своё у каждого лежит в его styles.css. Файл приходит с каждым дополнением, последнее перебивает соседа: своё правило писать сильнее (.ka-pop .ka-lab)
+    :is(.ka-pop, .vx-pop, .ka-toast, .vx-toast) {
       --rk-u: 1px;   /* размер под интерфейс плеера окну даёт zoom ниже */
       /*@include tokens.css*/
+      /* окно из той же семьи, что меню плеера: подложка и буквы темы; у сообщения на кадре свои */
+      --rk-on-over: var(--up-text, #e6e8ea);
+      --rk-over: var(--up-over-video, rgb(8 9 10 / .8));
+      --rk-win: var(--up-surface-solid, #121315);   /* сплошной, как меню плеера: иначе просвечивает кнопка «играть» */
     }
-    #uniplayer :is(.kf-btn, .ka-btn, .vx-btn, .kf-pop, .ka-pop, .vx-pop) { --kp-accent: var(--art-theme, #7ab0ff); }
-    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop) {
-      position: absolute; right: 12px; bottom: calc(var(--player-bottom-height, 84px) + 8px); z-index: 60; box-sizing: border-box;
-      width: 300px; max-height: calc(100% - var(--player-bottom-height, 84px) - 24px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
-      padding: var(--rk-s-12); border: 0; border-radius: var(--rk-r-md);
-      background: var(--rk-win); box-shadow: var(--rk-shadow-3); backdrop-filter: blur(12px);
-      color: #e6e2da; font: 13px/1.35 var(--rk-ff, system-ui, sans-serif); text-align: left; text-shadow: none;
+    :is(.ka-pop, .vx-pop) { --kp-accent: var(--up-accent); }
+    /* шапку с «назад» и крестиком рисует плеер; в нашем окне у неё наш фон и наши отступы */
+    #uniplayer :is(.ka-pop, .vx-pop) > .up-bridge__head { top: calc(-1 * var(--rk-s-12)); margin: calc(-1 * var(--rk-s-12)) calc(-1 * var(--rk-s-12)) 8px; padding: var(--up-gap-3, 6px); background: var(--up-surface-solid, #121315); }
+    :is(.ka-pop, .vx-pop) {
+      position: absolute; right: 12px; bottom: 60px; z-index: 85; box-sizing: border-box; zoom: var(--up-ui, 1);   /* низ и масштаб те же, что у меню плеера */
+      width: 300px; max-width: calc(100% - 24px); max-height: min(calc(100% - 80px), 640px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+      padding: var(--rk-s-12); border: 0; border-radius: var(--up-window-radius, 10px);
+      background: var(--rk-win); box-shadow: var(--up-shadow-3, var(--rk-shadow-3)); scrollbar-color: var(--up-switch-off, auto) transparent;
+      color: var(--rk-on-over); font: 14px/1.35 var(--up-font, system-ui, sans-serif); text-align: left; text-shadow: none;
       display: none; cursor: default; user-select: none;
+      /* появляется и уходит как меню плеера */
+      opacity: 0; translate: 0 6px;
+      transition: opacity var(--up-window-time, .18s) var(--up-ease, ease), translate var(--up-window-time, .18s) var(--up-ease, ease), display var(--up-window-time, .18s) allow-discrete;
     }
-    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).open { display: block; }
+    :is(.ka-pop, .vx-pop):not(.open) { pointer-events: none; }
+    :is(.ka-pop, .vx-pop).open { display: block; opacity: 1; translate: 0 0; }
+    @starting-style { :is(.ka-pop, .vx-pop).open { opacity: 0; translate: 0 6px; } }
+    @media (prefers-reduced-motion: reduce) { :is(.ka-pop, .vx-pop) { transition: none; } }
     /* высокое окно: содержимое в две колонки. Не хватает ширины или одна колонка спрятана: в одну */
-    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).rk-wide:not(:has(.rk-cols > .rk-no)) { width: 592px; }
+    :is(.ka-pop, .vx-pop).rk-wide:not(:has(.rk-cols > .rk-no)) { width: 592px; }
     .rk-cols { display: flex; flex-flow: row wrap; align-items: flex-start; gap: 0 var(--rk-s-16); }
     .rk-cols > div { flex: 1 1 260px; min-width: 0; }
-    #uniplayer :is(.kf-pop, .ka-pop, .vx-pop) {
-      z-index: 85; zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) */
-      bottom: 52px; max-width: calc(100% - 24px); max-height: min(calc(100% - 72px), 640px);   /* низ там же, где у меню плеера */
-    }
-    :is(.kf-head, .ka-head, .vx-head) { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); margin-bottom: 8px; font-size: var(--rk-fs-md); font-weight: var(--rk-fw-medium); }
-    :is(.kf-lab, .ka-lab, .vx-lab) { display: flex; justify-content: space-between; margin-bottom: 4px; color: #b8b2a6; }
-    :is(.kf-lab, .ka-lab, .vx-lab) b { color: #fff; font-weight: var(--rk-fw-medium); font-variant-numeric: tabular-nums; }
-    :is(.kf-pop, .ka-pop, .vx-pop) input[type=range] { width: 100%; margin: 0; accent-color: var(--kp-accent, #2ecc71); cursor: pointer; }
-    :is(.kf-off, .ka-body.ka-off, .vx-off) { opacity: .4; pointer-events: none; }
+    :is(.ka-head, .vx-head) { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); margin-bottom: 8px; font-size: var(--up-size-3, 14px); font-weight: var(--up-weight-bold, 600); }
+    :is(.ka-lab, .vx-lab) { display: flex; justify-content: space-between; margin-bottom: 4px; color: color-mix(in srgb, var(--rk-on-over) 74%, transparent); }
+    :is(.ka-lab, .vx-lab) b { color: var(--up-text-strong, #fff); font-weight: var(--rk-fw-medium); font-variant-numeric: tabular-nums; }
+    :is(.ka-pop, .vx-pop) input[type=range] { width: 100%; margin: 0; accent-color: var(--kp-accent, #2ecc71); cursor: pointer; }
+    :is(.ka-body.ka-off, .vx-off) { opacity: .4; pointer-events: none; }
 
     /* выбор одного из нескольких */
-    :is(.kf-seg, .ka-seg, .vx-seg) { display: flex; flex-wrap: wrap; gap: var(--rk-s-4); padding: 3px; border-radius: calc(var(--rk-r-xs) + 3px); background: rgba(255, 255, 255, .06); }
-    :is(.kf-seg, .ka-seg, .vx-seg) button { flex: 1; padding: 5px 0; border: 0; border-radius: var(--rk-r-xs); background: transparent; color: #cbc5b9; font: inherit; cursor: pointer; }
-    :is(.kf-seg, .ka-seg, .vx-seg) button:hover { background: rgba(255, 255, 255, .08); }
-    :is(.kf-seg, .ka-seg, .vx-seg) button.on { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
+    :is(.ka-seg, .vx-seg) { display: flex; flex-wrap: wrap; gap: var(--rk-s-4); padding: 3px; border-radius: calc(var(--rk-r-xs) + 3px); background: color-mix(in srgb, var(--rk-on-over) 6%, transparent); }
+    :is(.ka-seg, .vx-seg) button { flex: 1; padding: 5px 0; border: 0; border-radius: var(--rk-r-xs); background: transparent; color: color-mix(in srgb, var(--rk-on-over) 82%, transparent); font: inherit; cursor: pointer; }
+    :is(.ka-seg, .vx-seg) button:hover { background: color-mix(in srgb, var(--rk-on-over) 8%, transparent); }
+    :is(.ka-seg, .vx-seg) button.on { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
 
-    /* выключатель */
-    :is(.kf-switch, .ka-switch, .vx-switch) { position: relative; flex: none; width: 36px; height: 20px; cursor: pointer; }
-    :is(.kf-switch, .ka-switch, .vx-switch) input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-    :is(.kf-switch, .ka-switch, .vx-switch) i { position: absolute; inset: 0; border-radius: var(--rk-r-full); background: rgba(255, 255, 255, .18); transition: background var(--rk-t-fast); pointer-events: none; }
-    :is(.kf-switch, .ka-switch, .vx-switch) i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform var(--rk-t-fast); }
-    :is(.kf-switch, .ka-switch, .vx-switch) input:checked + i { background: var(--kp-accent, #2ecc71); }
-    :is(.kf-switch, .ka-switch, .vx-switch) input:checked + i::after { background: var(--up-on-accent, #fff); transform: translateX(16px); }
+    /* выключатель: тот же, что у плеера */
+    :is(.ka-switch, .vx-switch) { position: relative; flex: none; width: var(--up-switch-width, 34px); height: var(--up-switch-height, 20px); cursor: pointer; }
+    :is(.ka-switch, .vx-switch) input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+    :is(.ka-switch, .vx-switch) i { position: absolute; inset: 0; border-radius: var(--rk-r-full); background: var(--up-switch-off, rgb(255 255 255 / .24)); transition: background var(--rk-t-fast); pointer-events: none; }
+    :is(.ka-switch, .vx-switch) i::after { content: ""; position: absolute; top: 2px; left: 2px; width: var(--up-switch-knob, 16px); height: var(--up-switch-knob, 16px); border-radius: 50%; background: var(--rk-on-over); transition: transform var(--rk-t-fast); }
+    :is(.ka-switch, .vx-switch) input:checked + i { background: var(--up-accent-on-surface, var(--kp-accent, #2ecc71)); }
+    :is(.ka-switch, .vx-switch) input:checked + i::after { background: var(--up-surface-solid, #121315); transform: translateX(calc(var(--up-switch-width, 34px) - var(--up-switch-height, 20px))); }
 
-    :is(.kf-note, .ka-note, .vx-note) { margin: 4px 0 6px; color: #a8a297; font-size: var(--rk-fs-xs); line-height: 1.4; }
-    :is(.kf-sep, .ka-sep, .vx-sep) { height: 1px; margin: 10px 0; background: rgba(255, 255, 255, .08); }
-    :is(.kf-pop, .ka-pop, .vx-pop) kbd { padding: 1px 4px; border-radius: 4px; background: rgba(255, 255, 255, .1); color: #dcd7cc; font: 12px ui-monospace, monospace; }   /* design: клавиша мельче плашки, 6 на ней уже круг */
-    :is(.kf-foot, .ka-foot, .vx-foot) { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .08); color: #a8a297; font-size: var(--rk-fs-xs); font-variant-numeric: tabular-nums; }
-    :is(.kf-foot, .vx-foot) { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--rk-s-8); }
+    :is(.ka-note, .vx-note) { margin: 4px 0 6px; color: color-mix(in srgb, var(--rk-on-over) 66%, transparent); font-size: var(--rk-fs-xs); line-height: 1.4; }
+    :is(.ka-sep, .vx-sep) { height: 1px; margin: 10px 0; background: color-mix(in srgb, var(--rk-on-over) 8%, transparent); }
+    :is(.ka-pop, .vx-pop) kbd { padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--rk-on-over) 10%, transparent); color: color-mix(in srgb, var(--rk-on-over) 88%, transparent); font: 12px ui-monospace, monospace; }   /* design: клавиша мельче плашки, 6 на ней уже круг */
+    :is(.ka-foot, .vx-foot) { margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--rk-on-over) 8%, transparent); color: color-mix(in srgb, var(--rk-on-over) 66%, transparent); font-size: var(--rk-fs-xs); font-variant-numeric: tabular-nums; }
+    :is(.vx-foot) { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--rk-s-8); }
     :is(.ka-foot, .vx-foot) .err { color: #ff8a80; }
-    :is(.kf-reset, .ka-reset, .vx-reset) { flex: none; padding: 0; border: 0; background: none; color: #b8b2a6; font: inherit; cursor: pointer; }
-    :is(.kf-reset, .ka-reset, .vx-reset):hover { color: #fff; text-decoration: underline; }
+    :is(.ka-reset, .vx-reset) { flex: none; padding: 0; border: 0; background: none; color: color-mix(in srgb, var(--rk-on-over) 74%, transparent); font: inherit; cursor: pointer; }
+    :is(.ka-reset, .vx-reset):hover { color: var(--up-text-strong, #fff); text-decoration: underline; }
+
+    /* пока открыто окно, сообщение не ложится на его заголовок */
+    .up-root:has(.up-settings:not([data-up-leaving]), :is(.ka-pop, .vx-pop).open) :is(.ka-toast, .vx-toast) { visibility: hidden; }
 
     /* короткое сообщение вверху кадра */
-    :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) {
-      position: absolute; top: 20px; left: 50%; z-index: 61; transform: translateX(-50%); padding: 7px 14px; border-radius: var(--rk-r-sm);
-      background: var(--rk-over); color: #fff; font: 600 14px/1.3 var(--rk-ff, system-ui, sans-serif); pointer-events: none;
+    :is(.ka-toast, .vx-toast) {
+      position: absolute; top: 20px; left: 50%; z-index: 90; transform: translateX(-50%); padding: 7px 14px; border-radius: var(--rk-r-sm);
+      background: var(--rk-over); color: #fff; font: 600 14px/1.3 var(--up-font, system-ui, sans-serif); pointer-events: none;
     }
-    #uniplayer :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) { z-index: 90; }

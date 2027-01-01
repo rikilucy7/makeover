@@ -4,14 +4,6 @@ struct ZU { vw: f32, vh: f32, ema: f32, str: f32, hard: f32, p0: f32, p1: f32, p
 @group(0) @binding(1) var src: texture_external;
 @group(0) @binding(2) var prevZ: texture_2d<f32>;
 @group(0) @binding(3) var<uniform> zu: ZU;
-fn skinOf(c: vec3f) -> f32 {
-  let lab = oklab(toLin(c));
-  let hue = atan2(lab.z, lab.y);
-  let chroma = length(lab.yz);
-  return smoothstep(0.30, 0.50, hue) * (1.0 - smoothstep(1.25, 1.45, hue))
-       * smoothstep(0.015, 0.035, chroma) * (1.0 - smoothstep(0.16, 0.22, chroma))
-       * smoothstep(0.25, 0.40, lab.x) * (1.0 - smoothstep(0.88, 0.97, lab.x));
-}
 @fragment fn fs(vin: VO) -> @location(0) vec4f {
   let q = vec2i(vin.pos.xy);
   let o = vec2f(q) * 16.0;
@@ -24,7 +16,7 @@ fn skinOf(c: vec3f) -> f32 {
       let c = textureSampleBaseClampToEdge(src, samp, pp / vec2f(zu.vw, zu.vh)).rgb;
       Y[j * 10 + i] = luma(c);
       if (i >= 2 && i <= 8 && j >= 2 && j <= 8 && (i & 1) == 0 && (j & 1) == 0) {
-        let sk = skinOf(c);
+        let sk = skinOf(oklab(toLin(c)));
         skinN += sk;
         let warm = c.r > c.g * 1.08 && c.g > c.b * 1.15 && (c.r - c.b) > 0.2 && luma(c) > 0.62;
         if (warm && sk < 0.3) { fireN += 1.0; }

@@ -204,7 +204,7 @@
     return {
       qs: device.createQuerySet({ type: 'timestamp', count: 2 }),
       buf: device.createBuffer({ size: 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC }),
-      rb: [0, 1].map(() => ({ busy: false, buf: device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }) })),
+      rb: [0, 1].map(() => ({ busy: false, buf: device.createBuffer({ size: 32, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }) })),
     };
   }
   function gpuTimerFree(t) {
@@ -212,8 +212,9 @@
     t.qs.destroy(); t.buf.destroy();
     for (const r of t.rb) r.buf.destroy();
   }
-  // compute-проход: fill(pass) кодирует его. t = null или оба буфера заняты: без замера; иначе done(мс) после отправки кадра
-  function timedPass(enc, t, fill, done) {
+  // compute-проход: fill(pass) кодирует его. t = null или оба буфера заняты: без замера; иначе done(мс, tag) после отправки кадра.
+  // tag: буфер, первые четыре слова которого читаются вместе с меткой (что видеокарта решила в этом же кадре)
+  function timedPass(enc, t, fill, done, tag) {
     const slot = t && t.rb.find((r) => !r.busy);
     const cp = enc.beginComputePass(slot ? { timestampWrites: { querySet: t.qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } : {});
     fill(cp);
@@ -221,12 +222,13 @@
     if (!slot) return;
     enc.resolveQuerySet(t.qs, 0, 2, t.buf, 0);
     enc.copyBufferToBuffer(t.buf, 0, slot.buf, 0, 16);
+    if (tag) enc.copyBufferToBuffer(tag, 0, slot.buf, 16, 16);
     slot.busy = true;
     // читать можно только после отправки этого кадра
     queueMicrotask(() => slot.buf.mapAsync(GPUMapMode.READ).then(() => {
-      const x = new BigUint64Array(slot.buf.getMappedRange());
+      const range = slot.buf.getMappedRange(), x = new BigUint64Array(range, 0, 2), words = new Uint32Array(range.slice(16, 32));
       const ms = Number(x[1] - x[0]) / 1e6;
       slot.buf.unmap(); slot.busy = false;
-      if (ms > 0 && ms < 2000) done(ms);
+      if (ms > 0 && ms < 2000) done(ms, words);
     }).catch(() => { slot.busy = false; }));
   }

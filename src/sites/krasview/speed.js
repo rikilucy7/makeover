@@ -82,7 +82,7 @@
     return xOpen.apply(this, arguments);
   };
 
-  // Если на странице работает свой плеер (скрипт uniplayer, флаг window.__uniplayer.claimed), он сам заранее
+  // Если на странице работает свой Плеер (флаг window.__uniplayer.claimed), он сам заранее
   // готовит начало потока (по наведению на плеер) и родной плеер не стартует: прогрев был бы второй закачкой тех же данных.
   const uniplayerOwns = () => { try { return !!(W.__uniplayer && W.__uniplayer.claimed); } catch (e) { return false; } };
 

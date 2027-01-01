@@ -1,4 +1,4 @@
-"""Общее для сборщиков: чтение исходников, шапка, модуль настроек (src/shared/settings/), патчи плеера Uniplayer.
+"""Общее для сборщиков: чтение исходников, шапка, модуль настроек (src/shared/settings/), номер интерфейса Плеера.
 Сборка = одна функция: ранний выход -> настройки (rikiInit) -> на example.com стоп -> модули, каждый в своём try/catch.
 Модули видят GM_getValue/GM_setValue/... из R.gm(префикс): запись родного ключа сразу попадает в общий документ настроек,
 а GM_registerMenuCommand у них пустышка (меню Violentmonkey = один пункт «Настройки»)."""
@@ -209,16 +209,18 @@ def run_modules(modules, runner):
 BETA = os.environ.get('RIKI_BETA') == '1'   # личная сборка tools/beta.py
 
 
-def bundle(head, comment, schema, modules, runner, early='', prelude='', page=None, init='', frame='', pre=''):
+def bundle(head, comment, schema, modules, runner, early='', prelude='', page=None, init='', frame='', pre='', window=False):
     """schema: JS-литерал описания настроек (без name/version, их добавляет сборка); modules: [(имя, код)]; runner: код запуска (видит R, MODULES, run).
     page=dict(keys=[...], libs=[...], reload=bool): модули, runner и prelude работают в мире страницы без функций GM. keys: какие родные ключи GM им
     можно читать и писать (точное имя или 'начало*'), libs: имена @resource, reload: перезагрузить страницу после возврата кнопкой «Назад».
     menu: {имя: подпись} пункты меню Violentmonkey, которые страница может включить (R.command).
     init: код сразу после rikiInit, в мире скрипта (перенос настроек).
+    window: True у Плеера и допов: их настройки показывает и меняет окно в плеере (settings/window.js).
     frame: L.FRAME у скриптов без @noframes, ставится самой первой проверкой."""
     name = re.search(r'@name\s+(.+)', head).group(1).strip()
+    settings = src_file('settings/index.js').replace('  /*@window*/\n', src_file('settings/window.js') + '\n' if window else '')
     top = head + '/*\n' + '\n'.join(' * ' + l if l else ' *' for l in comment.strip().split('\n')) + '\n */\n\n'
-    code = (src_file('settings/index.js').replace("'__PAGE__'", js(PAGE)).replace("'__AUTHOR__'", js(AUTHOR)).replace("'__REPO__'", js(REPO)) + '\n\n'
+    code = (settings.replace("'__PAGE__'", js(PAGE)).replace("'__AUTHOR__'", js(AUTHOR)).replace("'__REPO__'", js(REPO)) + '\n\n'
             + '// ---------------------------------------------------------------------- настройки этого скрипта\n' + pre   # pre: объявления для самого описания
             +'const R = rikiInit(Object.assign({ name: %s, version: %s }, %s));\n' % (js(name), js(ver(head)), schema.strip()) + init
             + 'R.menu();\nif (R.off) return;   // выключен на странице настроек: дальше ни стилей, ни слушателей, ни запросов\n')
@@ -278,89 +280,24 @@ def write(fname, out, extra_bad=()):
 
 
 # ======================================================================================================================
-# Uniplayer
+# Плеер
 # ======================================================================================================================
 # Номер интерфейса Плеера для допов: [самый старый понятный, текущий]. Описание интерфейса: src/player/addon.js
-CONTRACT = [1, 1]
+CONTRACT = [1, 2]
 
-# Имена кнопок старых отдельных скриптов и модулей Плеера 2.0 (vx, плавность, кадр, звук). addButton на них бросает исключение: старый
-# скрипт спотыкается до обработки картинки и звука, поэтому второго слоя не будет. Кнопки набора называются a-*.
-GLUE = '\n' + read('player/build/settings-and-buttons.js')
-
-BOSS = '\n' + read('player/build/take-page.js')
-
-# кнопки плеера: [ключ, селектор внутри .up-root, подпись]
+# кнопки плеера: [ключ, подпись]
 HIDDEN_BUTTONS = {'play', 'pip', 'prev', 'next'}   # спрятаны, пока человек сам не включит; серии переключают названия слева внизу (episodes)
 BUTTONS = [
-    ('play', '.art-control-playAndPause', 'Пауза'), ('prev', '.art-control-prev', 'Предыдущая серия (значок внизу)'), ('next', '.art-control-next', 'Следующая серия (значок внизу)'),
-    ('skip', '.up-skip-b', 'Назад и вперёд на 15 секунд'), ('episodes', '.up-ep-b', 'Соседние серии у названия'),
-    ('list', '.art-control-up-episodes', 'Список серий'), ('volume', '.art-control-volume', 'Громкость'),
-    ('time', '.art-control-time', 'Время'), ('speed', '.art-control-speed', 'Скорость'), ('quality', '.art-control-quality', 'Качество'),
-    ('audio', '.art-control-audio', 'Озвучка и субтитры'),
-    ('pip', '.art-control-pip', 'Картинка в картинке'), ('airplay', '.art-control-airplay', 'AirPlay'),
-    ('fullscreen', '.art-control-fullscreen', 'Во весь экран'),
+    ('play', 'Пауза'), ('prev', 'Предыдущая серия (значок внизу)'), ('next', 'Следующая серия (значок внизу)'),
+    ('skip', 'Назад и вперёд на 15 секунд'), ('episodes', 'Соседние серии у названия'), ('list', 'Список серий'), ('volume', 'Громкость'),
+    ('time', 'Время'), ('speed', 'Скорость'), ('quality', 'Качество'), ('audio', 'Озвучка и субтитры'),
+    ('pip', 'Картинка в картинке'), ('airplay', 'AirPlay'), ('fullscreen', 'Во весь экран'),
 ]
 
 
-def uniplayer():
-    """Тело uniplayer.user.js с патчами сборки «Плеер»."""
-    up = body(read('player/uniplayer/index.js'))
-    up = re.sub(r"  if \(W\.__uniplayer\) return;[^\n]*\n", "  const PREV = W.__uniplayer || null;   // старый экземпляр плеера: забираем страницу себе (см. запуск)\n  if (PREV && PREV.contract) return;     // второй такой же Плеер\n", up, count=1)
-    assert 'const PREV' in up
-    up = rep(up, "    function take(c, d, o) {\n", """    // запуск, перехваченный у другого экземпляра плеера; вернуть родной плеер умеет только он: оригинал video_Init у него
-    let adopted = null;
-    adapter.adopt = (c, raw, from) => { if (current || !raw) return; adopted = from; take(c, raw); };
-    function take(c, d, o) {
-""")
-    up = rep(up, "        if (orig && origArgs) {", "        if (adopted && adopted.restoreNative) { try { adopted.restoreNative(); } catch (e) { warn(e); } return; }\n        if (orig && origArgs) {")
-    # заслонку на родной плеер мог поставить и другой экземпляр
-    up = rep(up, "if (holdStyle) holdStyle.remove();", "for (const n of D.querySelectorAll('#up-kp-hold')) n.remove();", 3)
-    up = rep(up, "  W.__uniplayer = core.api;\n", """  core.api.bundle = 'player';
-  core.api.contract = Object.freeze({ min: %d, v: %d });   // интерфейс для допов, см. src/player/addon.js
-  // свойство закрыто: старый Плеер 2.0, загруженный позже, не отберёт страницу (присваивание у него бросит ошибку, и он остановится)
-  try { Object.defineProperty(W, '__uniplayer', { value: core.api, enumerable: true, configurable: false, writable: false }); } catch (e) { warn(e); return; }
-""" % tuple(CONTRACT))
-    up = rep(up, "  core.api.adapter = adapter.id;\n", "  core.api.adapter = adapter.id;\n" + BOSS + GLUE)
-    up, k = re.subn(r"    const lib = \{\n      art: .*?\n    \};\n", "    const LIB = lib;\n    const libs = { get art() { return LIB('artplayer'); }, get shaka() { return LIB('shaka'); }, get hls() { return LIB('hls'); } };\n", up, count=1, flags=re.S)
-    assert k == 1
-    core, rest = up.split('  // ADAPTERS\n', 1) if up.count('  // ADAPTERS\n') == 1 else (up, '')
-    assert rest
-    core = re.sub(r"(?<![\w.])lib\.(art|shaka|hls)\b", r"libs.\1", core)
-    core = rep(core, "return { start, stop, msGuard, api, lib, setAccent:", "return { start, stop, msGuard, api, lib: libs, setAccent:")
-    up = core + '  // ADAPTERS\n' + rest
-    s = "const isNativeHere = () => { try { return"
-    up = rep(up, s, "const isNativeHere = () => { if (R.nativePage()) return true; try { return", 2)
-    up = rep(up, r"const HOST = /(^|\.)(kino\.pub|kino\.watch)$/;", "const HOST = { test: (h) => R.isKinopub(h) };   // официальные домены и свой адрес из настроек")
-    up = rep(up, "const autoplayNext = () => { const v =", "const autoplayNext = () => { const own = R.val('autonext'); if (own !== 'site') return own === 'on'; const v =")
-    up = head_font(up)
-    up = rep(up, "'__VOICEFILES__'", json.dumps({k: {'url': MODEL_BASE + n, 'size': s, 'sha': h} for k, (n, s, h) in VOICE.items()}))
-    up = rep(up, "'__SKIPDATA__'", json.dumps(DATA))   # метки пропуска (tools/skipdb/) лежат в той же папке data/
-    return up
-
-
-# Библиотеки плеера: @require выполнился бы на каждой подходящей странице (Artplayer сразу вставляет свой CSS), в том числе на чужом
-# сайте с адресом /item/view/*. Поэтому это @resource: текст исполняется, только когда плеер действительно нужен.
-# родные ключи GM, которые читает и пишет Uniplayer и «кадр»
-PLAYER_KEYS = ['enabled', 'net:*', 'kp-enabled', 'accent', 'accentOwn', 'bar', 'wheel', 'cover', 'coverPat', 'coverTheme', 'hoverPrewarm:*', 'lazy', 'mediaKeys', 'muted', 'pausehide', 'fpsPin', 'fpsFold', 'awayPause', 'wake', 'coverLast', 'barFrames', 'loadInfo', 'ahead', 'aheadBy', 'netWarn', 'origBtn', 'origSec', 'origBack', 'origTop', 'origRu', 'origSubs', 'origVoiceOn', 'origVoice', 'subSize', 'subColor', 'subBack', 'subPos', 'subShift', 'audioShift', 'voice', 'voiceAmount', 'skip', 'skipIntro', 'skipRecap', 'skipCredits', 'skipWait', 'q', 'rate', 'timeLeft', 'hideTime', 'fps', 'vol', 'settings']
-LIBS_JS = '\n' + read('player/build/libs.js')
-
-
-def resources(usrc, hls=True):
-    out = []
-    for l in header_of(usrc).splitlines():
-        if l.startswith('// @require'):
-            u = l.split(None, 2)[2].strip()
-            n = 'artplayer' if 'artplayer' in u else 'shaka' if 'shaka' in u else 'hls'
-            if n != 'hls' or hls: out.append((n, u))
-    assert len(out) == (3 if hls else 2), out
-    return out
-
-
+# родные ключи GM, которые читает и пишет Плеер
+PLAYER_KEYS = ['theme', 'enabled', 'net:*', 'kp-enabled', 'bar', 'wheel', 'cover', 'coverPat', 'coverTheme', 'hoverPrewarm:*', 'lazy', 'mediaKeys', 'muted', 'pausehide', 'fpsPin', 'fpsFold', 'awayPause', 'wake', 'peekReturn', 'wordmark', 'voiceUsed', 'subUsed', 'coverLast', 'barFrames', 'loadInfo', 'ahead', 'aheadBy', 'netWarn', 'origBtn', 'origSec', 'origBack', 'origTop', 'origRu', 'origSubs', 'origVoiceOn', 'origVoice', 'subSize', 'subColor', 'subBack', 'subPos', 'subShift', 'audioShift', 'voice', 'voiceAmount', 'skip', 'skipIntro', 'skipRecap', 'skipCredits', 'skipWait', 'q', 'rate', 'timeLeft', 'hideTime', 'fps', 'vol', 'settings']
 AUTONEXT = "{ key: 'autonext', type: 'choice', def: 'site', live: true, label: 'Следующая серия сама', options: [['site', 'Как в настройках сайта'], ['on', 'Включать'], ['off', 'Не включать']] },"
-
-
-def buttons_js(buttons):
-    return 'R.buttons = %s;\n' % js([[k, s] for k, s, _ in BUTTONS + buttons])
 
 
 # ======================================================================================================================
@@ -403,20 +340,13 @@ def player_matches():
     return ['*://*%s*' % A.KP['paths']['view']] + soft_matches() + kv
 
 
-def addon_module(src, names, order={}):
-    """Модуль, который умеет выключаться: слушатели, таймеры, стили и наблюдатели берёт из LIFE. names: [(кнопка в исходнике, порядок)], order: новый порядок."""
+def addon_module(src):
+    """Модуль, который умеет выключаться: слушатели, таймеры, стили и наблюдатели берёт из LIFE."""
     src = body(src)
-    for n, idx in names:
-        src = rep(src, "HOST.addButton(h, btn, '%s', %d" % (n, idx), "HOST.addButton(h, btn, 'a-%s', %s" % (n, order.get(n, idx)))
     src = re.sub(r"(?m)^(  |  for \([^\n]*\) )(window|document|document\.documentElement|W)\.addEventListener\(", r"\1LIFE.listen(\2, ", src)
     src = re.sub(r"(?<![\w.])setInterval\(", "LIFE.setInterval(", src)
     src = re.sub(r"new MutationObserver\(", "new LIFE.MutationObserver(", src)
     src = re.sub(r"(?<![\w.])GM_addStyle\(", "LIFE.addStyle(", src)
-    # только новый Плеер: родной плеер и старые экземпляры не обслуживаем
-    src, k = re.subn(r"    up\(\) \{ try \{ const u = UW\.__uniplayer; [^\n]*\n", "    up() { const u = UW.__uniplayer; return u && u.claimed && u.contract ? u : null; },\n", src)
-    assert k == 1
-    src, k = re.subn(r"      const root = document\.querySelector\('media-player'\);\n      return root [^\n]*\n", "      return null;\n", src)
-    assert k == 1
     assert not re.search(r"(?m)^  (window|document|W)\.addEventListener", src)
     return src
 

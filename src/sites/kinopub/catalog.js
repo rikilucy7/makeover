@@ -125,7 +125,7 @@
     .kpr-toast button { flex: none; }
     .kpr-toast span { overflow: hidden; min-width: 0; max-width: 46ch; text-overflow: ellipsis; white-space: nowrap; }
     /* «Просмотрено» в плеере, в шапке */
-    html[data-kpr-watched] .up-root .up-head-tags::before { content: "Просмотрено"; display: inline-flex; align-items: center; height: calc(22px * var(--up-ui, 1)); padding: 0 var(--rk-s-6) 0 1.7em; border-radius: var(--rk-r-xs); background: ${R.iconUrl('check', '#f3efe7', 2.5)} .4em 50% / 1.1em no-repeat var(--rk-over); color: var(--rk-on-over); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); line-height: 1; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; text-shadow: none; }
+    html[data-kpr-watched] .up-root .up-head__tags::before { content: "Просмотрено"; display: inline-flex; align-items: center; height: calc(22px * var(--up-ui, 1)); padding: 0 var(--rk-s-6) 0 1.7em; border-radius: var(--rk-r-xs); background: ${R.iconUrl('check', '#f3efe7', 2.5)} .4em 50% / 1.1em no-repeat var(--rk-over); color: var(--rk-on-over); font-size: var(--rk-fs-xs); font-weight: var(--rk-fw-bold); line-height: 1; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; text-shadow: none; }
     .kpr-film, .kpr-wseen, .kpr-lfilm, .kpr-llike { display: inline-flex; align-items: center; justify-content: center; gap: var(--rk-s-8); }
     .kp-stack > :is(.kpr-wseen, .kpr-lfilm, .kpr-llike) { width: 100%; }
     span.kpr-wseen { pointer-events: none; }

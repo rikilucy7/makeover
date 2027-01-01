@@ -3,7 +3,7 @@
 import os, pathlib, subprocess, sys
 D = pathlib.Path(__file__).resolve().parent
 subprocess.run([sys.executable, str(D / 'check-design.py')], check=True)   # значения мимо общей шкалы (docs/design.md)
-for n in ('kinopub-redesign', 'redesign', 'kinopoisk-redesign', 'rezka', 'youtube', 'player', 'player-sound', 'player-picture', 'udar', 'fishki', 'panel', 'catalog'):
+for n in ('kinopub-redesign', 'redesign', 'kinopoisk-redesign', 'rezka', 'youtube', 'player', 'player-sound', 'player-picture', 'fishki', 'panel', 'catalog'):
     subprocess.run([sys.executable, str(D / ('build-%s.py' % n))], check=True)
 subprocess.run([sys.executable, str(D / 'check-dist.py')], check=True)   # личное, лицензии, адреса обновления
 if not os.environ.get('RIKI_PUBLISH'):   # локальная сборка не выпуск, номера в ней не сверяются

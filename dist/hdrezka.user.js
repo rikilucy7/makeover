@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HDRezka
 // @namespace    riki.hdrezka
-// @version      1.3.7
+// @version      1.3.8
 // @description  HDRezka: видео не встаёт на паузу, когда вы переключились на другую вкладку или окно. Настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -719,15 +719,15 @@ main>.wide{max-width:1360px}
     // ---------- тема и цвет ----------
     const UI_ITEM = { key: 'ui.theme', type: 'choice', def: 'auto', label: 'Тема этой страницы', options: [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']], live: true };
     const mq = matchMedia('(prefers-color-scheme: dark)');
-    const ACCENTS = { orange: '#ff7a1a', blue: '#7ab0ff', green: '#2fc277', red: '#ef4136', white: '#ffffff' };   // как в плеере (core/look.js)
+    const ACCENTS = { gold: '#d9ae62', ice: '#7fbfe9', paper: '#58c4a4' };   // цвета тем плеера
     const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
     const lum = (c) => { const [r, g, b] = c.map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     function theme() {
       const v = get('shared/ui.theme', UI_ITEM), dark = v === 'auto' ? mq.matches : v === 'dark', root = D.documentElement;
-      const a = index['player/accent'] ? get('player/accent', index['player/accent'].it) : 'orange', o = index['player/accentOwn'];
-      let c = rgb((a === 'own' && o ? get('player/accentOwn', o.it) : ACCENTS[a]) || ACCENTS.orange);
-      // цвет плеера рассчитан на тёмный фон: сдвигаем, пока переключатель не станет виден на этой странице (контраст 3:1)
+      const t = index['player/theme'] ? get('player/theme', index['player/theme'].it) : 'gold';
+      let c = rgb(ACCENTS[t] || ACCENTS.gold);
+      // цвет темы плеера рассчитан на тёмный фон: сдвигаем, пока переключатель не станет виден на этой странице (контраст 3:1)
       const bg = dark ? [18, 18, 20] : [255, 255, 255], to = dark ? 255 : 0;
       for (let i = 0; i < 40 && ratio(c, bg) < 3; i++) c = c.map((x) => Math.round(x + (to - x) * 0.06));
       root.dataset.th = dark ? 'dark' : 'light';
@@ -1242,7 +1242,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "HDRezka", version: "1.3.7" }, {
+const R = rikiInit(Object.assign({ name: "HDRezka", version: "1.3.8" }, {
     id: 'hdrezka', icon: 'M4 7h16v12H4zM8 3l4 4 4-4', order: 4, shared: [],
     sections: [
       { title: 'Плеер', items: [
@@ -1257,10 +1257,12 @@ if (R.page) return;
 // МОСТ: модули, которым нужен мир страницы (плееры, перехват функций сайта), работают в нём БЕЗ функций GM.
 // Скрипт стоит в мире расширения (@inject-into content): там проверка адреса, настройки и хранилище, страница туда не дотягивается.
 // В мир страницы уходит inline-<script> с кодом модулей и снимком их собственных настроек (rikiPage в page.js). Обратно по событиям
-// DOM (detail = строка JSON) приходят только четыре просьбы:
+// DOM (detail = строка JSON) приходят только такие просьбы:
 //   { set: ключ, v }   записать родной ключ модуля: только из списка keys (точное имя или «начало*»), не больше 1 МБ
 //   { del: ключ }      удалить такой же ключ
 //   { lib: имя }       текст библиотеки из @resource, объявленной этим скриптом
+//   { describe: 1 }    свои пункты для окна настроек плеера (src/shared/settings/describe.js)
+//   { opt: ключ, v }   изменить один из них, как на странице настроек
 //   { menu: имя }      показать пункт меню Violentmonkey из списка menu этого скрипта (подпись задаёт сборка); нажатие приходит обратно { cmd: имя }
 // Адреса сайтов, чужие настройки и запросы в сеть через мост получить нельзя. На чужом сайте до моста дело не доходит.
 // ======================================================================================================================
@@ -1279,13 +1281,17 @@ function rikiBridge(R, code, o) {
     if (!m || typeof m !== 'object') return;
     if (m.hi) alive = true;
     else if (typeof m.lib === 'string') { if (o.libs.includes(m.lib)) { let t = ''; try { t = GM_getResourceText(m.lib); } catch (x) { /* ignore *∕ } send({ lib: m.lib, text: t || '' }); } }
+    else if (m.describe) send({ rows: R.describe() });
+    else if (typeof m.opt === 'string') { if (ids.includes(m.opt) && e.detail.length < 1e5) R.set(m.opt, m.v); }
     else if (typeof m.menu === 'string') {
       if (!Object.hasOwn(o.menu || {}, m.menu) || shown.has(m.menu) || typeof GM_registerMenuCommand !== 'function') return;
       shown.add(m.menu); GM_registerMenuCommand(o.menu[m.menu], () => send({ cmd: m.menu }));
     } else if ('set' in m) { if (allowed(m.set) && m.v !== undefined && e.detail.length < 1e6) G.GM_setValue(m.set, m.v); }
     else if ('del' in m) { if (allowed(m.del)) G.GM_deleteValue(m.del); }
   });
-  for (const k of ids) R.on(k, (v) => send({ on: k, v, vals: vals() }));
+  // изменение со страницы настроек в этой же вкладке: модулям нужен и родной ключ (повтор своей записи страница отбрасывает)
+  const native = (k) => { const it = R._.own[R.id + '/' + k]; if (it && it.gm && allowed(it.gm)) send({ gm: it.gm, v: G.GM_getValue(it.gm) }); };
+  for (const k of ids) R.on(k, (v) => { send({ on: k, v, vals: vals() }); native(k); });
   const gm = {};
   for (const k of G.GM_listValues()) if (allowed(k)) gm[k] = G.GM_getValue(k);
   for (const k of o.keys) if (!k.endsWith('*')) R.listen(k, (v) => send({ gm: k, v }));
@@ -1311,15 +1317,17 @@ function rikiPage(BOOT) {
   'use strict';
   const D = document, clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const G = BOOT.gm, subs = {}, hooks = {}, libs = {};
-  let vals = BOOT.vals;
+  const any = new Set();   // окно настроек: любое изменение своих пунктов
+  let vals = BOOT.vals, rows = [];
   const ask = (m) => D.dispatchEvent(new CustomEvent(BOOT.ch + 'c', { detail: JSON.stringify(m) }));
   const each = (l, f) => { for (const x of l || []) { try { f(x); } catch (e) { console.error('[' + BOOT.id + ']', e); } } };
   D.addEventListener(BOOT.ch + 'p', (e) => {
     const m = JSON.parse(e.detail);
     if ('lib' in m) libs[m.lib] = m.text;
+    else if ('rows' in m) rows = m.rows;
     else if ('cmd' in m) each(subs['cmd:' + m.cmd], (f) => f());
-    else if ('on' in m) { vals = m.vals; each(subs[m.on], (f) => f(m.v)); }
-    else if ('gm' in m) { const old = G[m.gm]; if (m.v === undefined) delete G[m.gm]; else G[m.gm] = m.v; each(hooks[m.gm], (f) => f(old, clone(m.v), true)); }
+    else if ('on' in m) { vals = m.vals; each(subs[m.on], (f) => f(m.v)); each(any, (f) => f()); }
+    else if ('gm' in m) { const old = G[m.gm]; if (JSON.stringify(old) === JSON.stringify(m.v)) return; if (m.v === undefined) delete G[m.gm]; else G[m.gm] = m.v; each(hooks[m.gm], (f) => f(old, clone(m.v), true)); }
   });
   ask({ hi: 1 });
   const here = (path) => location.hostname.replace(/^www\./, '') + (path || location.pathname).replace(/\/+$/, '');
@@ -1327,6 +1335,10 @@ function rikiPage(BOOT) {
     id: BOOT.id, version: BOOT.version, url: BOOT.url, page: false, settings: false,
     val: (k) => clone(vals[k]),
     on(k, f, now) { (subs[k] = subs[k] || []).push(f); if (now) f(clone(vals[k])); },
+    // мост отвечает сразу, внутри того же события
+    describe() { ask({ describe: 1 }); return rows; },
+    set: (k, v) => ask({ opt: k, v }),
+    watch(f) { any.add(f); return () => any.delete(f); },
     command: (name) => ask({ menu: name }),                        // пункт меню Violentmonkey; нажатие: on('cmd:' + name)
     isKinopub: (h) => h === location.hostname && BOOT.kinopub,     // сами адреса странице не отдаём
     nativePage: (path) => BOOT.native.includes(here(path)),        // без path: эта страница

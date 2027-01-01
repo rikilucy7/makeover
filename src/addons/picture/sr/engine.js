@@ -42,11 +42,16 @@
     if (anWanted(s)) return off('включено «Аниме»: вместе они не работают');
     if (s.eased.includes('sr')) return off('компьютер не успевает, сеть временно выключена');
     if (s.srErr) return off('сеть не собралась: ' + s.srErr);
+    const a = s.srA;
+    if (S.srAuto && a && !srPctNow(s) && srPctSet()) {
+      if (performance.now() - a.t < SR_RETRY) return off('компьютер не успевает даже с ' + SR_MIN + ' % кадра, сеть выключена; попробуем снова через минуту');
+      a.pct = SR_MIN;
+    }
     const e = srGraph(S.sr);
     const m = srMode(s);
     // kind: какие конвейеры. '' = по всему кадру, a = атлас по кадру, s = атлас по обычной текстуре (ужатой)
     const kind = m.blur ? 's' : m.big ? 'a' : '';
-    const clean = !!(dgWanted(s) && s.dg && s.dg.set);        // с чисткой зерна сеть берёт её кадр
+    const clean = !!(dgRuns(s) && s.dg && s.dg.set);        // с чисткой зерна сеть берёт её кадр
     return { use: true, id: S.sr, e, clean, pct: srPctNow(s), high: !m.same, kind, atlas: kind !== '', big: m.big, blur: m.blur, d: m.d };
   }
 
@@ -112,6 +117,9 @@
     return P;
   }
 
+  // средняя добавка сети по блокам 8×8 (gw×gh = сетка, на которой считает сеть)
+  const srLowTex = (gw, gh) => gpu.device.createTexture({ size: [Math.ceil(gw / 8), Math.ceil(gh / 8)], format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
+
   // ---- ресурсы на видео -------------------------------------------------------------------------------------------------------------------
   function srFree(s) {
     const r = s.sr;
@@ -154,6 +162,7 @@
     const blocks = room ? room * room * (SR_PATCH / 8) ** 2 : bw * bh;
     for (let i = 0; i < plan.slots; i++) maps.push(device.createTexture({ size: [mw, mh, G], format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING }));
     const res = device.createTexture({ size: [s.vw, s.vh], format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+    const low = srLowTex(gw, gh);
     const r = s.sr = {
       key, id, cap, room, cols, rows, N, bw, bh, bufs, maps, res, mapV: maps.map((t) => t.createView({ dimension: '2d-array' })), resV: res.createView(),
       su: buf(48, UNI), sru: buf(48, UNI), args: buf(48, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST),
@@ -164,7 +173,7 @@
       qs: gpu.ts ? device.createQuerySet({ type: 'timestamp', count: 2 }) : null,
       qsBuf: gpu.ts ? buf(16, GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC) : null,
       ms: 0, msN: 0, active: 0, selected: 0, have: false, sig: '', bg: null,
-      d, gw, gh, zw: [s.vw / d, s.vh / d], extra: [], tex: how.kind === 's',
+      lowV: low.createView(), d, gw, gh, zw: [s.vw / d, s.vh / d], extra: [low], tex: how.kind === 's',
     };
     if (r.tex) {                             // кадр (или его ужатая копия) обычной текстурой; при ужатии добавка сначала на сетке входа
       const RT = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT;
@@ -201,7 +210,7 @@
     device.queue.writeBuffer(r.args, 0, new Uint32Array([0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1]));
     if (full) { device.queue.writeBuffer(r.tw, 0, new Float32Array(r.N).fill(1)); r.active = r.selected = r.N; }
     // добавка обнуляется: не выбранные места = обычное увеличение
-    enc.beginRenderPass({ colorAttachments: [{ view: r.resV, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] }).end();
+    for (const view of [r.resV, r.lowV]) enc.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] }).end();
     if (r.tex) {
       const T = stTools(plan.clean), [lo, hi] = srBlurBand(d);
       device.queue.writeBuffer(r.k, 0, new Float32Array([s.vw, s.vh, d, 0]));
@@ -233,7 +242,7 @@
       const level = atlas ? 0 : x.level, list = srB(r.lists[level]);      // в атласе куски считаются целиком, список один
       for (const c of x.chunks) ind(c.pipe, [[0, srB(x.wts)], [1, list], [2, x.ext ? (r.tex ? r.inV : ext) : view(x.in)], [3, view(x.out)], ...(atlas ? [[4, srB(r.org)]] : [])], level);
     });
-    const fin = [[0, srB(r.su)], [1, srB(r.lists[0])], [2, srB(r.tw)], [3, view(plan.e.plan.out)], [4, r.tex ? r.partV : r.resV]];
+    const fin = [[0, srB(r.su)], [1, srB(r.lists[0])], [2, srB(r.tw)], [3, view(plan.e.plan.out)], [4, r.tex ? r.partV : r.resV], [5, r.lowV]];
     if (atlas) fin.push([7, srB(r.org)]);
     ind(P.finish, fin, 0);
     if (r.part) run(stTools().expand, [[0, r.partV], [1, r.resV], [2, srB(r.ke)]], Math.ceil(s.vw / 8), Math.ceil(s.vh / 8));
@@ -313,7 +322,8 @@
   }
 
   // ---- «Авто»: держит долю в бюджете времени; сеть не меняет ------------------------------------------------------------------------------
-  const SR_BUDGET = 0.6, SR_ROOM = 0.42;    // доли интервала кадра: выше — убавляем сразу, ниже — долго ждём и прибавляем понемногу
+  const SR_BUDGET = 0.6, SR_BUDGET_BIG = 0.5;   // доля интервала кадра на всю цепочку: сети достаётся то, что оставили остальные
+  const SR_MIN = 2, SR_RETRY = 60000;           // меньше этой доли кадра (%) сеть бессмысленна: выключаем и через минуту пробуем снова
   // Время цепочки на части видеокарт (Apple) уже включает проход сети: тогда не складываем дважды
   const srSum = (chain, net) => (chain >= net ? chain : chain + net);
   const srTotal = (s) => srSum(s.ms || 0, s.sr && s.sr.msN ? s.sr.ms : 0);
@@ -324,12 +334,19 @@
     if (!s.srA || s.srA.net !== S.sr || s.srA.user !== user) s.srA = { net: S.sr, user, pct: user, t: now, calm: now };
     const a = s.srA, total = srTotal(s);
     if (now - a.t < 1000) return;
-    if (total > (s.srBig ? 0.5 : SR_BUDGET) * s.fi || droppedRecent(s) >= DROP_LIMIT) {
-      a.pct = Math.max(Math.min(user, 100 / r.N), a.pct * 0.7);
-      a.t = a.calm = now; r.msN = 1;
-    } else if (total > SR_ROOM * s.fi) a.calm = now;
-    else if (a.pct < user && now - a.calm > 4000) {
-      a.pct = Math.min(user, Math.max(a.pct * 1.25, a.pct + 100 / r.N));
+    // убавляем, только когда кадры и правда не успевают и сеть не влезает в остаток после остальной цепочки
+    const room = (s.srBig ? SR_BUDGET_BIG : SR_BUDGET) * s.fi - (total - r.ms);
+    if (droppedRecent(s) >= DROP_LIMIT || late(s)) {
+      a.calm = now;
+      if (r.ms <= room) return;
+      const next = Math.max(Math.min(user, 100 / r.N), a.pct * 0.7);
+      a.pct = next < Math.min(user, SR_MIN) ? 0 : next;
+      a.t = now; r.msN = 1;
+    } else if (a.pct < user && now - a.calm > 4000) {
+      const next = Math.min(user, Math.max(a.pct * 1.25, a.pct + 100 / r.N));
+      if (r.ms * next / a.pct > room) return;
+      a.pct = next;
       a.t = a.calm = now; r.msN = 1;
     }
   }
+

@@ -6,12 +6,12 @@ import subprocess
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '1.7.7'
+VERSION = '1.8.0'
 NAME = 'Плеер: картинка'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player-picture.user.js')
 
 src = read('addons/picture/index.js')
-vx = L.addon_module(src, [])
+vx = L.addon_module(src)
 vx = vx.replace("(function () {\n  'use strict';\n", "(function () {\n  'use strict';\n" + L.OWN_BRIDGE, 1)
 vx = rep(vx, "UW.__vxPanel = { addSection: frcAddSection, sync: () => frcSyncUi() }; UW.__vxML = ML;", "publish();")
 vx = rep(vx, "UW.__vxFrc = { lagMs: v, level: S.frc };", "ownBridge('__vxFrc', { lagMs: v, level: S.frc });")
@@ -70,7 +70,7 @@ SR1, SR2 = (both(SR_WHY, "{ on: 'sr', eq: %d, why: 'Доля своя у каж�
 sections = ''.join([
   sec('main', 'Картинка', '', [
     "        { key: 'on', type: 'bool', def: true, live: true, label: 'Включена', hint: 'Выключено: кнопки и обработка исчезают целиком. Сравнить с оригиналом на ходу: ⌥E или шторка ⌥C в плеере.' },",
-    it('on', 'Улучшать картинку', hint='Быстро сравнить с исходным: ⌥E', key='pic'), it('pilot', 'Настройка картинки', type='choice', options=[[0, 'Вручную'], [1, 'Авто']]),
+    it('on', 'Улучшать картинку', hint='Быстро сравнить с исходным: ⌥E', key='pic', main=True), it('pilot', 'Настройка картинки', type='choice', options=[[0, 'Вручную'], [1, 'Авто']]),
     it('pilotK', 'Авто: сила', both("{ on: 'pilot', eq: 1, why: 'Сначала выберите «Авто»' }"), max=150, step=5),
     it('pilotLook', 'Авто: характер', both("{ on: 'pilot', eq: 1, why: 'Сначала выберите «Авто»' }"), type='choice', options=[[0, 'Чисто'], [1, 'Кино'], [2, 'Дерзко']]),
     it('auto', 'Учитывать сцену'), it('detail', 'Чёткость'), it('sharp', 'Резкость'), it('shadows', 'Тени'),
@@ -85,9 +85,10 @@ sections = ''.join([
     it('gAnime', 'Аниме', see=False),
     it('gExtra', 'Экстра', see=False, hint='Киношные стили, «Глубина» и цвет кадра. «Авто» работает и без неё.'),
     ], ''),
-  sec('more', 'Картинка: ещё', '', [it('ml', 'Объём'), it('volume', 'Объём: сила', 'ml'), it('dehazeOn', 'Убирать дымку'), it('dehaze', 'Дымка: сила', 'dehazeOn'),
-    it('tone', 'Свет и контраст'), it('bgamma', 'Яркость', 'tone', **SIGNED), it('bcontrast', 'Контраст', 'tone', **SIGNED), it('bsat', 'Насыщенность', 'tone', **SIGNED), it('grain', 'Зерно'), it('degrain', 'Убирать зерно'), it('degrainK', 'Зерно: насколько убирать', 'degrain'), it('degrainDust', 'Пыль и царапины', 'degrain'),
-    it('scaler', 'Увеличение', hint='Как растянуть видео на весь экран. Чем резче, тем больше нагрузка.', type='choice', warn=[1, 'gFine', 'Для «Среднего» включите «Тонкую настройку»'], options=[[0, 'Как в браузере'], [1, 'Среднее (бикубическое)'], [2, 'Чёткое (Lanczos)'], [4, 'Самое резкое (RAVU)']])], ON, True),
+  sec('more', 'Картинка: ещё', '', [it('ml', 'Объём'), it('volume', 'Объём: сила', 'ml'), it('degrain', 'Убирать зерно'), it('degrainK', 'Убирать зерно: сила', 'degrain', find='насколько убирать'), it('degrainDust', 'Пыль и царапины', 'degrain'), it('dehazeOn', 'Убирать дымку'), it('dehaze', 'Дымка: сила', 'dehazeOn'),
+    it('tone', 'Свет и контраст'), it('bgamma', 'Яркость', 'tone', **SIGNED), it('bcontrast', 'Контраст', 'tone', **SIGNED), it('bsat', 'Насыщенность', 'tone', **SIGNED),
+    it('scaler', 'Увеличение', hint='Как растянуть видео на весь экран. Чем резче, тем больше нагрузка.', type='choice', warn=[1, 'gFine', 'Для «Среднего» включите «Тонкую настройку»'], options=[[0, 'Как в браузере'], [1, 'Среднее (бикубическое)'], [2, 'Чёткое (Lanczos)'], [4, 'Самое резкое (RAVU)']]),
+    it('grain', 'Добавить зерно')], ON, True),
   sec('fine', 'Тонкая настройка', 'Эти настройки меняют картинку мало.', [it('radius', 'Размер деталей у «Чёткости»', type='choice', options=[[0, 'Мелкие'], [1, 'Средние'], [2, 'Крупные']]),
     it('sharpMode', 'Вид резкости', type='choice', options=[[0, 'Обычная'], [1, 'Сильная']]), it('fineOn', 'Фактура'), it('fine', 'Фактура: сила', 'fineOn'),
     it('chroma', 'Чёткие границы цвета'), it('chromaK', 'Границы цвета: сила', 'chroma'), it('deband', 'Убирать ступеньки на градиентах'), it('scalerK', 'Сила способа увеличения'),
@@ -136,7 +137,7 @@ sections = ''.join([
     it('tlPred', 'Куски: выбирать по прошлой паре', CHUNKS)], '', True, True),
 ])
 schema = """{
-    id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: %s,
+    id: 'player-picture', picture: true, icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: %s,
     shared: [%s, %s],
     sections: [
 %s    ],
@@ -156,7 +157,16 @@ head = L.header(NAME, 'riki.player.picture', VERSION,
 comment = "%s: собрано tools/build-player-picture.py из kinopub-vx %s; не править руками. Без «Плеера» ничего не делает." % (NAME, ver(src))
 runner = """
 let LIFE = null;
-rikiAddon(R, { api: %d, key: 'on', buttons: [['btn.vx', '.art-control-a-vx']], run(life) { LIFE = life; run('vx'); } });
+rikiAddon(R, { api: %d, title: 'Картинка', icon: 'picture', parts: [
+  { name: 'Anime4K 4.0.1', url: 'https://github.com/bloc97/Anime4K', author: 'bloc97', licence: 'MIT', use: 'делает чётче аниме' },
+  { name: 'LiveActionSR-2x', url: 'https://huggingface.co/PianoNic/LiveActionSR-2x', author: 'PianoNic', licence: 'MIT', use: 'делает чётче фильмы' },
+  { name: 'RIFE 4.25', url: 'https://github.com/hzwer/Practical-RIFE', author: 'hzwer, Practical-RIFE', licence: 'MIT', use: 'достраивает кадры для плавного движения' },
+  { name: 'Depth Anything V2 Small', url: 'https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf', author: 'Depth Anything', licence: 'Apache-2.0', use: 'определяет, что в кадре ближе, для «Глубины»' },
+  { name: 'FidelityFX RCAS', url: 'https://github.com/GPUOpen-Effects/FidelityFX-FSR', author: 'AMD', licence: 'MIT' },
+  { name: 'Adaptive Sharpen', url: 'https://github.com/bacondither/Adaptive-sharpen', author: 'bacondither', licence: 'BSD-2-Clause' },
+  { name: 'RAVU-Lite', url: 'https://github.com/bjin/mpv-prescalers', author: 'bjin', licence: 'LGPL-3.0-or-later' },
+  { name: 'onnxruntime-web', url: 'https://github.com/microsoft/onnxruntime', author: 'Microsoft', licence: 'MIT' },
+], key: 'on', buttons: [['btn.vx', '.up-row-a-vx']], run(life) { LIFE = life; run('vx'); } });
 """ % L.CONTRACT[1]
 L.write('player-picture.user.js', L.bundle(head, comment, schema, [('vx', vx)], runner, early=L.early_exit(L.KRASVIEW), frame=L.FRAME, prelude=L.addon_js(), init=fetcher,
-        page=dict(keys=['settings3'], reload=True)))
+        page=dict(keys=['settings3'], reload=True), window=True))

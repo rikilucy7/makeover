@@ -1,10 +1,11 @@
 //! рендер кадра: порядок всех проходов
+  const MAP_SET = Object.keys(DEFAULTS).filter((k) => /^(hdr|x[A-Z])/.test(k));
   function render(newFrame) {
     if (!st || st.dead || !gpu) return;
     const v = st.video;
     real4kSample(newFrame);                         // и при выключенной «Картинке»
     if (!S.on || v.readyState < 2 || !v.videoWidth) {
-      if (st.dg && !dgWanted(st)) dgFree(st);       // заодно снимает задержку звука от «Пыли и царапин»
+      if (st.dg && !dgWanted(st)) dgIdle(st);       // заодно снимает задержку звука от «Пыли и царапин»
       setVisible(false);
       return;
     }
@@ -14,9 +15,9 @@
     const stv = stillShown(st);                     // посчитанный стоп-кадр (на паузе): заменяет сеть в движении
     const away = !stv && st.eased.includes('canvas');       // облегчение убрало холст: играет само видео
     if (st.an && !anWanted(st)) anFree(st);
+    if (newFrame && !v.paused) anRetry(st);
     const anime = !stv && !away && anWanted(st);    // «Аниме»: пока включено, сеть чёткости и зоны не считаются
-    if (st.dg && !dgWanted(st)) dgFree(st);
-    const degrain = dgWanted(st);                   // чистка зерна; с «Аниме» сети идут по чистому кадру
+    if (st.dg && !dgWanted(st)) dgIdle(st);
     let srF = stv ? null : srFrame(st, away);       // сеть чёткости: null = не считается, дальше всё как без неё
     if (stv) { srFree(st); st.srOn = true; st.srWhy = ''; }
     const P = params();
@@ -28,6 +29,10 @@
     if (S.frc > 0) frcKick(st);
     if (!frcL && st.frc.fin) frcOff(st);
     const hdrC = hdrWant() && !st.eased.includes('hdr');                          // карта источников HDR считается (и в покое: по ней HDR просыпается)
+    st.dustWhy = !S.degrainDust ? '' : hdrC ? 'включён HDR' : frcL ? 'включена «Плавность»' : znp.use ? 'включены зоны' : '';
+    const dust = !away && S.degrainDust && !st.dustWhy && !st.eased.includes('dust');      // пыль и царапины правда работают
+    // чистка зерна (чистый фильм: спит, но не с работающей пылью); с «Аниме» сети идут по чистому кадру
+    const degrain = dgWanted(st) && dgNap(st, newFrame && !away && st.inFlight < 3, dust);
     const basePass = away || (S.bypass && nt.pass && !S.split && !hdrC && !frcL && !znp.use && !srF && !stv && !anime && !degrain && !dpW);
     // HDR по требованию: источников нет дольше HDR_IDLE_MS -> вывод без HDR (обычный холст), а если всё остальное по нулям, само видео;
     // карта считается на каждый кадр, просыпание по первому признаку (чтение 16 байт каждый кадр, пока отдыхаем)
@@ -42,9 +47,8 @@
     layout();
     const an = anime ? anFrame(st) : null;          // готовый набор сетей (пока новый собирается, идёт прежний или обычная картинка)
     // «Пыль и царапины» показывают кадр с отставанием: что читает <video> помимо чистки и стоит дорого, с ними не уживается
-    st.dustWhy = !S.degrainDust ? '' : hdrC ? 'включён HDR' : frcL ? 'включена «Плавность»' : znp.use ? 'включены зоны' : '';
-    const dg = degrain ? dgFrame(st, S.degrainDust && !st.dustWhy && !st.eased.includes('dust')) : null;
-    if (srF && srF.plan.clean !== !!dg) srF = null;   // набор чистки только что сменился: этот кадр без сети
+    const dg = degrain ? dgFrame(st, dust, newFrame) : null;
+    if (srF && srF.plan.clean !== !!dg) srF = srFrame(st, away);   // чистка только что уснула или проснулась: сеть сразу берёт другой вход
     const pre = an || dg;                           // готовый кадр вместо <video> на входе главного прохода
     if (pre) P.chromaK = 0;                         // цвет уже прошёл через сеть или чистку: сетка хромы видео тут ни при чём
     const frcR =frcL ? frcEnsure(st, frcL === 3 || (frcL === 2 && S.frcHalf)) : null;
@@ -56,11 +60,13 @@
     const znz = znp.use ? znEnsure(st) : null;
     const { device, pipes, sampler } = gpu;
     const dh = st.dh;
-    if (!dhOn) { dh.mul = 0; dh.have = false; dh.tmean = 1; }
+    if (!dhOn) { dh.mul = 0; dh.have = false; dh.tmean = 1; dh.t = 0; }
     // свет атмосферы чуть обесцвечиваем (на 50% к серому той же яркости): цветной свет сдвинул бы оттенки
     const aL = lum3(dh.A);
     const dhA = dh.A.map((x) => aL + (x - aL) * 0.5);
-    const dhOmega = dhOn ? 0.9 * S.dehaze / 100 * dh.mul : 0;
+    // множитель дымки ещё нулевой (темно, ясно): идёт только замер, прозрачность не считается и не применяется
+    const dhNap = dh.mul < DH_SLEEP;
+    const dhOmega = dhOn && !dhNap ? 0.9 * S.dehaze / 100 * dh.mul : 0;
     const sigma = RADII[S.radius] ?? RADII[1];
     // звук ↔ вспышка (опрос анализатора «Kinopub: звук» на каждый прогон; удар будит отдыхающий HDR)
     const sn = hdrC && S.hdrSnd ? sndPoll(st) : null;
@@ -108,7 +114,7 @@
     const mkBgMain = () => device.createBindGroup({
       layout: mainP.getBindGroupLayout(0),
       entries: [{ binding: 0, resource: sampler }, { binding: 1, resource: pre ? pre.outView : ext }, { binding: 2, resource: st.qMView }, { binding: 3, resource: { buffer: st.ubP } },
-        { binding: 4, resource: st.dhABView || dhNone() }, { binding: 5, resource: st.q16View }].concat(sr ? [{ binding: 10, resource: sr.resV }, { binding: 11, resource: { buffer: sr.sru } }] : [],znz ? zViews().map((resource, i) => ({ binding: 6 + i, resource })) : [], znz && znp.mush ? [{ binding: 8, resource: znz.zmV[znz.zmi] }, { binding: 9, resource: { buffer: znz.ubM } }] : [], xtB),
+        { binding: 4, resource: st.dhABView || dhNone() }, { binding: 5, resource: st.q16View }].concat(sr ? [{ binding: 10, resource: sr.resV }, { binding: 11, resource: { buffer: sr.sru } }, { binding: 17, resource: sr.lowV }] : [],znz ? zViews().map((resource, i) => ({ binding: 6 + i, resource })) : [], znz && znp.mush ? [{ binding: 8, resource: znz.zmV[znz.zmi] }, { binding: 9, resource: { buffer: znz.ubM } }] : [], xtB),
     });
     const dhP = dhOn ? (late ? gpu.lateDhDown() : pipes.dhDown) : null;
     const bgDhDown = dhOn ? device.createBindGroup({
@@ -122,8 +128,9 @@
     const needDown = needGF || S.auto || dhOn || hmap || znp.nets || !!frcR;     // гистограмма нужна и HDR: ключ сцены (порог яркости относителен сцене)
     const rb = (newFrame && st.frame % STATS_EVERY === 0) || (hmap && !st.scene) ? st.rb.find((r) => !r.busy) : null;
     const ts = rb && st.qs && !idlePass;
-    const rbA = dhOn && newFrame && st.frame % STATS_EVERY === 0 ? st.rbA.find((r) => !r.busy) : null;
-    const sharpOn = P.sharp > 0.001;
+    // дымку включили на паузе: новых кадров не будет, меряем стоящий
+    const rbA = dhOn && (newFrame ? st.frame % STATS_EVERY === 0 : v.paused && !dh.t) ? st.rbA.find((r) => !r.busy) : null;
+    const sharpOn = st.sharpOn = P.sharp > 0.001;
     const adaptive = S.sharpMode === 1 && !st.eased.includes('adaptive');
     if (sharpOn && adaptive) aeEnsure(st);
     const xf = { bloom: hdr && (S.xBloom || S.xDirt), streak: hdr && S.xStreak, after: hdr && S.xAfter, rays: hdr && S.xRays };
@@ -141,8 +148,11 @@
     let hdrDo = false, hPrev = st.hI, xReset = false;
     // чтение карты: раз в STATS_EVERY кадров; при «по требованию» около покоя и в покое на каждый новый кадр, а также после перемотки (карта заново)
     const rbH = hdrC && ((newFrame && st.frame % STATS_EVERY === 1) || (S.hdrIdle && (newFrame || !st.hdrHave) && (hIdle || !st.hdrHave || performance.now() - st.hSeen > HDR_IDLE_MS - 200))) ? st.rbH.find((r) => !r.busy) : null;
-    if (hmap && (newFrame || !st.hdrHave)) {
+    // на паузе сменили то, из чего строятся карта и свет «Экспериментов»: пересчитываем по тому же кадру (прошлое не сбрасывается)
+    const mapKey = hmap ? MAP_SET.map((k) => S[k]).join() + hdr : '';
+    if (hmap && (newFrame || !st.hdrHave || (v.paused && mapKey !== st.mapKey))) {
       hdrDo = true;
+      st.mapKey = mapKey;
       const cutFresh = !!st.cutT && st.cutT !== st.hdrCutSeen;
       st.hdrCutSeen = st.cutT || 0;
       const hard = !st.hdrHave || st.hdrReset;            // первый кадр, перемотка, пауза: состояние вспышки сбрасываем всегда
@@ -208,9 +218,11 @@
       dgEncode(first, st, dg, ext, newFrame);
       if (first !== enc) device.queue.submit([first.finish()]);
     }
-    if (an) anEncode(enc, st, an, ext, dg, newFrame);
     if (sr && srF) srEncode(enc, st, sr, srF.pipes, srF.plan, dg ? dg.outView : ext, newFrame);   // сеть чёткости меряется отдельно
-    if (needDown) pass(enc, downP, bgDown, st.qY, take());
+    if (an) {                                       // «Аниме» сверяет кадр 1/4 с прошлым посчитанным: он нужен раньше сетей
+      anEncode(enc, st, an, ext, dg, newFrame, (e) => pass(e, downP, bgDown, st.qY));
+      if (tsB) tinyPass(enc, st, take());
+    } else if (needDown) pass(enc, downP, bgDown, st.qY, take());
     if (rb && needDown) {
       enc.clearBuffer(st.hist);
       const cp = enc.beginComputePass();
@@ -231,7 +243,7 @@
       pass(enc, pipes.blur, st.bgB16H, st.q16B);
       pass(enc, pipes.blur, st.bgB16V, st.q16A);
     }
-    if (dhOn) {                                    // прозрачность по тёмному каналу
+    if (dhOn && (!dhNap || rbA)) {                 // прозрачность по тёмному каналу
       pass(enc, dhP, bgDhDown, st.dhA);
       pass(enc, pipes.minH, st.bgMinH, st.dhB);
       pass(enc, pipes.minV, st.bgMinV, st.dhC);
@@ -243,9 +255,11 @@
         cp.dispatchWorkgroups(Math.ceil(st.qw / 16), Math.ceil(st.qh / 16));
         cp.end();
       }
-      pass(enc, pipes.blur4, st.bgB4H, st.dhT);
-      pass(enc, pipes.blur4, st.bgB4V, st.dhM);
-      pass(enc, pipes.coefT, st.bgCoefT, st.dhAB);
+      if (!dhNap) {
+        pass(enc, pipes.blur4, st.bgB4H, st.dhT);
+        pass(enc, pipes.blur4, st.bgB4V, st.dhM);
+        pass(enc, pipes.coefT, st.bgCoefT, st.dhAB);
+      }
     }
     if (hdrDo) {                                   // карта бликов и источников света (всё на кадрах 1/4 и 1/16)
       const bgHsrc = device.createBindGroup({
@@ -360,6 +374,7 @@
 
     const t0 = performance.now();
     device.queue.submit([enc.finish()]);
+    if (dg) dgPost(st);
     DEPTH.post();
     if (znz) znPost(st, znz);
     if (sr && srF) srPost(st, sr);
@@ -417,7 +432,7 @@
     if (rbA) {
       rbA.busy = true;
       rbA.buf.mapAsync(GPUMapMode.READ).then(() => {
-        if (!cur.dead) onDehaze(cur, new Uint32Array(rbA.buf.getMappedRange()).slice());
+        if (!cur.dead) { onDehaze(cur, new Uint32Array(rbA.buf.getMappedRange()).slice()); if (cur === st && cur.video.paused) kick(); }
         rbA.buf.unmap();
         rbA.busy = false;
       }).catch(() => { rbA.busy = false; });

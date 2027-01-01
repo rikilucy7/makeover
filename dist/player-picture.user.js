@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.7.7
+// @version      1.8.0
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -426,6 +426,37 @@ function rikiInit(def) {
     },
     _: { text, merge, normDoc, own, get doc() { return doc; } },
   };
+R.set = (key, v) => { const id = full(key); if (own[id]) merge({ [id]: { v, t: stamp(id) } }); };
+  R.describe = describe;
+  // Повседневные пункты = main (не больше шести), остальное под «Ещё» под заголовками разделов. Выключатель 'on' не отдаётся: выключенный
+  // доп на сайте не запускается, и включить его из окна было бы нечем.
+  function describe() {
+    const rows = [], seeable = [];
+    let main = 0;
+    const row = (it, id, more, group) => {
+      const v = value(id), b = ownBlocked(id);
+      const hint = !more && it.hint ? it.hint.split(/(?<=\.)\s/)[0] : undefined;
+      rows.push({
+        key: id.slice(def.id.length + 1), label: it.label, value: v, fallback: it.def, changed: !same(v, it.def), more, group, order: rows.length, hint,
+        options: it.options && it.options.map((o) => ({ value: o[0], label: o[1] })),
+        min: it.min, max: it.max, step: it.step, unit: it.unit, div: it.div, color: it.type === 'color' || undefined, picture: def.picture, disabled: b ? b.text : undefined,
+      });
+    };
+    for (const s of def.sections || []) {
+      if (s.use && value(def.id + '/' + s.use[0]) !== s.use[1]) continue;   // раздел не того профиля
+      // для проверки, и разделы выключенной группы («Дополнительные возможности»): в плеере их не видно вовсе
+      if (s.quiet || blocked(def.id, def, s, {}, ownLook, () => true, 0)) continue;
+      for (const it of s.items) {
+        if (it.see) seeable.push([it.see === true ? it.key : it.see, it.label]);
+        if (it.key === 'on' || !['bool', 'choice', 'range', 'color', 'checks'].includes(it.type)) continue;
+        const more = !(it.main && main < 6);
+        if (!more) main++;
+        row(it, def.id + '/' + it.key, more, s.title);
+      }
+    }
+    if (seeable.length) row({ type: 'list', def: [], label: 'Что убрать из панели', options: seeable }, def.id + '/hide', true, 'Панель');
+    return rows.sort((a, b) => a.more - b.more);
+  }
 
   // ======================================================================================================================
   // Страница настроек
@@ -796,15 +827,15 @@ main>.wide{max-width:1360px}
     // ---------- тема и цвет ----------
     const UI_ITEM = { key: 'ui.theme', type: 'choice', def: 'auto', label: 'Тема этой страницы', options: [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']], live: true };
     const mq = matchMedia('(prefers-color-scheme: dark)');
-    const ACCENTS = { orange: '#ff7a1a', blue: '#7ab0ff', green: '#2fc277', red: '#ef4136', white: '#ffffff' };   // как в плеере (core/look.js)
+    const ACCENTS = { gold: '#d9ae62', ice: '#7fbfe9', paper: '#58c4a4' };   // цвета тем плеера
     const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
     const lum = (c) => { const [r, g, b] = c.map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     function theme() {
       const v = get('shared/ui.theme', UI_ITEM), dark = v === 'auto' ? mq.matches : v === 'dark', root = D.documentElement;
-      const a = index['player/accent'] ? get('player/accent', index['player/accent'].it) : 'orange', o = index['player/accentOwn'];
-      let c = rgb((a === 'own' && o ? get('player/accentOwn', o.it) : ACCENTS[a]) || ACCENTS.orange);
-      // цвет плеера рассчитан на тёмный фон: сдвигаем, пока переключатель не станет виден на этой странице (контраст 3:1)
+      const t = index['player/theme'] ? get('player/theme', index['player/theme'].it) : 'gold';
+      let c = rgb(ACCENTS[t] || ACCENTS.gold);
+      // цвет темы плеера рассчитан на тёмный фон: сдвигаем, пока переключатель не станет виден на этой странице (контраст 3:1)
       const bg = dark ? [18, 18, 20] : [255, 255, 255], to = dark ? 255 : 0;
       for (let i = 0; i < 40 && ratio(c, bg) < 3; i++) c = c.map((x) => Math.round(x + (to - x) * 0.06));
       root.dataset.th = dark ? 'dark' : 'light';
@@ -1319,8 +1350,8 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.7.7" }, {
-    id: 'player-picture', icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 1, why: 'Нужен «Плеер»' },
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.8.0" }, {
+    id: 'player-picture', picture: true, icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 2, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
     { key: 'kinopub.skip', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Где вы ответили «Не здесь»', move: 'kinopub.hosts', moveLabel: 'Включить',
@@ -1329,7 +1360,7 @@ const R = rikiInit(Object.assign({ name: "Плеер: картинка", version
     sections: [
       { id: 'main', title: "Картинка", items: [
         { key: 'on', type: 'bool', def: true, live: true, label: 'Включена', hint: 'Выключено: кнопки и обработка исчезают целиком. Сравнить с оригиналом на ходу: ⌥E или шторка ⌥C в плеере.' },
-        { key: "pic", gm: 'settings3', path: "on", type: 'bool', def: true, live: true, needs: 'on', label: "Улучшать картинку", hint: "Быстро сравнить с исходным: ⌥E" },
+        { key: "pic", gm: 'settings3', path: "on", type: 'bool', def: true, live: true, needs: 'on', label: "Улучшать картинку", hint: "Быстро сравнить с исходным: ⌥E", main: true },
         { key: "pilot", gm: 'settings3', path: "pilot", type: 'choice', def: 0, live: true, needs: 'on', label: "Настройка картинки", hint: "Смотрит на кадр и сам ставит чёткость, тени, цвет и контраст. Ваши настройки не меняются.", see: true, main: true, options: [[0, "Вручную"], [1, "Авто"]] },
         { key: "pilotK", gm: 'settings3', path: "pilotK", type: 'range', def: 100, live: true, when: [{ on: 'on' }, { on: 'pilot', eq: 1, why: 'Сначала выберите «Авто»' }], label: "Авто: сила", hint: "Насколько сильно действует «Авто». 100 = как задумано.", min: 0, max: 150, unit: "%", see: true, main: true, step: 5 },
         { key: "pilotLook", gm: 'settings3', path: "pilotLook", type: 'choice', def: 1, live: true, when: [{ on: 'on' }, { on: 'pilot', eq: 1, why: 'Сначала выберите «Авто»' }], label: "Авто: характер", hint: "«Чисто»: ровная правка без стилей. «Кино»: под каждую сцену свой вид. «Дерзко»: то же, но заметно сильнее.", see: true, options: [[0, "Чисто"], [1, "Кино"], [2, "Дерзко"]] },
@@ -1355,17 +1386,17 @@ const R = rikiInit(Object.assign({ name: "Плеер: картинка", version
       { id: 'more', title: "Картинка: ещё", fold: true, more: true, when: { on: 'on' }, items: [
         { key: "ml", gm: 'settings3', path: "ml", type: 'bool', def: true, live: true, needs: 'on', label: "Объём", hint: "Усиливает крупные переходы света, кадр выглядит объёмнее.", see: true },
         { key: "volume", gm: 'settings3', path: "volume", type: 'range', def: 20, live: true, needs: 'ml', label: "Объём: сила", min: 0, max: 100, unit: "%", see: true },
+        { key: "degrain", gm: 'settings3', path: "degrain", type: 'bool', def: false, live: true, needs: 'on', label: "Убирать зерно", hint: "Для старых и зернистых фильмов: убирает плёночное зерно и грязь сжатия. Заметно грузит видеокарту.", see: true },
+        { key: "degrainK", gm: 'settings3', path: "degrainK", type: 'range', def: 100, live: true, needs: 'degrain', label: "Убирать зерно: сила", hint: "100 = зерно убирается полностью, меньше: часть остаётся.", min: 0, max: 100, unit: "%", see: true, find: "насколько убирать" },
+        { key: "degrainDust", gm: 'settings3', path: "degrainDust", type: 'bool', def: false, live: true, needs: 'degrain', label: "Пыль и царапины", hint: "Убирает соринки и царапины старой плёнки. Картинка идёт на кадр позже; с HDR, «Плавностью» и зонами не работает. С «Авто» работает.", see: true },
         { key: "dehazeOn", gm: 'settings3', path: "dehazeOn", type: 'bool', def: false, live: true, needs: 'on', label: "Убирать дымку", hint: "Возвращает контраст в тумане и дымке. Сильно меняет картинку, в тёмных сценах отключается сама.", see: true },
         { key: "dehaze", gm: 'settings3', path: "dehaze", type: 'range', def: 50, live: true, needs: 'dehazeOn', label: "Дымка: сила", min: 0, max: 100, unit: "%", see: true },
         { key: "tone", gm: 'settings3', path: "tone", type: 'bool', def: true, live: true, needs: 'on', label: "Свет и контраст", hint: "Своя яркость, контраст и насыщенность поверх остальных настроек.", see: true },
         { key: "bgamma", gm: 'settings3', path: "bgamma", type: 'range', def: 5, live: true, needs: 'tone', label: "Яркость", hint: "Делает средние тона светлее или темнее. Чёрное и белое остаются на месте.", min: -100, max: 100, unit: "", see: true },
         { key: "bcontrast", gm: 'settings3', path: "bcontrast", type: 'range', def: 5, live: true, needs: 'tone', label: "Контраст", hint: "Разница между светлым и тёмным.", min: -100, max: 100, unit: "", see: true },
         { key: "bsat", gm: 'settings3', path: "bsat", type: 'range', def: 5, live: true, needs: 'tone', label: "Насыщенность", hint: "Делает все цвета сразу ярче или бледнее.", min: -100, max: 100, unit: "", see: true },
-        { key: "grain", gm: 'settings3', path: "grain", type: 'range', def: 20, live: true, needs: 'on', label: "Зерно", hint: "Добавляет мелкий шум, похожий на плёнку. На малых значениях почти не виден.", min: 0, max: 100, unit: "%", see: true },
-        { key: "degrain", gm: 'settings3', path: "degrain", type: 'bool', def: false, live: true, needs: 'on', label: "Убирать зерно", hint: "Для старых и зернистых фильмов: убирает плёночное зерно и грязь сжатия. Заметно грузит видеокарту.", see: true },
-        { key: "degrainK", gm: 'settings3', path: "degrainK", type: 'range', def: 100, live: true, needs: 'degrain', label: "Зерно: насколько убирать", hint: "100 = зерно убирается полностью, меньше: часть остаётся.", min: 0, max: 100, unit: "%", see: true },
-        { key: "degrainDust", gm: 'settings3', path: "degrainDust", type: 'bool', def: false, live: true, needs: 'degrain', label: "Пыль и царапины", hint: "Убирает соринки и царапины старой плёнки. Картинка идёт на кадр позже; с HDR, «Плавностью» и зонами не работает. С «Авто» работает.", see: true },
         { key: "scaler", gm: 'settings3', path: "scaler", type: 'choice', def: 2, live: true, needs: 'on', label: "Увеличение", hint: "Как растянуть видео на весь экран. Чем резче, тем больше нагрузка.", see: true, warn: [1, "gFine", "Для «Среднего» включите «Тонкую настройку»"], options: [[0, "Как в браузере"], [1, "Среднее (бикубическое)"], [2, "Чёткое (Lanczos)"], [4, "Самое резкое (RAVU)"]] },
+        { key: "grain", gm: 'settings3', path: "grain", type: 'range', def: 20, live: true, needs: 'on', label: "Добавить зерно", hint: "Свой ровный мелкий шум поверх готовой картинки: прячет ступеньки на градиентах и слишком гладкий вид. Можно вместе с «Убирать зерно».", min: 0, max: 100, unit: "%", see: true },
       ] },
       { id: 'fine', title: "Тонкая настройка", fold: true, more: true, hint: "Эти настройки меняют картинку мало.", when: [{ on: 'on' }, { on: 'gFine', why: 'Сначала включите «Тонкая настройка» в разделе «Дополнительные возможности»' }], items: [
         { key: "radius", gm: 'settings3', path: "radius", type: 'choice', def: 1, live: true, needs: 'on', label: "Размер деталей у «Чёткости»", hint: "Какие детали усиливает «Чёткость». Смотрите на лицо крупным планом или кирпичную стену при «Чёткости» от 60. На обычных 30 почти не видно.", see: true, options: [[0, "Мелкие"], [1, "Средние"], [2, "Крупные"]] },
@@ -1524,10 +1555,12 @@ if (R.page) return;
 // МОСТ: модули, которым нужен мир страницы (плееры, перехват функций сайта), работают в нём БЕЗ функций GM.
 // Скрипт стоит в мире расширения (@inject-into content): там проверка адреса, настройки и хранилище, страница туда не дотягивается.
 // В мир страницы уходит inline-<script> с кодом модулей и снимком их собственных настроек (rikiPage в page.js). Обратно по событиям
-// DOM (detail = строка JSON) приходят только четыре просьбы:
+// DOM (detail = строка JSON) приходят только такие просьбы:
 //   { set: ключ, v }   записать родной ключ модуля: только из списка keys (точное имя или «начало*»), не больше 1 МБ
 //   { del: ключ }      удалить такой же ключ
 //   { lib: имя }       текст библиотеки из @resource, объявленной этим скриптом
+//   { describe: 1 }    свои пункты для окна настроек плеера (src/shared/settings/describe.js)
+//   { opt: ключ, v }   изменить один из них, как на странице настроек
 //   { menu: имя }      показать пункт меню Violentmonkey из списка menu этого скрипта (подпись задаёт сборка); нажатие приходит обратно { cmd: имя }
 // Адреса сайтов, чужие настройки и запросы в сеть через мост получить нельзя. На чужом сайте до моста дело не доходит.
 // ======================================================================================================================
@@ -1546,13 +1579,17 @@ function rikiBridge(R, code, o) {
     if (!m || typeof m !== 'object') return;
     if (m.hi) alive = true;
     else if (typeof m.lib === 'string') { if (o.libs.includes(m.lib)) { let t = ''; try { t = GM_getResourceText(m.lib); } catch (x) { /* ignore *∕ } send({ lib: m.lib, text: t || '' }); } }
+    else if (m.describe) send({ rows: R.describe() });
+    else if (typeof m.opt === 'string') { if (ids.includes(m.opt) && e.detail.length < 1e5) R.set(m.opt, m.v); }
     else if (typeof m.menu === 'string') {
       if (!Object.hasOwn(o.menu || {}, m.menu) || shown.has(m.menu) || typeof GM_registerMenuCommand !== 'function') return;
       shown.add(m.menu); GM_registerMenuCommand(o.menu[m.menu], () => send({ cmd: m.menu }));
     } else if ('set' in m) { if (allowed(m.set) && m.v !== undefined && e.detail.length < 1e6) G.GM_setValue(m.set, m.v); }
     else if ('del' in m) { if (allowed(m.del)) G.GM_deleteValue(m.del); }
   });
-  for (const k of ids) R.on(k, (v) => send({ on: k, v, vals: vals() }));
+  // изменение со страницы настроек в этой же вкладке: модулям нужен и родной ключ (повтор своей записи страница отбрасывает)
+  const native = (k) => { const it = R._.own[R.id + '/' + k]; if (it && it.gm && allowed(it.gm)) send({ gm: it.gm, v: G.GM_getValue(it.gm) }); };
+  for (const k of ids) R.on(k, (v) => { send({ on: k, v, vals: vals() }); native(k); });
   const gm = {};
   for (const k of G.GM_listValues()) if (allowed(k)) gm[k] = G.GM_getValue(k);
   for (const k of o.keys) if (!k.endsWith('*')) R.listen(k, (v) => send({ gm: k, v }));
@@ -1578,15 +1615,17 @@ function rikiPage(BOOT) {
   'use strict';
   const D = document, clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const G = BOOT.gm, subs = {}, hooks = {}, libs = {};
-  let vals = BOOT.vals;
+  const any = new Set();   // окно настроек: любое изменение своих пунктов
+  let vals = BOOT.vals, rows = [];
   const ask = (m) => D.dispatchEvent(new CustomEvent(BOOT.ch + 'c', { detail: JSON.stringify(m) }));
   const each = (l, f) => { for (const x of l || []) { try { f(x); } catch (e) { console.error('[' + BOOT.id + ']', e); } } };
   D.addEventListener(BOOT.ch + 'p', (e) => {
     const m = JSON.parse(e.detail);
     if ('lib' in m) libs[m.lib] = m.text;
+    else if ('rows' in m) rows = m.rows;
     else if ('cmd' in m) each(subs['cmd:' + m.cmd], (f) => f());
-    else if ('on' in m) { vals = m.vals; each(subs[m.on], (f) => f(m.v)); }
-    else if ('gm' in m) { const old = G[m.gm]; if (m.v === undefined) delete G[m.gm]; else G[m.gm] = m.v; each(hooks[m.gm], (f) => f(old, clone(m.v), true)); }
+    else if ('on' in m) { vals = m.vals; each(subs[m.on], (f) => f(m.v)); each(any, (f) => f()); }
+    else if ('gm' in m) { const old = G[m.gm]; if (JSON.stringify(old) === JSON.stringify(m.v)) return; if (m.v === undefined) delete G[m.gm]; else G[m.gm] = m.v; each(hooks[m.gm], (f) => f(old, clone(m.v), true)); }
   });
   ask({ hi: 1 });
   const here = (path) => location.hostname.replace(/^www\./, '') + (path || location.pathname).replace(/\/+$/, '');
@@ -1594,6 +1633,10 @@ function rikiPage(BOOT) {
     id: BOOT.id, version: BOOT.version, url: BOOT.url, page: false, settings: false,
     val: (k) => clone(vals[k]),
     on(k, f, now) { (subs[k] = subs[k] || []).push(f); if (now) f(clone(vals[k])); },
+    // мост отвечает сразу, внутри того же события
+    describe() { ask({ describe: 1 }); return rows; },
+    set: (k, v) => ask({ opt: k, v }),
+    watch(f) { any.add(f); return () => any.delete(f); },
     command: (name) => ask({ menu: name }),                        // пункт меню Violentmonkey; нажатие: on('cmd:' + name)
     isKinopub: (h) => h === location.hostname && BOOT.kinopub,     // сами адреса странице не отдаём
     nativePage: (path) => BOOT.native.includes(here(path)),        // без path: эта страница
@@ -1617,34 +1660,82 @@ const R = rikiPage(BOOT);
 // ======================================================================================================================
 // ДОП К ПЛЕЕРУ: общий код (вставляют сборщики: tools/rikilib.py, addon_bundle). Работает в мире страницы, функций GM здесь нет.
 //
-// ИНТЕРФЕЙС ПЛЕЕРА. window.__uniplayer (src/player/uniplayer/; в сборке «Плеер» свойство нельзя подменить):
+// ИНТЕРФЕЙС ПЛЕЕРА. window.__uniplayer (мост нового плеера, включается в src/player/host/; в сборке «Плеер» свойство нельзя подменить):
 //   contract: { v, min }     версия интерфейса; Плеер понимает допы с номером от min до v. Меняется что-то несовместимо: v и min растут
 //   claimed, ready           страница занята плеером; плеер собран
-//   video, root, art, media  один <video> на страницу, смена серии меняет только источник
+//   video, root, media       один <video> на страницу, смена серии меняет только источник
 //   addButton({ name, index, html, toggle })          строка в меню «Улучшения»: html = готовый элемент допа (название из его
 //                            aria-label, подсказка из title, щелчок по строке жмёт его), toggle() = выключатель, положение
 //                            рисуется по классу is-on / on самого элемента. Убрать: html.remove()
 //   on(имя, f) / события window 'uniplayer:<имя>'     ready, source, fullscreen, audio, quality, subtitle, destroy
 //   journal                  журнал просадок: add(кто, что, {числа, короткие строки}), probe(кто, f); без адресов и названий
-//   CSS на root: --up-accent (цвет плеера), --up-on-accent (читаемый текст на нём), --up-ui (масштаб интерфейса)
+//   CSS на root: переменные темы --up-* (--up-accent, --up-on-accent, --up-over-video, --up-over-video-text) и --up-ui (масштаб)
 //   класс up-ext на панели допа: клики и колесо над ней плеер не трогает
 // Функции GM и настройки через этот интерфейс не передаются.
 //
-// rikiAddon(R, { api, key, buttons, run(LIFE) })
+// rikiAddon(R, { api, title, icon, parts, key, buttons, run(LIFE) })
 //   api      номер интерфейса, под который написан доп
 //   key      настройка-выключатель (живая)
-//   buttons  [[ключ настройки, селектор внутри .up-root]]: спрятать кнопку, не выключая доп
+//   parts    чужие части внутри допа, { name, url, author, licence, use? }: встают в «О плеере»; use (что делает) есть только у нейросетей
+//   icon     имя значка (design/icons.js): тот же, что у строки допа в «Улучшениях», встаёт в список разделов окна
+//   title    раздел в окне настроек плеера: пункты берутся из описания настроек (R.describe); старый Плеер окна не имеет
+//   buttons  [[ключ настройки, селектор внутри .up-root]]: спрятать кнопку (строка меню: .up-row-<name>), не выключая доп
 //   run      запускается один раз, когда плеер готов (раньше или позже допа, порядок загрузки любой). Всё, что держит доп живым, он берёт
 //            из LIFE: LIFE.listen(цель, событие, f, опции), LIFE.setInterval, LIFE.MutationObserver, LIFE.addStyle. Выключение снимает
 //            их все и зовёт off() из LIFE.hook({ off, on }); включение ставит обратно и зовёт on(). Фильм при этом не останавливается.
 //
-// SEE.watch(pop, раздел): «показывать в плеере». Зовётся в конце сборки панели допа, раздел = куда вести на странице настроек.
+// SEE.watch(pop, раздел): «показывать в плеере». Зовётся в конце сборки панели допа; раздел = куда вести на странице настроек, если у
+// Плеера нет своего окна настроек.
 //   data-see="ключ родитель…"  пункт панели. Скрыт, если скрыт он сам или любой родитель (без выключателя его ползунок не нужен).
 //                              Ключ = поле see пункта в описании настроек
 //   data-see-box               группа: исчезает, когда в ней не осталось видимых пунктов
 //   Верхнюю строку с выключателем допа не помечать: она видна всегда. Скрытие только в CSS: значения и работа допа не меняются.
 //   Список скрытого = настройка 'hide' (её добавляет src/shared/settings/), меняется на ходу.
 // ======================================================================================================================
+  // Часть рисунков из Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software
+  // for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+  // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE. Остальные свои
+  const rkLine = (d) => `<path d="${d}"/>`, rkFill = (d) => `<path fill="currentColor" d="${d}"/>`;
+  const rkRing = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`, rkDot = (x, y, r) => `<circle fill="currentColor" cx="${x}" cy="${y}" r="${r}"/>`;
+  const rkBox = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
+  // стрелка по кругу и надпись внутри; dir: -1 назад, 1 вперёд
+  const rkTurn = (dir, text) => rkLine(dir < 0 ? 'M11.5 4a8.8 8.8 0 1 1-8.3 8.8M14.6 1L11.3 4l3.3 3' : 'M12.5 4a8.8 8.8 0 1 0 8.3 8.8M9.4 1l3.3 3-3.3 3')
+    + `<text x="12" y="15.7" text-anchor="middle" fill="currentColor" stroke="none" font-size="8.4" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">${text}</text>`;
+  const RK_SPEAKER = rkFill('M11.5 4.5L7 8.5H4a1.5 1.5 0 0 0-1.5 1.5v4A1.5 1.5 0 0 0 4 15.5h3l4.5 4z');
+  const RK_ICON = {
+    // ---------- полоса и обложка плеера ----------
+    play: '<path fill="currentColor" stroke="none" transform="translate(-.083)" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/>',
+    prev: rkLine('M5 5v14') + rkFill('M19.5 5.5v13L9.5 12z'),
+    next: rkLine('M19 5v14') + rkFill('M4.5 5.5v13l10-6.5z'),
+    // дальняя волна гаснет, когда тише половины (up-vol-low)
+    vol: RK_SPEAKER + rkLine('M15.3 9a4.3 4.3 0 0 1 0 6') + '<path class="up-vol-far" d="M18.4 5.8a8.8 8.8 0 0 1 0 12.4"/>',
+    volOff: RK_SPEAKER + rkLine('M16 9.5l5 5M21 9.5l-5 5'),
+    full: rkLine('M14.5 3.5h6v6M20.5 3.5l-6.5 6.5M9.5 20.5h-6v-6M3.5 20.5l6.5-6.5'),
+    fullOff: rkLine('M20 10h-6V4M14 10l6.5-6.5M4 14h6v6M10 14l-6.5 6.5'),
+    mic: rkLine('M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3'),
+    tune: rkLine('M20 7h-9M14 17H5') + rkRing(17, 17, 3) + rkRing(7, 7, 3),
+    skipBack: rkTurn(-1, 15), skipFwd: rkTurn(1, 15), orig: rkTurn(-1, 'ор'),
+    // ---------- меню «Улучшения» ----------
+    sound: rkLine('M3 10.5v3M7.5 7v10M12 3v18M16.5 7v10M21 10.5v3'),
+    picture: rkRing(12, 12, 9.5) + rkLine('M14.3 8l5.5 9.5M9.7 8h10.9M7.4 12l5.5-9.5M9.7 16L4.2 6.5M14.3 16H3.4M16.6 12l-5.5 9.5'),
+    extra: rkLine('M10.5 4.5l1.8 5a2.5 2.5 0 0 0 1.5 1.5l5 1.8-5 1.8a2.5 2.5 0 0 0-1.5 1.5l-1.8 5-1.8-5a2.5 2.5 0 0 0-1.5-1.5l-5-1.8 5-1.8a2.5 2.5 0 0 0 1.5-1.5z')
+      + '<path fill="currentColor" stroke="none" d="M19 1.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/>',
+    fine: rkLine('M5 3v9M5 17v4M12 3v3M12 11v10M19 3v11M19 19v2') + rkDot(5, 14.5, 2.5) + rkDot(12, 8.5, 2.5) + rkDot(19, 16.5, 2.5),
+    hdr: rkDot(12, 12, 4.2) + rkLine('M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8'),
+    hfx: rkLine('M1.5 12h21M18 5.5l1-1M5 19.5l1-1M18 18.5l1 1M5 4.5l1 1') + rkFill('M12 4.5l1.7 5.8L17.5 12l-3.8 1.7L12 19.5l-1.7-5.8L6.5 12l3.8-1.7z'),
+    smooth: rkDot(16, 12, 5.5) + rkLine('M2 12h5M4.5 7.5h5M4.5 16.5h5'),
+    nets: rkDot(12, 12, 3) + rkRing(4.5, 5, 2) + rkRing(19.5, 5, 2) + rkRing(4.5, 19, 2) + rkRing(19.5, 19, 2) + rkLine('M6 6.4l3.7 3.5M18 6.4l-3.7 3.5M6 17.6l3.7-3.5M18 17.6l-3.7-3.5'),
+    anime: rkLine('M2.5 4.5c5 1.6 14 1.6 19 0M5 10.5h14M7.5 6v15M16.5 6v15M12 6v4.5'),
+    frame: rkBox(2.5, 4, 19, 16, 2.5) + '<path fill="currentColor" stroke="none" d="M2.5 9V6.5A2.5 2.5 0 0 1 5 4h14a2.5 2.5 0 0 1 2.5 2.5V9zM2.5 15v2.5A2.5 2.5 0 0 0 5 20h14a2.5 2.5 0 0 0 2.5-2.5V15z"/>',
+    bolt: rkFill('M13.5 2L4.5 13.5H11L9.5 22l10-12.5H13z'),
+    skip: rkLine('M3 13.5a9 9 0 0 1 17.5-2.5M21 5.5V11h-5.5') + rkDot(12, 17, 2.5),
+    away: rkBox(2.5, 4, 19, 16, 2.5) + '<path stroke-width="2.6" d="M9.7 9.3v5.4M14.3 9.3v5.4"/>',
+    // ---------- общие ----------
+    check: rkLine('M4.5 12.5l5 5 10-11'), left: rkLine('M15 5l-7 7 7 7'), right: rkLine('M9 5l7 7-7 7'),
+    eye: rkLine('M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z') + rkDot(12, 12, 3),
+  };
+  const rkIcon = (name, line = 1.75, size = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${line}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RK_ICON[name]}</svg>`;
+
 function rikiSee(R) {
   'use strict';
   const all = new Set();
@@ -1673,6 +1764,7 @@ function rikiSee(R) {
       more.className = 'rk-more'; more.target = '_blank'; more.rel = 'noopener'; // раздел может зависеть от выбранного в панели (наушники или телевизор): адрес берётся в момент нажатия
       const link = () => { more.href = R.url + '#riki/' + R.id + '/' + (typeof section === 'function' ? section() : section); };
       link(); for (const e of ['pointerdown', 'focus']) more.addEventListener(e, link);
+      more.addEventListener('click', (e) => { const u = window.__uniplayer; if (u && u.openSettings && u.openSettings(R.id)) e.preventDefault(); });
       pop.appendChild(more);
       const w = { pop, more }; all.add(w); paint(w);
     },
@@ -1703,7 +1795,7 @@ function rikiLife() {
 
 function rikiAddon(R, o) {
   'use strict';
-  let life = null, told = false;
+  let life = null, told = false, handed = false;
   const player = () => { const u = window.__uniplayer; return u && u.claimed && u.ready && u.contract ? u : null; };
   const fits = (u) => {
     const c = u.contract; if (o.api >= c.min && o.api <= c.v) return true;
@@ -1713,7 +1805,14 @@ function rikiAddon(R, o) {
   function sync() {
     const u = player();
     if (u && u.addons) u.addons[R.id] = R.version;             // старый Плеер версий не показывает
-    const want = !!u && R.val(o.key) && fits(u);
+    const ok = !!u && fits(u);
+    if (ok && !handed && u.addSettings) {
+      handed = true;
+      const icon = document.createElement('i');
+      icon.innerHTML = rkIcon(o.icon);
+      u.addSettings({ id: R.id, icon: icon.firstChild, parts: o.parts, title: () => o.title, rows: () => R.describe(), set: (k, v) => R.set(k, v), watch: (f) => R.watch(f) });
+    }
+    const want = ok && R.val(o.key);
     if (!want) { if (life && life.live) { life.pause(); note(false); } return; }
     if (life) { if (!life.live) { life.resume(); note(true); } return; }
     life = rikiLife();
@@ -1724,7 +1823,7 @@ function rikiAddon(R, o) {
   const note = (on) => { try { window.__uniplayer.journal.add('доп ' + R.id, on ? 'включён' : 'выключен'); } catch (e) { /* старый Плеер *∕ } };
   const later = () => setTimeout(sync, 0);
   window.addEventListener('uniplayer:ready', later);
-  window.addEventListener('uniplayer:destroy', later);
+  window.addEventListener('uniplayer:destroy', () => { handed = false; later(); });   // у нового плеера своё окно
   R.on(o.key, sync);
   if (o.buttons && o.buttons.length) {
     const st = document.createElement('style');
@@ -1838,6 +1937,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
   const GUIDED_EPS = 0.006;            // чем меньше, тем строже держит контуры (меньше ореолов)
   const MAX_OUT_W = 3840;
   const STATS_EVERY = 3;               // анализ сцены раз в N кадров
+  const DH_SLEEP = 0.01;               // множитель дымки ниже этого: её проходы спят
   const HDR_IDLE_MS = 4000;              // HDR по требованию: столько мс без источников (усиление ≤ HDR_IDLE_G, нет огня и вспышки) -> HDR-вывод отдыхает
   const HDR_IDLE_G = 1.02;
   // 0.14.0: противотень и звук ↔ вспышка
@@ -1918,7 +2018,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     bgamma: 'Делает средние тона светлее или темнее. Чёрное и белое остаются на месте.',
     bcontrast: 'Разница между светлым и тёмным.',
     bsat: 'Делает все цвета сразу ярче или бледнее.',
-    grain: 'Добавляет мелкий шум, похожий на плёнку. На малых значениях почти не виден.',
+    grain: 'Свой ровный мелкий шум поверх готовой картинки: прячет ступеньки на градиентах и слишком гладкий вид. Можно вместе с «Убирать зерно».',
     degrain: 'Для старых и зернистых фильмов: убирает плёночное зерно и грязь сжатия. Заметно грузит видеокарту.',
     degrainK: '100 = зерно убирается полностью, меньше: часть остаётся.',
     degrainDust: 'Убирает соринки и царапины старой плёнки. Картинка идёт на кадр позже; с HDR, «Плавностью» и зонами не работает. С «Авто» работает.',
@@ -2062,7 +2162,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     if (!groupOn('fine') && S.scaler === 1) S.scaler = DEFAULTS.scaler;
   }
   // эти настройки меняют цену кадра: после правки облегчение начинается заново, а Плеер может снова пробовать 4K
-  const EASE_KEYS = ['degrain', 'degrainDust', 'pilot', 'sharpMode', 'ml', 'fineOn', 'fine', 'volume', 'dehazeOn', 'autoEase', 'scaler', 'chroma', 'vibr', 'on', 'hdr', 'split',
+  const EASE_KEYS = ['degrain', 'degrainK', 'degrainDust', 'pilot', 'sharpMode', 'ml', 'fineOn', 'fine', 'volume', 'dehazeOn', 'autoEase', 'scaler', 'chroma', 'vibr', 'on', 'hdr', 'split',
     'sr', 'srPct1', 'srPct2', 'srPct4', 'srAuto', 'srWhere', 'srBlur', 'srTiles', 'aWhen', 'amode', 'aPick', 'asize', 'eOn', 'ePlans', 'eStyle',
     'frc', 'frcFps', 'frcHalf', 'rfDs', 'tlPct', 'tlMode', 'zn', 'nnFire', 'nnBlik', 'nnText', 'nnFace', 'nnUL', 'nnBig', 'zb',
     'xBloom', 'xStreak', 'xAfter', 'xHeat', 'xDirt', 'xRays'];
@@ -2158,7 +2258,6 @@ fn addGrain(c0: vec3f, pos: vec2f, grain: f32, frame: f32, hi: f32) -> vec3f {
   return clamp(c, vec3f(0.0), vec3f(hi));
 }
 fn toLin(c: vec3f) -> vec3f { return select(pow((c + 0.055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(0.04045)); }
-fn toSrgb(c: vec3f) -> vec3f { return select(1.055 * pow(c, vec3f(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3f(0.0031308)); }
 fn oklab(c: vec3f) -> vec3f {
   let l = 0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b;
   let m = 0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b;
@@ -2168,6 +2267,15 @@ fn oklab(c: vec3f) -> vec3f {
                1.9779984951 * q.x - 2.4285922050 * q.y + 0.4505937099 * q.z,
                0.0259040371 * q.x + 0.7827717662 * q.y - 0.8086757660 * q.z);
 }
+// кожа: оттенок примерно 17–83° в OKLab, умеренная насыщенность, не самые тёмные и светлые места
+fn skinOf(lab: vec3f) -> f32 {
+  let hue = atan2(lab.z, lab.y);
+  let chroma = length(lab.yz);
+  return smoothstep(0.30, 0.50, hue) * (1.0 - smoothstep(1.25, 1.45, hue))
+       * smoothstep(0.015, 0.035, chroma) * (1.0 - smoothstep(0.16, 0.22, chroma))
+       * smoothstep(0.25, 0.40, lab.x) * (1.0 - smoothstep(0.88, 0.97, lab.x));
+}
+fn toSrgb(c: vec3f) -> vec3f { return select(1.055 * pow(c, vec3f(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3f(0.0031308)); }
 fn fromOklab(o: vec3f) -> vec3f {
   let l = o.x + 0.3963377774 * o.y + 0.2158037573 * o.z;
   let m = o.x - 0.1055613458 * o.y - 0.0638541728 * o.z;
@@ -2510,13 +2618,9 @@ fn chromaFix(c: vec3f, uv: vec2f) -> vec3f {
   let bp = p.blackPt;
   var b2 = max(base - bp, 0.0) / (1.0 - bp);
   b2 = b2 + p.shadowK * b2 * pow(1.0 - b2, 4.0);
-  // кожа: оттенок примерно 17–83° в OKLab, умеренная насыщенность, не самые тёмные и светлые места
   let lab = oklab(toLin(c));
-  let hue = atan2(lab.z, lab.y);
+  let skin = skinOf(lab);
   let chroma = length(lab.yz);
-  let skin = smoothstep(0.30, 0.50, hue) * (1.0 - smoothstep(1.25, 1.45, hue))
-           * smoothstep(0.015, 0.035, chroma) * (1.0 - smoothstep(0.16, 0.22, chroma))
-           * smoothstep(0.25, 0.40, lab.x) * (1.0 - smoothstep(0.88, 0.97, lab.x));
 
   // слабую текстуру (поры, шум) почти не усиливаем, крупные перепады — как надо;
   // на коже, в пересветах и в самом чёрном усиление слабее
@@ -4823,7 +4927,7 @@ fn bil(ch: u32, i0: vec2i, f: vec2f) -> f32 {
     return {
       qs: device.createQuerySet({ type: 'timestamp', count: 2 }),
       buf: device.createBuffer({ size: 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC }),
-      rb: [0, 1].map(() => ({ busy: false, buf: device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }) })),
+      rb: [0, 1].map(() => ({ busy: false, buf: device.createBuffer({ size: 32, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }) })),
     };
   }
   function gpuTimerFree(t) {
@@ -4831,8 +4935,9 @@ fn bil(ch: u32, i0: vec2i, f: vec2f) -> f32 {
     t.qs.destroy(); t.buf.destroy();
     for (const r of t.rb) r.buf.destroy();
   }
-  // compute-проход: fill(pass) кодирует его. t = null или оба буфера заняты: без замера; иначе done(мс) после отправки кадра
-  function timedPass(enc, t, fill, done) {
+  // compute-проход: fill(pass) кодирует его. t = null или оба буфера заняты: без замера; иначе done(мс, tag) после отправки кадра.
+  // tag: буфер, первые четыре слова которого читаются вместе с меткой (что видеокарта решила в этом же кадре)
+  function timedPass(enc, t, fill, done, tag) {
     const slot = t && t.rb.find((r) => !r.busy);
     const cp = enc.beginComputePass(slot ? { timestampWrites: { querySet: t.qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } : {});
     fill(cp);
@@ -4840,13 +4945,14 @@ fn bil(ch: u32, i0: vec2i, f: vec2f) -> f32 {
     if (!slot) return;
     enc.resolveQuerySet(t.qs, 0, 2, t.buf, 0);
     enc.copyBufferToBuffer(t.buf, 0, slot.buf, 0, 16);
+    if (tag) enc.copyBufferToBuffer(tag, 0, slot.buf, 16, 16);
     slot.busy = true;
     // читать можно только после отправки этого кадра
     queueMicrotask(() => slot.buf.mapAsync(GPUMapMode.READ).then(() => {
-      const x = new BigUint64Array(slot.buf.getMappedRange());
+      const range = slot.buf.getMappedRange(), x = new BigUint64Array(range, 0, 2), words = new Uint32Array(range.slice(16, 32));
       const ms = Number(x[1] - x[0]) / 1e6;
       slot.buf.unmap(); slot.busy = false;
-      if (ms > 0 && ms < 2000) done(ms);
+      if (ms > 0 && ms < 2000) done(ms, words);
     }).catch(() => { slot.busy = false; }));
   }
 
@@ -4937,7 +5043,7 @@ fn bil(ch: u32, i0: vec2i, f: vec2f) -> f32 {
     const cut = cur.cutT && now - cur.cutT < 500;
     const dt = dh.t ? (now - dh.t) / 1000 : 1;
     dh.t = now;
-    const k = 1 - Math.exp(-dt / (cut ? 0.12 : 1.0));
+    const k = cur.video.paused ? 1 : 1 - Math.exp(-dt / (cut ? 0.12 : 1.0));      // на паузе замер один: берём целиком
     if (!dh.have && valid) { dh.A = est.slice(); dh.have = true; }
     else if (valid) for (let i = 0; i < 3; i++) dh.A[i] += (est[i] - dh.A[i]) * k;
     dh.mul += (mulT - dh.mul) * k;
@@ -5364,13 +5470,6 @@ struct XT {
 @group(0) @binding(14) var xNear: texture_2d<f32>;   // избыток яркости узко (σ 12 px)
 @group(0) @binding(15) var<storage, read> xsv: array<f32>;   // числа плана (xt-stat): [0..3] цвет, [4] медиана, [5] сколько замеров
 
-fn xSkin(lab: vec3f) -> f32 {
-  let hue = atan2(lab.z, lab.y);
-  let ch = length(lab.yz);
-  return smoothstep(0.30, 0.50, hue) * (1.0 - smoothstep(1.25, 1.45, hue))
-       * smoothstep(0.015, 0.035, ch) * (1.0 - smoothstep(0.16, 0.22, ch))
-       * smoothstep(0.25, 0.40, lab.x) * (1.0 - smoothstep(0.88, 0.97, lab.x));
-}
 // из гаммы не выходим обрезанием: цвет сжимается к серому той же яркости
 fn xGamut(lin: vec3f) -> vec3f {
   let y = clamp(luma(lin), 0.0, 1.0);
@@ -5412,7 +5511,7 @@ fn xtra(col: vec3f, uv: vec2f, labO: vec3f, y: f32, base: f32) -> vec3f {
   }
 
   var lab = oklab(toLin(c));
-  let skin = xSkin(lab);
+  let skin = skinOf(lab);
   // цвет врозь: цвет пикселя отталкивается от цвета вокруг (разница берётся по исходному кадру)
   // в самых светлых местах выключено: у почти выбитого белого отталкивание давало зелёные пятна
   if (xt.k0.z > 0.0) {
@@ -5479,7 +5578,7 @@ fn xtra(col: vec3f, uv: vec2f, labO: vec3f, y: f32, base: f32) -> vec3f {
     b2 += (b - b2) * 0.45 * (1.0 - smoothstep(0.02, 0.16, b));      // половину потери в тенях возвращаем
     if (b2 > 0.72 && hdrOn < 0.5) { b2 = 0.72 + 0.28 * (1.0 - exp(-(b2 - 0.72) / 0.28)); }   // плечо вместо упора в белое
     let lb = oklab(toLin(o));
-    let sk = xSkin(lb);
+    let sk = skinOf(lb);
     let dd = Y - b;
     let dg = select(1.0, max(0.4, 1.0 + 0.10 * lg * (1.0 - 0.7 * sk)), abs(dd) > 0.006);
     let y2 = clamp(b2 + dd * dg * clamp(b2 / b, 0.6, 1.3), 0.0, 1.0);
@@ -5504,7 +5603,7 @@ fn xtra(col: vec3f, uv: vec2f, labO: vec3f, y: f32, base: f32) -> vec3f {
       o = clamp(o, vec3f(0.0), vec3f(1.0));
     }
     let lb = oklab(toLin(o));
-    let sk = xSkin(lb);
+    let sk = skinOf(lb);
     let sat = xt.k2.w;
     let g = (1.0 + sat * (1.0 - select(0.35, 0.6, sat > 0.0) * sk)) * (1.0 - xt.k3.x);
     let wS = (1.0 - smoothstep(0.15, 0.60, lb.x)) * smoothstep(0.03, 0.16, lb.x);
@@ -5574,7 +5673,7 @@ fn xStyle(col: vec3f, uv: vec2f) -> vec3f {
   let hues = any(xs.h0 != vec4f(0.0)) || any(xs.h1 != vec4f(0.0)) || any(xs.h2 != vec4f(0.0)) || any(xs.h3 != vec4f(0.0));
   if (hues) {
     var lab = oklab(toLin(o));
-    let sk = xSkin(lab);
+    let sk = skinOf(lab);
     let ch = length(lab.yz);
     let hue = atan2(lab.z, lab.y);
     let w = smoothstep(0.015, 0.06, ch) * vec4f(xBand(hue, 25.0, 45.0), xBand(hue, 90.0, 48.0), xBand(hue, 145.0, 55.0), xBand(hue, 262.0, 95.0));
@@ -5597,7 +5696,7 @@ fn xStyle(col: vec3f, uv: vec2f) -> vec3f {
   }
   if (any(xs.c1.xy != vec2f(0.0))) {
     let lab = oklab(toLin(o));
-    let m = smoothstep(0.12, 0.45, lab.x) * (1.0 - smoothstep(0.62, 0.95, lab.x)) * (1.0 - 0.7 * xSkin(lab));
+    let m = smoothstep(0.12, 0.45, lab.x) * (1.0 - smoothstep(0.62, 0.95, lab.x)) * (1.0 - 0.7 * skinOf(lab));
     o = xRgb(xGamut(fromOklab(vec3f(lab.x, lab.yz + xs.c1.xy * m))));
   }
   if (xs.c0.w > 0.0) {
@@ -6885,7 +6984,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   return vec4f(toEnc(planes_grade(toLin(m.rgb), p)), m.a);
 }`;
   // Пока «Глубина» на нуле или модели нет, здесь нет ни текстур, ни сети, ни проходов: картинка прежняя до бита.
-  // Модель общая с «Ударом»: та же база IndexedDB, тот же ключ и вид, скачанное одним читает другой (адреса сайта одни).
+  // Имя базы не менять: в ней лежит уже скачанная модель, иначе 99 МБ придётся качать заново.
   const DB = 'udar-ml', DB_KEY = 'da2s-f16-v1';
   function idb() { return new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('w'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
   async function dbDo(mode, fn) {
@@ -7149,7 +7248,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   const state = () => (R ? { k: PL.k, depthK: R.depthK, ok: R.ok, fade: R.fade, got: R.got, done: R.done, net: R.key, t: R.t } : { k: PL.k, none: true, missing, weights: !!weights });
   return {
     want, encode, post, free, save, del, stored, state,
-    has: () => { if (!weights) missing = false; load(); },      // модель могла появиться (скачали, скачал «Удар»)
+    has: () => { if (!weights) missing = false; load(); },      // модель могла появиться (скачали)
     ready: () => !!(R && R.seen && R.got),
     on: () => !!R,
   };
@@ -7373,11 +7472,11 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   }
 
   const JUMP_EV = ['seeking', 'pause', 'emptied'];
-  function jumpEvent(e) { if (st) { st.jump = true; if (e.type === 'pause' && st.dg && st.dg.set && st.dg.set.behind) kick(); if (e.type === 'emptied') { DEPTH.free(); r4Free(st); pilotReset(st, true); if (st.dg && st.dg.set) st.dg.set.have = false; st.srHide = false; if (st.an) { st.an.quit = false; st.an.vkey = ''; st.an.want = ''; st.an.token++; }st.fi = 1000 / 24; st.fiLog.length = 0; st.base = 0; st.waitQ = 0; st.relieved = false; st.vh = 0; } } }
+  function jumpEvent(e) { if (st) { st.jump = true; if (e.type === 'pause' && st.dg && st.dg.set && st.dg.set.behind) kick(); if (e.type === 'emptied') { DEPTH.free(); r4Free(st); pilotReset(st, true); if (st.dg && st.dg.set) st.dg.set.have = false; dgWake(st, 'новый фильм', false); st.srHide = false; if (st.an) { st.an.quit = false; st.an.vkey = ''; st.an.want = ''; st.an.token++; }st.fi = 1000 / 24; st.fiLog.length = 0; st.base = 0; st.waitQ = 0; st.relieved = false; st.vh = 0; } } }
 
   // кадр сменился не по rVFC (перемотка, новый файл, смена размера): карту HDR считаем заново, без сглаживания с прошлым
   function vidEvent(e) {
-    if (st) { if (e.type === 'seeked') pilotReset(st); easeVideo(st); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; if (st.sr) st.sr.have = false; if (st.an && st.an.set) st.an.set.have = false; if (st.dg && st.dg.set) st.dg.set.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
+    if (st) { if (e.type === 'seeked') { pilotReset(st); dgWake(st, 'перемотка', false); } easeVideo(st); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; if (st.sr) st.sr.have = false; if (st.an && st.an.set) st.an.set.have = false; if (st.dg && st.dg.set) st.dg.set.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
     kick();
   }
 
@@ -7396,6 +7495,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (on === st.vis) return;
     if (on) syncPageFilter();
     st.vis = on;
+    if (!on) lagPublish(0);                  // играет само видео: звуку ждать нечего
     const c = st.canvas.style;
     clearTimeout(st.fadeT);
     c.transition = soft ? `opacity ${FADE}ms linear` : 'none';
@@ -7599,7 +7699,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
 
     if (ow !== st.outW || oh !== st.outH) {
       st.outW = ow; st.outH = oh;
-      if (!st.trial) resetEase(st);                // другой размер холста: прошлое облегчение уже не показатель (в репетиции холст просто догоняет размер)
+      if (!st.trial) easeRemeasure(st);            // другой размер холста: замеры заново, снятое остаётся (в репетиции холст просто догоняет размер)
       canvas.width = ow; canvas.height = oh;
     }
 
@@ -7911,19 +8011,18 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   // Третий элемент: подпись в панели и в журнале. Четвёртый: шаг виден глазом, поэтому нужен только при отставании холста (lagging), а не
   // при паре потерянных кадров. Пятый: своя доля опоздавших кадров (без HDR на 25–30 % фильм ещё идёт ровно, холст убираем только с 40 %).
   const EASE_STEPS = [
-    ['dust', () => dgWanted(st) && !!st.dg?.set?.dust, 'без «Пыли и царапин»'],   // добавка к чистке (кадр вперёд и задержка звука): уходит первой
-    ['degrain', () => dgWanted(st), 'без чистки зерна'],             // самое дорогое из добавленного поверх
-    ['sr', () => !!st && st.srOn, 'без нейросети чёткости'],
+    ['sr', () => !!st && st.srOn, 'без нейросети чёткости'],          // пользы от неё меньше всего: уступает раньше пыли и чистки
+    ['dust', () => dgRuns(st) && !!st.dg?.set?.dust, 'без «Пыли и царапин»'],   // добавка к чистке (кадр вперёд и задержка звука): уходит раньше неё
+    ['degrain', () => dgRuns(st), 'без чистки зерна'],             // самое дорогое из добавленного поверх
     ['depthRare', () => DEPTH.on(), 'карта глубины реже'],
     ['scaler', () => scalerNow() === 4, 'увеличение проще'],          // на глаз заметно меньше всего остального
     ['xt', () => !!st && st.xtBlur, 'без «Цвета врозь» и ореола стиля'],
     ['nnUL', () => nnWanted() && S.nnUL, 'нейро-режимы: Мощный → обычные'],
     ['nn', () => nnWanted(), 'без нейро-режимов'],
-    ['adaptive', () => S.sharpMode === 1, 'Adaptive → RCAS'],
+    ['adaptive', () => S.sharpMode === 1 && !!st && st.sharpOn, 'Adaptive → RCAS'],
     ['fine', () => S.fineOn && S.fine > 0, 'без Фактуры'],
     ['dehaze', () => !!S.dehazeOn, 'без дымки'],
     ['depth', () => DEPTH.on(), 'без «Глубины»', true],
-    ['smooth', () => frcPlan(st) > 0, 'без плавности', true],
     ['hdr', () => hdrWant(), 'без HDR', true],
     ['canvas', () => !S.split, 'без обработки, исходное видео', true, 0.4],
   ];
@@ -7952,10 +8051,12 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   const calmLimit = (s) => (s.eased.includes('canvas') ? 10 : Math.min(lagLimit(s), Math.max(s.base * 1.3, lagLimit(s) * 0.7)));
   const BACK_HOLD = 15000, BACK_HOLD_MAX = 60000;            // мс спокойствия перед возвратом одного шага; повторная просадка удваивает
   const BACK_FORGET = 300000;                                // столько без просадок после возврата: ожидание снова самое короткое
+  const BACK_WARM = 2000;                                    // возвращённый шаг разгоняется: эти кадры не судим
   const TRIAL_MS = 1500, BACK_WATCH = 10000;                 // репетиция возврата холста; сразу после возврата следим строже
   // Шаг должен помочь: если после него кадры опаздывают почти так же, дело не в нём. Возвращаем и VAIN_HOLD не трогаем
   const VAIN_SHARE = 0.8, VAIN_HOLD = 600000;
-  const EASE = { hold: BACK_HOLD, backT: -1e9, last: '' };   // общее для всех видео на странице
+  const EASE = { hold: {}, backT: -1e9, last: '' };          // общее для всех видео на странице; hold: сколько ждать возврата каждого шага
+  const holdOf = (k) => EASE.hold[k] || BACK_HOLD;
   const HDR_TAU_UP = 4, HDR_TAU_DOWN = 150;   // мс: карта HDR растёт мгновенно (дульная вспышка 1–3 кадра успевает), спадает за ~150 мс (без мерцания)
   const HDR_GLOW_K = 3;                       // «Свечение» 100% = избыточная энергия источника × 3 после размытия
   const droppedOf = (s) => s.video.getVideoPlaybackQuality?.().droppedVideoFrames || 0;
@@ -7987,11 +8088,15 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (s.vh && h !== s.vh) { s.relieved = false; s.waitQ = 0; quiet(s, RESIZE_QUIET); s.base = 0; s.baseT = 0; }
     s.vh = h;
   }
+  const CHANGE_QUIET = 2500;        // после смены настройки собираются конвейеры: это не нагрузка
   function resetEase(s) { if (s.eased.includes('hdr') || s.eased.includes('canvas')) hdrAgain(s); s.eased = []; s.trial = 0; s.cut = null; s.vain = {}; easeFresh(s, performance.now()); }
+  // цена кадра стала другой: замеры начинаем заново, снятое не возвращаем
+  function easeRemeasure(s) { s.cut = null; easeFresh(s, performance.now()); }
   // зритель сам что-то переключил: нагрузка другая, и Плеер может пробовать 4K, не досиживая прежний отдых
   function easeChanged() {
     if (!st) return;
     resetEase(st);
+    st.quietUntil = Math.max(st.quietUntil, performance.now() + CHANGE_QUIET);
     try { easeQ()?.fresh?.(); } catch (e) { /* ошибка Плеера не должна ронять обработку *∕ }
   }
   // потерянные кадры за окно. Пополняем и подрезаем на каждом кадре фильма, с холстом и без: иначе после снятия холста окно не стареет
@@ -8083,9 +8188,24 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     const l = s.lagLog.filter((x) => now - x[0] <= HEAVY_MS), lim = lateFrom(s, lagLimit(s) * 1.5);
     return l.length >= 8 && l.filter((x) => x[1] > lim).length / l.length >= HEAVY_SHARE;
   }
-  function harder(now) {
-    if (now - EASE.backT < Math.max(120000, EASE.hold)) EASE.hold = Math.min(BACK_HOLD_MAX, EASE.hold * 2);
-    else if (now - EASE.backT > BACK_FORGET) EASE.hold = BACK_HOLD;
+  // сняли тот же шаг, что недавно возвращали: в следующий раз он ждёт вдвое дольше
+  function harder(now, keys) {
+    const k = EASE.last;
+    if (now - EASE.backT > BACK_FORGET) EASE.hold = {};
+    else if (keys.includes(k) && now - EASE.backT < Math.max(120000, holdOf(k))) EASE.hold[k] = Math.min(BACK_HOLD_MAX, holdOf(k) * 2);
+  }
+
+  // «Аниме» и «Плавность» сначала сбавляют сами: видимые шаги (и холст) только если тяжело и после этого. true = ждём их
+  function easeOwn(s) {
+    const a = s.an;
+    if (anWanted(s) && a && !a.err) {
+      if (a.set && a.want === a.set.key && a.set.n > AN_WARM) anShort(s, a.set);      // пока новая сеть не показала себя, ничего не снимаем
+      return true;
+    }
+    if (frcPlan(s) <= 0) return false;
+    frcLower(s);
+    easeFresh(s, performance.now());
+    return true;
   }
 
   function checkEase(cur) {
@@ -8118,6 +8238,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     }
     // видимые шаги ждут, пока Плеер уходит с 4K; до harder, чтобы ожидание не удваивало паузу возврата. Тяжёлая просадка не ждёт
     const seen = steps.some((x) => x[3]);
+    if (seen && easeOwn(cur)) return;
     if (seen && !isHeavy && now < cur.waitQ) return;
     let relieved = false;
     try { relieved = seen && !!easeQ()?.relieve?.('картинка'); } catch (e) { /* ошибка Плеера: снимаем сами *∕ }
@@ -8146,7 +8267,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   }
   function easeCut(cur, steps, data = {}) {
     const now = performance.now();
-    harder(now);
+    harder(now, steps.map((x) => x[0]));
     easeNote('облегчено: ' + steps.map((x) => x[2]).join(', '), data);
     for (const x of steps) cur.eased.push(x[0]);
     cur.easeWhy = [data.late >= LAG_SHARE * 100 ? `опоздало ${data.late} % кадров` : '', data.med ? `видеокарта ${data.med} мс` : '', data.drop ? `потеряно ${data.drop}` : ''].filter(Boolean).join(', ');
@@ -8156,17 +8277,19 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     kick();
   }
 
-  // спокойно дольше EASE.hold: возвращаем последний снятый шаг, следующий только ещё через столько же
+  // спокойно дольше holdOf(шаг): возвращаем последний снятый шаг, следующий только ещё через столько же
   function easeBack(cur, now, dt) {
     if (!cur.eased.length || cur !== st || cur.lagLog.length < CALM_MIN) return;
     if (lagShare(cur, calmLimit(cur)) > CALM_SHARE) { cur.calmT = now; return; }
     if (lossy(cur)) { cur.calmT = Math.min(now, cur.calmT + 2 * dt); return; }      // время с потерями вычитается из спокойного, а не обнуляет его
-    if (now - cur.calmT < EASE.hold) return;
-    const k = cur.eased.pop();
+    const k = cur.eased[cur.eased.length - 1], wait = holdOf(k);
+    if (now - cur.calmT < wait) return;
+    cur.eased.pop();
     if (k === 'hdr' || k === 'canvas') hdrAgain(cur);
     if (k === 'canvas') { cur.trial = now; easeFresh(cur, now); kick(); return; }
     EASE.backT = now; EASE.last = k;
-    easeNote('возвращено: ' + EASE_STEPS.find((x) => x[0] === k)[2], { wait: Math.round(EASE.hold / 1000) });
+    easeNote('возвращено: ' + EASE_STEPS.find((x) => x[0] === k)[2], { wait: Math.round(wait / 1000) });
+    cur.quietUntil = now + BACK_WARM;
     easeFresh(cur, now);
     syncUi();
     kick();
@@ -8178,15 +8301,16 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     const ok = rifeOn(cur) || (cur.lagLog.length >= 12 && lagShare(cur, lagLimit(cur)) < LAG_SHARE);
     cur.trial = 0;
     EASE.backT = now; EASE.last = 'canvas';
-    if (ok) { cur.soft = true; easeNote('возвращено: ' + EASE_STEPS.find((x) => x[0] === 'canvas')[2], { wait: Math.round(EASE.hold / 1000) }); }
-    else { cur.eased.push('canvas'); harder(now); easeNote('рано возвращать обработку', { late: Math.round(lagShare(cur, lagLimit(cur)) * 100), wait: Math.round(EASE.hold / 1000) }); }
+    if (ok) { cur.soft = true; easeNote('возвращено: ' + EASE_STEPS.find((x) => x[0] === 'canvas')[2], { wait: Math.round(holdOf('canvas') / 1000) }); }
+    else { cur.eased.push('canvas'); harder(now, ['canvas']); easeNote('рано возвращать обработку', { late: Math.round(lagShare(cur, lagLimit(cur)) * 100), wait: Math.round(holdOf('canvas') / 1000) }); }
     easeFresh(cur, now);
     syncUi();
     kick();
   }
 
   // сети и чистка меряются своими метками, отдельно от цепочки: сколько они берут на кадр видео
-  const netMs = (s) => (anWanted(s) ? (s.an && s.an.set && s.an.set.n ? s.an.set.ms : 0) : s.srOn && s.sr && s.sr.msN && !stillShown(s) ? s.sr.ms : 0) + dgMs(s);
+  // «Аниме» на повторах не считает: в расход идёт только посчитанная доля
+  const netMs = (s) => (anWanted(s) ? (s.an && s.an.set && s.an.set.n ? s.an.set.ms * s.an.set.share : 0) : s.srOn && s.sr && s.sr.msN && !stillShown(s) ? s.sr.ms : 0) + dgMs(s);
 
   // сколько времени видеокарты уходит на один показанный кадр и какая это доля его срока. Цепочка считается на каждый показанный кадр
   // (с «Плавностью» их столько, сколько у экрана), нейросеть один раз на кадр видео. 1 = кадр готов ровно к сроку
@@ -8195,8 +8319,9 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     const film = 1000 / s.fi, smooth = s.frc.lastDraw && performance.now() - s.frc.lastDraw < 1000 && s.frc.hz > 0;
     const need = Math.max(film, smooth ? Math.min(S.frcFps || s.frc.hz, s.frc.hz) : 0);
     const net = gpu.ts ? netMs(s) : 0;
-    // с чисткой время цепочки включает всё; без неё метки цепочки и сети накладываются на части видеокарт: та же поправка, что в панели сетей
-    const chain = smooth || (!dgMs(s) && s.ms < net) ? s.ms : Math.max(0, s.ms - net);
+    // с чисткой время цепочки включает всё. Без неё «Аниме» в цепочку не входит (метка начала стоит после него), а метки цепочки
+    // и сети чёткости накладываются на части видеокарт: та же поправка, что в панели сетей
+    const chain = smooth || (!dgMs(s) && (anWanted(s) || s.ms < net)) ? s.ms : Math.max(0, s.ms - net);
     const load = (chain * need + net * film) / 1000;
     return { load, ms: load * 1000 / need, chain };
   }
@@ -8206,12 +8331,12 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (!S.on) return { on: '', off: 'Картинка' };
     const took = (ms) => (ms >= 0.05 ? ' ' + msText(ms) : ''), eased = (k) => s.eased.includes(k);
     const list = [      // название, включено, своя настройка, шаг облегчения
-      ['чистка зерна' + took(dgMs(s)), S.degrain, 'degrain', 'degrain'],
+      ['чистка зерна' + (dgResting(s) ? ' отдыхает: фильм чистый' : took(dgMs(s))), S.degrain, 'degrain', 'degrain'],
       ['пыль', S.degrain && S.degrainDust && !s.dustWhy, 'degrainDust', 'dust'],
       ['Аниме', anWanted(s), 'aWhen'],
       ['нейросеть чёткости', S.sr > 0, 'sr', 'sr'],
       ['HDR', hdrWant(), 'hdr', 'hdr'],
-      ['плавность', S.frc > 0, 'frc', 'smooth'],
+      ['плавность', S.frc > 0 && frcEff(s) > 0, 'frc'],
       ['глубина', S.eOn && S.ePlans > 0, 'ePlans', 'depth'],
       ['зоны', S.zn || S.zb || nnWanted(), 'zn', 'nn'],
       ['дымка', S.dehazeOn, 'dehazeOn', 'dehaze'],
@@ -8230,12 +8355,13 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     return { вкл: S.on, холст: s.vis, HDR: !!s.hdrCfg && s.vis, кадров_холста: canvasFrames, gpu: s.vis ? +s.ms.toFixed(1) : 0, gpu_кадр: g ? +g.ms.toFixed(1) : 0, gpu_доля: g ? +g.load.toFixed(3) : 0, задержка: at(0.5), задержка95: at(0.95), облегчено: easeText(s), повод: s.eased.length ? s.easeWhy : '', мешает: S.on && s.dustWhy ? 'пыль: ' + s.dustWhy : '', работает: now.on, выключено: now.off, нейро: neuroLine(s) };
   }
 
+  const MAP_SET = Object.keys(DEFAULTS).filter((k) => /^(hdr|x[A-Z])/.test(k));
   function render(newFrame) {
     if (!st || st.dead || !gpu) return;
     const v = st.video;
     real4kSample(newFrame);                         // и при выключенной «Картинке»
     if (!S.on || v.readyState < 2 || !v.videoWidth) {
-      if (st.dg && !dgWanted(st)) dgFree(st);       // заодно снимает задержку звука от «Пыли и царапин»
+      if (st.dg && !dgWanted(st)) dgIdle(st);       // заодно снимает задержку звука от «Пыли и царапин»
       setVisible(false);
       return;
     }
@@ -8245,9 +8371,9 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     const stv = stillShown(st);                     // посчитанный стоп-кадр (на паузе): заменяет сеть в движении
     const away = !stv && st.eased.includes('canvas');       // облегчение убрало холст: играет само видео
     if (st.an && !anWanted(st)) anFree(st);
+    if (newFrame && !v.paused) anRetry(st);
     const anime = !stv && !away && anWanted(st);    // «Аниме»: пока включено, сеть чёткости и зоны не считаются
-    if (st.dg && !dgWanted(st)) dgFree(st);
-    const degrain = dgWanted(st);                   // чистка зерна; с «Аниме» сети идут по чистому кадру
+    if (st.dg && !dgWanted(st)) dgIdle(st);
     let srF = stv ? null : srFrame(st, away);       // сеть чёткости: null = не считается, дальше всё как без неё
     if (stv) { srFree(st); st.srOn = true; st.srWhy = ''; }
     const P = params();
@@ -8259,6 +8385,10 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (S.frc > 0) frcKick(st);
     if (!frcL && st.frc.fin) frcOff(st);
     const hdrC = hdrWant() && !st.eased.includes('hdr');                          // карта источников HDR считается (и в покое: по ней HDR просыпается)
+    st.dustWhy = !S.degrainDust ? '' : hdrC ? 'включён HDR' : frcL ? 'включена «Плавность»' : znp.use ? 'включены зоны' : '';
+    const dust = !away && S.degrainDust && !st.dustWhy && !st.eased.includes('dust');      // пыль и царапины правда работают
+    // чистка зерна (чистый фильм: спит, но не с работающей пылью); с «Аниме» сети идут по чистому кадру
+    const degrain = dgWanted(st) && dgNap(st, newFrame && !away && st.inFlight < 3, dust);
     const basePass = away || (S.bypass && nt.pass && !S.split && !hdrC && !frcL && !znp.use && !srF && !stv && !anime && !degrain && !dpW);
     // HDR по требованию: источников нет дольше HDR_IDLE_MS -> вывод без HDR (обычный холст), а если всё остальное по нулям, само видео;
     // карта считается на каждый кадр, просыпание по первому признаку (чтение 16 байт каждый кадр, пока отдыхаем)
@@ -8273,9 +8403,8 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     layout();
     const an = anime ? anFrame(st) : null;          // готовый набор сетей (пока новый собирается, идёт прежний или обычная картинка)
     // «Пыль и царапины» показывают кадр с отставанием: что читает <video> помимо чистки и стоит дорого, с ними не уживается
-    st.dustWhy = !S.degrainDust ? '' : hdrC ? 'включён HDR' : frcL ? 'включена «Плавность»' : znp.use ? 'включены зоны' : '';
-    const dg = degrain ? dgFrame(st, S.degrainDust && !st.dustWhy && !st.eased.includes('dust')) : null;
-    if (srF && srF.plan.clean !== !!dg) srF = null;   // набор чистки только что сменился: этот кадр без сети
+    const dg = degrain ? dgFrame(st, dust, newFrame) : null;
+    if (srF && srF.plan.clean !== !!dg) srF = srFrame(st, away);   // чистка только что уснула или проснулась: сеть сразу берёт другой вход
     const pre = an || dg;                           // готовый кадр вместо <video> на входе главного прохода
     if (pre) P.chromaK = 0;                         // цвет уже прошёл через сеть или чистку: сетка хромы видео тут ни при чём
     const frcR =frcL ? frcEnsure(st, frcL === 3 || (frcL === 2 && S.frcHalf)) : null;
@@ -8287,11 +8416,13 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     const znz = znp.use ? znEnsure(st) : null;
     const { device, pipes, sampler } = gpu;
     const dh = st.dh;
-    if (!dhOn) { dh.mul = 0; dh.have = false; dh.tmean = 1; }
+    if (!dhOn) { dh.mul = 0; dh.have = false; dh.tmean = 1; dh.t = 0; }
     // свет атмосферы чуть обесцвечиваем (на 50% к серому той же яркости): цветной свет сдвинул бы оттенки
     const aL = lum3(dh.A);
     const dhA = dh.A.map((x) => aL + (x - aL) * 0.5);
-    const dhOmega = dhOn ? 0.9 * S.dehaze / 100 * dh.mul : 0;
+    // множитель дымки ещё нулевой (темно, ясно): идёт только замер, прозрачность не считается и не применяется
+    const dhNap = dh.mul < DH_SLEEP;
+    const dhOmega = dhOn && !dhNap ? 0.9 * S.dehaze / 100 * dh.mul : 0;
     const sigma = RADII[S.radius] ?? RADII[1];
     // звук ↔ вспышка (опрос анализатора «Kinopub: звук» на каждый прогон; удар будит отдыхающий HDR)
     const sn = hdrC && S.hdrSnd ? sndPoll(st) : null;
@@ -8339,7 +8470,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     const mkBgMain = () => device.createBindGroup({
       layout: mainP.getBindGroupLayout(0),
       entries: [{ binding: 0, resource: sampler }, { binding: 1, resource: pre ? pre.outView : ext }, { binding: 2, resource: st.qMView }, { binding: 3, resource: { buffer: st.ubP } },
-        { binding: 4, resource: st.dhABView || dhNone() }, { binding: 5, resource: st.q16View }].concat(sr ? [{ binding: 10, resource: sr.resV }, { binding: 11, resource: { buffer: sr.sru } }] : [],znz ? zViews().map((resource, i) => ({ binding: 6 + i, resource })) : [], znz && znp.mush ? [{ binding: 8, resource: znz.zmV[znz.zmi] }, { binding: 9, resource: { buffer: znz.ubM } }] : [], xtB),
+        { binding: 4, resource: st.dhABView || dhNone() }, { binding: 5, resource: st.q16View }].concat(sr ? [{ binding: 10, resource: sr.resV }, { binding: 11, resource: { buffer: sr.sru } }, { binding: 17, resource: sr.lowV }] : [],znz ? zViews().map((resource, i) => ({ binding: 6 + i, resource })) : [], znz && znp.mush ? [{ binding: 8, resource: znz.zmV[znz.zmi] }, { binding: 9, resource: { buffer: znz.ubM } }] : [], xtB),
     });
     const dhP = dhOn ? (late ? gpu.lateDhDown() : pipes.dhDown) : null;
     const bgDhDown = dhOn ? device.createBindGroup({
@@ -8353,8 +8484,9 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     const needDown = needGF || S.auto || dhOn || hmap || znp.nets || !!frcR;     // гистограмма нужна и HDR: ключ сцены (порог яркости относителен сцене)
     const rb = (newFrame && st.frame % STATS_EVERY === 0) || (hmap && !st.scene) ? st.rb.find((r) => !r.busy) : null;
     const ts = rb && st.qs && !idlePass;
-    const rbA = dhOn && newFrame && st.frame % STATS_EVERY === 0 ? st.rbA.find((r) => !r.busy) : null;
-    const sharpOn = P.sharp > 0.001;
+    // дымку включили на паузе: новых кадров не будет, меряем стоящий
+    const rbA = dhOn && (newFrame ? st.frame % STATS_EVERY === 0 : v.paused && !dh.t) ? st.rbA.find((r) => !r.busy) : null;
+    const sharpOn = st.sharpOn = P.sharp > 0.001;
     const adaptive = S.sharpMode === 1 && !st.eased.includes('adaptive');
     if (sharpOn && adaptive) aeEnsure(st);
     const xf = { bloom: hdr && (S.xBloom || S.xDirt), streak: hdr && S.xStreak, after: hdr && S.xAfter, rays: hdr && S.xRays };
@@ -8372,8 +8504,11 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     let hdrDo = false, hPrev = st.hI, xReset = false;
     // чтение карты: раз в STATS_EVERY кадров; при «по требованию» около покоя и в покое на каждый новый кадр, а также после перемотки (карта заново)
     const rbH = hdrC && ((newFrame && st.frame % STATS_EVERY === 1) || (S.hdrIdle && (newFrame || !st.hdrHave) && (hIdle || !st.hdrHave || performance.now() - st.hSeen > HDR_IDLE_MS - 200))) ? st.rbH.find((r) => !r.busy) : null;
-    if (hmap && (newFrame || !st.hdrHave)) {
+    // на паузе сменили то, из чего строятся карта и свет «Экспериментов»: пересчитываем по тому же кадру (прошлое не сбрасывается)
+    const mapKey = hmap ? MAP_SET.map((k) => S[k]).join() + hdr : '';
+    if (hmap && (newFrame || !st.hdrHave || (v.paused && mapKey !== st.mapKey))) {
       hdrDo = true;
+      st.mapKey = mapKey;
       const cutFresh = !!st.cutT && st.cutT !== st.hdrCutSeen;
       st.hdrCutSeen = st.cutT || 0;
       const hard = !st.hdrHave || st.hdrReset;            // первый кадр, перемотка, пауза: состояние вспышки сбрасываем всегда
@@ -8439,9 +8574,11 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
       dgEncode(first, st, dg, ext, newFrame);
       if (first !== enc) device.queue.submit([first.finish()]);
     }
-    if (an) anEncode(enc, st, an, ext, dg, newFrame);
     if (sr && srF) srEncode(enc, st, sr, srF.pipes, srF.plan, dg ? dg.outView : ext, newFrame);   // сеть чёткости меряется отдельно
-    if (needDown) pass(enc, downP, bgDown, st.qY, take());
+    if (an) {                                       // «Аниме» сверяет кадр 1/4 с прошлым посчитанным: он нужен раньше сетей
+      anEncode(enc, st, an, ext, dg, newFrame, (e) => pass(e, downP, bgDown, st.qY));
+      if (tsB) tinyPass(enc, st, take());
+    } else if (needDown) pass(enc, downP, bgDown, st.qY, take());
     if (rb && needDown) {
       enc.clearBuffer(st.hist);
       const cp = enc.beginComputePass();
@@ -8462,7 +8599,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
       pass(enc, pipes.blur, st.bgB16H, st.q16B);
       pass(enc, pipes.blur, st.bgB16V, st.q16A);
     }
-    if (dhOn) {                                    // прозрачность по тёмному каналу
+    if (dhOn && (!dhNap || rbA)) {                 // прозрачность по тёмному каналу
       pass(enc, dhP, bgDhDown, st.dhA);
       pass(enc, pipes.minH, st.bgMinH, st.dhB);
       pass(enc, pipes.minV, st.bgMinV, st.dhC);
@@ -8474,9 +8611,11 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
         cp.dispatchWorkgroups(Math.ceil(st.qw / 16), Math.ceil(st.qh / 16));
         cp.end();
       }
-      pass(enc, pipes.blur4, st.bgB4H, st.dhT);
-      pass(enc, pipes.blur4, st.bgB4V, st.dhM);
-      pass(enc, pipes.coefT, st.bgCoefT, st.dhAB);
+      if (!dhNap) {
+        pass(enc, pipes.blur4, st.bgB4H, st.dhT);
+        pass(enc, pipes.blur4, st.bgB4V, st.dhM);
+        pass(enc, pipes.coefT, st.bgCoefT, st.dhAB);
+      }
     }
     if (hdrDo) {                                   // карта бликов и источников света (всё на кадрах 1/4 и 1/16)
       const bgHsrc = device.createBindGroup({
@@ -8591,6 +8730,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
 
     const t0 = performance.now();
     device.queue.submit([enc.finish()]);
+    if (dg) dgPost(st);
     DEPTH.post();
     if (znz) znPost(st, znz);
     if (sr && srF) srPost(st, sr);
@@ -8648,7 +8788,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (rbA) {
       rbA.busy = true;
       rbA.buf.mapAsync(GPUMapMode.READ).then(() => {
-        if (!cur.dead) onDehaze(cur, new Uint32Array(rbA.buf.getMappedRange()).slice());
+        if (!cur.dead) { onDehaze(cur, new Uint32Array(rbA.buf.getMappedRange()).slice()); if (cur === st && cur.video.paused) kick(); }
         rbA.buf.unmap();
         rbA.busy = false;
       }).catch(() => { rbA.busy = false; });
@@ -8999,7 +9139,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   // Стили
   // ======================================================================
   LIFE.addStyle(`
-    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop, .kf-toast, .ka-toast, .vx-toast, .udar-toast, .udar-note) {
+    :is(.ka-pop, .vx-pop, .ka-toast, .vx-toast) {
       --rk-u: 1px;   /* размер под интерфейс плеера окну даёт zoom ниже *∕
 /* единицу --rk-u задаёт место до вставки: на сайте .0625rem (1px при обычном шрифте), в плеере calc(1px * var(--up-ui, 1)) *∕
 /* буквы: 12 нижняя граница *∕
@@ -9019,102 +9159,112 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
 --rk-t-fast: .15s; --rk-t-base: .25s; --rk-ease: cubic-bezier(.2, 0, 0, 1);
 /* поверх картинки, в обеих темах одинаково: подложка, она же под курсором, буквы, окно над фильмом *∕
 --rk-over: rgba(9, 8, 7, .8); --rk-over-hi: rgba(9, 8, 7, .95); --rk-on-over: #f3efe7; --rk-win: rgba(18, 17, 14, .95);
+      /* окно из той же семьи, что меню плеера: подложка и буквы темы; у сообщения на кадре свои *∕
+      --rk-on-over: var(--up-text, #e6e8ea);
+      --rk-over: var(--up-over-video, rgb(8 9 10 / .8));
+      --rk-win: var(--up-surface-solid, #121315);   /* сплошной, как меню плеера: иначе просвечивает кнопка «играть» *∕
     }
-    #uniplayer :is(.kf-btn, .ka-btn, .vx-btn, .kf-pop, .ka-pop, .vx-pop) { --kp-accent: var(--art-theme, #7ab0ff); }
-    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop) {
-      position: absolute; right: 12px; bottom: calc(var(--player-bottom-height, 84px) + 8px); z-index: 60; box-sizing: border-box;
-      width: 300px; max-height: calc(100% - var(--player-bottom-height, 84px) - 24px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
-      padding: var(--rk-s-12); border: 0; border-radius: var(--rk-r-md);
-      background: var(--rk-win); box-shadow: var(--rk-shadow-3); backdrop-filter: blur(12px);
-      color: #e6e2da; font: 13px/1.35 var(--rk-ff, system-ui, sans-serif); text-align: left; text-shadow: none;
+    :is(.ka-pop, .vx-pop) { --kp-accent: var(--up-accent); }
+    /* шапку с «назад» и крестиком рисует плеер; в нашем окне у неё наш фон и наши отступы *∕
+    #uniplayer :is(.ka-pop, .vx-pop) > .up-bridge__head { top: calc(-1 * var(--rk-s-12)); margin: calc(-1 * var(--rk-s-12)) calc(-1 * var(--rk-s-12)) 8px; padding: var(--up-gap-3, 6px); background: var(--up-surface-solid, #121315); }
+    :is(.ka-pop, .vx-pop) {
+      position: absolute; right: 12px; bottom: 60px; z-index: 85; box-sizing: border-box; zoom: var(--up-ui, 1);   /* низ и масштаб те же, что у меню плеера *∕
+      width: 300px; max-width: calc(100% - 24px); max-height: min(calc(100% - 80px), 640px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+      padding: var(--rk-s-12); border: 0; border-radius: var(--up-window-radius, 10px);
+      background: var(--rk-win); box-shadow: var(--up-shadow-3, var(--rk-shadow-3)); scrollbar-color: var(--up-switch-off, auto) transparent;
+      color: var(--rk-on-over); font: 14px/1.35 var(--up-font, system-ui, sans-serif); text-align: left; text-shadow: none;
       display: none; cursor: default; user-select: none;
+      /* появляется и уходит как меню плеера *∕
+      opacity: 0; translate: 0 6px;
+      transition: opacity var(--up-window-time, .18s) var(--up-ease, ease), translate var(--up-window-time, .18s) var(--up-ease, ease), display var(--up-window-time, .18s) allow-discrete;
     }
-    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).open { display: block; }
+    :is(.ka-pop, .vx-pop):not(.open) { pointer-events: none; }
+    :is(.ka-pop, .vx-pop).open { display: block; opacity: 1; translate: 0 0; }
+    @starting-style { :is(.ka-pop, .vx-pop).open { opacity: 0; translate: 0 6px; } }
+    @media (prefers-reduced-motion: reduce) { :is(.ka-pop, .vx-pop) { transition: none; } }
     /* высокое окно: содержимое в две колонки. Не хватает ширины или одна колонка спрятана: в одну *∕
-    :is(.kf-pop, .ka-pop, .vx-pop, .udar-pop).rk-wide:not(:has(.rk-cols > .rk-no)) { width: 592px; }
+    :is(.ka-pop, .vx-pop).rk-wide:not(:has(.rk-cols > .rk-no)) { width: 592px; }
     .rk-cols { display: flex; flex-flow: row wrap; align-items: flex-start; gap: 0 var(--rk-s-16); }
     .rk-cols > div { flex: 1 1 260px; min-width: 0; }
-    #uniplayer :is(.kf-pop, .ka-pop, .vx-pop) {
-      z-index: 85; zoom: var(--up-ui, 1);   /* как интерфейс плеера (на Krasview тема увеличивает его через --up-ui) *∕
-      bottom: 52px; max-width: calc(100% - 24px); max-height: min(calc(100% - 72px), 640px);   /* низ там же, где у меню плеера *∕
-    }
-    :is(.kf-head, .ka-head, .vx-head) { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); margin-bottom: 8px; font-size: var(--rk-fs-md); font-weight: var(--rk-fw-medium); }
-    :is(.kf-lab, .ka-lab, .vx-lab) { display: flex; justify-content: space-between; margin-bottom: 4px; color: #b8b2a6; }
-    :is(.kf-lab, .ka-lab, .vx-lab) b { color: #fff; font-weight: var(--rk-fw-medium); font-variant-numeric: tabular-nums; }
-    :is(.kf-pop, .ka-pop, .vx-pop) input[type=range] { width: 100%; margin: 0; accent-color: var(--kp-accent, #2ecc71); cursor: pointer; }
-    :is(.kf-off, .ka-body.ka-off, .vx-off) { opacity: .4; pointer-events: none; }
+    :is(.ka-head, .vx-head) { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); margin-bottom: 8px; font-size: var(--up-size-3, 14px); font-weight: var(--up-weight-bold, 600); }
+    :is(.ka-lab, .vx-lab) { display: flex; justify-content: space-between; margin-bottom: 4px; color: color-mix(in srgb, var(--rk-on-over) 74%, transparent); }
+    :is(.ka-lab, .vx-lab) b { color: var(--up-text-strong, #fff); font-weight: var(--rk-fw-medium); font-variant-numeric: tabular-nums; }
+    :is(.ka-pop, .vx-pop) input[type=range] { width: 100%; margin: 0; accent-color: var(--kp-accent, #2ecc71); cursor: pointer; }
+    :is(.ka-body.ka-off, .vx-off) { opacity: .4; pointer-events: none; }
 
     /* выбор одного из нескольких *∕
-    :is(.kf-seg, .ka-seg, .vx-seg) { display: flex; flex-wrap: wrap; gap: var(--rk-s-4); padding: 3px; border-radius: calc(var(--rk-r-xs) + 3px); background: rgba(255, 255, 255, .06); }
-    :is(.kf-seg, .ka-seg, .vx-seg) button { flex: 1; padding: 5px 0; border: 0; border-radius: var(--rk-r-xs); background: transparent; color: #cbc5b9; font: inherit; cursor: pointer; }
-    :is(.kf-seg, .ka-seg, .vx-seg) button:hover { background: rgba(255, 255, 255, .08); }
-    :is(.kf-seg, .ka-seg, .vx-seg) button.on { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
+    :is(.ka-seg, .vx-seg) { display: flex; flex-wrap: wrap; gap: var(--rk-s-4); padding: 3px; border-radius: calc(var(--rk-r-xs) + 3px); background: color-mix(in srgb, var(--rk-on-over) 6%, transparent); }
+    :is(.ka-seg, .vx-seg) button { flex: 1; padding: 5px 0; border: 0; border-radius: var(--rk-r-xs); background: transparent; color: color-mix(in srgb, var(--rk-on-over) 82%, transparent); font: inherit; cursor: pointer; }
+    :is(.ka-seg, .vx-seg) button:hover { background: color-mix(in srgb, var(--rk-on-over) 8%, transparent); }
+    :is(.ka-seg, .vx-seg) button.on { background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); }
 
-    /* выключатель *∕
-    :is(.kf-switch, .ka-switch, .vx-switch) { position: relative; flex: none; width: 36px; height: 20px; cursor: pointer; }
-    :is(.kf-switch, .ka-switch, .vx-switch) input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-    :is(.kf-switch, .ka-switch, .vx-switch) i { position: absolute; inset: 0; border-radius: var(--rk-r-full); background: rgba(255, 255, 255, .18); transition: background var(--rk-t-fast); pointer-events: none; }
-    :is(.kf-switch, .ka-switch, .vx-switch) i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform var(--rk-t-fast); }
-    :is(.kf-switch, .ka-switch, .vx-switch) input:checked + i { background: var(--kp-accent, #2ecc71); }
-    :is(.kf-switch, .ka-switch, .vx-switch) input:checked + i::after { background: var(--up-on-accent, #fff); transform: translateX(16px); }
+    /* выключатель: тот же, что у плеера *∕
+    :is(.ka-switch, .vx-switch) { position: relative; flex: none; width: var(--up-switch-width, 34px); height: var(--up-switch-height, 20px); cursor: pointer; }
+    :is(.ka-switch, .vx-switch) input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+    :is(.ka-switch, .vx-switch) i { position: absolute; inset: 0; border-radius: var(--rk-r-full); background: var(--up-switch-off, rgb(255 255 255 / .24)); transition: background var(--rk-t-fast); pointer-events: none; }
+    :is(.ka-switch, .vx-switch) i::after { content: ""; position: absolute; top: 2px; left: 2px; width: var(--up-switch-knob, 16px); height: var(--up-switch-knob, 16px); border-radius: 50%; background: var(--rk-on-over); transition: transform var(--rk-t-fast); }
+    :is(.ka-switch, .vx-switch) input:checked + i { background: var(--up-accent-on-surface, var(--kp-accent, #2ecc71)); }
+    :is(.ka-switch, .vx-switch) input:checked + i::after { background: var(--up-surface-solid, #121315); transform: translateX(calc(var(--up-switch-width, 34px) - var(--up-switch-height, 20px))); }
 
-    :is(.kf-note, .ka-note, .vx-note) { margin: 4px 0 6px; color: #a8a297; font-size: var(--rk-fs-xs); line-height: 1.4; }
-    :is(.kf-sep, .ka-sep, .vx-sep) { height: 1px; margin: 10px 0; background: rgba(255, 255, 255, .08); }
-    :is(.kf-pop, .ka-pop, .vx-pop) kbd { padding: 1px 4px; border-radius: 4px; background: rgba(255, 255, 255, .1); color: #dcd7cc; font: 12px ui-monospace, monospace; }   /* design: клавиша мельче плашки, 6 на ней уже круг *∕
-    :is(.kf-foot, .ka-foot, .vx-foot) { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .08); color: #a8a297; font-size: var(--rk-fs-xs); font-variant-numeric: tabular-nums; }
-    :is(.kf-foot, .vx-foot) { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--rk-s-8); }
+    :is(.ka-note, .vx-note) { margin: 4px 0 6px; color: color-mix(in srgb, var(--rk-on-over) 66%, transparent); font-size: var(--rk-fs-xs); line-height: 1.4; }
+    :is(.ka-sep, .vx-sep) { height: 1px; margin: 10px 0; background: color-mix(in srgb, var(--rk-on-over) 8%, transparent); }
+    :is(.ka-pop, .vx-pop) kbd { padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--rk-on-over) 10%, transparent); color: color-mix(in srgb, var(--rk-on-over) 88%, transparent); font: 12px ui-monospace, monospace; }   /* design: клавиша мельче плашки, 6 на ней уже круг *∕
+    :is(.ka-foot, .vx-foot) { margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--rk-on-over) 8%, transparent); color: color-mix(in srgb, var(--rk-on-over) 66%, transparent); font-size: var(--rk-fs-xs); font-variant-numeric: tabular-nums; }
+    :is(.vx-foot) { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--rk-s-8); }
     :is(.ka-foot, .vx-foot) .err { color: #ff8a80; }
-    :is(.kf-reset, .ka-reset, .vx-reset) { flex: none; padding: 0; border: 0; background: none; color: #b8b2a6; font: inherit; cursor: pointer; }
-    :is(.kf-reset, .ka-reset, .vx-reset):hover { color: #fff; text-decoration: underline; }
+    :is(.ka-reset, .vx-reset) { flex: none; padding: 0; border: 0; background: none; color: color-mix(in srgb, var(--rk-on-over) 74%, transparent); font: inherit; cursor: pointer; }
+    :is(.ka-reset, .vx-reset):hover { color: var(--up-text-strong, #fff); text-decoration: underline; }
+
+    /* пока открыто окно, сообщение не ложится на его заголовок *∕
+    .up-root:has(.up-settings:not([data-up-leaving]), :is(.ka-pop, .vx-pop).open) :is(.ka-toast, .vx-toast) { visibility: hidden; }
 
     /* короткое сообщение вверху кадра *∕
-    :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) {
-      position: absolute; top: 20px; left: 50%; z-index: 61; transform: translateX(-50%); padding: 7px 14px; border-radius: var(--rk-r-sm);
-      background: var(--rk-over); color: #fff; font: 600 14px/1.3 var(--rk-ff, system-ui, sans-serif); pointer-events: none;
+    :is(.ka-toast, .vx-toast) {
+      position: absolute; top: 20px; left: 50%; z-index: 90; transform: translateX(-50%); padding: 7px 14px; border-radius: var(--rk-r-sm);
+      background: var(--rk-over); color: #fff; font: 600 14px/1.3 var(--up-font, system-ui, sans-serif); pointer-events: none;
     }
-    #uniplayer :is(.kf-toast, .ka-toast, .vx-toast, .udar-toast) { z-index: 90; }
     .vx-pop .vx-head { margin-bottom: 6px; }
-    html.vx-on media-player video, html.vx-on #uniplayer video { filter: none !important; }
+    html.vx-on #uniplayer video { filter: none !important; }
     .vx-canvas { position: absolute; display: block; pointer-events: none; visibility: hidden; }
-    /* в Uniplayer: холст над <video> (Artplayer, z-index 10), под субтитрами (20) и панелью управления (60) *∕
+    /* холст над <video>, под субтитрами и панелью плеера *∕
     #uniplayer .vx-canvas { z-index: 12; }
     .vx-toast.vx-corner { left: 20px; transform: none; max-width: 70%; }
 
     .vx-btn.is-err { color: #ff6b6b; }
 
     .vx-pop [hidden] { display: none !important; }
-    .vx-s { display: grid; grid-template-columns: 104px 1fr 40px; align-items: center; gap: var(--rk-s-6); margin: 4px 0; min-height: 22px; color: #b9bac3; }
-    .vx-s b { color: #fff; font-weight: var(--rk-fw-medium); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: var(--rk-fs-xs); }
-    .vx-s.vx-pick { grid-template-columns: 104px 1fr; }
-    .vx-pop select { width: 100%; min-width: 0; background: rgba(255, 255, 255, .08); color: #e8e8ec; border: 0; border-radius: var(--rk-r-xs); padding: 4px 6px; font: inherit; }
-    .vx-pop select option, .vx-pop select optgroup { background: #1c1c22; }
+    .vx-s { display: grid; grid-template-columns: 118px 1fr 40px; align-items: center; gap: var(--rk-s-6); margin: 4px 0; min-height: 22px; color: color-mix(in srgb, var(--rk-on-over) 80%, transparent); }
+    .vx-s b { color: var(--up-text-strong, #fff); font-weight: var(--rk-fw-medium); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: var(--rk-fs-xs); }
+    .vx-s.vx-pick { grid-template-columns: 118px 1fr; }
+    .vx-pop select { width: 100%; min-width: 0; background: color-mix(in srgb, var(--rk-on-over) 8%, transparent); color: var(--rk-on-over); border: 0; border-radius: var(--rk-r-xs); padding: 4px 6px; font: inherit; }
+    .vx-pop select option, .vx-pop select optgroup { background: var(--up-surface-solid, #1c1c22); }
     .vx-pop .vx-line { margin: 5px 0; }
     .vx-pop .vx-row { margin: 6px 0; }
     .vx-presets { display: flex; flex-wrap: wrap; gap: var(--rk-s-4); margin: 8px 0 6px; }
-    .vx-presets button { flex: 1 1 auto; border: 0; border-radius: var(--rk-r-xs); padding: 6px 8px; background: rgba(255, 255, 255, .08); color: #e8e8ec; font: inherit; cursor: pointer; }
-    .vx-presets button:hover { background: rgba(255, 255, 255, .14); }
+    .vx-presets button { flex: 1 1 auto; border: 0; border-radius: var(--rk-r-xs); padding: 6px 8px; background: color-mix(in srgb, var(--rk-on-over) 8%, transparent); color: var(--rk-on-over); font: inherit; cursor: pointer; }
+    .vx-presets button:hover { background: color-mix(in srgb, var(--rk-on-over) 14%, transparent); }
     .vx-pop.vx-pop-extra { width: 520px; }
     .vx-pop.vx-pop-extra:has(.vx-side:not([hidden]) details[open]) { width: 812px; }
     .vx-pop-extra .vx-cols > :first-child { flex-basis: 480px; }
-    .vx-now { display: flex; justify-content: space-between; align-items: baseline; gap: var(--rk-s-8); margin: 8px 0 2px; font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-bold); color: #fff; }
+    .vx-now { display: flex; justify-content: space-between; align-items: baseline; gap: var(--rk-s-8); margin: 8px 0 2px; font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-bold); color: var(--up-text-strong, #fff); }
     .vx-now b { font-variant-numeric: tabular-nums; }
     .vx-reel { display: flex; align-items: flex-start; gap: var(--rk-s-6); }
-    .vx-arrow { flex: 0 0 46px; height: 76px; border: 0; border-radius: var(--rk-r-xs); display: grid; place-items: center; padding: 0; background: rgba(255, 255, 255, .16); color: #fff; cursor: pointer; user-select: none; touch-action: none; }
-    .vx-arrow:hover { background: rgba(255, 255, 255, .28); }
+    .vx-arrow { flex: 0 0 46px; height: 76px; border: 0; border-radius: var(--rk-r-xs); display: grid; place-items: center; padding: 0; background: color-mix(in srgb, var(--rk-on-over) 16%, transparent); color: var(--up-text-strong, #fff); cursor: pointer; user-select: none; touch-action: none; }
+    .vx-arrow:hover { background: color-mix(in srgb, var(--rk-on-over) 28%, transparent); }
     .vx-groups { display: flex; gap: var(--rk-s-2); margin: 6px 0; }
-    .vx-groups button { flex: 1; border: 0; border-bottom: 2px solid transparent; padding: 4px 0; background: transparent; color: #a9aab3; font: inherit; font-size: var(--rk-fs-md); cursor: pointer; }
-    .vx-groups button.on { color: #fff; border-bottom-color: var(--kp-accent, #2ecc71); }
+    .vx-groups button { flex: 1; border: 0; border-bottom: 2px solid transparent; padding: 4px 0; background: transparent; color: color-mix(in srgb, var(--rk-on-over) 72%, transparent); font: inherit; font-size: var(--rk-fs-md); cursor: pointer; }
+    .vx-groups button.on { color: var(--up-text-strong, #fff); border-bottom-color: var(--kp-accent, #2ecc71); }
     .vx-strip { flex: 1; min-width: 0; position: relative; display: flex; align-items: flex-start; gap: var(--rk-s-6); overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; cursor: grab; }
     .vx-strip::-webkit-scrollbar { display: none; }
-    .vx-tile { flex: 0 0 144px; border: 0; padding: 0; background: transparent; color: #c9cad2; font: inherit; font-size: var(--rk-fs-md); line-height: 1.2; text-align: center; cursor: pointer; }
+    .vx-tile { flex: 0 0 144px; border: 0; padding: 0; background: transparent; color: color-mix(in srgb, var(--rk-on-over) 85%, transparent); font: inherit; font-size: var(--rk-fs-md); line-height: 1.2; text-align: center; cursor: pointer; }
     .vx-tile i { display: block; box-sizing: border-box; height: 76px; border: 3px solid transparent; border-radius: var(--rk-r-xs); background: #000; overflow: hidden; }
     .vx-tile canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
     .vx-tile span { display: block; margin-top: 4px; min-height: 34px; }
-    .vx-tile.on { color: #fff; }
+    .vx-tile.on { color: var(--up-text-strong, #fff); }
     .vx-tile.on i { border-color: var(--kp-accent, #2ecc71); }
-    .vx-before { display: block; width: 100%; margin: 6px 0; border: 0; border-radius: var(--rk-r-xs); padding: 6px; background: rgba(255, 255, 255, .08); color: #e8e8ec; font: inherit; cursor: pointer; touch-action: none; user-select: none; }
-    .vx-before:hover { background: rgba(255, 255, 255, .14); }
-    .vx-before.on { background: rgba(255, 255, 255, .28); }
+    .vx-before { display: block; width: 100%; margin: 6px 0; border: 0; border-radius: var(--rk-r-xs); padding: 6px; background: color-mix(in srgb, var(--rk-on-over) 8%, transparent); color: var(--rk-on-over); font: inherit; cursor: pointer; touch-action: none; user-select: none; }
+    .vx-before:hover { background: color-mix(in srgb, var(--rk-on-over) 14%, transparent); }
+    .vx-before.on { background: color-mix(in srgb, var(--rk-on-over) 28%, transparent); }
     .vx-btn2 { display: block; width: 100%; margin: 4px 0 8px; border: 0; border-radius: var(--rk-r-xs); padding: 6px; background: var(--kp-accent, #2ecc71); color: var(--up-on-accent, #fff); font: inherit; cursor: pointer; }
     .vx-row { margin: 9px 0; }
 
@@ -9122,24 +9272,24 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     .vx-pop .vx-cols { flex-direction: row-reverse; }
     .vx-pop:has(.vx-side:not([hidden]) details[open]) { width: 592px; }
     .vx-pop-main:not(.rk-wide) .vx-side { display: none; }
-    .vx-side-btn { padding: 4px 0; border: 0; background: none; color: #b9bac3; font: inherit; font-weight: var(--rk-fw-medium); cursor: pointer; }
-    .vx-side-btn:hover { color: #fff; }
+    .vx-side-btn { padding: 4px 0; border: 0; background: none; color: color-mix(in srgb, var(--rk-on-over) 80%, transparent); font: inherit; font-weight: var(--rk-fw-medium); cursor: pointer; }
+    .vx-side-btn:hover { color: var(--up-text-strong, #fff); }
     .vx-cols:has(.vx-side.rk-no) .vx-side-btn { display: none; }
 
     .vx-more { margin-top: 6px; }
-    .vx-more > summary { cursor: pointer; color: #b9bac3; padding: 4px 0; font-weight: var(--rk-fw-medium); list-style-position: inside; }
-    .vx-more > summary:hover { color: #fff; }
+    .vx-more > summary { cursor: pointer; color: color-mix(in srgb, var(--rk-on-over) 80%, transparent); padding: 4px 0; font-weight: var(--rk-fw-medium); list-style-position: inside; }
+    .vx-more > summary:hover { color: var(--up-text-strong, #fff); }
     .vx-more[open] > summary { margin-bottom: 2px; }
-    .vx-line { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); margin: 9px 0; color: #b9bac3; }
+    .vx-line { display: flex; align-items: center; justify-content: space-between; gap: var(--rk-s-8); margin: 9px 0; color: color-mix(in srgb, var(--rk-on-over) 80%, transparent); }
     .vx-confirm { color: #ffb4a8; }
     .vx-confirm[hidden] { display: none; }
 
     .vx-lvls { display: flex; flex-direction: column; gap: var(--rk-s-4); }
     .vx-lvl { display: flex; flex-direction: column; align-items: flex-start; gap: var(--rk-s-2); border: 0; border-radius: var(--rk-r-xs); padding: 6px 9px; text-align: left;
-      background: rgba(255, 255, 255, .06); color: #c9cad2; font: inherit; cursor: pointer; }
-    .vx-lvl b { font-weight: var(--rk-fw-medium); color: #e8e8ec; }
-    .vx-lvl span { font-size: var(--rk-fs-xs); color: #8f909a; }
-    .vx-lvl:hover { background: rgba(255, 255, 255, .1); }
+      background: color-mix(in srgb, var(--rk-on-over) 6%, transparent); color: color-mix(in srgb, var(--rk-on-over) 85%, transparent); font: inherit; cursor: pointer; }
+    .vx-lvl b { font-weight: var(--rk-fw-medium); color: var(--rk-on-over); }
+    .vx-lvl span { font-size: var(--rk-fs-xs); color: color-mix(in srgb, var(--rk-on-over) 64%, transparent); }
+    .vx-lvl:hover { background: color-mix(in srgb, var(--rk-on-over) 10%, transparent); }
     .vx-lvl.on { background: var(--kp-accent, #2ecc71); }
     .vx-lvl.on b, .vx-lvl.on span { color: var(--up-on-accent, #fff); }
     .vx-lvl:disabled { opacity: .35; cursor: default; }
@@ -9151,50 +9301,6 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
 .vx-pr { display: grid; grid-template-columns: 1fr auto; align-items: center; padding-left: 14px; }
 .vx-pr input[type=range] { grid-column: 1 / -1; }
   `);
-
-  // Часть рисунков из Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute this software
-  // for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
-  // THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE. Остальные свои
-  const rkLine = (d) => `<path d="${d}"/>`, rkFill = (d) => `<path fill="currentColor" d="${d}"/>`;
-  const rkRing = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`, rkDot = (x, y, r) => `<circle fill="currentColor" cx="${x}" cy="${y}" r="${r}"/>`;
-  const rkBox = (x, y, w, h, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
-  // стрелка по кругу и надпись внутри; dir: -1 назад, 1 вперёд
-  const rkTurn = (dir, text) => rkLine(dir < 0 ? 'M11.5 4a8.8 8.8 0 1 1-8.3 8.8M14.6 1L11.3 4l3.3 3' : 'M12.5 4a8.8 8.8 0 1 0 8.3 8.8M9.4 1l3.3 3-3.3 3')
-    + `<text x="12" y="15.7" text-anchor="middle" fill="currentColor" stroke="none" font-size="8.4" font-weight="700" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">${text}</text>`;
-  const RK_SPEAKER = rkFill('M11.5 4.5L7 8.5H4a1.5 1.5 0 0 0-1.5 1.5v4A1.5 1.5 0 0 0 4 15.5h3l4.5 4z');
-  const RK_ICON = {
-    // ---------- полоса и обложка плеера ----------
-    play: '<path fill="currentColor" stroke="none" transform="translate(-.083)" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/>',
-    prev: rkLine('M5 5v14') + rkFill('M19.5 5.5v13L9.5 12z'),
-    next: rkLine('M19 5v14') + rkFill('M4.5 5.5v13l10-6.5z'),
-    // дальняя волна гаснет, когда тише половины (up-vol-low)
-    vol: RK_SPEAKER + rkLine('M15.3 9a4.3 4.3 0 0 1 0 6') + '<path class="up-vol-far" d="M18.4 5.8a8.8 8.8 0 0 1 0 12.4"/>',
-    volOff: RK_SPEAKER + rkLine('M16 9.5l5 5M21 9.5l-5 5'),
-    full: rkLine('M14.5 3.5h6v6M20.5 3.5l-6.5 6.5M9.5 20.5h-6v-6M3.5 20.5l6.5-6.5'),
-    fullOff: rkLine('M20 10h-6V4M14 10l6.5-6.5M4 14h6v6M10 14l-6.5 6.5'),
-    mic: rkLine('M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3'),
-    tune: rkLine('M20 7h-9M14 17H5') + rkRing(17, 17, 3) + rkRing(7, 7, 3),
-    skipBack: rkTurn(-1, 15), skipFwd: rkTurn(1, 15), orig: rkTurn(-1, 'ор'),
-    // ---------- меню «Улучшения» ----------
-    sound: rkLine('M3 10.5v3M7.5 7v10M12 3v18M16.5 7v10M21 10.5v3'),
-    picture: rkRing(12, 12, 9.5) + rkLine('M14.3 8l5.5 9.5M9.7 8h10.9M7.4 12l5.5-9.5M9.7 16L4.2 6.5M14.3 16H3.4M16.6 12l-5.5 9.5'),
-    extra: rkLine('M10.5 4.5l1.8 5a2.5 2.5 0 0 0 1.5 1.5l5 1.8-5 1.8a2.5 2.5 0 0 0-1.5 1.5l-1.8 5-1.8-5a2.5 2.5 0 0 0-1.5-1.5l-5-1.8 5-1.8a2.5 2.5 0 0 0 1.5-1.5z')
-      + '<path fill="currentColor" stroke="none" d="M19 1.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/>',
-    fine: rkLine('M5 3v9M5 17v4M12 3v3M12 11v10M19 3v11M19 19v2') + rkDot(5, 14.5, 2.5) + rkDot(12, 8.5, 2.5) + rkDot(19, 16.5, 2.5),
-    hdr: rkDot(12, 12, 4.2) + rkLine('M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8'),
-    hfx: rkLine('M1.5 12h21M18 5.5l1-1M5 19.5l1-1M18 18.5l1 1M5 4.5l1 1') + rkFill('M12 4.5l1.7 5.8L17.5 12l-3.8 1.7L12 19.5l-1.7-5.8L6.5 12l3.8-1.7z'),
-    smooth: rkDot(16, 12, 5.5) + rkLine('M2 12h5M4.5 7.5h5M4.5 16.5h5'),
-    nets: rkDot(12, 12, 3) + rkRing(4.5, 5, 2) + rkRing(19.5, 5, 2) + rkRing(4.5, 19, 2) + rkRing(19.5, 19, 2) + rkLine('M6 6.4l3.7 3.5M18 6.4l-3.7 3.5M6 17.6l3.7-3.5M18 17.6l-3.7-3.5'),
-    anime: rkLine('M2.5 4.5c5 1.6 14 1.6 19 0M5 10.5h14M7.5 6v15M16.5 6v15M12 6v4.5'),
-    frame: rkBox(2.5, 4, 19, 16, 2.5) + '<path fill="currentColor" stroke="none" d="M2.5 9V6.5A2.5 2.5 0 0 1 5 4h14a2.5 2.5 0 0 1 2.5 2.5V9zM2.5 15v2.5A2.5 2.5 0 0 0 5 20h14a2.5 2.5 0 0 0 2.5-2.5V15z"/>',
-    udar: rkFill('M13.5 2L4.5 13.5H11L9.5 22l10-12.5H13z'),
-    skip: rkLine('M3 13.5a9 9 0 0 1 17.5-2.5M21 5.5V11h-5.5') + rkDot(12, 17, 2.5),
-    away: rkBox(2.5, 4, 19, 16, 2.5) + '<path stroke-width="2.6" d="M9.7 9.3v5.4M14.3 9.3v5.4"/>',
-    // ---------- общие ----------
-    check: rkLine('M4.5 12.5l5 5 10-11'), left: rkLine('M15 5l-7 7 7 7'), right: rkLine('M9 5l7 7-7 7'),
-    eye: rkLine('M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z') + rkDot(12, 12, 3),
-  };
-  const rkIcon = (name, line = 1.75, size = 24) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${line}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RK_ICON[name]}</svg>`;
 
   // ======================================================================
   // Основа панелей
@@ -9224,7 +9330,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   const sect = (panel, title, body, { open = false, flag = '' } = {}) =>
     `<details class="vx-more" data-see-box name="vx-${panel}"${open ? ' open' : ''}${flag ? ` data-flag="${flag}"` : ''}><summary>${title}</summary>${body}</details>`;
   const headHtml = (title, k, hint) =>
-    `<div class="vx-head"${k ? tip(k) : ''}><span>${title}</span>${k ? `<label class="vx-switch"${hint ? ` title="${hint}"` : ''}><input type="checkbox" data-k="${k}"><i></i></label>` : ''}</div>`;
+    `<div class="vx-head" data-up-row${k ? tip(k) : ''}><span>${title}</span>${k ? `<label class="vx-switch"${hint ? ` title="${hint}"` : ''}><input type="checkbox" data-k="${k}"><i></i></label>` : ''}</div>`;
   const footHtml = () =>
     `<div class="vx-foot" data-see-box><span data-stat data-see="stat"></span><button type="button" class="vx-reset" data-see="reset" data-reset${tip('reset')}>Сбросить</button></div>`;
 
@@ -9236,6 +9342,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     const p = PANELS[id];
     const pop = document.createElement('div');
     pop.className = 'vx-pop vx-pop-' + id + (p.wide ? ' rk-wide' : '');
+    pop.dataset.upPicture = '';   // пока тянут его ползунок, Плеер убирает всё остальное
     pop.innerHTML = p.build();
     for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'wheel', 'keydown', 'keyup', 'touchstart', 'touchend']) {
       pop.addEventListener(ev, (e) => e.stopPropagation());
@@ -9321,10 +9428,10 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     if (id) syncUi();
   }
 
-  function newButton(h, id) {
+  function newButton(id) {
     const p = PANELS[id];
-    const btn = document.createElement(h.up ? 'div' : 'button');
-    if (!h.up) { btn.type = 'button'; btn.className = 'control-button vx-btn'; } else btn.className = 'vx-btn';
+    const btn = document.createElement('div');
+    btn.className = 'vx-btn';
     btn.setAttribute('aria-label', p.title);
     btn.title = p.title + (p.key ? ` (${MOD}${p.key} вкл/выкл)` : '');
     btn.innerHTML = p.icon;
@@ -9343,11 +9450,11 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   }
 
   function mountPanel(h, id) {
-    const p = PANELS[id], btn = newButton(h, id);
+    const p = PANELS[id], btn = newButton(id);
     if (!HOST.addButton(h, btn, p.btn, p.index, p.toggle)) return false;
     BTN[id] = btn;
     const pop = POP[id] = buildPanel(id);
-    if (h.up) HOST.isolate(pop);
+    HOST.isolate(pop);
     h.root.appendChild(pop);
     if (p.mounted) p.mounted(pop);
     return true;
@@ -9399,7 +9506,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     ['Цвет', [['vibrance', 'Живые цвета', 'vibrance'], ['bsat', 'Насыщенность', 'bsat', -50], ['eDense', 'Плотность', 'eDense'], ['eApart', 'Цвет врозь', 'eApart'], ['nature', 'Память цвета'],
       ['sat', 'Цветность'], ['toneS', 'Цвет теней', 'eTone'], ['toneL', 'Цвет светов', 'eTone']]],
     ['Детали', [['detail', 'Чёткость', 'detail'], ['sharp', 'Резкость', 'sharp'], ['volume', 'Объём', 'volume'], ['fine', 'Фактура', 'fine'], ['calm', 'Спокойный фон'], ['deband', 'Ступеньки']]],
-    ['Плёнка', [['grain', 'Зерно', 'grain'], ['hal', 'Ореол у ламп']]],
+    ['Плёнка', [['grain', 'Добавить зерно', 'grain'], ['hal', 'Ореол у ламп']]],
     ['Стили', ['Плёнка', 'Серебро', 'Огонь и лёд', 'Золотой час', 'Пустынный зной', 'Трёхцветка', 'Лунный холод', 'Холодный триллер', 'Северный холод', 'Неон', 'Ночной город'].map((n) => [n, n])],
   ];
   const pilotListHtml = () => PILOT_LIST.map(([group, rows], g) => `<label class="vx-pg"><input type="checkbox" data-pgroup="${g}"> <b>${group}</b></label>`
@@ -9482,15 +9589,15 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
         </div>
         <div class="vx-side" data-see-box>
           <div data-manual>${sw('ml', 'Объём')}${slider('volume', 'Сила', { dep: 'ml' })}</div>
-          ${sw('dehazeOn', 'Убирать дымку')}${slider('dehaze', 'Сила', { dep: 'dehazeOn' })}
           <div data-manual>${sw('tone', 'Свет и контраст')}
           ${slider('bgamma', 'Яркость', { dep: 'tone', min: -100 })}
           ${slider('bcontrast', 'Контраст', { dep: 'tone', min: -100 })}
           ${slider('bsat', 'Насыщенность', { dep: 'tone', min: -100 })}</div>
-          ${slider('grain', 'Зерно')}
-          ${sw('degrain', 'Убирать зерно')}${slider('degrainK', 'Насколько', { dep: 'degrain' })}${sw('degrainDust', 'Пыль и царапины', { dep: 'degrain' })}
+          ${sw('degrain', 'Убирать зерно')}${slider('degrainK', 'Сила', { dep: 'degrain' })}${sw('degrainDust', 'Пыль и царапины', { dep: 'degrain' })}
+          ${sw('dehazeOn', 'Убирать дымку')}${slider('dehaze', 'Сила', { dep: 'dehazeOn' })}
           <div class="vx-s vx-pick" ${seeAttr('scaler')}${tip('scaler')}><span>Увеличение</span><select data-k="scaler">${SCALER_LIST.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></div>
           <div class="vx-note" data-scnow ${seeAttr('scaler')}></div>
+          ${slider('grain', 'Добавить зерно')}
         </div>
       </div>
       ${footHtml()}`,
@@ -10176,7 +10283,7 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   function frcPlan(s) {
     const fr = s.frc;
     const lvl = frcEff(s);
-    if (!S.on || lvl <= 0 || !gpu || frcErr() || s.eased.includes('smooth')) return 0;
+    if (!S.on || lvl <= 0 || !gpu || frcErr()) return 0;
     if (!frcInit()) return 0;
     const fps = 1000 / s.fi;
     const target = S.frcFps ? Math.min(S.frcFps, fr.hz * 1.05) : fr.hz;
@@ -10379,10 +10486,10 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
 
   // снятые ступени плавности возвращаются так же, как шаги в ease.js: спокойно дольше hold — на ступень назад;
   // снова тяжело вскоре после возврата — ждём вдвое дольше
-  function frcBack(s, now, util) {
+  function frcBack(s, now) {
     const fr = s.frc;
     if (!fr.back.length) return;
-    if (util > 0.3 || fr.miss.length >= 3 || fr.pressure === 'serious' || fr.pressure === 'critical' || s.eased.includes('smooth')
+    if (fr.miss.length >= 3 || fr.pressure === 'serious' || fr.pressure === 'critical'
       || droppedRecent(s) >= DROP_LIMIT || (s.lagLog.length >= CALM_MIN && lagShare(s, calmLimit(s)) > CALM_SHARE)) { fr.calmT = now; return; }
     if (now - fr.calmT < fr.hold) return;
     Object.assign(fr, fr.back.pop());
@@ -10396,6 +10503,24 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
   }
   // настройку плавности сменили: облегчение начинается с чистого листа
   function frcFresh(fr) { fr.cap = 99; fr.tlStep = 0; fr.back.length = 0; fr.hold = BACK_HOLD; }
+
+  // ступенью ниже (судья самой плавности и общее облегчение)
+  function frcLower(s) {
+    const fr = s.frc, now = performance.now();
+    const cur = frcEff(s);
+    if (now - fr.backT < BACK_HOLD) fr.hold = Math.min(BACK_HOLD_MAX, fr.hold * 2);
+    else if (now - fr.backT > BACK_FORGET) fr.hold = BACK_HOLD;
+    fr.back.push({ cap: fr.cap, tlStep: fr.tlStep });
+    fr.calmT = now;
+    if (fr.tlOn && fr.cap > 3) tlEaseNext(fr);   // кусков RIFE: сначала доля тайлов 20→10→5→2%, потом один прогон на пару, потом «Классика+»
+    else fr.cap = Math.max(0, cur - 1);
+    fr.easeT = now;
+    fr.miss.length = 0;
+    fr.msFlow = 0; fr.msDraw = 0; fr.rfWin = null; fr.tlWin = null; TL.ms = 0;
+    fr.have = false;
+    frcSyncUi();
+    easeNote('облегчено: плавность', { уровень: frcEff(s) });
+  }
 
   // раз в секунду: скорость входа и выхода, цена, облегчение
   const FRC_EASE_COOLDOWN = 4000, RF_WARM = 6000;
@@ -10411,12 +10536,13 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
     while (fr.miss.length && now - fr.miss[0] > 5000) fr.miss.shift();
     if (S.frc > 0) frcPublish(frcPlan(s) && fr.have ? s.fi + (fr.rfOn ? RF.D : 0) : 0);
     if (s.video.paused || document.hidden || now < s.quietUntil || !S.autoEase) { fr.calmT = now; return; }
-    if (!frcPlan(s)) { frcBack(s, now, 0); return; }        // облегчение сняло плавность целиком: ждём спокойствия без неё
+    if (!frcPlan(s)) { frcBack(s, now); return; }        // облегчение убавило плавность до нуля: ждём спокойствия без неё
     if (!fr.have) return;
     if (now - fr.easeT < FRC_EASE_COOLDOWN) return;
     const util = (fr.msFlow * fr.srcFps + fr.msDraw * fr.outFps) / 1000;
     // у RIFE целым кадром время с ожиданием очереди и чтением через CPU, эти пороги для него всегда превышены: его судит доля пропущенных пар ниже
-    let heavy = !fr.rfOn && (util > 0.45 || fr.msFlow > s.fi * 0.6);
+    // одно время видеокарты не повод: свободная сбавляет частоту, и метки завышены. Нужны и пропущенные показы
+    let heavy = !fr.rfOn && fr.miss.length >= 4 && (util > 0.45 || fr.msFlow > s.fi * 0.6);
     if (fr.tlOn) {                               // куски RIFE: сеть не укладывается в интервал пары или не успевает брать пары (скользящее окно ~5 с)
       const w = fr.tlWin || (fr.tlWin = []);
       w.push([TL.jobs, TL.skipped]);
@@ -10432,19 +10558,8 @@ struct Px { uv: vec2f, o: vec3f, cut: f32 };
       heavy = heavy || (dj + dd >= 24 && dd / (dj + dd) > 0.3);
     } else fr.rfWin = null;
     if (heavy || fr.miss.length >= 8 || fr.pressure === 'serious' || fr.pressure === 'critical') {
-      const cur = frcEff(s);
-      if (now - fr.backT < BACK_HOLD) fr.hold = Math.min(BACK_HOLD_MAX, fr.hold * 2);
-      else if (now - fr.backT > BACK_FORGET) fr.hold = BACK_HOLD;
-      fr.back.push({ cap: fr.cap, tlStep: fr.tlStep });
-      fr.calmT = now;
-      if (fr.tlOn && fr.cap > 3) tlEaseNext(fr);   // кусков RIFE: сначала доля тайлов 20→10→5→2%, потом один прогон на пару, потом «Классика+»
-      else fr.cap = Math.max(0, cur - 1);
-      fr.easeT = now;
-      fr.miss.length = 0;
-      fr.msFlow = 0; fr.msDraw = 0; fr.rfWin = null; fr.tlWin = null; TL.ms = 0;
-      fr.have = false;
-      frcSyncUi();
-    } else frcBack(s, now, util);
+      frcLower(s);
+    } else frcBack(s, now);
   }
 
   // ======================================================================
@@ -10680,9 +10795,9 @@ if (fr.rfOn) {
       sha: () => 'f868843c6adade58d293943d90653ae273b72bd1e652b783209d9cbb1e02d0e6', key: () => 'rife425_h', own: (k) => /^rife425(_h)?$/.test(k),
       then: () => ML.loadOrt(), drop: (k) => k.startsWith('ort-wasm:'),
     },
-    // общая с «Ударом»: хранится там же и в том же виде (depth/engine.js), а не в хранилище остальных моделей
+    // хранится отдельно от остальных моделей (depth/engine.js)
     depth: {
-      name: 'Модель глубины', why: 'Depth Anything V2 Small, Apache-2.0, с huggingface.co. Общая с «Ударом»', hint: 'Нужна для «Глубины». Скачивается один раз для каждого сайта.',
+      name: 'Модель глубины', why: 'Depth Anything V2 Small, Apache-2.0, с huggingface.co', hint: 'Нужна для «Глубины». Скачивается один раз для каждого сайта.',
       url: () => 'https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf/resolve/main/model.safetensors', size: () => 99173660,
       sha: () => '3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70',
       has: async () => { const here = await DEPTH.stored(); if (here) DEPTH.has(); return here; }, save: (buf) => DEPTH.save(buf), del: () => DEPTH.del(),
@@ -12077,14 +12192,6 @@ struct ZU { vw: f32, vh: f32, ema: f32, str: f32, hard: f32, p0: f32, p1: f32, p
 @group(0) @binding(1) var src: texture_external;
 @group(0) @binding(2) var prevZ: texture_2d<f32>;
 @group(0) @binding(3) var<uniform> zu: ZU;
-fn skinOf(c: vec3f) -> f32 {
-  let lab = oklab(toLin(c));
-  let hue = atan2(lab.z, lab.y);
-  let chroma = length(lab.yz);
-  return smoothstep(0.30, 0.50, hue) * (1.0 - smoothstep(1.25, 1.45, hue))
-       * smoothstep(0.015, 0.035, chroma) * (1.0 - smoothstep(0.16, 0.22, chroma))
-       * smoothstep(0.25, 0.40, lab.x) * (1.0 - smoothstep(0.88, 0.97, lab.x));
-}
 @fragment fn fs(vin: VO) -> @location(0) vec4f {
   let q = vec2i(vin.pos.xy);
   let o = vec2f(q) * 16.0;
@@ -12097,7 +12204,7 @@ fn skinOf(c: vec3f) -> f32 {
       let c = textureSampleBaseClampToEdge(src, samp, pp / vec2f(zu.vw, zu.vh)).rgb;
       Y[j * 10 + i] = luma(c);
       if (i >= 2 && i <= 8 && j >= 2 && j <= 8 && (i & 1) == 0 && (j & 1) == 0) {
-        let sk = skinOf(c);
+        let sk = skinOf(oklab(toLin(c)));
         skinN += sk;
         let warm = c.r > c.g * 1.08 && c.g > c.b * 1.15 && (c.r - c.b) > 0.2 && luma(c) > 0.62;
         if (warm && sk < 0.3) { fireN += 1.0; }
@@ -13239,25 +13346,37 @@ fn on(bx: i32, by: i32) -> bool {
 ${[0, 1, 2, 3].slice(0, maxLevel + 1).map((l) => `  if (d <= ${l}) { l${l}[atomicAdd(&args[${l * 3}], 1u)] = e; }`).join('\n')}
 }`;
 
-  // добавка к яркости из выхода сети, с мягким краем кусков
+  // добавка к яркости из выхода сети, с мягким краем кусков. low: средняя добавка каждого блока 8×8, её вычитает главный проход
   const srFinishSrc = (atlas) => `${SR_SU}
 @group(0) @binding(0) var<uniform> su: SU;
 @group(0) @binding(1) var<storage, read> list: array<u32>;
 @group(0) @binding(2) var<storage, read> tw: array<f32>;
 @group(0) @binding(3) var net: texture_2d_array<f32>;
 @group(0) @binding(4) var dst: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(5) var low: texture_storage_2d<rgba16float, write>;
+var<workgroup> part: array<vec2f, 64>;
 ${atlas ? '@group(0) @binding(7) var<storage, read> org: array<vec2i>;' : ''}
 ${srWeightSrc('tw', 'su.cols', 'su.rows')}
-@compute @workgroup_size(8, 8) fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) li: vec3u) {
+@compute @workgroup_size(8, 8) fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) li: vec3u, @builtin(local_invocation_index) n: u32) {
   let e = list[wg.x];
   let m = vec2i(vec2u(e & 0xffffu, e >> 16u) * 8u + li.xy);       // место в картах сети
 ${atlas ? `  let pc = m / ${SR_PATCH};
   let lp = m - pc * ${SR_PATCH};
-  if (any(lp < vec2i(${SR_HALO})) || any(lp >= vec2i(${SR_HALO + SR_TILE}))) { return; }
-  let q = org[1 + pc.y * (i32(textureDimensions(net).x) / ${SR_PATCH}) + pc.x] + lp;` : '  let q = m;'}
-  if (any(q >= vec2i(textureDimensions(dst)))) { return; }
-  let weight = srWeight(vec2f(q) + vec2f(0.5));
-  textureStore(dst, q, textureLoad(net, m, 0, 0) * weight);
+  let inner = all(lp >= vec2i(${SR_HALO})) && all(lp < vec2i(${SR_HALO + SR_TILE}));     // запас куска в кадр не идёт (блок целиком)
+  let q = org[1 + pc.y * (i32(textureDimensions(net).x) / ${SR_PATCH}) + pc.x] + lp;` : `  let inner = true;
+  let q = m;`}
+  part[n] = vec2f(0.0);
+  if (inner && all(q < vec2i(textureDimensions(dst)))) {
+    let v = textureLoad(net, m, 0, 0) * srWeight(vec2f(q) + vec2f(0.5));
+    textureStore(dst, q, v);
+    part[n] = vec2f(dot(v, vec4f(0.25)), 1.0);
+  }
+  workgroupBarrier();
+  if (n == 0u) {
+    var s = vec2f(0.0);
+    for (var i = 0u; i < 64u; i++) { s += part[i]; }
+    if (s.y > 0.0) { textureStore(low, q / 8, vec4f(s.x / s.y)); }
+  }
 }`;
 
   // ---- правка главного и итогового проходов ------------------------------------------------------------------------------------------------
@@ -13266,11 +13385,20 @@ struct SRU { a: vec4f, b: vec4f, c: vec4f };   // a: сила, левее это
 `;
   // главный проход видит кадр уже с поправкой сети (среднее 4 подточек = то, что выразимо в размере видео)
   function srPatchMain(src) {
-    src = rep1(src, '@group(0) @binding(5) var big: texture_2d<f32>;', '@group(0) @binding(5) var big: texture_2d<f32>;\n@group(0) @binding(10) var srT: texture_2d<f32>;\n@group(0) @binding(11) var<uniform> sru: SRU;' + SR_U);
+    src = rep1(src, '@group(0) @binding(5) var big: texture_2d<f32>;', '@group(0) @binding(5) var big: texture_2d<f32>;\n@group(0) @binding(10) var srT: texture_2d<f32>;\n@group(0) @binding(11) var<uniform> sru: SRU;\n@group(0) @binding(17) var srLow: texture_2d<f32>;' + SR_U);
     return rep1(src, 'fn px(uv: vec2f) -> vec3f { return textureSampleBaseClampToEdge(src, samp, uv).rgb; }', `fn px(uv: vec2f) -> vec3f {
   let c = textureSampleBaseClampToEdge(src, samp, uv).rgb;
   if (uv.x < sru.a.y) { return c; }
-  return c + vec3f(dot(textureSampleLevel(srT, samp, uv, 0.0), vec4f(0.25)) * sru.a.x);
+  return c + vec3f((dot(textureSampleLevel(srT, samp, uv, 0.0), vec4f(0.25)) - srShift(uv)) * sru.a.x);
+}
+// веса сети темнят кадр (до полууровня, тем сильнее, чем светлее): снимаем местное среднее добавки.
+// Средние блоков 8×8, четыре билинейные выборки на полтекселя = шатёр 3×3
+fn srShift(uv: vec2f) -> f32 {
+  let dim = vec2f(textureDimensions(srLow));
+  let t = uv * sru.b.zw / (8.0 * dim);
+  let h = vec2f(0.5, -0.5) / dim;
+  return 0.25 * (textureSampleLevel(srLow, samp, t - h.xx, 0.0).x + textureSampleLevel(srLow, samp, t + h.xx, 0.0).x
+    + textureSampleLevel(srLow, samp, t + h.xy, 0.0).x + textureSampleLevel(srLow, samp, t + h.yx, 0.0).x);
 }`);
   }
   // итоговый проход добавляет мелочь в пределах точки кадра (то, что есть только у ×2): сетка 2× из четырёх каналов минус её среднее
@@ -13370,11 +13498,16 @@ fn srHigh(uv: vec2f) -> f32 {
     if (anWanted(s)) return off('включено «Аниме»: вместе они не работают');
     if (s.eased.includes('sr')) return off('компьютер не успевает, сеть временно выключена');
     if (s.srErr) return off('сеть не собралась: ' + s.srErr);
+    const a = s.srA;
+    if (S.srAuto && a && !srPctNow(s) && srPctSet()) {
+      if (performance.now() - a.t < SR_RETRY) return off('компьютер не успевает даже с ' + SR_MIN + ' % кадра, сеть выключена; попробуем снова через минуту');
+      a.pct = SR_MIN;
+    }
     const e = srGraph(S.sr);
     const m = srMode(s);
     // kind: какие конвейеры. '' = по всему кадру, a = атлас по кадру, s = атлас по обычной текстуре (ужатой)
     const kind = m.blur ? 's' : m.big ? 'a' : '';
-    const clean = !!(dgWanted(s) && s.dg && s.dg.set);        // с чисткой зерна сеть берёт её кадр
+    const clean = !!(dgRuns(s) && s.dg && s.dg.set);        // с чисткой зерна сеть берёт её кадр
     return { use: true, id: S.sr, e, clean, pct: srPctNow(s), high: !m.same, kind, atlas: kind !== '', big: m.big, blur: m.blur, d: m.d };
   }
 
@@ -13440,6 +13573,9 @@ fn srHigh(uv: vec2f) -> f32 {
     return P;
   }
 
+  // средняя добавка сети по блокам 8×8 (gw×gh = сетка, на которой считает сеть)
+  const srLowTex = (gw, gh) => gpu.device.createTexture({ size: [Math.ceil(gw / 8), Math.ceil(gh / 8)], format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
+
   // ---- ресурсы на видео -------------------------------------------------------------------------------------------------------------------
   function srFree(s) {
     const r = s.sr;
@@ -13482,6 +13618,7 @@ fn srHigh(uv: vec2f) -> f32 {
     const blocks = room ? room * room * (SR_PATCH / 8) ** 2 : bw * bh;
     for (let i = 0; i < plan.slots; i++) maps.push(device.createTexture({ size: [mw, mh, G], format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING }));
     const res = device.createTexture({ size: [s.vw, s.vh], format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+    const low = srLowTex(gw, gh);
     const r = s.sr = {
       key, id, cap, room, cols, rows, N, bw, bh, bufs, maps, res, mapV: maps.map((t) => t.createView({ dimension: '2d-array' })), resV: res.createView(),
       su: buf(48, UNI), sru: buf(48, UNI), args: buf(48, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST),
@@ -13492,7 +13629,7 @@ fn srHigh(uv: vec2f) -> f32 {
       qs: gpu.ts ? device.createQuerySet({ type: 'timestamp', count: 2 }) : null,
       qsBuf: gpu.ts ? buf(16, GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC) : null,
       ms: 0, msN: 0, active: 0, selected: 0, have: false, sig: '', bg: null,
-      d, gw, gh, zw: [s.vw / d, s.vh / d], extra: [], tex: how.kind === 's',
+      lowV: low.createView(), d, gw, gh, zw: [s.vw / d, s.vh / d], extra: [low], tex: how.kind === 's',
     };
     if (r.tex) {                             // кадр (или его ужатая копия) обычной текстурой; при ужатии добавка сначала на сетке входа
       const RT = GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT;
@@ -13529,7 +13666,7 @@ fn srHigh(uv: vec2f) -> f32 {
     device.queue.writeBuffer(r.args, 0, new Uint32Array([0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1]));
     if (full) { device.queue.writeBuffer(r.tw, 0, new Float32Array(r.N).fill(1)); r.active = r.selected = r.N; }
     // добавка обнуляется: не выбранные места = обычное увеличение
-    enc.beginRenderPass({ colorAttachments: [{ view: r.resV, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] }).end();
+    for (const view of [r.resV, r.lowV]) enc.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] }).end();
     if (r.tex) {
       const T = stTools(plan.clean), [lo, hi] = srBlurBand(d);
       device.queue.writeBuffer(r.k, 0, new Float32Array([s.vw, s.vh, d, 0]));
@@ -13561,7 +13698,7 @@ fn srHigh(uv: vec2f) -> f32 {
       const level = atlas ? 0 : x.level, list = srB(r.lists[level]);      // в атласе куски считаются целиком, список один
       for (const c of x.chunks) ind(c.pipe, [[0, srB(x.wts)], [1, list], [2, x.ext ? (r.tex ? r.inV : ext) : view(x.in)], [3, view(x.out)], ...(atlas ? [[4, srB(r.org)]] : [])], level);
     });
-    const fin = [[0, srB(r.su)], [1, srB(r.lists[0])], [2, srB(r.tw)], [3, view(plan.e.plan.out)], [4, r.tex ? r.partV : r.resV]];
+    const fin = [[0, srB(r.su)], [1, srB(r.lists[0])], [2, srB(r.tw)], [3, view(plan.e.plan.out)], [4, r.tex ? r.partV : r.resV], [5, r.lowV]];
     if (atlas) fin.push([7, srB(r.org)]);
     ind(P.finish, fin, 0);
     if (r.part) run(stTools().expand, [[0, r.partV], [1, r.resV], [2, srB(r.ke)]], Math.ceil(s.vw / 8), Math.ceil(s.vh / 8));
@@ -13641,7 +13778,8 @@ fn srHigh(uv: vec2f) -> f32 {
   }
 
   // ---- «Авто»: держит долю в бюджете времени; сеть не меняет ------------------------------------------------------------------------------
-  const SR_BUDGET = 0.6, SR_ROOM = 0.42;    // доли интервала кадра: выше — убавляем сразу, ниже — долго ждём и прибавляем понемногу
+  const SR_BUDGET = 0.6, SR_BUDGET_BIG = 0.5;   // доля интервала кадра на всю цепочку: сети достаётся то, что оставили остальные
+  const SR_MIN = 2, SR_RETRY = 60000;           // меньше этой доли кадра (%) сеть бессмысленна: выключаем и через минуту пробуем снова
   // Время цепочки на части видеокарт (Apple) уже включает проход сети: тогда не складываем дважды
   const srSum = (chain, net) => (chain >= net ? chain : chain + net);
   const srTotal = (s) => srSum(s.ms || 0, s.sr && s.sr.msN ? s.sr.ms : 0);
@@ -13652,15 +13790,22 @@ fn srHigh(uv: vec2f) -> f32 {
     if (!s.srA || s.srA.net !== S.sr || s.srA.user !== user) s.srA = { net: S.sr, user, pct: user, t: now, calm: now };
     const a = s.srA, total = srTotal(s);
     if (now - a.t < 1000) return;
-    if (total > (s.srBig ? 0.5 : SR_BUDGET) * s.fi || droppedRecent(s) >= DROP_LIMIT) {
-      a.pct = Math.max(Math.min(user, 100 / r.N), a.pct * 0.7);
-      a.t = a.calm = now; r.msN = 1;
-    } else if (total > SR_ROOM * s.fi) a.calm = now;
-    else if (a.pct < user && now - a.calm > 4000) {
-      a.pct = Math.min(user, Math.max(a.pct * 1.25, a.pct + 100 / r.N));
+    // убавляем, только когда кадры и правда не успевают и сеть не влезает в остаток после остальной цепочки
+    const room = (s.srBig ? SR_BUDGET_BIG : SR_BUDGET) * s.fi - (total - r.ms);
+    if (droppedRecent(s) >= DROP_LIMIT || late(s)) {
+      a.calm = now;
+      if (r.ms <= room) return;
+      const next = Math.max(Math.min(user, 100 / r.N), a.pct * 0.7);
+      a.pct = next < Math.min(user, SR_MIN) ? 0 : next;
+      a.t = now; r.msN = 1;
+    } else if (a.pct < user && now - a.calm > 4000) {
+      const next = Math.min(user, Math.max(a.pct * 1.25, a.pct + 100 / r.N));
+      if (r.ms * next / a.pct > room) return;
+      a.pct = next;
       a.t = a.calm = now; r.msN = 1;
     }
   }
+
   // ---- стоп-кадр ----------------------------------------------------------------------------------------------------------------------------
   // Лимиты времени кадра, «Авто» и облегчение здесь не действуют. Кадр копируется в обычную текстуру (для «размытых мест» ужатую
   // в 2 или 4 раза), сеть считает выбранные куски порциями по атласу, порция = одна отправка на видеокарту. Play, перемотка,
@@ -13772,7 +13917,7 @@ fn at(h: vec2i) -> f32 {
     });
   }
 
-  function stFreeVariant(x) { x.res.destroy(); x.sru.destroy(); x.tw.destroy(); }
+  function stFreeVariant(x) { x.res.destroy(); x.low.destroy(); x.sru.destroy(); x.tw.destroy(); }
 
   // всё убрать: снова идёт фильм с прежними настройками
   function srStillDrop() {
@@ -13858,7 +14003,7 @@ fn at(h: vec2i) -> f32 {
     z.err = '';
     syncUi();
     const temp = [], { device } = gpu;
-    let res = null, sru = null, twb = null, kept = false, scope = false;
+    let res = null, low = null, sru = null, twb = null, kept = false, scope = false;
     const t0 = performance.now();
     const alive = () => st === s && s.still === z && !job.cancel;
     try {
@@ -13886,6 +14031,7 @@ fn at(h: vec2i) -> f32 {
       for (let i = 0; i < plan.slots; i++) maps.push(tex([ST_ROOM * patch, ST_ROOM * patch, G], 'rgba16float', GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING));
       const view = maps.map((t) => t.createView({ dimension: '2d-array' }));
       res = device.createTexture({ size: [vw, vh], format: 'rgba16float', usage: RT });
+      low = srLowTex(gw, gh);
       const part = d > 1 ? tex([gw, gh], 'rgba16float', RT) : res;
       const org = buf(8 * (slots + 1)), list = buf(4 * blocks), args = buf(48), su = buf(48, UNI), wts = buf(4 * N), k = buf(16, UNI);
       scope = false;
@@ -13931,7 +14077,7 @@ fn at(h: vec2i) -> f32 {
         P.steps.forEach((x) => {
           for (const c of x.chunks) run(c.pipe, [[0, srB(x.wts)], [1, L], [2, x.ext ? inView : view[x.in]], [3, view[x.out]], [4, srB(org)]], all);
         });
-        const fin = [[0, srB(su)], [1, L], [2, srB(wts)], [3, view[plan.out]], [4, part.createView()], [7, srB(org)]];
+        const fin = [[0, srB(su)], [1, L], [2, srB(wts)], [3, view[plan.out]], [4, part.createView()], [5, low.createView()], [7, srB(org)]];
         run(P.finish, fin, all);
         cp.end();
         const tb = performance.now();
@@ -13960,7 +14106,7 @@ fn at(h: vec2i) -> f32 {
       twb = device.createBuffer({ size: Math.ceil(4 * N / 16) * 16, usage: STORE | GPUBufferUsage.COPY_SRC });
       device.queue.writeBuffer(twb, 0, weights);
       const label = `${SR_NETS[net].name}, ${ST_WHERE[where]}${where === 2 ? (d === 2 ? ' (слабо)' : ' (сильно)') : ''}${where ? ' ' + pct + '%' : ''}`;
-      z.variants.push({ key, label, still: true, res, resV: res.createView(), sru, tw: twb, cols, rows, N, zw: [vw / d, vh / d], tiles: todo.length, sec: (performance.now() - t0) / 1000 });
+      z.variants.push({ key, label, still: true, res, resV: res.createView(), low, lowV: low.createView(), sru, tw: twb, cols, rows, N, zw: [vw / d, vh / d], tiles: todo.length, sec: (performance.now() - t0) / 1000 });
       kept = true;
       z.show = z.variants.length - 1;
       s.srHide = false;
@@ -13971,7 +14117,7 @@ fn at(h: vec2i) -> f32 {
       if (st === s) toast('Стоп-кадр: ' + z.err, 3500, true);
     } finally {
       for (const x of temp) x.destroy();
-      if (!kept) { res?.destroy(); sru?.destroy(); twb?.destroy(); }
+      if (!kept) { res?.destroy(); low?.destroy(); sru?.destroy(); twb?.destroy(); }
       if (z.job === job) z.job = null;
       if (st === s) { syncUi(); kick(); }
     }
@@ -14151,6 +14297,13 @@ fn at(h: vec2i) -> f32 {
   const AN_UP = 1.2;                        // порог увеличения из шейдеров автора (WHEN OUTPUT / MAIN > 1,200)
   const AN_UP2 = 2;                         // второй Upscale: вывод больше чем вдвое крупнее видео
   const AN_WARM = 3, AN_SAMPLES = 8;        // замеры после смены размера: столько пропускаем и столько копим
+  const AN_EVERY = 5;
+  const AN_SHARE = 24;                      // кадров на оценку доли посчитанных
+  // повтор кадра (рисунок держится 2–3 кадра): ни один кусок 4×4 кадра 1/4 не отличается в среднем от последнего ПОСЧИТАННОГО больше чем
+  // на AN_SAME уровней из 255; сети тогда не идут. Куски 8×8 пропускали слабое движение губ. Дольше AN_HOLD кадров подряд не держим
+  // Затемнение меняет весь кадр понемногу и под порог куска не попадает: ещё средняя по кадру разность со знаком не больше AN_DRIFT уровней
+  // (шум сжатия у повтора в среднем гасится: до 0,1; самое медленное затемнение на тёмном кадре от 0,13 за кадр)
+  const AN_SAME = 2.25, AN_DRIFT = 0.12, AN_HOLD = 3;
   let anBroken = '';                        // сеть уронила видеокарту: до перезагрузки страницы не включаем
 
   const anMedia = () => { const u = HOST.up(); return (u && u.media) || {}; };
@@ -14294,6 +14447,52 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
   textureStore(dst, p, vec4f(m, 0.0, 0.0, 0.0));
 }`;
 
+  // ---- повтор кадра: сравнение, косвенный запуск сетей, запоминание посчитанного кадра --------------------------------------------------
+  const AN_ST = 'struct St { moved: atomic<u32>, held: u32, drift: atomic<i32>, ran: u32 }';
+  // сумма разностей со знаком копится целыми в четвертях уровня
+  const anCmpSrc = () => `${AN_ST}
+@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(1) var<storage, read> seen: array<f32>;
+@group(0) @binding(2) var<storage, read_write> s: St;
+var<workgroup> d: array<f32, 16>;
+@compute @workgroup_size(4, 4) fn main(@builtin(global_invocation_id) g: vec3u, @builtin(local_invocation_index) li: u32) {
+  let dim = textureDimensions(src);
+  let p = min(g.xy, dim - vec2u(1u));
+  d[li] = textureLoad(src, p, 0).r - seen[p.y * dim.x + p.x];
+  workgroupBarrier();
+  if (li > 0u) { return; }
+  var sum = 0.0;
+  var drift = 0.0;
+  for (var i = 0u; i < 16u; i++) { sum += abs(d[i]); drift += d[i]; }
+  if (sum > ${(AN_SAME * 16 / 255).toFixed(5)}) { atomicStore(&s.moved, 1u); }
+  atomicAdd(&s.drift, i32(round(drift * 1020.0)));
+}`;
+
+  // args[i] = группы i-го размера или нули (повтор). u.y = 1: считать в любом случае; u.z = предел суммы разностей со знаком
+  const anGoSrc = () => `${AN_ST}
+@group(0) @binding(0) var<storage, read_write> s: St;
+@group(0) @binding(1) var<storage, read> sizes: array<vec4u>;
+@group(0) @binding(2) var<storage, read_write> args: array<vec4u>;
+@group(0) @binding(3) var<uniform> u: vec4f;
+@compute @workgroup_size(1) fn main() {
+  let moved = atomicExchange(&s.moved, 0u) > 0u;
+  let drift = f32(abs(atomicExchange(&s.drift, 0))) > u.z;
+  let run = moved || drift || u.y > 0.5 || s.held >= ${AN_HOLD}u;
+  s.held = select(s.held + 1u, 0u, run);
+  for (var i = 0u; i < arrayLength(&sizes); i++) { args[i] = select(vec4u(0u), sizes[i], run); }
+  s.ran += u32(run);
+  args[0].w = s.ran;                            // четвёртое слово запуску не нужно: по нему считается доля посчитанных
+}`;
+
+  const anKeepSrc = () => `
+@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(1) var<storage, read_write> seen: array<f32>;
+@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let dim = textureDimensions(src);
+  if (any(g.xy >= dim)) { return; }
+  seen[g.y * dim.x + g.x] = textureLoad(src, g.xy, 0).r;
+}`;
+
   // ---- конвейеры на устройство (сборка асинхронная: картинка в это время идёт с прежним набором) ------------------------------------------------
   function anPipes(name) {
     const c = (gpu.an ||= new Map());
@@ -14321,7 +14520,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     freeSet(a.set);
     a.set = null;
     a.want = '';
-    if (!a.quit) s.an = null;                 // «не тянет» помним до смены ролика или настроек
+    if (!a.quit) s.an = null;                 // «не тянет» помним до повторной попытки, смены ролика или настроек
   }
   // сменили режим или размер: прежние выводы «Авто» и ошибки не в счёт, набор на экране остаётся до готовности нового
   function anChanged() {
@@ -14332,19 +14531,20 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     if (a.set) a.set.have = false;
   }
   function anState(s) {
-    return (s.an ||= { set: null, want: '', token: 0, quit: false, err: '', idx: 0, ceil: AN_SIZES.length - 1, vkey: '', wkey: '' });
+    return (s.an ||= { set: null, want: '', token: 0, quit: false, err: '', idx: 0, ceil: AN_SIZES.length - 1, wait: AN_RETRY, calm: 0, tried: false, vkey: '', wkey: '' });
   }
 
   async function anBuild(s, a, spec) {
     const token = ++a.token, { device } = gpu;
     const alive = () => st === s && !s.dead && s.an === a && a.token === token;
-    const { mode, z, k, w, h } = spec;
+    const { mode, z, k, w, h, qw, qh } = spec;
     const chain = anChain(mode, z, k);
-    const set = { ...spec, res: [], run: [], have: false, sig: '', n: 0, ms: 0, log: [], proven: false };
+    const set = { ...spec, res: [], run: [], have: false, sig: '', n: 0, at: 0, ms: 0, seen: 0, share: 1, mark: [0, 0], log: [], proven: false };
     let scoped = false;
     try {
       const nets = await Promise.all(chain.map((x) => anPipes(x.name)));
       const [copyVideo, copyClean, statH, statV] = await Promise.all([csCopy('texture_external'), csCopy('texture_2d<f32>'), csShared('statH', () => anStatSrc(0)), csShared('statV', () => anStatSrc(1))]);
+      const [cmp, go, keepSeen] = await Promise.all([csShared('an cmp', anCmpSrc), csShared('an go', anGoSrc), csShared('an keep', anKeepSrc)]);
       const outs = await Promise.all(chain.map((x, i) => {
         const up = x.up, rgb = AN_W[x.name].qf === 3, last = i === chain.length - 1;
         return csShared(`out ${+up} ${+rgb} ${+last}`, () => anOutSrc(up, rgb, last));
@@ -14357,12 +14557,20 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
       const tex = (tw, th, layers = 1) => keep(device.createTexture({ size: [tw, th, layers], format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING }));
       const bind = (pipe, list) => device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: list.map(([binding, resource]) => ({ binding, resource })) });
       const u = keep(device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
-      const step = (pipe, entries, dw, dh) => set.run.push([pipe, bind(pipe, entries), Math.ceil(dw / 8), Math.ceil(dh / 8)]);
+      // все проходы сетей косвенные: группы каждого размера видеокарта берёт из args, а там на повторе нули
+      const sizes = [];
+      const at = (dw, dh) => {
+        const x = Math.ceil(dw / 8), y = Math.ceil(dh / 8), i = sizes.findIndex((s) => s[0] === x && s[1] === y);
+        return 16 * (i < 0 ? sizes.push([x, y, 1, 0]) - 1 : i);
+      };
+      const step = (pipe, entries, dw, dh) => set.run.push([pipe, bind(pipe, entries), at(dw, dh)]);
       const in0 = tex(w, h).createView(), s1 = tex(w, h).createView(), stats = tex(w, h).createView();
       set.u = u;
       set.in0 = in0;
       set.copyVideo = copyVideo;
       set.copyClean = copyClean;
+      set.copyAt = at(w, h);
+      const keepAt = at(qw, qh);
       step(statH, [[0, in0], [1, s1]], w, h);
       step(statV, [[0, s1], [1, stats]], w, h);
       const pairs = new Map();                  // промежуточные слои: две стопки на размер входа, общие для сетей этого размера
@@ -14387,6 +14595,12 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
         src = out; cw = ow; ch = oh;
       });
       set.outView = src;
+      const buf = (size, usage = 0) => keep(device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | usage }));
+      const seen = buf(qw * qh * 4), state = buf(16), list = buf(sizes.length * 16, GPUBufferUsage.COPY_DST);
+      set.args = buf(sizes.length * 16, GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_SRC);
+      device.queue.writeBuffer(list, 0, new Uint32Array(sizes.flat()));
+      set.same = { cmp, seen, state, keepSeen, keepAt, cw: Math.ceil(qw / 4), ch: Math.ceil(qh / 4),
+        go, goBg: bind(go, [[0, { buffer: state }], [1, { buffer: list }], [2, { buffer: set.args }], [3, { buffer: u }]]) };
       set.aw = cw; set.ah = ch;
       const bad = [await device.popErrorScope(), await device.popErrorScope()];
       scoped = false;
@@ -14396,9 +14610,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
       freeSet(a.set);
       a.set = set;
       a.err = '';
-      const noClean = s.eased.includes('degrain');
-      resetEase(s);                             // цена кадра изменилась: прежние потери не в счёт
-      if (noClean) s.eased.push('degrain');      // снятая из-за нехватки чистка новой сетью не возвращается
+      easeRemeasure(s);                         // цена кадра изменилась: прежние потери не в счёт, снятое остаётся снятым
       syncUi();
       kick();
     } catch (e) {
@@ -14407,7 +14619,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
       if (!alive()) return;
       const oom = typeof GPUOutOfMemoryError === 'function' && e instanceof GPUOutOfMemoryError;
       console.warn('[vx] аниме', e);
-      if (oom && !S.asize && z > 0) { a.ceil = z - 1; a.idx = z - 1; a.want = ''; }
+      if (oom && !S.asize && z > 0) { anBack(a); a.ceil = z - 1; a.idx = z - 1; a.want = ''; }
       else { a.err = oom ? 'не хватило памяти видеокарты' : String((e && e.message) || e).slice(0, 160); freeSet(a.set); a.set = null; anSay('fail'); }
       syncUi();
       kick();
@@ -14423,36 +14635,59 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     const vkey = [w, h, k].join(), wkey = Math.round(s.needW / 64) + 'x' + Math.round(s.needH / 64);
     if (vkey !== a.vkey) { a.vkey = vkey; a.wkey = wkey; a.idx = 0; a.ceil = AN_SIZES.length - 1; a.want = ''; a.err = ''; }
     else if (wkey !== a.wkey) { a.wkey = wkey; a.ceil = AN_SIZES.length - 1; if (a.set) a.set.log.length = 0; }     // окно другое: оцениваем заново
-    const z = S.asize ? S.asize - 1 : a.idx;
+    const z = S.asize ? Math.min(S.asize - 1, a.ceil) : a.idx;      // и выбранный размер уступает нехватке
     const key = [vkey, mode, z].join();
     if (a.want !== key) {
       a.want = key;
-      if (!a.set || a.set.key !== key) { anSay('start'); anBuild(s, a, { key, mode, z, k, w, h }); }
+      if (!a.set || a.set.key !== key) { anSay('start'); anBuild(s, a, { key, mode, z, k, w, h, qw: s.qw, qh: s.qh }); }
     }
     return a.set;
   }
 
   // ---- проходы и замер ----------------------------------------------------------------------------------------------------------------------
-  // clean = набор чистки зерна, если сети идут по чистому кадру (сменили её силу: на паузе считаем заново)
-  function anEncode(enc, s, set, ext, clean, newFrame) {
+  // clean = набор чистки зерна, если сети идут по чистому кадру (сменили её силу: на паузе считаем заново).
+  // quarter(e) кладёт кадр 1/4 этого кадра в st.qY: по нему видеокарта сама решает, повтор ли это, и на повторе оставляет прошлый результат
+  function anEncode(enc, s, set, ext, clean, newFrame, quarter) {
     const sig = (S.split ? '1' : '0') + (clean ? clean.sig : '');
-    if (!newFrame && set.have && set.sig === sig) return;
-    const { device } = gpu;
+    if (!newFrame && set.have && set.sig === sig) return quarter(enc);
+    const { device } = gpu, { same } = set;
+    // после разогрева раз в AN_EVERY кадров: считаем от удачного замера, а не от номера кадра, чтобы не попадать всё время на повтор
+    const measure = newFrame && (set.n < AN_WARM + AN_SAMPLES || s.frame - set.at >= AN_EVERY);
+    const own = !gpu.ts && measure;                     // без timestamp-query: своя отправка и время до готовности
+    const force = !set.have || set.sig !== sig || own;  // прошлого результата нет, сменились настройки или меряем по очереди: считаем
     set.sig = sig;
     set.have = true;
     anSay('ready');
-    device.queue.writeBuffer(set.u, 0, new Float32Array([S.split ? 1 : 0, 0, 0, 0]));
-    const measure = newFrame && (set.n < AN_WARM + AN_SAMPLES || s.frame % 6 === 0);
-    const own = !gpu.ts && measure;                     // без timestamp-query: своя отправка и время до готовности
+    device.queue.writeBuffer(set.u, 0, new Float32Array([S.split ? 1 : 0, force ? 1 : 0, AN_DRIFT * 4 * s.qw * s.qh, 0]));
     const e = own ? device.createCommandEncoder() : enc;
-    timedPass(e, measure && gpu.ts ? (s.anT ||= gpuTimer()) : null, (cp) => {
+    quarter(e);
+    const qY = s.qY.createView(), seen = { buffer: same.seen };
+    const cp = e.beginComputePass();
+    cp.setPipeline(same.cmp);
+    cp.setBindGroup(0, bindOf(same.cmp, [qY, seen, { buffer: same.state }]));
+    cp.dispatchWorkgroups(same.cw, same.ch);
+    cp.setPipeline(same.go);
+    cp.setBindGroup(0, same.goBg);
+    cp.dispatchWorkgroups(1);
+    cp.setPipeline(same.keepSeen);
+    cp.setBindGroup(0, bindOf(same.keepSeen, [qY, seen]));
+    cp.dispatchWorkgroupsIndirect(set.args, same.keepAt);
+    cp.end();
+    const seenNow = ++set.seen;
+    timedPass(e, measure && gpu.ts ? (s.anT ||= gpuTimer()) : null, (np) => {
       const copy = clean ? set.copyClean : set.copyVideo;
-      cp.setPipeline(copy);
-      cp.setBindGroup(0, bindOf(copy, [gpu.sampler, clean ? clean.outView : ext, set.in0]));
-      cp.dispatchWorkgroups(Math.ceil(set.w / 8), Math.ceil(set.h / 8));
-      for (const [pipe, bg, x, y] of set.run) { cp.setPipeline(pipe); cp.setBindGroup(0, bg); cp.dispatchWorkgroups(x, y); }
-    }, (ms) => anTime(s, set, ms));
+      np.setPipeline(copy);
+      np.setBindGroup(0, bindOf(copy, [gpu.sampler, clean ? clean.outView : ext, set.in0]));
+      np.dispatchWorkgroupsIndirect(set.args, set.copyAt);
+      for (const [pipe, bg, off] of set.run) { np.setPipeline(pipe); np.setBindGroup(0, bg); np.dispatchWorkgroupsIndirect(set.args, off); }
+    }, (ms, [groups, , , ran]) => {
+      // доля посчитанных за прошедшую секунду или около того: для оценки загрузки видеокарты (gpuLoad)
+      const [at, was] = set.mark;
+      if (seenNow - at >= AN_SHARE) { set.share = (ran - was) / (seenNow - at); set.mark = [seenNow, ran]; }
+      if (groups) anTime(s, set, ms);           // повтор стоит почти ничего: «Авто» судит по посчитанным
+    }, set.args);
     if (own) {
+      set.at = s.frame;                                 // пока замер в пути, следующие кадры не считаются принудительно
       const t0 = performance.now();
       device.queue.submit([e.finish()]);
       device.queue.onSubmittedWorkDone().then(() => anTime(s, set, performance.now() - t0)).catch(() => {});
@@ -14463,6 +14698,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
   function anTime(s, set, ms) {
     const a = s.an;
     if (s !== st || !a || a.set !== set) return;
+    set.at = s.frame;
     if (++set.n <= AN_WARM) { set.ms = ms; return; }
     set.log.push(ms);
     if (set.log.length > AN_SAMPLES) set.log.shift();
@@ -14471,29 +14707,48 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     set.ms = l[gpu.ts ? l.length >> 1 : l.length >> 3];
     if (S.asize || s.video.paused || set.log.length < AN_SAMPLES || a.want !== set.key) return;
     const budget = AN_BUDGET * s.fi, z = set.z, clean = dgMs(s);
+    const kept = dgWanted(s) && s.dg?.set ? s.dg.set.ms : 0;      // и спящей чистке место остаётся: проснётся
     if (set.ms + clean > budget * (set.proven ? 1.2 : 1)) anShort(s, set);
     else {
       set.proven = true;
       // пока чистка снята из-за нехватки, сеть не растёт в освободившееся место: иначе чистке уже не вернуться
-      if (z < a.ceil && !s.eased.includes('dust') && !s.eased.includes('degrain') && set.ms * anCost(set.mode, z + 1, set.k) / anCost(set.mode, z, set.k) + clean < budget * 0.9) a.idx = z + 1;
+      if (z < a.ceil && !s.eased.includes('dust') && !s.eased.includes('degrain') && set.ms * anCost(set.mode, z + 1, set.k) / anCost(set.mode, z, set.k) + kept < budget * 0.9) a.idx = z + 1;
       if (a.idx !== z) kick();
     }
   }
-  // ступенью ниже и больше сюда не поднимаемся; ниже S некуда: на этом ролике выключаем
+  const AN_RETRY = 60000;        // столько спокойной игры до повторной попытки
+  // отступили: ждём спокойной игры заново; не удалась и повторная попытка — ждём вдвое дольше
+  function anBack(a) {
+    if (a.tried) a.wait *= 2;
+    a.tried = false; a.calm = 0;
+  }
+  // минуту (после неудач дольше) кадры идут в срок: пробуем снова ступенью выше
+  function anRetry(s) {
+    const a = s.an;
+    if (!a || (!a.quit && a.ceil === AN_SIZES.length - 1)) return;
+    if (late(s) || losing(s)) a.calm = 0;
+    else if ((a.calm += s.fi) >= a.wait) {
+      a.calm = 0; a.tried = true;
+      if (a.quit) { a.quit = false; syncUi(); } else a.ceil++;
+    }
+  }
+  // ступенью ниже; ниже S некуда: выключаем. Потом пробуем снова (anRetry)
   function anLower(s, set) {
     const a = s.an;
     set.log.length = 0;
+    anBack(a);
     if (set.z > 0) { a.ceil = a.idx = set.z - 1; }
     else { a.quit = true; freeSet(a.set); a.set = null; a.want = ''; a.token++; anSay('slow'); }
-    s.dropLog.length = 0;
+    easeNote(a.quit ? '«Аниме» выключено: видеокарта не успевает' : '«Аниме»: сеть меньше', { размер: a.quit ? '' : AN_SIZES[a.ceil] });
+    easeRemeasure(s);
     syncUi();
     kick();
   }
   // не укладываемся: сначала уходит пыль, потом чистка зерна, потом сеть ступенью ниже
   function anShort(s, set) {
-    if (!S.autoEase || !dgWanted(s)) return anLower(s, set);
+    if (!S.autoEase || !dgRuns(s)) return anLower(s, set);
     set.log.length = 0;
-    easeCut(s, [EASE_STEPS.find((x) => x[1]())]);       // первые две ступени: пыль и чистка
+    easeCut(s, [EASE_STEPS.find((x) => x[1]())]);       // пыль, потом чистка (сети чёткости рядом с «Аниме» нет)
   }
   // потерянные кадры при «Авто»: сначала чистка и меньшая сеть, и только потом общее облегчение. true = своё сделали
   function anDrop(s) {
@@ -14515,7 +14770,7 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
     if (anBroken) return ['Не работает: видеокарта не справилась, перезагрузите страницу'];
     if (!st || !S.on) return [S.on ? 'Ждём видео…' : 'Выключена вся «Картинка»'];
     const a = st.an;
-    if (a && a.quit) return ['Не тянет: на этом ролике выключено. Видеокарта не успевает даже с размером S'];
+    if (a && a.quit) return ['Не тянет: видеокарта не успевает даже с размером S. Попробуем снова, когда станет спокойно'];
     if (st.eased.includes('canvas')) return ['Компьютер не успевает: показано обычное видео'];
     if (stillShown(st)) return ['Показан стоп-кадр из «Нейросетей»: «Аниме» на нём не действует'];
     if (a && a.err) return ['Не работает: ' + a.err];
@@ -14574,6 +14829,9 @@ ${last ? `  // Clamp_Highlights: яркость не выше наибольше
   const DG_CELL = 8, DG_AROUND = 2;         // округа для общего движения: клетка в точках поля и радиус в клетках
   const DG_OWN = 0.1;                       // своё движение начинает перевешивать общее, когда точнее на столько (0,1 = 10 %)
   const DG_LINE = 1.5 * 0.28;               // порог для линий; 0,28 = доля зерна в среднем по пяти блокам, перекрытым наполовину
+  // на коже остаётся эта доля исходного кадра: поры, потерянные в зерне, иначе выглядят как мыло
+  const DG_SKIN = 0.3;
+  const DG_BITE = 0.75;                      // резкость выборки накопленного (см. dgSharp)
   const DG_LO = -28, DG_PER = 256 / 24;     // гистограмма энергии узора: log2 от 2^-28 до 2^-4, 256 корзин
 
   const DG_LUMA = 'const LW = vec3f(0.2126, 0.7152, 0.0722);';
@@ -14709,14 +14967,15 @@ ${again ? `      let off = f - ${dgSample('wide', '(vec2f(q) + vec2f(0.5)) / vec
   textureStore(dst, p, vec4f(mix(${dgHintAt(1)}, textureLoad(flow, p, 0).xy, own), 0.0, 0.0));`);
 
   // ---- слияние ---------------------------------------------------------------------------------------------------------------------------
-  // выборка Catmull-Rom за пять билинейных: обычная чуть мылит, а здесь она повторяется каждый кадр
-  const DG_SHARP = `fn sharp(img: texture_2d<f32>, at: vec2f) -> vec4f {
+  // кубическая выборка Киса за пять билинейных. Обычная мылит, а здесь она повторяется каждый кадр и мелкая фактура тает
+  // (поры кожи при дробном сдвиге). a: боковые доли, 0,5 = Catmull-Rom, больше = резче
+  const dgSharp = (a) => `fn sharp(img: texture_2d<f32>, at: vec2f) -> vec4f {
   let px = 1.0 / vec2f(textureDimensions(img));
   let c = floor(at - 0.5) + 0.5;
   let f = at - c;
-  let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
-  let w3 = f * f * (-0.5 + 0.5 * f);
-  let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+  let w0 = f * (-${a} + f * (${2 * a} - ${a} * f));
+  let w3 = f * f * (-${a} + ${a} * f);
+  let w2 = f * (${a} + f * (${3 - 2 * a} - ${2 - a} * f));
   let w = 1.0 - w0 - w3;
   let a = (c - 1.0) * px;
   let b = (c + w2 / w) * px;
@@ -14733,7 +14992,7 @@ ${again ? `      let off = f - ${dgSample('wide', '(vec2f(q) + vec2f(0.5)) / vec
 `}  let f = ${dgSample('flow', 'uv')}.xy * 4.0;
   let m = sharp(prev, vec2f(p) + 0.5 + f);
   let now = textureLoad(cur, p, 0);
-  textureStore(dst, p, vec4f(m.rgb - now.rgb, ${ahead ? '1.0 / max(now.a, 1.0)' : `clamp(m.a, 1.0, ${DG_CAP}.0)`}));`, 'dst', DG_U + '\n' + DG_SHARP);
+  textureStore(dst, p, vec4f(m.rgb - now.rgb, ${ahead ? '1.0 / max(now.a, 1.0)' : `clamp(m.a, 1.0, ${DG_CAP}.0)`}));`, 'dst', DG_U + '\n' + dgSharp(ahead ? 0.5 : DG_BITE));
   // разница: крупное (окно 5×5, девять билинейных выборок) и яркостная разница, сглаженная 3×3 (четыре)
   const dgBandsSrc = () => {
     const five = [[-1.5, 0.4], [0, 0.2], [1.5, 0.4]];
@@ -14857,17 +15116,19 @@ ${taps.join('\n')}
   const DG_AT = 'fn mirror(a: vec2i, hi: vec2i) -> vec2i { return select(a, 2 * hi - a, a > hi); }';
   const DG_GRID = 'fn blocks(dim: vec2i) -> vec2i { return dim / 4 + vec2i(1); }';
   const DG_COUNT = `${DG_GRID}
-// средний счётчик кадров в своей доле кадра под блоком
-fn counted(b: vec2i, dim: vec2i) -> f32 {
+// средний счётчик кадров в своей доле кадра под блоком. Точки доли разобраны по всем 16 потокам блока: когда их читает один поток,
+// остальные ждут его, и это половина всей чистки узоров. tally читает и отдаёт делитель, counted берёт итог после барьера
+var<workgroup> sums: array<atomic<u32>, ${DG_PER_GROUP}>;       // в долях 1/4096
+fn tally(b: vec2i, dim: vec2i, k: u32, i: u32) -> f32 {
   let n = blocks(dim);
   let lo = b * dim / n;
-  let hi = ((b + vec2i(1)) * dim + n - vec2i(1)) / n;
-  var s = 0.0;
-  for (var y = lo.y; y < hi.y; y++) {
-    for (var x = lo.x; x < hi.x; x++) { s += textureLoad(st, vec2i(x, y), 0).a; }
-  }
-  return max(s / f32((hi.x - lo.x) * (hi.y - lo.y)), 1.0);
-}`;
+  let size = ((b + vec2i(1)) * dim + n - vec2i(1)) / n - lo;
+  var s = 0u;
+  for (var t = i32(i); t < size.x * size.y; t += 16) { s += u32(textureLoad(st, lo + vec2i(t % size.x, t / size.x), 0).a * 4096.0 + 0.5); }
+  atomicAdd(&sums[k], s);
+  return f32(size.x * size.y) * 4096.0;
+}
+fn counted(k: u32, area: f32) -> f32 { return max(f32(atomicLoad(&sums[k])) / area, 1.0); }`;
   const dgGroup = (decls, head, body) => `${head}
 ${decls.map((d, i) => `@group(0) @binding(${i}) ${d};`).join('\n')}
 @compute @workgroup_size(${16 * DG_PER_GROUP}) fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) li: u32) {
@@ -14898,24 +15159,24 @@ ${dgForward('dot(textureLoad(st, mirror(a, hi), 0).rgb, LW)')}
     `${dgHead(f16)}
 ${DG_COUNT}
 var<workgroup> px: array<f32, ${64 * DG_PER_GROUP}>;
-var<workgroup> tr: array<f32, ${64 * DG_PER_GROUP}>;
-var<workgroup> frames: array<f32, ${DG_PER_GROUP}>;`, `  let dim = vec2i(textureDimensions(st));
+var<workgroup> tr: array<f32, ${64 * DG_PER_GROUP}>;`, `  let dim = vec2i(textureDimensions(st));
   let b = vec2i(i32(wg.x * ${DG_PER_GROUP}u + k), i32(wg.y)) * 2;
   let hi = dim - vec2i(1);
   let inside = b.x < blocks(dim).x;
-  if (i == 0u) { frames[k] = counted(b, dim); }
+  let area = tally(b, dim, k, i);
 ${dgForward('dot(textureLoad(cur, mirror(a, hi), 0).rgb - textureLoad(st, mirror(a, hi), 0).rgb, LW)')}
   // накопленный кадр сам содержит долю этого: вычитаем
-  let counts = workgroupUniformLoad(&frames);
+  workgroupBarrier();
   if (!inside) { return; }
-  let n = counts[k];
+  let n = counted(k, area);
   let d = coef * min(n / max(n - 1.0, 0.5), 2.0);
   let bin = clamp(vec4i((log2(max(d * d, vec4f(1e-12))) - vec4f(${DG_LO}.0)) * ${DG_PER}), vec4i(0), vec4i(255));
   for (var j = 0u; j < 4u; j++) { atomicAdd(&hist[(i * 4u + j) * 256u + u32(bin[j])], 1u); }
   if (i == 0u) { atomicAdd(&hist[16384], u32(n * 256.0 + 0.5)); }`);
 
-  // сила зерна по каждому узору: нижние 30 % разниц; сглаживается по времени. spec[64] = 1: накоплено достаточно, чистим
-  const dgReduceSrc = () => `
+  // сила зерна по каждому узору: нижние 30 % разниц. spec[64] = 1: накоплено достаточно, чистим.
+  // Частые замеры (после сброса) сглаживаются; редкий берётся как есть: иначе смена зерна между сценами доходила бы секундами
+  const dgReduceSrc = (rare) => `
 @group(0) @binding(0) var<storage, read_write> hist: array<atomic<u32>>;
 @group(0) @binding(1) var<storage, read_write> spec: array<f32>;
 @compute @workgroup_size(64) fn main(@builtin(local_invocation_index) p: u32) {
@@ -14923,7 +15184,7 @@ ${dgForward('dot(textureLoad(cur, mirror(a, hi), 0).rgb - textureLoad(st, mirror
   for (var i = 0u; i < 256u; i++) { total += atomicLoad(&hist[p * 256u + i]); }
   let frames = f32(atomicLoad(&hist[16384])) / (256.0 * f32(max(total, 1u)));
   let use_ = total > 0u && frames >= 1.5;
-  if (p == 0u) { spec[64] = select(0.0, 1.0, use_); }
+  if (p == 0u${rare ? ' && use_' : ''}) { spec[64] = select(0.0, 1.0, use_); }
   if (!use_) { return; }
   let target_ = 0.3 * f32(total - 1u);
   var below = 0u;
@@ -14938,8 +15199,8 @@ ${dgForward('dot(textureLoad(cur, mirror(a, hi), 0).rgb - textureLoad(st, mirror
   }
   // 0,1485 = та же доля для квадрата чисто случайного числа с разбросом 1
   let got = clamp(q / 0.1485, 2e-7, 3e-2);
-  let old = spec[p];
-  spec[p] = select(got, mix(old, min(got, old * 3.0), 0.3), old > 0.0);
+  ${rare ? 'spec[p] = got;' : `let old = spec[p];
+  spec[p] = select(got, mix(old, min(got, old * 3.0), 0.3), old > 0.0);`}
 }`;
 
   // чистка внутри блока: узоры слабее остатка зерна гасятся (соседние блоки и узоры голосуют вместе), рисунок остаётся; обратная DCT.
@@ -14954,7 +15215,6 @@ ${DG_COUNT}
 var<workgroup> en: array<f32, ${64 * DG_PER_GROUP}>;
 var<workgroup> cut: array<vec4f, ${16 * DG_PER_GROUP}>;
 var<workgroup> tr: array<f32, ${64 * DG_PER_GROUP}>;
-var<workgroup> frames: array<f32, ${DG_PER_GROUP}>;
 var<workgroup> lines: array<f32, ${16 * DG_PER_GROUP}>;    // на блок: 8 вертикальных, 8 горизонтальных
 fn line(at: u32, f: u32) -> f32 {
   return (lines[at + max(f, 2u) - 1u] + lines[at + f] + lines[at + min(f + 1u, 7u)]) / 3.0;
@@ -14966,7 +15226,7 @@ fn vote(m: i32, a: i32, b: i32) -> f32 {
   let nb = blocks(dim);
   let inside = bp.x < nb.x;
   let block = u32(bp.y * nb.x + min(bp.x, nb.x - 1)) * 16u;
-  if (i == 0u) { frames[k] = counted(bp, dim); }
+  let area = tally(bp, dim, k, i);
   var e = vec4f(0.0);
   var seen = 0.0;
 ${around.map(([dx, dy]) => `  {
@@ -14998,8 +15258,8 @@ ${around.map(([dx, dy]) => `  {
     if (across) { for (var j = 0u; j < 4u; j++) { lines[k * 16u + 8u + low + j] = along[j] * along[j]; } }
     else { lines[k * 16u + col] = along.x * along.x; }
   }
-  let counts = workgroupUniformLoad(&frames);
-  let n = counts[k] + ${more.toFixed(1)};
+  workgroupBarrier();
+  let n = counted(k, area) + ${more.toFixed(1)};
   var gain = vec4f(1.0);
   var back = vec4f(0.0);
   if (spec[64] > 0.5) {
@@ -15085,6 +15345,26 @@ ${[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => `  {
   const dgExpandSrc = (type) => dgKernel([dgSamp, `var src: ${type}`, dgTex('clean'), dgTex('small'), dgOut('dst')], `  let c = textureSampleBaseClampToEdge(src, samp, uv).rgb + ${dgSample('clean', 'uv')}.rgb - ${dgSample('small', 'uv')}.rgb;
   textureStore(dst, p, vec4f(clamp(c, vec3f(0.0), vec3f(1.0)), 1.0));`);
 
+  const DG_COLOR = `
+fn toLin(c: vec3f) -> vec3f { return select(pow((c + 0.055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(0.04045)); }
+fn oklab(c: vec3f) -> vec3f {
+  let l = 0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b;
+  let m = 0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b;
+  let s = 0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b;
+  let q = pow(max(vec3f(l, m, s), vec3f(0.0)), vec3f(1.0 / 3.0));
+  return vec3f(0.2104542553 * q.x + 0.7936177850 * q.y - 0.0040720468 * q.z,
+               1.9779984951 * q.x - 2.4285922050 * q.y + 0.4505937099 * q.z,
+               0.0259040371 * q.x + 0.7827717662 * q.y - 0.8086757660 * q.z);
+}
+// кожа: оттенок примерно 17–83° в OKLab, умеренная насыщенность, не самые тёмные и светлые места
+fn skinOf(lab: vec3f) -> f32 {
+  let hue = atan2(lab.z, lab.y);
+  let chroma = length(lab.yz);
+  return smoothstep(0.30, 0.50, hue) * (1.0 - smoothstep(1.25, 1.45, hue))
+       * smoothstep(0.015, 0.035, chroma) * (1.0 - smoothstep(0.16, 0.22, chroma))
+       * smoothstep(0.25, 0.40, lab.x) * (1.0 - smoothstep(0.88, 0.97, lab.x));
+}`;
+
   // сборка: каждая точка из четырёх блоков с окном, сверху поправка цвета и смешивание с исходным по «насколько убирать»
   // dust: в альфе st лежит маска пятен, там сила чистки всегда полная
   const dgAssembleSrc = (f16, dust) => dgKernel(['var<storage, read> blocks_: array<V>', dgTex('st'), dgTex('cur'), dgTex('tint'), dgSamp, dgUni, dgOut('dst')], `  let now = textureLoad(cur, p, 0).rgb;
@@ -15109,37 +15389,116 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
   let base = textureLoad(st, p, 0).rgb;
   let c = ${dgSample('tint', '(vec2f(p) + vec2f(0.5)) / (2.0 * vec2f(textureDimensions(tint)))')}.xy;
   let clean = base + vec3f(c.x, -(0.2126 * c.x + 0.0722 * c.y) / 0.7152, c.y) + vec3f(y / total - dot(base, LW));
-  textureStore(dst, p, vec4f(clamp(mix(now, clean, ${dust ? 'mix(u.k, 1.0, textureLoad(st, p, 0).a)' : 'u.k'}), vec3f(0.0), vec3f(1.0)), 1.0));`, 'dst', `${f16 ? 'enable f16;\n' : ''}alias V = ${f16 ? 'vec4<f16>' : 'vec4f'};\n${DG_LUMA}\n${DG_U}`);
+  let keep = u.k * (1.0 - DG_SKIN * skinOf(oklab(toLin(clamp(clean, vec3f(0.0), vec3f(1.0))))));
+  textureStore(dst, p, vec4f(clamp(mix(now, clean, ${dust ? 'mix(keep, 1.0, textureLoad(st, p, 0).a)' : 'keep'}), vec3f(0.0), vec3f(1.0)), 1.0));`, 'dst', `${f16 ? 'enable f16;\n' : ''}alias V = ${f16 ? 'vec4<f16>' : 'vec4f'};\n${DG_LUMA}\n${DG_U}\nconst DG_SKIN = ${DG_SKIN};${DG_COLOR}`);
   // ---- чистка зерна ----------------------------------------------------------------------------------------------------------------------
   // Новый кадр: копия → поиск движения к прошлому чистому → слияние с ним → цвет → чистка по отпечатку зерна. Взгляда вперёд нет,
   // задержки показа тоже. Выключено: ни конвейеров, ни текстур; st.dg не создаётся.
   // «Пыль и царапины» (set.dust): показ отстаёт на кадр. Движение ищется следующий → текущий чистый и переворачивается (оно же поиск
   // следующего шага), следующий кадр подмешивается, пятна вырезаются. На паузе и после перемотки виден кадр, который стоит в <video>
   const dgWanted = (s) => !!(S.on && S.degrain && s && !s.eased.includes('degrain'));
-  const dgMs = (s) => (dgWanted(s) && s.dg && s.dg.set ? s.dg.set.ms : 0);
+  const dgMs = (s) => (dgRuns(s) && s.dg && s.dg.set ? s.dg.set.ms : 0);
   // крупнее 1080p: чистка идёт на кадре 1/2 (зерно скана там вдвое крупнее, ей этого хватает; втрое быстрее и меньше памяти)
   const dgBig = (w, h) => w > 2048 || h > 1200;
+  const DG_OUT = 4;         // проход нужен только ради картинки (в пробе во сне не идёт)
+  // отпечаток зерна меняется медленно: после сброса он учится каждый кадр (DG_LEARN_WARM кадров), дальше раз в DG_LEARN_EVERY
+  const DG_LEARN_WARM = 6, DG_LEARN_EVERY = 12;
+  const DG_WARM = 1, DG_RARE = 2;        // на каком кадре учёбы идёт проход (биты)
+  const DG_HOLD_MS = 5 * 60000;         // столько на паузе держится готовый кадр выключенной чистки
 
   function dgFree(s) {
     gpuTimerFree(s.dgT); s.dgT = null;
     const d = s.dg;
     if (!d) return;
     d.token++;
+    clearTimeout(d.timer);
+    d.rb?.destroy();
     dgDropSet(d);
     s.dg = null;
   }
+  function dgDropNext(d) {
+    freeSet(d.next);
+    d.next = null;
+  }
   function dgDropSet(d) {
+    dgDropNext(d);
     if (d.set && d.set.dust) lagPublish(0);
     freeSet(d.set);
     d.set = null;
   }
 
-  // набор на этот размер видео; пока собирается (и если не вышло), картинка идёт без чистки
-  function dgFrame(s, dust) {
+  // На паузе готовый чистый кадр не выбрасываем: чистку (и весь доп, и «Пыль») можно выключать и включать, сравнивая. Кадр годен,
+  // пока это то же место того же фильма: at = где стояло видео, когда его придержали
+  function dgHold(s) {
+    const d = s.dg, set = d && d.set, v = s.video;
+    if (!set || !set.have || !v.paused || set.w !== v.videoWidth || set.h !== v.videoHeight || (d.at !== null && d.at !== v.currentTime)) return false;
+    d.at = v.currentTime;
+    return true;
+  }
+  // чистка не нужна (выключена, снята облегчением, выключен весь доп)
+  function dgIdle(s) {
+    if (!dgHold(s)) return dgFree(s);
+    if (s.dg.set.dust) lagPublish(0);         // показан не отстающий кадр: звуку ждать нечего
+    s.dg.timer ||= setTimeout(() => dgFree(s), DG_HOLD_MS);
+  }
+  // чистка снова нужна: если за это время фильм сдвинулся (играл в скрытой вкладке), накопленное чужое
+  function dgResume(s) {
+    const d = s.dg;
+    if (d.at === null) return;
+    if (d.set && d.at !== s.video.currentTime) d.set.have = false;
+    clearTimeout(d.timer);
+    d.timer = 0;
+    d.at = null;
+  }
+
+  // набор, собранный на смену работающему, берёт у него накопленное: прошлый чистый кадр, поле движения и замер зерна, так что
+  // переключение «Пыли» на ходу не показывает сырых кадров и не копит заново
+  function dgSwap(s, d) {
+    const from = d.set, to = d.next, { device } = gpu;
+    // набору с пылью нужен сам последний кадр (на 4K и в полном размере): его кладут на один кадр раньше смены
+    if (to.dust && from.have && from.frames !== to.fed + 1) {
+      const enc = device.createCommandEncoder(), cp = enc.beginComputePass();
+      dgRun(cp, to.copies[1 - to.i], 0, device.importExternalTexture({ source: s.video }));
+      cp.end();
+      device.queue.submit([enc.finish()]);
+      to.fed = from.frames;
+      return;
+    }
+    d.next = null;
+    if (from.have) {
+      const enc = device.createCommandEncoder();
+      const copy = (a, b) => enc.copyTextureToTexture({ texture: a.of }, { texture: b.of }, [a.of.width, a.of.height, a.of.depthOrArrayLayers]);
+      // с пылью следующий шаг покажет последний кадр набора без неё и ему нужен чистый перед ним; обратно берётся самый свежий чистый
+      copy(from.state[to.dust ? 1 - from.i : from.i], to.state[to.i]);
+      if (to.dust) copy(from.field, to.field);
+      else [2, 3, 4].forEach((l) => copy(from.ref[l], to.ref[l]));
+      copy(from.hint, to.hint);
+      enc.copyBufferToBuffer(from.specBuf, 0, to.specBuf, 0, 4 * 65);
+      device.queue.submit([enc.finish()]);
+      to.have = true;
+      to.frames = from.frames;
+    }
+    dgDropSet(d);
+    d.set = to;
+  }
+
+  // набор на этот размер видео; пока собирается первый (и если не вышло), картинка идёт без чистки
+  function dgFrame(s, dust, newFrame) {
     const w = s.video.videoWidth, h = s.video.videoHeight, key = w + 'x' + h + (dust ? ' пыль' : '');
-    const d = (s.dg ||= { set: null, want: '', token: 0, err: '' });
-    if (d.set && d.set.key !== key) dgDropSet(d);
-    if (d.want !== key) { d.want = key; d.err = ''; dgBuild(s, d, key, w, h, dust); }
+    const d = (s.dg ||= { set: null, next: null, want: '', token: 0, err: '', nap: dgNapNew(), epoch: 0, rb: null, copied: false, reading: false, sigma: 0, at: null, timer: 0 });
+    // переключили «Пыль» на паузе: другой набор начал бы с одного кадра, поэтому готовый отдаёт и этот вид
+    if (!(d.set && d.set.key !== key && dgHold(s))) {
+      dgResume(s);
+      if (d.set && (d.set.w !== w || d.set.h !== h)) dgDropSet(d);         // другой размер: переносить нечего
+      if (d.want !== key) {
+        d.want = key; d.err = '';
+        d.token++;                                                    // прежняя сборка больше не нужна
+        dgDropNext(d);
+        if (!d.set || d.set.key !== key) dgBuild(s, d, key, w, h, dust);      // пока собирается, работает прежний набор
+      }
+      if (d.next && newFrame && !s.video.paused) dgSwap(s, d);
+    }
+    if (d.set) d.set.noDust = d.set.dust && !dust;        // набор с пылью показывает кадр и без неё
     return d.set;
   }
 
@@ -15152,7 +15511,7 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
       cells: () => dgCellsSrc(false), cellsAgain: () => dgCellsSrc(true), around: dgAroundSrc, own: () => dgOwnSrc(3),
       warp: dgWarpSrc, bands: dgBandsSrc, stats: dgStatsSrc, winX: () => dgWindowSrc(0), winY: () => dgWindowSrc(1), merge: dgMergeSrc,
       tintIn: dgTintInSrc, tint: dgTintSrc,
-      expand: () => dgExpandSrc('texture_external'), spectrum: () => dgSpectrumSrc(f16), learn: () => dgLearnSrc(f16), reduce: dgReduceSrc, tidy: () => dgTidySrc(f16), assemble: () => dgAssembleSrc(f16),
+      expand: () => dgExpandSrc('texture_external'), spectrum: () => dgSpectrumSrc(f16), learn: () => dgLearnSrc(f16), reduce: () => dgReduceSrc(false), reduceRare: () => dgReduceSrc(true), tidy: () => dgTidySrc(f16), assemble: () => dgAssembleSrc(f16),
     };
     DG_LADDER.forEach(([lv, step, reach, r], i) => {
       const layers = Math.ceil((2 * reach + 1) ** 2 / 4);
@@ -15185,7 +15544,8 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
     const big2 = dgBig(w, h);       // вполцены: ww × wh = размер, на котором идёт вся цепочка
     const ww = big2 ? w >> 1 : w, wh = big2 ? h >> 1 : h;
     // copies[i]: кадр в текстуры перед шагом lists[i]; after[i]: увеличение до полного после него. В них null = сам кадр <video>
-    const set = { key, w, h, dust, res: [], copies: [[], []], lists: [], after: [[], []], i: 0, frames: 0, have: false, behind: false, sig: '', ms: 0 };
+    // lists: разбор нового кадра; tails: из чего собирается показ; bare: то же без «Пыли и царапин» (только у набора с ней)
+    const set = { key, w, h, dust, res: [], copies: [[], []], lists: [], tails: [], bare: [], tail: null, after: [[], []], i: 0, frames: 0, have: false, behind: false, noDust: false, fed: -2, sig: '', ms: 0 };
     let scoped = false;
     try {
       const P = await dgPipes(dust);
@@ -15194,8 +15554,10 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
       device.pushErrorScope('validation');
       scoped = true;
       const keep = (x) => { set.res.push(x); return x; };
-      const tex = ([tw, th], layers) => keep(device.createTexture({ size: [tw, th, layers || 1], format: 'rgba16float',
-        usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING })).createView(layers ? { dimension: '2d-array' } : {});
+      const texture = ([tw, th], layers) => keep(device.createTexture({ size: [tw, th, layers || 1], format: 'rgba16float',
+        usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST }));
+      const view = (t, layers) => Object.assign(t.createView(layers ? { dimension: '2d-array' } : {}), { of: t });      // of: для переноса в другой набор
+      const tex = (size, layers) => view(texture(size, layers), layers);
       const buf = (size, usage = GPUBufferUsage.STORAGE) => ({ buffer: keep(device.createBuffer({ size, usage })) });
       // уровни пирамиды: 0 = кадр, дальше вдвое меньше с округлением вверх
       const size = [[ww, wh]];
@@ -15220,16 +15582,17 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
       const blockBytes = bw * bh * 64 * (gpu.f16 ? 2 : 4);
       const coef = buf(blockBytes), pix = buf(blockBytes);
       const hist = buf(4 * (64 * 256 + 1), GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
-      const spec = buf(4 * 65, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
+      // field: поле движения последнего кадра, ref: пирамида прошлого чистого
+      const spec = buf(4 * 65, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC);
       const groups8 = ([dw, dh]) => [Math.ceil(dw / 8), Math.ceil(dh / 8)];
       const whole = big2 ? tex([w, h]) : null;
       const rawFull = dust && big2 ? [tex([w, h]), tex([w, h])] : null;
-      Object.assign(set, { outView: whole || out, u: u.buffer, hist: hist.buffer, spec: spec.buffer });
+      Object.assign(set, { outView: whole || out, u: u.buffer, hist: hist.buffer, specBuf: spec.buffer, state, ref, hint, field: levels[2].g });
 
       for (const i of [0, 1]) {
         const prev = state[i], next = state[1 - i], cur = raw[i], list = [];
-        const step = (pipe, res, x, y) => list.push([pipe, bindOf(pipe, res), x, y]);
-        const on = (pipe, res, at) => step(pipe, res, ...groups8(at));
+        const step = (pipe, res, x, y, when) => list.push([pipe, bindOf(pipe, res), x, y, when]);      // when: только на таких кадрах учёбы отпечатка
+        const on = (pipe, res, at, when) => step(pipe, res, ...groups8(at), when);
         const pyramid = (from, to) => {
           on(P.quarter, [sampler, from, to[2]], size[2]);
           on(P.halve, [to[2], to[3]], size[3]);
@@ -15301,28 +15664,35 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
           shown = extra.shown;
           counted = base;
         }
-        on(P.tintIn, [shown, tintIn], size[1]);
-        on(P.tint, [tintIn, tint], size[1]);
         const groups = (n) => Math.ceil(n / DG_PER_GROUP);
-        step(P.spectrum, [shown, coef], groups(bw), bh);
-        step(P.learn, [cur, counted, hist], groups(Math.ceil(bw / 2)), Math.ceil(bh / 2));
-        step(P.reduce, [hist, spec], 1, 1);
-        step(dust ? P.tidyD : P.tidy, [coef, spec, counted, pix], groups(bw), bh);
-        on(dust ? P.assembleD : P.assemble, [pix, shown, cur, tint, sampler, u, out], size[0]);     // всегда последним: его (и увеличение) повторяют на паузе
+        step(P.learn, [cur, counted, hist], groups(Math.ceil(bw / 2)), Math.ceil(bh / 2), DG_WARM | DG_RARE);
+        step(P.reduce, [hist, spec], 1, 1, DG_WARM);
+        step(P.reduceRare, [hist, spec], 1, 1, DG_RARE);
+        const tail = (shown, counted, tidy, assemble) => {
+          const from = list.length;
+          on(P.tintIn, [shown, tintIn], size[1], DG_OUT);
+          on(P.tint, [tintIn, tint], size[1], DG_OUT);
+          step(P.spectrum, [shown, coef], groups(bw), bh, DG_OUT);
+          step(tidy, [coef, spec, counted, pix], groups(bw), bh, DG_OUT);
+          on(assemble, [pix, shown, cur, tint, sampler, u, out], size[0], DG_OUT);     // всегда последним: его (и увеличение) повторяют на паузе
+          return list.splice(from);
+        };
+        set.tails.push(tail(shown, counted, dust ? P.tidyD : P.tidy, dust ? P.assembleD : P.assemble));
+        if (dust) set.bare.push(tail(extra.base, extra.base, P.tidy, P.assemble));
         set.lists.push(list);
 
         const copy = (pipe, from, to, at) => set.copies[i].push([pipe, [sampler, from, to], ...groups8(at)]);
         const into = raw[1 - i];
         if (rawFull) { copy(P.copy, null, rawFull[1 - i], [w, h]); copy(P.copyTex, rawFull[1 - i], into, size[0]); }
         else copy(P.copy, null, into, size[0]);       // выборка в размер вдвое меньше = среднее 2×2
-        if (whole) set.after[i].push([rawFull ? P.expandT : P.expand, [sampler, rawFull && rawFull[i], out, cur, whole], ...groups8([w, h])]);
+        if (whole) set.after[i].push([rawFull ? P.expandT : P.expand, [sampler, rawFull && rawFull[i], out, cur, whole], ...groups8([w, h]), DG_OUT]);
       }
       const bad = [await device.popErrorScope(), await device.popErrorScope()];
       scoped = false;
       const err = bad[0] || bad[1];
       if (err) throw err;
       if (!alive()) return freeSet(set);
-      d.set = set;
+      if (d.set) d.next = set; else d.set = set;      // на смену работающему встаёт со следующего кадра
       quiet(s, RESIZE_QUIET);         // первые кадры новой чистки дольше обычных
       syncUi();
       kick();
@@ -15337,11 +15707,23 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
     }
   }
 
-  // новый кадр = новый шаг накопления; перерисовка на паузе берёт готовый (и пересобирает вывод, если сменили силу или шторку).
+  // проходы набора по порядку; null в привязках = сам кадр <video>
+  function dgRun(cp, passes, mode, ext) {
+    for (const [pipe, res, x, y, when] of passes) {
+      if (when && !(when & mode)) continue;
+      cp.setPipeline(pipe);
+      cp.setBindGroup(0, Array.isArray(res) ? bindOf(pipe, res.map((r) => r || ext)) : res);
+      cp.dispatchWorkgroups(x, y);
+    }
+  }
+
+  // новый кадр = новый шаг накопления; перерисовка на паузе берёт готовый (и пересобирает вывод, если сменили силу, шторку или «Пыль»).
   // С пылью на паузе делается ещё один шаг с тем же кадром: показ догоняет <video>
   function dgEncode(enc, s, set, ext, newFrame) {
     const flush = set.behind && s.video.paused;
-    const step = newFrame || !set.have || flush, sig = S.degrainK + (S.split ? '|' : '');
+    const nap = s.dg.nap, strength = S.degrainK / 100 * nap.k;
+    const step = newFrame || !set.have || flush, sig = strength + (S.split ? '|' : '') + (set.noDust ? ' без пыли' : '');
+    if (set.dust) lagPublish(set.noDust && s.video.paused ? 0 : s.fi);      // звук ждёт картинку тем же мостом, что и при «Плавности»
     if (!step && set.sig === sig) return;
     const { device } = gpu;
     set.sig = sig;
@@ -15349,31 +15731,37 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
     const i = step ? set.i : 1 - set.i;
     if (step) {
       set.frames = fresh ? 0 : set.frames + 1;      // 0 = сброс: прошлого нет
-      if (fresh) device.queue.writeBuffer(set.spec, 0, new Float32Array(65));
+      if (fresh) device.queue.writeBuffer(set.specBuf, 0, new Float32Array(65));
       set.have = true;
       set.i ^= 1;
       set.behind = set.dust && !fresh && !flush;
-      enc.clearBuffer(set.hist);
-      if (set.dust) lagPublish(s.fi);               // звук ждёт картинку тем же мостом, что и при «Плавности»
     }
+    // в пробе замер берётся с последнего её кадра, в обычной работе раз в DG_LEARN_EVERY
+    const learn = set.frames < DG_LEARN_WARM ? DG_WARM
+      : (nap.asleep ? set.frames === DG_PROBE_FRAMES - 1 : set.frames % DG_LEARN_EVERY === 0) ? DG_RARE : 0;
+    const mode = learn | (nap.asleep ? 0 : DG_OUT);
+    if (step && learn) enc.clearBuffer(set.hist);
     // на первом кадре после сброса поле движения ещё случайное: подсказкой оно годится только со второго.
     // С пылью первые два шага показывают один и тот же первый кадр
-    device.queue.writeBuffer(set.u, 0, new Float32Array([set.frames < (set.dust ? 2 : 1) ? 1 : 0, set.frames > 1 ? 1 : 0, S.degrainK / 100, S.split ? 1 : 0]));
+    device.queue.writeBuffer(set.u, 0, new Float32Array([set.frames < (set.dust ? 2 : 1) ? 1 : 0, set.frames > 1 ? 1 : 0, strength, S.split ? 1 : 0]));
     timedPass(enc, step && gpu.ts ? (s.dgT ||= gpuTimer()) : null, (cp) => {
-      const run = (passes) => {
-        for (const [pipe, res, x, y] of passes) {
-          cp.setPipeline(pipe);
-          cp.setBindGroup(0, Array.isArray(res) ? bindOf(pipe, res.map((r) => r || ext)) : res);
-          cp.dispatchWorkgroups(x, y);
-        }
-      };
+      const run = (passes) => dgRun(cp, passes, mode, ext);
       if (step) {
         run(set.copies[i]);
         if (fresh && set.dust) run(set.copies[1 - i]);      // показанный и следующий: один и тот же кадр
       }
-      run(step ? set.lists[i] : set.lists[i].slice(-1));
+      if (step) run(set.lists[i]);
+      const tail = (set.noDust ? set.bare : set.tails)[i];
+      run(step || set.tail !== tail ? tail : tail.slice(-1));      // тот же кадр и тот же вид: хватает сборки
+      set.tail = tail;
       run(set.after[i]);
     }, (ms) => { set.ms = set.ms ? set.ms * 0.8 + ms * 0.2 : ms; });
+    const d = s.dg;
+    if (step && learn === DG_RARE && !d.reading && !d.copied) {
+      d.rb ||= device.createBuffer({ size: 4 * 65, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+      enc.copyBufferToBuffer(set.specBuf, 0, d.rb, 0, 4 * 65);
+      d.copied = true;                          // читается после отправки (dgPost)
+    }
     if (set.behind && s.video.paused) kick();       // кадр пришёл уже после паузы
   }
 
@@ -15382,8 +15770,104 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
     if (!st || !S.on || !S.degrain || st.eased.includes('degrain')) return '';
     const d = st.dg, dust = st.dustWhy ? '. «Пыль и царапины» не работают: ' + st.dustWhy : '';
     if (d && d.err) return 'Чистка зерна не работает: ' + d.err;
+    if (dgResting(st)) return 'Чистка зерна отдыхает: фильм чистый, убирать нечего';
     if (!d || !d.set) return 'Чистка зерна готовится…';
+    // на паузе после включения или перемотки копить не из чего
+    if (st.video.paused && d.set.frames < 2) return 'Чистка зерна заработает, когда фильм пойдёт: ей нужно несколько кадров';
+    if (st.video.paused && S.degrainDust && !st.dustWhy && !d.set.dust) return '«Пыль и царапины» заработают, когда фильм пойдёт';
     return 'Чистка зерна: ' + (d.set.ms ? msText(d.set.ms) + ' на кадр' : 'работает') + dust;
+  }
+
+  // ---- сон чистки ------------------------------------------------------------------------------------------------------------------------
+  // По σ зерна нельзя отличить графику от плёнки, поэтому сила за ним не ходит. Надёжно только «чистить почти нечего»: σ долго мала →
+  // сила за DG_FADE_MS сходит в 0, проходы не идут. Во сне раз в DG_PROBE_EVERY несколько кадров считаются только ради замера; две пробы
+  // подряд с зерном будят. Настройка пользователя не меняется; с работающей «Пылью и царапинами» чистка не спит. Всё время = время показа фильма
+  const DG_CLEAN = 0.35, DG_GRAINY = 0.5;      // σ в уровнях из 255: «чистить нечего» и «зерно есть»
+  const DG_QUIET_MS = 60000;                   // столько подряд чисто: засыпаем
+  const DG_FADE_MS = 2000;                     // затухание и возврат силы
+  const DG_PROBE_EVERY = 20000, DG_PROBE_GAP = 1000, DG_PROBE_FRAMES = 8;      // проба во сне, вторая вслед за удачной, кадров в пробе
+
+  // k = множитель силы, quiet = сколько подряд чисто, probe = кадров пробы осталось, wait = до следующей пробы, hits = удачных проб подряд
+  const dgNapNew = (k = 1) => ({ asleep: false, k, quiet: 0, probe: 0, wait: 0, hits: 0, user: '' });
+  const dgResting = (s) => !!(s && s.dg && s.dg.nap.asleep);
+  const dgRuns = (s) => dgWanted(s) && !dgResting(s);
+
+  // сразу бодрствует и считает с нуля. Накопленное остаётся, если не спала (ползунок силы на паузе не должен возвращать зерно). soft: сила возвращается плавно (проснулись сами), иначе сразу (перемотка, новый файл, настройки)
+  function dgWake(s, why, soft) {
+    const d = s && s.dg;
+    if (!d) return;
+    const { user, asleep } = d.nap;
+    if (asleep) easeNote('чистка зерна проснулась', { по: why });
+    d.nap = { ...dgNapNew(soft ? 0 : 1), user };
+    d.epoch++;                                 // замер, который ещё читается, к новому счёту не относится
+    if (asleep && d.set) d.set.have = false;   // во сне готовый кадр не считался: начинаем с текущего
+  }
+
+  // раз на прогон, до выбора входа главного прохода. false = спит (нужные пробы считаются здесь)
+  function dgNap(s, newFrame, dust) {
+    const d = s.dg;
+    if (!d) return true;
+    const user = S.degrainK + '|' + S.degrainDust;
+    if (d.nap.user !== user) {
+      if (d.nap.user) dgWake(s, 'настройки', false);
+      d.nap.user = user;
+    }
+    const n = d.nap;
+    if (dust) {
+      if (n.asleep) dgWake(s, 'пыль', false);
+      d.nap.quiet = 0; d.nap.k = 1;
+      return true;
+    }
+    if (!newFrame || s.video.paused) return !n.asleep;
+    if (!n.asleep) {
+      const calm = n.quiet >= DG_QUIET_MS;
+      n.k = Math.min(1, Math.max(0, n.k + (calm ? -1 : 1) * s.fi / DG_FADE_MS));
+      if (calm && n.k === 0) { n.asleep = true; n.wait = 0; easeNote('чистка зерна уснула: фильм чистый'); }
+    } else if (n.probe > 0) {
+      n.probe -= dgProbe(s);
+    } else if ((n.wait += s.fi) >= DG_PROBE_EVERY && d.set) {
+      n.wait = 0;
+      n.probe = DG_PROBE_FRAMES;
+      d.set.have = false;                      // прошлый кадр пробы давно не тот
+    }
+    return !n.asleep;
+  }
+
+  // кадр пробы: только накопление и замер, на экран ничего. Возвращает, сколько кадров посчитано
+  function dgProbe(s) {
+    const set = dgFrame(s, false);
+    if (!set) return 0;
+    const { device } = gpu, enc = device.createCommandEncoder();
+    dgEncode(enc, s, set, device.importExternalTexture({ source: s.video }), true);
+    device.queue.submit([enc.finish()]);
+    dgPost(s);
+    return 1;
+  }
+
+  // после отправки кадра с замером: читаем отпечаток
+  function dgPost(s) {
+    const d = s.dg;
+    if (!d || !d.copied) return;
+    d.copied = false;
+    d.reading = true;
+    const { epoch, rb } = d;
+    rb.mapAsync(GPUMapMode.READ).then(() => {
+      const spec = new Float32Array(rb.getMappedRange());
+      let sum = 0;
+      for (let i = 1; i < 64; i++) sum += spec[i];
+      const valid = spec[64] > 0.5;
+      rb.unmap();
+      d.reading = false;
+      if (valid && s.dg === d && d.epoch === epoch) dgHeard(s, Math.sqrt(sum / 63) * 255);
+    }).catch(() => { d.reading = false; });
+  }
+
+  function dgHeard(s, sigma) {
+    const n = s.dg.nap;
+    s.dg.sigma = sigma;
+    if (!n.asleep) { n.quiet = sigma < DG_CLEAN ? n.quiet + DG_LEARN_EVERY * s.fi : 0; return; }
+    if (sigma < DG_GRAINY) { n.hits = 0; return; }
+    if (++n.hits >= 2) { dgWake(s, 'зерно', true); kick(); } else n.wait = DG_PROBE_EVERY - DG_PROBE_GAP;
   }
   // ---- настоящий ли 4K ---------------------------------------------------------------------------------------------------------------------
   // Мера (tools/grain/honest.py): кадр делится на плитки, в каждой энергия мелкой полосы 1080p…4K (кадр минус ужатый вдвое и возвращённый)
@@ -15546,34 +16030,20 @@ fn weights(odd: i32) -> vec4f {
     const min = Math.ceil((r4Skip(st.video) + (R4K.need - got.length) * R4K.every / 1000 / good) / 60);
     return `Проверяю, настоящий ли 4K. Ответ примерно через ${min} мин просмотра` + (got.length >= R4K.hint ? `, пока похоже на ${R4K_HINT[r4Code(got)]}` : '');
   }
+    // ======================================================================
+  // Плеер
   // ======================================================================
-  // Хост плеера: общий плеер Uniplayer (Kinopub и Krasview) или родной плеер Kinopub (Vidstack)
-  // ======================================================================
-  // Uniplayer живёт в мире страницы (window.__uniplayer): claimed = он занял страницу, родной плеер скрыт и пуст.
-  // Пока Uniplayer собирается (нет video/root), ничего не делаем. Если он не поднялся и вернул родной (claimed = false),
-  // работаем с родным, как раньше.
+  // claimed = Плеер занял страницу. Пока он собирается (нет video/root), ничего не делаем.
   const UW = (typeof unsafeWindow !== 'undefined' && unsafeWindow) || window;
   const HOST = {
-    up() { const u = UW.__uniplayer; return u && u.claimed && u.contract ? u : null; },
-    find() {
-      const u = HOST.up();
-      if (u) return u.video && u.root ? { up: u, root: u.root, video: u.video } : null;
-      return null;
-    },
-    // кнопка: у Uniplayer строка в меню «Улучшения» (toggle = выключатель в строке), у родного плеера в ряду перед «Настройки»;
-    // false = ставить ещё некуда
+    up() { try { const u = UW.__uniplayer; return u && u.claimed && u.contract ? u : null; } catch (e) { return null; } },
+    find() { const u = HOST.up(); return u && u.video && u.root ? { up: u, root: u.root, video: u.video } : null; },
+    // строка в меню «Улучшения» (toggle = выключатель в строке); false = меню ещё нет, пробуем позже
     addButton(h, btn, name, index, toggle) {
-      if (h.up) {
-        btn.classList.add('up-btn');
-        h.up.addButton({ name, index, html: btn, toggle });
-        return btn.isConnected;
-      }
-      const row = h.root.querySelector('.player-controls-row');
-      if (!row) return false;
-      row.insertBefore(btn, row.querySelector('.btn-settings') || null);
-      return true;
+      h.up.addButton({ name, index, html: btn, toggle });
+      return btn.isConnected;
     },
-    // панель внутри Uniplayer: события не доходят до плеера (клик не ставит паузу), колесо не меняет громкость (.up-ext)
+    // панель внутри плеера: события не доходят до него (клик не ставит паузу), колесо не меняет громкость (.up-ext)
     isolate(pop) {
       pop.classList.add('up-ext');
       for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'touchstart']) pop.addEventListener(ev, (e) => e.stopPropagation());
@@ -15688,7 +16158,16 @@ function run(name, prefix) {
 }
 function whenReady(f) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(f, 0), { once: true }); else setTimeout(f, 0); }
 let LIFE = null;
-rikiAddon(R, { api: 1, key: 'on', buttons: [['btn.vx', '.art-control-a-vx']], run(life) { LIFE = life; run('vx'); } });
+rikiAddon(R, { api: 2, title: 'Картинка', icon: 'picture', parts: [
+  { name: 'Anime4K 4.0.1', url: 'https://github.com/bloc97/Anime4K', author: 'bloc97', licence: 'MIT', use: 'делает чётче аниме' },
+  { name: 'LiveActionSR-2x', url: 'https://huggingface.co/PianoNic/LiveActionSR-2x', author: 'PianoNic', licence: 'MIT', use: 'делает чётче фильмы' },
+  { name: 'RIFE 4.25', url: 'https://github.com/hzwer/Practical-RIFE', author: 'hzwer, Practical-RIFE', licence: 'MIT', use: 'достраивает кадры для плавного движения' },
+  { name: 'Depth Anything V2 Small', url: 'https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf', author: 'Depth Anything', licence: 'Apache-2.0', use: 'определяет, что в кадре ближе, для «Глубины»' },
+  { name: 'FidelityFX RCAS', url: 'https://github.com/GPUOpen-Effects/FidelityFX-FSR', author: 'AMD', licence: 'MIT' },
+  { name: 'Adaptive Sharpen', url: 'https://github.com/bacondither/Adaptive-sharpen', author: 'bacondither', licence: 'BSD-2-Clause' },
+  { name: 'RAVU-Lite', url: 'https://github.com/bjin/mpv-prescalers', author: 'bjin', licence: 'LGPL-3.0-or-later' },
+  { name: 'onnxruntime-web', url: 'https://github.com/microsoft/onnxruntime', author: 'Microsoft', licence: 'MIT' },
+], key: 'on', buttons: [['btn.vx', '.up-row-a-vx']], run(life) { LIFE = life; run('vx'); } });
 
 */};
   const text = (f) => { const t = f.toString(); return t.slice(t.indexOf('/*') + 2, t.lastIndexOf('*/')).replaceAll('*\u2215', '*/'); };

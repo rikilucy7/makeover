@@ -9,7 +9,7 @@
     const caption = (el) => el.getAttribute(NAMES[0]) || el.getAttribute(NAMES[1]);
     const strip = (el) => { for (const n of NAMES) el.removeAttribute(n); };
     const WINDOW = '.up-menu, .up-ext, .dropdown-menu, [role=menu], [role=dialog]';
-    const CONTROL = 'a, button, input, select, textarea, label, summary, [role=button], [title], .up-btn, .up-it';
+    const CONTROL = 'a, button, input, select, textarea, label, summary, [role=button], [title]';
     const LOOK = 'all:initial;position:fixed;inset:auto;margin:0;box-sizing:border-box;width:max-content;max-width:min(24em,60vw);padding:.45em .75em;border-radius:.6em;'
       + 'background:rgba(18,17,14,.95);color:#f3efe7;box-shadow:0 10px 28px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.08);'
       + 'font:500 clamp(13px,.95vw,26px)/1.35 var(--rk-font,system-ui),system-ui,sans-serif;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none;';
