@@ -9,6 +9,12 @@
   const urlOf = (s) => {
     try { const u = new URL(String(s || '').trim()); return !u.username && !u.password && (u.protocol === 'https:' || (u.protocol === 'http:' && u.hostname === '127.0.0.1')) ? u.href : ''; } catch (e) { return ''; }
   };
+  // пункт с sets: { key, last?, def? } = выключатель возможности. Включён, только когда включено и то, что он включает, а включают
+  // их вместе: выбор получает последний уровень (из пункта last) или def, без def это bool и он получает true. get(ключ) = значение пункта того же скрипта
+  const shownValue = (it, v, get) => (it.sets ? !!(v && get(it.sets.key)) : v);
+  const alsoSets = (it, v, get) => (it.sets && v && !get(it.sets.key) ? { [it.sets.key]: (it.sets.last && get(it.sets.last)) || it.sets.def || true } : {});
+  // варианты, которые рисуются: unlisted = «выключено», им управляет выключатель с sets, а не эта строка
+  const listed = (it) => (it.unlisted === undefined ? it.options : it.options.filter((o) => o[0] !== it.unlisted));
   // годное значение или undefined
   function check(it, v) {
     if (it.type === 'bool') return typeof v === 'boolean' ? v : undefined;

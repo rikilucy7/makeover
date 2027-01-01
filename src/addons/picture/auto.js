@@ -220,14 +220,13 @@
   const PILOT_NONE = { night: 0, haze: 0, flat: 0, bw: 0, mono: 0, lamps: 0 };
 
   const pilotOn = (name) => !S.pilotOff.includes(name);
-  const manualV = (k) => (k === 'vibrance' ? (S.vibr ? S.vibrance : 0) : k === 'volume' ? (S.ml ? S.volume : 0) : k[0] === 'b' ? (S.tone ? S[k] : 0) : S[k]);
   const manualBlack = (s) => (S.auto && s ? s.A.blackPt * Math.min(1, S.detail / 40) : 0);
   // какие значения бегунков действуют сейчас: свои (S) или подобранные; сохранённые настройки не меняются
   function pilotNow(s) {
     if (!S.pilot) return S;
     const k = S.pilotK / 100, m = s && s.pilotMem, cur = m ? m.cur : PILOT.ZERO;
-    const V = { vibr: true, ml: true, tone: true, bsat: pilotOn('bsat') ? 0 : manualV('bsat'), black: m ? m.film.black * k : 0 };
-    for (const q of PILOT.KEYS) V[q] = pilotOn(q) ? cur[q] * k : manualV(q);
+    const V = { bsat: pilotOn('bsat') ? 0 : S.bsat, black: m ? m.film.black * k : 0 };
+    for (const q of PILOT.KEYS) V[q] = pilotOn(q) ? cur[q] * k : S[q];
     return V;
   }
 
@@ -351,7 +350,7 @@
     if (!s) return;
     const before = JSON.stringify([mem.cur, mem.film.black]), k = S.pilotK / 100 || 1;
     mem.fix = {};
-    if (!pilotOn('bcontrast')) mem.fix.con = manualV('bcontrast') / 100 / k;
+    if (!pilotOn('bcontrast')) mem.fix.con = S.bcontrast / 100 / k;
     if (!pilotOn('black')) mem.fix.black = manualBlack(cur) / k;
     mem.push(t, s);
     Object.assign(p, mem.q);

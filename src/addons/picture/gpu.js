@@ -58,18 +58,16 @@
         return pipe;
       };
       // xt: вариант с «Экстра» (без него текст шейдера прежний)
-      const mainPipe = (tone, z, sr, an, xt = false) => variant((tone ? 'main-t' : 'main') + (z ? 'z' + z : '') + (sr ? 's' : '') + (an ? 'a' : '') + (xt ? 'x' : ''), () => {
-        let src = z ? znPatchMain(FS_MAIN, z === 2) : FS_MAIN;
-        if (sr) src = srPatchMain(src);
+      const mainPipe = (tone, an, xt = false) => variant((tone ? 'main-t' : 'main') + (an ? 'a' : '') + (xt ? 'x' : ''), () => {
+        let src = FS_MAIN;
         if (xt) src = xtPatchMain(src);
         if (an) src = texPatchMain(src);       // последним: меняет все чтения кадра, в том числе добавленные выше
         return mk(src.replace('const TONE: bool = false;', `const TONE: bool = ${tone};`), 'rgba16float');
       });
       // итоговый проход: вариант под масштабирование и под HDR (холст rgba16float + extended; без HDR код прежний)
       // xm: биты «Экспериментов» (1 = слой света xC, 2 = «жар» ядра); при 0 код и привязки ровно прежние
-      // sr: добавить мелочь ×2 от сети чёткости
       // xg: зерно «Экстра»
-      const finalPipe = (scaler, hdr, xm = 0, sr = false, xg = false) => variant('final' + scaler + (hdr ? 'h' + xm : '') + (sr ? 's' : '') + (xg ? 'g' : ''), () => {
+      const finalPipe = (scaler, hdr, xm = 0, xg = false) => variant('final' + scaler + (hdr ? 'h' + xm : '') + (xg ? 'g' : ''), () => {
         const fn = !hdr ? HDR_STUB : HDR_FN
           .replace('//@XDECL', (xm & 1 ? '@group(0) @binding(7) var xC: texture_2d<f32>;\n' : '') + (xm & 2 ? '@group(0) @binding(8) var hwx: texture_2d<f32>;' : ''))
           .replace('//@XL', xm & 1 ? 'xl = textureSampleLevel(xC, samp, uv, 0.0).rgb * w.zone * smoothstep(0.10, 0.25, luma(c));' : '')
@@ -80,7 +78,6 @@
           const i = src.indexOf('fn scaled(');
           src = src.slice(0, i) + SC_RAVU + src.slice(src.indexOf('\n}', i) + 2);
         }
-        if (sr) src = srPatchFinal(src);
         if (xg) src = xtPatchFinal(src);
         return mk(src.replace('const SCALER: f32 = 0.0;', `const SCALER: f32 = ${scaler}.0;`)
           .replace('const HDR: bool = false;', `const HDR: bool = ${!!hdr};`)
@@ -118,8 +115,6 @@
           blur4: mk(FS_BLUR4, 'rgba16float'),
           coefT: mk(FS_COEFT, 'rg16float'),
           histA: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_HISTA), entryPoint: 'cs' } }),
-          aedge: mk(FS_AEDGE, 'rg16float'),
-          adapt: mk(FS_ADAPT, 'rgba16float'),
         },
       };
       // конвейеры HDR собираются при первом обращении: без HDR они не нужны
@@ -160,6 +155,9 @@
   }
 
   // ---- общее для compute-проходов («Аниме», чистка зерна) -------------------------------------------------------------------------------
+  const rep1 = (src, a, b) => { if (!src.includes(a)) throw new Error('vx: нет якоря в шейдере: ' + a.slice(0, 50)); return src.replace(a, b); };
+  // веса сетей: половинная точность в число
+  const h2f = (h) => { const s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 31, m = h & 1023; return e === 0 ? s * m * 2 ** -24 : e === 31 ? (m ? NaN : s * Infinity) : s * (1 + m / 1024) * 2 ** (e - 15); };
   // проходы берут кадр не из <video>, а из готовой текстуры (вывод сетей «Аниме» или чистки зерна): объявление входа
   const texInput = (code) => rep1(code, 'var src: texture_external;', 'var src: texture_2d<f32>;');
   // то же с выборками: главный проход и кадр 1/4

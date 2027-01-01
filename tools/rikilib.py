@@ -33,7 +33,6 @@ DATA = LOCAL + 'data/' if LOCAL else 'https://raw.githubusercontent.com/%s/main/
 MODEL_BASE = 'https://raw.githubusercontent.com/rikilucy7/makeover/main/models/'
 MODELS = {
     'rife': ('rife425_wgsl_f16.bin', '14d97d863cefa5183458f303dc7e2b1e07d95290b3db0ef525a2c1b6fb6b3b5e'),
-    'rifeFull': ('rife425_h.onnx', 'f868843c6adade58d293943d90653ae273b72bd1e652b783209d9cbb1e02d0e6'),
 }
 
 

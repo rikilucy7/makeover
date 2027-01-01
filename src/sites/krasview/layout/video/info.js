@@ -25,6 +25,7 @@
   function buildInfo(box, data, ctx) {
     box.textContent = '';
     box.classList.toggle('kvl-loading', !!data.partial);
+    box.dataset.imdb = data.imdb || '';   // его читает Плеер: ссылка на IMDb рисуется не всегда
     const wrap = el('div', 'kvl-wrap');
     const poster = el('div', 'kvl-poster');
     if (data.poster) {

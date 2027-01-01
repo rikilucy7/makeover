@@ -46,7 +46,7 @@
       dropped0: video.getVideoPlaybackQuality?.().droppedVideoFrames || 0,
       ro: new ResizeObserver(() => kick()),
       pilot: null, pilotMem: null,      // «Авто»: замер и память фильма
-      frc: frcNew(), frcHard: false, zn: null, znReset: true, sr: null, srOn: false, srWhy: '', srErr: '', srA: null, srReset: true,
+      frc: frcNew(), frcHard: false,
     };
     st.ro.observe(prov);
     easeTell();
@@ -150,14 +150,13 @@
     s.rv?.destroy(); s.rv = null;
     DEPTH.free();
     s.dpPre?.destroy(); s.dpPre = null;
-    for (const t of [s.mid, s.ae, s.sh, s.qY, s.qT, s.qM, s.qAB, s.q16A, s.q16B]) t?.destroy();
+    for (const t of [s.mid, s.sh, s.qY, s.qT, s.qM, s.qAB, s.q16A, s.q16B]) t?.destroy();
     dhFree(s);
     hdrFree(s);
     frcFree(s);
     s.xp?.destroy(); s.xp = null;
-    znFree(s);
-    srFree(s);
     if (s.an) { s.an.quit = false; anFree(s); }
+    anEyeFree(s);
     dgFree(s);
     r4Free(s);
     gpuTimerFree(s.anT); s.anT = null;
@@ -197,7 +196,6 @@
 
   function detach() {
     if (!st) return;
-    srStillDrop();
     release(st);
     anSaid.clear();
     document.documentElement.classList.remove('vx-on');
@@ -216,11 +214,11 @@
   }
 
   const JUMP_EV = ['seeking', 'pause', 'emptied'];
-  function jumpEvent(e) { if (st) { st.jump = true; if (e.type === 'pause' && st.dg && st.dg.set && st.dg.set.behind) kick(); if (e.type === 'emptied') { DEPTH.free(); r4Free(st); pilotReset(st, true); if (st.dg && st.dg.set) st.dg.set.have = false; dgWake(st, 'новый фильм', false); st.srHide = false; if (st.an) { st.an.quit = false; st.an.vkey = ''; st.an.want = ''; st.an.token++; }st.fi = 1000 / 24; st.fiLog.length = 0; st.base = 0; st.waitQ = 0; st.relieved = false; st.vh = 0; } } }
+  function jumpEvent(e) { if (st) { st.jump = true; if (e.type === 'pause' && st.dg && st.dg.set && st.dg.set.behind) kick(); if (e.type === 'emptied') { DEPTH.free(); anEyeFree(st); r4Free(st); pilotReset(st, true); if (st.dg && st.dg.set) st.dg.set.have = false; dgWake(st, 'новый фильм', false); if (st.an) { st.an.quit = false; st.an.vkey = ''; st.an.want = ''; st.an.token++; }st.fi = 1000 / 24; st.fiLog.length = 0; st.base = 0; st.waitQ = 0; st.relieved = false; st.vh = 0; } } }
 
   // кадр сменился не по rVFC (перемотка, новый файл, смена размера): карту HDR считаем заново, без сглаживания с прошлым
   function vidEvent(e) {
-    if (st) { if (e.type === 'seeked') { pilotReset(st); dgWake(st, 'перемотка', false); } easeVideo(st); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; if (st.sr) st.sr.have = false; if (st.an && st.an.set) st.an.set.have = false; if (st.dg && st.dg.set) st.dg.set.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
+    if (st) { if (e.type === 'seeked') { pilotReset(st); dgWake(st, 'перемотка', false); } easeVideo(st); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; if (st.an && st.an.set) st.an.set.have = false; if (st.dg && st.dg.set) st.dg.set.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
     kick();
   }
 
@@ -270,14 +268,6 @@
   }
 
   const bindOf = (pipe, entries) => gpu.device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: entries.map((resource, binding) => ({ binding, resource })) });
-
-  // Adaptive Sharpen: полноразмерная карта (яркость, граница) и привязки. Создаются при первом проходе Adaptive
-  function aeEnsure(s) {
-    if (s.ae) return;
-    s.ae = mkTex(s.pw, s.ph, 'rg16float');
-    s.bgEdge = bindOf(gpu.pipes.aedge, [s.midView]);
-    s.bgAdapt = bindOf(gpu.pipes.adapt, [s.midView, s.ae.createView(), { buffer: s.ubP }]);
-  }
 
   // дымка: текстуры 1/4 и привязки. Создаются при первом включении «Убрать дымку» (до этого главный шейдер видит пустышку)
   function dhEnsure(s) {
@@ -407,18 +397,16 @@
     const dpr = window.devicePixelRatio || 1;
     let ow = Math.max(1, Math.round(w * dpr)), oh = Math.max(1, Math.round(h * dpr));
     let fw = 0, fh = 0;
-    if (S.snap) {
-      // холст ровно по пикселям экрана, браузер его не пересэмплирует. Где браузер рисует сам <video> (измерено снимками при
-      // масштабе 1 / 1,5 / 2, с зумом и без): место и размер картинки внутри рамки округлены до целых точек ДО зума, потом
-      // зум, и ещё раз округляется начало. Размер после зума дробный: холст берёт целый, а долю пикселя добирает итоговый проход
-      const zoom = (r, o) => { const k = o ? r / o : 1; return (Math.abs(k - 1) < 0.002 ? 1 : k) / dpr; };
-      const zx = zoom(vr.width, v.offsetWidth), zy = zoom(vr.height, v.offsetHeight);
-      const rn = (n) => Math.floor(n + 0.5 + 1e-3);
-      const ax = rn((vr.left + rn((x + pr.left - vr.left) / zx) * zx) * dpr), ay = rn((vr.top + rn((y + pr.top - vr.top) / zy) * zy) * dpr);
-      fw = rn(w / zx) * zx * dpr; fh = rn(h / zy) * zy * dpr;
-      ow = Math.max(1, Math.round(fw)); oh = Math.max(1, Math.round(fh));
-      x = ax / dpr - pr.left; y = ay / dpr - pr.top; w = ow / dpr; h = oh / dpr;
-    }
+    // холст ровно по пикселям экрана, браузер его не пересэмплирует. Где браузер рисует сам <video> (измерено снимками при
+    // масштабе 1 / 1,5 / 2, с зумом и без): место и размер картинки внутри рамки округлены до целых точек ДО зума, потом
+    // зум, и ещё раз округляется начало. Размер после зума дробный: холст берёт целый, а долю пикселя добирает итоговый проход
+    const zoom = (r, o) => { const k = o ? r / o : 1; return (Math.abs(k - 1) < 0.002 ? 1 : k) / dpr; };
+    const zx = zoom(vr.width, v.offsetWidth), zy = zoom(vr.height, v.offsetHeight);
+    const rn = (n) => Math.floor(n + 0.5 + 1e-3);
+    const ax = rn((vr.left + rn((x + pr.left - vr.left) / zx) * zx) * dpr), ay = rn((vr.top + rn((y + pr.top - vr.top) / zy) * zy) * dpr);
+    fw = rn(w / zx) * zx * dpr; fh = rn(h / zy) * zy * dpr;
+    ow = Math.max(1, Math.round(fw)); oh = Math.max(1, Math.round(fh));
+    x = ax / dpr - pr.left; y = ay / dpr - pr.top; w = ow / dpr; h = oh / dpr;
     // при обработке в размере экрана (видео больше экрана) итоговый проход идёт 1:1: второй раз не пересэмплируем
     st.needH = oh;
     // с «Аниме» «видео» для дальнейших проходов = кадр после сетей (обычно вдвое крупнее)
@@ -451,8 +439,7 @@
     const [pw, ph] = one ? [ow, oh] : [srcW, srcH];
     if (pw !== st.pw || ph !== st.ph) {
       st.pw = pw; st.ph = ph;
-      for (const t of [st.mid, st.ae, st.sh]) t?.destroy();
-      st.ae = null;
+      for (const t of [st.mid, st.sh]) t?.destroy();
       st.mid = mkTex(pw, ph, 'rgba16float', GPUTextureUsage.COPY_SRC);    // результат главного шейдера (в альфе маска кожи)
       st.sh = mkTex(pw, ph, 'rgba16float', GPUTextureUsage.COPY_SRC);     // после резкости
       st.midView = st.mid.createView();

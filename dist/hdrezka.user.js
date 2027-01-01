@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HDRezka
 // @namespace    riki.hdrezka
-// @version      1.3.8
+// @version      1.3.9
 // @description  HDRezka: видео не встаёт на паузу, когда вы переключились на другую вкладку или окно. Настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -126,6 +126,12 @@ function rikiInit(def) {
   const urlOf = (s) => {
     try { const u = new URL(String(s || '').trim()); return !u.username && !u.password && (u.protocol === 'https:' || (u.protocol === 'http:' && u.hostname === '127.0.0.1')) ? u.href : ''; } catch (e) { return ''; }
   };
+  // пункт с sets: { key, last?, def? } = выключатель возможности. Включён, только когда включено и то, что он включает, а включают
+  // их вместе: выбор получает последний уровень (из пункта last) или def, без def это bool и он получает true. get(ключ) = значение пункта того же скрипта
+  const shownValue = (it, v, get) => (it.sets ? !!(v && get(it.sets.key)) : v);
+  const alsoSets = (it, v, get) => (it.sets && v && !get(it.sets.key) ? { [it.sets.key]: (it.sets.last && get(it.sets.last)) || it.sets.def || true } : {});
+  // варианты, которые рисуются: unlisted = «выключено», им управляет выключатель с sets, а не эта строка
+  const listed = (it) => (it.unlisted === undefined ? it.options : it.options.filter((o) => o[0] !== it.unlisted));
   // годное значение или undefined
   function check(it, v) {
     if (it.type === 'bool') return typeof v === 'boolean' ? v : undefined;
@@ -140,7 +146,7 @@ function rikiInit(def) {
   }
 
   // ---------- условия ----------
-  // look(полный ключ) -> { it, sec, def, v } или null; hasScript(id) -> bool. Возвращает { text, set? } или null, если всё выполнено
+  // look(полный ключ) -> { it, sec, def, v } или null; hasScript(id) -> bool. Возвращает { text, set?, on?, hide? } или null, если всё выполнено
   const conds = (o) => [].concat((o && o.when) || [], (o && o.needs) ? { on: o.needs } : []);
   function blocked(sid, d, sec, it, look, hasScript, depth) {
     for (const c of [...conds(d), ...conds(sec), ...conds(it)]) {
@@ -150,8 +156,10 @@ function rikiInit(def) {
       if (!x) { if (hasScript(id.split('/')[0])) continue; return { text: c.why || 'Нужен другой скрипт' }; }
       if (c.set) { if (Array.isArray(x.v) ? !x.v.length : !x.v) return { text: c.why || 'Заполните «' + x.it.label + '»', set: id }; continue; }
       const up = depth < 8 && x.def ? blocked(id.split('/')[0], x.def, x.sec, x.it, look, hasScript, depth + 1) : null;
-      if (up) return up;
-      if (has(c, 'eq') ? x.v !== c.eq : !x.v) return { text: c.why || 'Сначала включите «' + x.it.label + '»', on: id };
+      if (up) return { ...up, hide: up.hide || c.hide };
+      if (has(c, 'eq') ? x.v === c.eq : x.v) continue;
+      const alt = c.or && look(sid + '/' + c.or.on);
+      if (!alt || !alt.v.includes(c.or.has)) return { text: c.why || 'Сначала включите «' + x.it.label + '»', on: id, hide: c.hide };
     }
     return null;
   }
@@ -691,7 +699,7 @@ main>.wide{max-width:1360px}
       if (failed()) say('Не сохранилось' + (bad.length ? ': ' + bad.map((a) => (peers[a.id] || a).name || a.id).join(', ') : ': скрипты не отвечают, обновите страницу'), 6000);
       else if (note !== null) say(note || 'Сохранено');
     }
-    const set = (id, it, v) => { push({ [id]: v }, it.live ? 'Сохранено, уже действует' : 'Сохранено. Открытые вкладки сайта обновите'); theme(); };
+    const set = (id, it, v) => { const p = id.split('/')[0], also = Object.entries(alsoSets(it, v, mine(p))).map(([k, x]) => [p + '/' + k, x]); push({ [id]: v, ...Object.fromEntries(also) }, it.live ? 'Сохранено, уже действует' : 'Сохранено. Открытые вкладки сайта обновите'); theme(); };
 
     // ---------- условия ----------
     let index = {};
@@ -774,6 +782,9 @@ main>.wide{max-width:1360px}
       const r = n.closest('.row'); if (r) { r.classList.add('hit'); setTimeout(() => r.classList.remove('hit'), 1500); }
     }
 
+    // значение соседнего пункта того же скрипта (для sets)
+    const mine = (prefix) => (k) => { const x = index[prefix + '/' + k]; return x ? get(prefix + '/' + k, x.it) : undefined; };
+
     // ---------- «показывать в плеере» ----------
     // Пункт с полем see стоит и в панели плеера. Скрытые ключи лежат списком в '<скрипт>/hide' (HIDE). Без своего выключателя пункт там
     // не нужен, поэтому скрывается вместе с ним (needs / when.on того же скрипта).
@@ -828,11 +839,11 @@ main>.wide{max-width:1360px}
       if (it.warn && !off && get(id, it) === it.warn[0] && !get(prefix + '/' + it.warn[1], { type: 'bool', def: false })) l.append(el('div', 'why', it.warn[2]));
       const put = (c) => { c.id = uid; if (off) c.disabled = true; end.append(c); return c; };
       if (it.type === 'bool') {
-        const c = put(el('input', 'sw')); c.type = 'checkbox'; c.setAttribute('role', 'switch'); c.checked = get(id, it);
+        const c = put(el('input', 'sw')); c.type = 'checkbox'; c.setAttribute('role', 'switch'); c.checked = shownValue(it, get(id, it), mine(prefix));
         c.addEventListener('change', () => { set(id, it, c.checked); redraw(uid); });
       } else if (it.type === 'choice') {
-        const c = put(el('select')); it.options.forEach((o, i) => { const x = el('option', '', o[1]); x.value = i; x.selected = o[0] === get(id, it); c.append(x); });
-        c.addEventListener('change', () => { set(id, it, it.options[c.value][0]); redraw(uid); });
+        const c = put(el('select')), options = listed(it); options.forEach((o, i) => { const x = el('option', '', o[1]); x.value = i; x.selected = o[0] === get(id, it); c.append(x); });
+        c.addEventListener('change', () => { set(id, it, options[c.value][0]); redraw(uid); });
       } else if (it.type === 'range') {
         const g = el('div', 'rng'), out = el('output'), c = el('input'), fill = () => { out.textContent = show1(it, +c.value); c.style.setProperty('--p', (100 * (c.value - it.min)) / (it.max - it.min) + '%'); };
         c.type = 'range'; c.min = it.min; c.max = it.max; c.step = it.step || 1; c.value = get(id, it); fill(); c.id = uid; if (off) c.disabled = true;
@@ -1024,15 +1035,12 @@ main>.wide{max-width:1360px}
       const need = (c, o, b) => { if (b) banner(c, b); for (const id of fields(o)) c.append(row('shared', index[id].it, keep)); };
       if ((whole && !(pw && isOff(p))) || fields(p.def).length) need(sect(''), p.def, whole);
       const left = [], down = !!pw && isOff(p);
-      // раздел с with виден, пока тот пункт включён; иначе его пункты уезжают в раздел into
-      const moved = {}, away = (s) => !!(s.with && index[p.id + '/' + s.with]) && !get(p.id + '/' + s.with, index[p.id + '/' + s.with].it);
-      for (const s of secs) if (away(s)) (moved[s.into] = moved[s.into] || []).push(...s.items);
       // разделы с more лежат под одной кнопкой «Все настройки»
       const key = p.id + '/all', tail = secs.filter((s) => s.more), box = tail.length ? el('div', 'allsec') : null;
       if (tail.some((s, i) => at && at === secId(s, secs.indexOf(s)))) opened.add(key);
       secs.forEach((s, i) => {
-        if (away(s) || (s.more && !opened.has(key))) return;
-        const its = [...s.items, ...(moved[s.id] || [])].filter((it) => !(it.key === 'on' && it === pw)); if (!its.length) return;
+        if (s.more && !opened.has(key)) return;
+        const its = s.items.filter((it) => !(it.key === 'on' && it === pw) && !it.hidden && !(blockedAt(p.id + '/' + it.key) || {}).hide); if (!its.length) return;
         const b = whole ? null : why(p.id, p.def, s), ks = [...new Set(its.map(seeKey).filter(Boolean))], h0 = hidden(p), n = its.filter((it) => changed(p.id + '/' + it.key, it)).length, sid = secId(s, i);
         let extra = null;
         if (p.def.see && ks.length) {
@@ -1073,7 +1081,7 @@ main>.wide{max-width:1360px}
         const bar = el('div', 'add wr'); bar.append(few, all);
         b.append(bar, el('div', 'hint', 'Глаз у пункта убирает его из панели плеера. Настройка при этом работает как работала.')); tools.append(b);
       }
-      const all = (p.def.sections || []).flatMap((s) => s.items).filter((it) => it.key !== 'on' && changed(p.id + '/' + it.key, it));
+      const all = (p.def.sections || []).flatMap((s) => s.items).filter((it) => it.key !== 'on' && !it.hidden && changed(p.id + '/' + it.key, it));
       if (!all.length) return;
       const r = el('div', 'rst'), T0 = 'Вернуть всё к исходному'; r.append(el('h4', '', 'Изменено настроек: ' + all.length));
       let armed = 0;
@@ -1102,7 +1110,7 @@ main>.wide{max-width:1360px}
       if (names.length) { const c = sect('Скрипты'); for (const p of names) { const r = el('div', 'row'), l = el('div', 'l'), e = el('div', 'c'); l.append(el('div', 'lab', p.name)); e.append(btn('b', 'Открыть', () => open(p.id))); r.append(l, e); c.append(r); n++; } }
       if (fits(MOVE + ' настройки, перенос настроек на другой компьютер, копия, скопировать, вставить, экспорт, импорт')) { const r = el('div', 'row'), e = el('div', 'c'); r.append(el('div', 'lab', MOVE)); e.append(btn('b', 'Открыть', () => open('common', 'move'))); r.append(e); sect('').append(r); n++; }
       const words1 = (it) => [it.label, it.hint, it.find, ...(it.options || []).map((o) => o[1])].join(' ');
-      for (const p of list()) (p.def.sections || []).forEach((s, i) => group(p.name + ' › ' + s.title, () => (p.def.panel ? open(def.tabs[0].id) : open(p.id, secId(s, i))), s.items.filter((it) => fits(p.name + ' ' + s.title + ' ' + words1(it)) && fits1(it, s, p)).map((it) => [p.id, it])));
+      for (const p of list()) (p.def.sections || []).forEach((s, i) => group(p.name + ' › ' + s.title, () => (p.def.panel ? open(def.tabs[0].id) : open(p.id, secId(s, i))), s.items.filter((it) => !it.hidden && !(blockedAt(p.id + '/' + it.key) || {}).hide && fits(p.name + ' ' + s.title + ' ' + words1(it)) && fits1(it, s, p)).map((it) => [p.id, it])));
       // слова только из названия скрипта: его строка уже показана, все настройки подряд не вываливаем
       function fits1(it, s, p) { const own1 = norm(s.title + ' ' + words1(it)), name = norm(p.name); return words.some((w) => starts(own1, w) && !starts(name, w)) || words.every((w) => starts(own1, w)); }
       group('Общее', () => open('common'), [...Object.keys(index).filter((k) => k.startsWith('shared/')).map((k) => index[k].it), UI_ITEM].filter((it) => fits((it.group || '') + ' ' + words1(it))).map((it) => ['shared', it]));
@@ -1242,7 +1250,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "HDRezka", version: "1.3.8" }, {
+const R = rikiInit(Object.assign({ name: "HDRezka", version: "1.3.9" }, {
     id: 'hdrezka', icon: 'M4 7h16v12H4zM8 3l4 4 4-4', order: 4, shared: [],
     sections: [
       { title: 'Плеер', items: [

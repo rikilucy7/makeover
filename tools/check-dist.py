@@ -14,11 +14,9 @@ FORBIDDEN = [
 ]
 # чужой код в файле = его автор и лицензия в нём же
 LICENSES = {
-    'player-picture.user.js': ['Copyright (c) 2015-2018, bacondither', 'Redistribution and use in source and binary forms',
-                               'RAVU-Lite r2', 'https://www.gnu.org/licenses/lgpl-3.0.html',
-                               'Anime4K (MIT, Copyright (c) 2019-2021 bloc97)', 'https://github.com/bloc97/Anime4K, тег v4.0.1', 'hzwer/Practical-RIFE, MIT',
-                               'Copyright (c) 2021 Advanced Micro Devices, Inc.', 'GPUOpen-Effects/FidelityFX-FSR',
-                               'https://huggingface.co/PianoNic/LiveActionSR-2x', 'MIT License, Copyright (c) 2026 PianoNic', '(CC) Blender Foundation | mango.blender.org'],
+    'player-picture.user.js': ['RAVU-Lite r2', 'https://www.gnu.org/licenses/lgpl-3.0.html',
+                               'Copyright (c) 2019 bloc97', 'https://github.com/bloc97/Anime4K, тег v4.0.1', 'hzwer/Practical-RIFE, MIT',
+                               'Copyright (c) 2021 Advanced Micro Devices, Inc.', 'GPUOpen-Effects/FidelityFX-FSR'],
     'krasview-redesign.user.js': ['Bootstrap Icons, bi-search, MIT', 'bootstrap-icons hand-thumbs-up-fill, MIT'],
 }
 

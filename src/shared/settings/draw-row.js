@@ -8,6 +8,9 @@
       const r = n.closest('.row'); if (r) { r.classList.add('hit'); setTimeout(() => r.classList.remove('hit'), 1500); }
     }
 
+    // значение соседнего пункта того же скрипта (для sets)
+    const mine = (prefix) => (k) => { const x = index[prefix + '/' + k]; return x ? get(prefix + '/' + k, x.it) : undefined; };
+
     // ---------- «показывать в плеере» ----------
     // Пункт с полем see стоит и в панели плеера. Скрытые ключи лежат списком в '<скрипт>/hide' (HIDE). Без своего выключателя пункт там
     // не нужен, поэтому скрывается вместе с ним (needs / when.on того же скрипта).
@@ -62,11 +65,11 @@
       if (it.warn && !off && get(id, it) === it.warn[0] && !get(prefix + '/' + it.warn[1], { type: 'bool', def: false })) l.append(el('div', 'why', it.warn[2]));
       const put = (c) => { c.id = uid; if (off) c.disabled = true; end.append(c); return c; };
       if (it.type === 'bool') {
-        const c = put(el('input', 'sw')); c.type = 'checkbox'; c.setAttribute('role', 'switch'); c.checked = get(id, it);
+        const c = put(el('input', 'sw')); c.type = 'checkbox'; c.setAttribute('role', 'switch'); c.checked = shownValue(it, get(id, it), mine(prefix));
         c.addEventListener('change', () => { set(id, it, c.checked); redraw(uid); });
       } else if (it.type === 'choice') {
-        const c = put(el('select')); it.options.forEach((o, i) => { const x = el('option', '', o[1]); x.value = i; x.selected = o[0] === get(id, it); c.append(x); });
-        c.addEventListener('change', () => { set(id, it, it.options[c.value][0]); redraw(uid); });
+        const c = put(el('select')), options = listed(it); options.forEach((o, i) => { const x = el('option', '', o[1]); x.value = i; x.selected = o[0] === get(id, it); c.append(x); });
+        c.addEventListener('change', () => { set(id, it, options[c.value][0]); redraw(uid); });
       } else if (it.type === 'range') {
         const g = el('div', 'rng'), out = el('output'), c = el('input'), fill = () => { out.textContent = show1(it, +c.value); c.style.setProperty('--p', (100 * (c.value - it.min)) / (it.max - it.min) + '%'); };
         c.type = 'range'; c.min = it.min; c.max = it.max; c.step = it.step || 1; c.value = get(id, it); fill(); c.id = uid; if (off) c.disabled = true;

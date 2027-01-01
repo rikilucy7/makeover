@@ -117,15 +117,12 @@
       const need = (c, o, b) => { if (b) banner(c, b); for (const id of fields(o)) c.append(row('shared', index[id].it, keep)); };
       if ((whole && !(pw && isOff(p))) || fields(p.def).length) need(sect(''), p.def, whole);
       const left = [], down = !!pw && isOff(p);
-      // раздел с with виден, пока тот пункт включён; иначе его пункты уезжают в раздел into
-      const moved = {}, away = (s) => !!(s.with && index[p.id + '/' + s.with]) && !get(p.id + '/' + s.with, index[p.id + '/' + s.with].it);
-      for (const s of secs) if (away(s)) (moved[s.into] = moved[s.into] || []).push(...s.items);
       // разделы с more лежат под одной кнопкой «Все настройки»
       const key = p.id + '/all', tail = secs.filter((s) => s.more), box = tail.length ? el('div', 'allsec') : null;
       if (tail.some((s, i) => at && at === secId(s, secs.indexOf(s)))) opened.add(key);
       secs.forEach((s, i) => {
-        if (away(s) || (s.more && !opened.has(key))) return;
-        const its = [...s.items, ...(moved[s.id] || [])].filter((it) => !(it.key === 'on' && it === pw)); if (!its.length) return;
+        if (s.more && !opened.has(key)) return;
+        const its = s.items.filter((it) => !(it.key === 'on' && it === pw) && !it.hidden && !(blockedAt(p.id + '/' + it.key) || {}).hide); if (!its.length) return;
         const b = whole ? null : why(p.id, p.def, s), ks = [...new Set(its.map(seeKey).filter(Boolean))], h0 = hidden(p), n = its.filter((it) => changed(p.id + '/' + it.key, it)).length, sid = secId(s, i);
         let extra = null;
         if (p.def.see && ks.length) {
@@ -166,7 +163,7 @@
         const bar = el('div', 'add wr'); bar.append(few, all);
         b.append(bar, el('div', 'hint', 'Глаз у пункта убирает его из панели плеера. Настройка при этом работает как работала.')); tools.append(b);
       }
-      const all = (p.def.sections || []).flatMap((s) => s.items).filter((it) => it.key !== 'on' && changed(p.id + '/' + it.key, it));
+      const all = (p.def.sections || []).flatMap((s) => s.items).filter((it) => it.key !== 'on' && !it.hidden && changed(p.id + '/' + it.key, it));
       if (!all.length) return;
       const r = el('div', 'rst'), T0 = 'Вернуть всё к исходному'; r.append(el('h4', '', 'Изменено настроек: ' + all.length));
       let armed = 0;

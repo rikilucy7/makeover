@@ -4,17 +4,12 @@
   // Третий элемент: подпись в панели и в журнале. Четвёртый: шаг виден глазом, поэтому нужен только при отставании холста (lagging), а не
   // при паре потерянных кадров. Пятый: своя доля опоздавших кадров (без HDR на 25–30 % фильм ещё идёт ровно, холст убираем только с 40 %).
   const EASE_STEPS = [
-    ['sr', () => !!st && st.srOn, 'без нейросети чёткости'],          // пользы от неё меньше всего: уступает раньше пыли и чистки
     ['dust', () => dgRuns(st) && !!st.dg?.set?.dust, 'без «Пыли и царапин»'],   // добавка к чистке (кадр вперёд и задержка звука): уходит раньше неё
     ['degrain', () => dgRuns(st), 'без чистки зерна'],             // самое дорогое из добавленного поверх
     ['depthRare', () => DEPTH.on(), 'карта глубины реже'],
     ['scaler', () => scalerNow() === 4, 'увеличение проще'],          // на глаз заметно меньше всего остального
     ['xt', () => !!st && st.xtBlur, 'без «Цвета врозь» и ореола стиля'],
-    ['nnUL', () => nnWanted() && S.nnUL, 'нейро-режимы: Мощный → обычные'],
-    ['nn', () => nnWanted(), 'без нейро-режимов'],
-    ['adaptive', () => S.sharpMode === 1 && !!st && st.sharpOn, 'Adaptive → RCAS'],
-    ['fine', () => S.fineOn && S.fine > 0, 'без Фактуры'],
-    ['dehaze', () => !!S.dehazeOn, 'без дымки'],
+    ['dehaze', () => S.dehaze > 0, 'без дымки'],
     ['depth', () => DEPTH.on(), 'без «Глубины»', true],
     ['hdr', () => hdrWant(), 'без HDR', true],
     ['canvas', () => !S.split, 'без обработки, исходное видео', true, 0.4],
@@ -56,7 +51,7 @@
 
   // первые секунды фильма всё запускается сразу (шейдеры, чистка, разгон видеокарты), и провал в них о нагрузке не говорит
   const START_QUIET = 8000;
-  function quiet(s, ms = 2500) { const now = performance.now(); if (!s.video.paused) s.born ||= now; s.quietUntil = Math.max(now + ms, s.quietUntil, s.born ? s.born + START_QUIET : 0); s.dropLog.length = 0; s.lagLog.length = 0; s.calmT = s.quietUntil; s.hdrReset = true; s.znReset = true; s.srReset = true; if (s.trial) s.trial = now; }
+  function quiet(s, ms = 2500) { const now = performance.now(); if (!s.video.paused) s.born ||= now; s.quietUntil = Math.max(now + ms, s.quietUntil, s.born ? s.born + START_QUIET : 0); s.dropLog.length = 0; s.lagLog.length = 0; s.calmT = s.quietUntil; s.hdrReset = true; s.znReset = true; if (s.trial) s.trial = now; }
   function easeFresh(s, now) { s.easeT = s.calmT = now; s.msHist = []; s.dropLog.length = 0; s.lagLog.length = 0; easeTell(); }
   // ---- договор с «Авто» Плеера: сначала уходим с 4K, потом снимаем видимое ----------------------------------------
   const RESIZE_QUIET = 5000;        // столько после смены качества нагрузку не судим
@@ -174,7 +169,7 @@
   }
 
   const lagSpan = (s) => (s.lagLog.length ? s.lagLog[s.lagLog.length - 1][0] - s.lagLog[0][0] : 0);
-  const rifeOn = (s) => frcPlan(s) > 0 && frcEff(s) >= 4;    // RIFE сама держит очередь длинной и облегчает себя сама (frcSecond): по отставанию не судим
+  const tilesOn = (s) => frcPlan(s) > 0 && frcEff(s) === 6;   // «С нейросетью» сама держит очередь длинной и облегчает себя сама (frcSecond): по отставанию не судим
   // большинство кадров за последние HEAVY_MS опаздывает намного: ждать по шагу незачем, сразу обычное видео
   function heavy(s, now) {
     if (lagSpan(s) < HEAVY_MS) return false;
@@ -202,17 +197,17 @@
   }
 
   function checkEase(cur) {
-    if (cur.dead || cur.trial || (cur.pass && !cur.hIdleOn) || cur.video.paused || cur.video.seeking || document.hidden) return;
+    if (cur.dead || cur.trial || cur.pass || cur.video.paused || cur.video.seeking || document.hidden) return;
     const now = performance.now();
     if (now < cur.quietUntil) return;
     dropSeen(cur, now);
     if (cur === st && anDrop(cur)) return;        // «Аниме» на «Авто» сначала уменьшает свою сеть
     if (!S.autoEase || cur !== st) return;
-    const share = lagShare(cur, lagLimit(cur)), rife = rifeOn(cur), can = (x) => !cur.eased.includes(x[0]) && !(cur.vain[x[0]] > now) && x[1]();
+    const share = lagShare(cur, lagLimit(cur)), rife = tilesOn(cur), can = (x) => !cur.eased.includes(x[0]) && !(cur.vain[x[0]] > now) && x[1]();
     const isLate = !rife && late(cur, share), hard = !rife && heavy(cur, now), judge = lateLong(cur, now, isLate || hard);
     let steps = [], isHeavy = false;
     const back = EASE_STEPS.find((x) => x[0] === EASE.last);
-    const added = EASE_STEPS.slice(0, 3).find(can);                  // пыль, чистка и сеть чёткости
+    const added = EASE_STEPS.slice(0, 2).find(can);                  // пыль и чистка
     if (hard && judge) { steps = added ? [added] : EASE_STEPS.filter((x) => x[3] && can(x)); isHeavy = steps.length > 0; }   // с ними сначала только они
     // только что вернули шаг, а кадры снова опаздывают: снимаем его же, не дожидаясь полного окна
     else if (!rife && back && now - EASE.backT < BACK_WATCH && lagSpan(cur) >= 1000 && cur.lagLog.length >= 8 && share >= 0.4 && can(back)) steps = [back];
@@ -291,7 +286,7 @@
   // репетиция: кадры считаются за видео, холст ещё не виден. Успевает: показываем, нет: зритель ничего не заметил, ждём дольше
   function checkTrial(cur, now) {
     if (lagSpan(cur) < TRIAL_MS * 0.8 && now - cur.trial < TRIAL_MS * 3) return;
-    const ok = rifeOn(cur) || (cur.lagLog.length >= 12 && lagShare(cur, lagLimit(cur)) < LAG_SHARE);
+    const ok = tilesOn(cur) || (cur.lagLog.length >= 12 && lagShare(cur, lagLimit(cur)) < LAG_SHARE);
     cur.trial = 0;
     EASE.backT = now; EASE.last = 'canvas';
     if (ok) { cur.soft = true; easeNote('возвращено: ' + EASE_STEPS.find((x) => x[0] === 'canvas')[2], { wait: Math.round(holdOf('canvas') / 1000) }); }
@@ -303,7 +298,7 @@
 
   // сети и чистка меряются своими метками, отдельно от цепочки: сколько они берут на кадр видео
   // «Аниме» на повторах не считает: в расход идёт только посчитанная доля
-  const netMs = (s) => (anWanted(s) ? (s.an && s.an.set && s.an.set.n ? s.an.set.ms * s.an.set.share : 0) : s.srOn && s.sr && s.sr.msN && !stillShown(s) ? s.sr.ms : 0) + dgMs(s);
+  const netMs = (s) => (anWanted(s) ? (s.an && s.an.set && s.an.set.n ? s.an.set.ms * s.an.set.share : 0) : 0) + dgMs(s);
 
   // сколько времени видеокарты уходит на один показанный кадр и какая это доля его срока. Цепочка считается на каждый показанный кадр
   // (с «Плавностью» их столько, сколько у экрана), нейросеть один раз на кадр видео. 1 = кадр готов ровно к сроку
@@ -314,7 +309,7 @@
     const net = gpu.ts ? netMs(s) : 0;
     // с чисткой время цепочки включает всё. Без неё «Аниме» в цепочку не входит (метка начала стоит после него), а метки цепочки
     // и сети чёткости накладываются на части видеокарт: та же поправка, что в панели сетей
-    const chain = smooth || (!dgMs(s) && (anWanted(s) || s.ms < net)) ? s.ms : Math.max(0, s.ms - net);
+    const chain = smooth || !dgMs(s) ? s.ms : Math.max(0, s.ms - net);
     const load = (chain * need + net * film) / 1000;
     return { load, ms: load * 1000 / need, chain };
   }
@@ -327,12 +322,10 @@
       ['чистка зерна' + (dgResting(s) ? ' отдыхает: фильм чистый' : took(dgMs(s))), S.degrain, 'degrain', 'degrain'],
       ['пыль', S.degrain && S.degrainDust && !s.dustWhy, 'degrainDust', 'dust'],
       ['Аниме', anWanted(s), 'aWhen'],
-      ['нейросеть чёткости', S.sr > 0, 'sr', 'sr'],
       ['HDR', hdrWant(), 'hdr', 'hdr'],
       ['плавность', S.frc > 0 && frcEff(s) > 0, 'frc'],
       ['глубина', S.eOn && S.ePlans > 0, 'ePlans', 'depth'],
-      ['зоны', S.zn || S.zb || nnWanted(), 'zn', 'nn'],
-      ['дымка', S.dehazeOn, 'dehazeOn', 'dehaze'],
+      ['дымка', S.dehaze > 0, 'dehaze', 'dehaze'],
     ].filter(([, , key, step]) => keyLive(key) && !eased(step));
     const names = (want) => list.filter((x) => !!x[1] === want).map((x) => x[0]);
     const base = s.vis ? (S.pilot ? 'Авто «' + ['Чисто', 'Кино', 'Дерзко'][S.pilotLook] + '»' : 'Картинка') + took(g ? g.chain : 0) : 'исходное видео';

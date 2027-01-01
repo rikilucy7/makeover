@@ -18,7 +18,7 @@ fn Y0(c: vec2i) -> f32 { let d = vec2i(textureDimensions(src)); return textureLo
   const FS_FPN = /* wgsl */ `
 /*@include ../shaders/smooth/fs-fpn.wgsl*/`;
 
-  // уровень 1/2 кадра («Классика+»): (I, Ix, Iy) прямо из видео
+  // уровень 1/2 кадра (уточнение): (I, Ix, Iy) прямо из видео
   const FS_FPH = /* wgsl */ `
 /*@include ../shaders/smooth/fs-fph.wgsl*/`;
 
@@ -28,7 +28,7 @@ fn Y0(c: vec2i) -> f32 { let d = vec2i(textureDimensions(src)); return textureLo
   const CS_FLOW = /* wgsl */ `
 /*@include ../shaders/smooth/cs-flow.wgsl*/`;
 
-  // статистика пары (один рабочий блок): средний поток, разброс, остаток с потоком и без, доля слабых ячеек → ворота (fst[1] = «Классика», fst[2] = «Проезды», fst[0] = склейка).
+  // статистика пары (один рабочий блок): средний поток, разброс, остаток с потоком и без, доля слабых ячеек → ворота (fst[1] = поток годен, fst[0] = склейка).
   // 0.11.2: ещё доля ячеек с несогласием потока вперёд/назад («замаскировано»), «хаос» сцены (EMA с разными скоростями: вверх быстро, вниз медленно = гистерезис) и его ворота
   // fst[10] = состояние хаоса, fst[11] = доля ухода в повтор 0..1, fst[12] = доля замаскированных ячеек, fst[13] = доля несогласных ячеек
   const CS_FSTAT = /* wgsl */ `
@@ -47,36 +47,27 @@ fn Y0(c: vec2i) -> f32 { let d = vec2i(textureDimensions(src)); return textureLo
   const FS_WARP = /* wgsl */ `
 /*@include ../shaders/smooth/fs-warp.wgsl*/`;
 
-  // 0.12.0 «Классика + RIFE (куски)»: FS_WARP + (1) режим 6 = карта трудности (1 − доверие классики ДО ворот; по ней выбираются тайлы),
-  // (2) поверх результата вклеиваются куски RIFE: поток и маска сети на t = tk лежат в атласе (по слою на положение), для фазы t поток масштабируется
-  // линейно (в A: ×t/tk, в B: ×(1−t)/(1−tk)), кадры берутся прямо из кольца A/B (резче, чем собственный выход сети). Исходный FS_WARP не менялся: при других
-  // уровнях работает он сам, байт в байт как в 0.11.2.
+  // «С нейросетью» (куски RIFE): FS_WARP + (1) w.a.z = 1: карта трудности (1 − доверие классики ДО ворот; по ней выбираются тайлы),
+  // (2) поверх результата вклеиваются куски RIFE: поток и маска сети на t = ½ лежат в атласе, для фазы t поток масштабируется
+  // линейно (в A: ×2t, в B: ×2(1−t)), кадры берутся прямо из кольца A/B (резче, чем собственный выход сети). «Обычная» идёт самим FS_WARP.
   const FS_TL_DECL = /* wgsl */ `
 /*@include ../shaders/smooth/fs-tl-decl.wgsl*/
 `;
   const FS_TL_APPLY = `
-  if (w.a.z > 5.5) { return vec4f(1.0 - cqRaw, 0.0, 0.0, 1.0); }
-  if (tl.a.x > 0.5) {
-    let tpx = uv / w.c.xy;
-    if (tl.a.x < 1.5 && gate > 0.001) {   // на склейке (ворота классики закрыты) кусков нет: показывается повтор кадра
-      let rr = tlRife(uv, tpx, t);
-      o = mix(o, rr.rgb, rr.a);
-    }
-    if (w.a.z > 4.5 && w.a.z < 5.5) {
-      let dd = tlDbg(tpx);
-      o = mix(o, dd.rgb, dd.a);
-    }
+  if (w.a.z > 0.5) { return vec4f(1.0 - cqRaw, 0.0, 0.0, 1.0); }
+  if (tl.a.x > 0.5 && gate > 0.001) {     // на склейке (ворота классики закрыты) кусков нет: показывается повтор кадра
+    let rr = tlRife(uv, uv / w.c.xy, t);
+    o = mix(o, rr.rgb, rr.a);
   }
 `;
   const FS_WARP_TL = (() => {
     let s = FS_WARP;
     const rep = (a, b) => { if (!s.includes(a)) throw new Error('FS_WARP: нет ' + a.slice(0, 40)); s = s.replace(a, b); };
     rep('@fragment fn fs(vin: VO) -> @location(0) vec4f {', FS_TL_DECL + '@fragment fn fs(vin: VO) -> @location(0) vec4f {');
-    rep('  var conf0 = 0.0;\n', '  var conf0 = 0.0;\n  var cqRaw = 0.0;\n');
-    rep('  if (gate > 0.001) {', '  if (gate > 0.001 || w.a.z > 5.5) {');
-    rep('    conf = cq * gate;\n', '    conf = cq * gate;\n    cqRaw = cq;\n');
-    rep('  if (w.a.z > 0.5 && w.a.z < 1.5) {', FS_TL_APPLY + '  if (w.a.z > 0.5 && w.a.z < 1.5) {');
-    rep('} else if (w.a.z > 3.5) {', '} else if (w.a.z > 3.5 && w.a.z < 4.5) {');
+    rep('  var moved = false;\n', '  var moved = false;\n  var cqRaw = 0.0;\n');
+    rep('  if (gate > 0.001) {', '  if (gate > 0.001 || w.a.z > 0.5) {');
+    rep('    let conf = cq * gate;\n', '    let conf = cq * gate;\n    cqRaw = cq;\n');
+    rep('  return vec4f(o, 1.0);', FS_TL_APPLY + '  return vec4f(o, 1.0);');
     return s;
   })();
 
@@ -88,18 +79,7 @@ fn Y0(c: vec2i) -> f32 { let d = vec2i(textureDimensions(src)); return textureLo
   const tlXSrc = (C, f16) => `${f16 ? 'enable f16;\n' : ''}alias T = ${f16 ? 'f16' : 'f32'};
 /*@include ../shaders/smooth/tl-in.wgsl*/`;
 
-  // выход сети: поток (в A и в B) и маска (сигмоида) внутренней области блока в слой атласа
+  // выход сети: поток (в A и в B) и маска (сигмоида) внутренней области блока в атлас
   const tlESrc = (C) => `
 /*@include ../shaders/smooth/tl-out.wgsl*/`;
 
-
-  // RIFE (0.10.1): вход сети. Кадры A и B (кольцо плавности, rgba16float) приводятся к 1/ds (бокс ds×ds билинейными выборками: ds 2 = одна выборка,
-  // ds 4 = четыре со сдвигом ±1 пиксель), кладутся NCHW f32 в один буфер [A (3 плоскости) | B (3 плоскости)] с повтором края до кратного 128 (требование сети).
-  // Заодно доля пикселей с заметной разницей яркости A и B (склейка): atomic в cutc[0].
-  const CS_RFIN = /* wgsl */ `
-/*@include ../shaders/smooth/cs-rfin.wgsl*/`;
-
-  // RIFE: кадр между A и B. Сеть вернула (на сетке 1/ds, NCHW f32) поток в A и в B (4 плоскости, пиксели сетки) и маску; применяем в полном размере:
-  // билинейно поднимаем поток, умножаем на ds, выбираем A и B со сдвигом и смешиваем (как fastmode RIFE 4.25). mode 1 = A, 2 = B (повтор кадра)
-  const FS_RFWARP = /* wgsl */ `
-/*@include ../shaders/smooth/fs-rfwarp.wgsl*/`;

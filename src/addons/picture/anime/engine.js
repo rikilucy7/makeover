@@ -18,21 +18,43 @@
   let anBroken = '';                        // сеть уронила видеокарту: до перезагрузки страницы не включаем
 
   const anMedia = () => { const u = HOST.up(); return (u && u.media) || {}; };
-  const anKey = () => String(anMedia().film || anMedia().id || '');
-  const anOthers = () => S.aPick.filter(([k]) => k !== anKey());
+  const anKey = () => String(anMedia().filmKey || anMedia().id || '');
+  // Память по фильму (у сериала один ответ на все серии), в каждом списке новые в конце: aPick = решение зрителя, всегда главнее;
+  // aSeen = что узнано по кадрам, «да» и «нет»
+  const anFound = (list) => { const k = list.length && anKey(); return k ? list.find(([x]) => x === k) : undefined; };
+  const anOthers = (list) => list.filter(([k]) => k !== anKey());
+  const anKeep = (name, yes) => set(name, anOthers(RAW[name]).concat([[anKey(), +yes]]).slice(-200));
   // режим, который действует: 0 нет, 1 A, 2 B
   function anMode() {
-    const own = S.aPick.length ? S.aPick.find(([k]) => k === anKey()) : null;
-    return (own ? own[1] : S.aWhen === 2 || (S.aWhen === 1 && anMedia().anime)) ? S.amode : 0;
+    const own = anFound(S.aPick);
+    return (own ? own[1] : S.aWhen === 2 || (S.aWhen === 1 && anFound(S.aSeen)?.[1])) ? S.amode : 0;
   }
-  // «Само» включилось без спроса: говорим об этом на экране, каждое один раз, пока открыт фильм
-  const AN_SAY = { start: ['Аниме: включаю нейросеть…', 15000], ready: ['Аниме: нейросеть работает, режим ', 3000],
-    slow: ['Аниме: видеокарта не успевает, нейросеть выключена', 4000], fail: ['Аниме: нейросеть не запустилась', 4000] };
+  // «Само»: пока о фильме ничего не решено, смотрим на кадры; узнали рисованное — говорим об этом пилюлей Плеера с «Не аниме»
+  let anPill = null;                        // { key, remove }
+  const anPillOff = () => { anPill?.remove(); anPill = null; };
+  const anLooking = () => !!(S.on && S.aWhen === 1 && anKey() && !anFound(S.aPick) && !anFound(S.aSeen));
+  function anWatch(s, newFrame) {
+    if (anPill && (anPill.key !== anKey() || !anMode())) anPillOff();
+    if (!anLooking()) { anEyeFree(s); return; }
+    if (!newFrame || s.video.paused) return;
+    const { value, final } = anLook(s);
+    if (!value && !(final && value === false)) return;  // «нет» запоминаем, только когда больше не передумаем
+    anKeep('aSeen', value);
+    if (value) anTell();
+  }
+  function anTell() {
+    const label = 'Похоже, это аниме, включаю нейросеть';
+    const remove = HOST.up()?.addPrompt?.({ label, button: 'Не аниме', ms: 8000, run: () => { anPill = null; anKeep('aPick', false); } });
+    if (remove) anPill = { key: anKey(), remove };
+    else toast(label, 4000);                // Плеер старше пилюль для допов
+  }
+  // «Само» включилось без спроса: о неудаче говорим на экране, каждое один раз
+  const AN_SAY = { slow: 'Аниме: видеокарта не успевает, нейросеть выключена', fail: 'Аниме: нейросеть не запустилась' };
   const anSaid = new Set();
   function anSay(step) {
-    if (S.aWhen !== 1 || !anMedia().anime || anSaid.has(step)) return;
+    if (S.aWhen !== 1 || !anFound(S.aSeen)?.[1] || anSaid.has(step)) return;
     anSaid.add(step);
-    toast(AN_SAY[step][0] + (step === 'ready' ? 'AB'[S.amode - 1] : ''), AN_SAY[step][1]);
+    toast(AN_SAY[step], 4000);
   }
 
   const anWanted = (s) => !!(S.on && anMode() > 0 && s && !(s.an && s.an.quit) && !anBroken);
@@ -59,7 +81,7 @@
 
   // ---- веса и шейдеры -----------------------------------------------------------------------------------------------------------------------
   function anHalfs(name) {
-    const d = AN_W[name], bin = atob(d.nn ? NN_W[d.nn].b64 : d.b64);
+    const d = AN_W[name], bin = atob(d.b64);
     const u8 = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     return new Uint16Array(u8.buffer);
@@ -350,7 +372,7 @@ var<workgroup> d: array<f32, 16>;
     const key = [vkey, mode, z].join();
     if (a.want !== key) {
       a.want = key;
-      if (!a.set || a.set.key !== key) { anSay('start'); anBuild(s, a, { key, mode, z, k, w, h, qw: s.qw, qh: s.qh }); }
+      if (!a.set || a.set.key !== key) { anBuild(s, a, { key, mode, z, k, w, h, qw: s.qw, qh: s.qh }); }
     }
     return a.set;
   }
@@ -368,7 +390,6 @@ var<workgroup> d: array<f32, 16>;
     const force = !set.have || set.sig !== sig || own;  // прошлого результата нет, сменились настройки или меряем по очереди: считаем
     set.sig = sig;
     set.have = true;
-    anSay('ready');
     device.queue.writeBuffer(set.u, 0, new Float32Array([S.split ? 1 : 0, force ? 1 : 0, AN_DRIFT * 4 * s.qw * s.qh, 0]));
     const e = own ? device.createCommandEncoder() : enc;
     quarter(e);
@@ -459,7 +480,7 @@ var<workgroup> d: array<f32, 16>;
   function anShort(s, set) {
     if (!S.autoEase || !dgRuns(s)) return anLower(s, set);
     set.log.length = 0;
-    easeCut(s, [EASE_STEPS.find((x) => x[1]())]);       // пыль, потом чистка (сети чёткости рядом с «Аниме» нет)
+    easeCut(s, [EASE_STEPS.find((x) => x[1]())]);       // пыль, потом чистка
   }
   // потерянные кадры при «Авто»: сначала чистка и меньшая сеть, и только потом общее облегчение. true = своё сделали
   function anDrop(s) {
@@ -476,14 +497,22 @@ var<workgroup> d: array<f32, 16>;
   function anLine(set, per = '') {
     return ['Аниме ' + (set.mode === 1 ? 'A' : 'B'), AN_SIZES[set.z] + (S.asize ? '' : ' (авто)'), set.n ? msText(set.ms) + per : '', set.ah !== set.h ? `${set.h}p → ${set.ah}p` : `${set.h}p`].filter(Boolean).join(' · ');
   }
+  // сначала что решено по кадрам, потом что с нейросетью
   function anStatus() {
-    if (!anMode()) return [S.aWhen === 1 && !anMedia().anime ? 'Это не аниме: видеокарта не занята' : 'Выключено' + (S.aWhen ? ' для этого фильма' : '') + ': видеокарта не занята'];
+    if (S.aWhen !== 1 || anFound(S.aPick)) return anRunStatus();
+    const seen = anFound(S.aSeen), eye = st && st.eye;
+    if (seen?.[1]) return ['Определено: аниме', ...anRunStatus()];
+    if (seen || eye?.value === false) return ['Определено: не аниме', 'Видеокарта не занята'];
+    if (eye?.done) return ['Не разобрал по кадрам: если это рисованное, включите «Аниме» в «Улучшениях»'];
+    return [S.on ? 'Смотрю на кадры…' : 'Выключена вся «Картинка»'];
+  }
+  function anRunStatus() {
+    if (!anMode()) return ['Выключено' + (S.aWhen ? ' для этого фильма' : '') + ': видеокарта не занята'];
     if (anBroken) return ['Не работает: видеокарта не справилась, перезагрузите страницу'];
     if (!st || !S.on) return [S.on ? 'Ждём видео…' : 'Выключена вся «Картинка»'];
     const a = st.an;
     if (a && a.quit) return ['Не тянет: видеокарта не успевает даже с размером S. Попробуем снова, когда станет спокойно'];
     if (st.eased.includes('canvas')) return ['Компьютер не успевает: показано обычное видео'];
-    if (stillShown(st)) return ['Показан стоп-кадр из «Нейросетей»: «Аниме» на нём не действует'];
     if (a && a.err) return ['Не работает: ' + a.err];
     if (!a || !a.set) return ['Готовится…'];
     const out = ['Сейчас: ' + anLine(a.set, ' на кадр').replace(/^Аниме . · /, '')];
@@ -495,9 +524,5 @@ var<workgroup> d: array<f32, 16>;
     if (!s || s.dead || !S.on) return '';
     if (anMode() && s.an && s.an.quit) return 'Аниме: не тянет';
     if (!s.vis) return '';
-    const still = stillShown(s);
-    if (still) return s.srHide ? '' : still.label + ' · ' + (still.sec >= 1 ? still.sec.toFixed(1).replace('.', ',') + ' с' : msText(still.sec * 1000));
-    if (anWanted(s)) return s.an && s.an.set && s.an.set.have && !s.eased.includes('canvas') ? anLine(s.an.set) : '';
-    if (!s.srOn || !s.sr || s.srHide || !SR_NETS[S.sr]) return '';
-    return [SR_NETS[S.sr].name, Math.round(srPctNow(s)) + ' % кадра', s.sr.msN ? msText(s.sr.ms) : ''].filter(Boolean).join(' · ');
+    return anWanted(s) && s.an && s.an.set && s.an.set.have && !s.eased.includes('canvas') ? anLine(s.an.set) : '';
   }

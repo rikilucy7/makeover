@@ -27,11 +27,11 @@
     toast(flip(S.hdr, (on) => set('hdr', on)) ? 'HDR: вкл' : 'HDR: выкл');
   }
   function toggleSmooth() {
-    toast(flip(S.frc > 0, (on) => frcSet('frc', on ? S.frcLast || 2 : 0)) ? 'Плавность: ' + FRC_NAMES[Math.min(S.frc, FRC_MAX)] : 'Плавность: выкл');
+    toast(flip(S.frc > 0, (on) => frcSet('frc', on ? S.frcLast || 2 : 0)) ? 'Плавность: ' + FRC_NAMES[S.frc] : 'Плавность: выкл');
   }
   // решает только за этот фильм (сериал): когда включать на остальных, выбирают в окне «Аниме»
   function toggleAnime() {
-    const on = flip(anMode() > 0, (v) => { if (anMode() > 0 !== v) set('aPick', anOthers().concat([[anKey(), +v]]).slice(-200)); });
+    const on = flip(anMode() > 0, (v) => { if (anMode() > 0 !== v) anKeep('aPick', v); });
     toast(`Аниме: ${on ? 'вкл' : 'выкл'} для этого фильма`);
   }
 
@@ -40,14 +40,13 @@
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (e.code === 'Escape' && openId) { openPanel(null); return; }
     if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    const g = { KeyH: 'hdr', KeyB: 'hfx', KeyM: 'smooth', KeyQ: 'nets' }[e.code];
+    const g = { KeyH: 'hdr', KeyB: 'hfx', KeyM: 'smooth' }[e.code];
     if (g && !groupOn(g)) return;
     if (e.code === 'KeyE') toggleMain();
     else if (e.code === 'KeyC') { set('split', !S.split); toast(S.split ? (S.hdr && hdrWant() && S.hdrSplit ? 'Шторка: слева без HDR' : 'Шторка: слева оригинал') : 'Шторка выключена'); }
     else if (e.code === 'KeyH') toggleHdr();
     else if (e.code === 'KeyB') { if (!e.repeat) markNow(); }
     else if (e.code === 'KeyM') { if (!e.repeat) toggleSmooth(); }
-    else if (e.code === 'KeyQ') { if (!e.repeat) srCompare(); }
     else return;
     e.preventDefault();
     e.stopImmediatePropagation();

@@ -5,7 +5,6 @@
 //! Всё остальное в форматах сайта: POST позиции и «просмотрено» с csrf, выбор озвучки и субтитров в localStorage vp_audio_<id> /
 //! vp_subs_<id> (`id:N`, `lang:xx`, `index:N`, `off`), автопереход vp_autoplay_next, адрес серии /s<S>e<E>.
   const kinopub = (() => {
-    /*@include ../../shared/imdb-id.js*/
     const W = window, D = document;
     const MARK_URL = /*@addr kp.marktime*/, WATCHED_URL = /*@addr kp.updateWatching*/, LIST_URL = /*@addr kp.playlist*/;
     const MARK_MIN = 60, MARK_DELTA = 10, PERIODIC = 15000;   // как у родного: не раньше 60 с, не чаще раза в 10 с, при игре раз в 15 с
@@ -77,21 +76,12 @@
       return { title, original: plain(box.querySelector('.kp-head-orig')), tags };
     }
 
-    // Сведения под плеером: страница может ещё разбираться, тогда ответа пока нет (undefined) и спросят снова.
-    // жанр «Аниме»: по нему «Картинка» включает свой режим
-    const readAnime = () => {
-      const dt = [...D.querySelectorAll('.kp-dl dt')].find((n) => plain(n) === 'Жанр');
-      const yes = [...(dt?.nextElementSibling?.querySelectorAll('a') || [])].some((a) => plain(a) === 'Аниме');
-      return yes || (D.readyState === 'loading' ? undefined : false);
-    };
-    const readImdb = () => rikiImdbId(D.querySelector('a[href*="imdb.com/title/tt"]')?.href) || undefined;
-
     function toMedia(i) {
       const e = film.list[i], serial = isSerial();
       const t = e.title || '', et = e.episode_title || '';
       // серии переключают по шапке: у списка из нескольких записей она есть и без заголовка страницы
       const head = readHead() || (serial ? { title: '', tags: [] } : undefined);
-      let imdb, anime;
+      let imdb, countries;
       if (head) {
         // на обложке: «Сезон S · Серия E — название серии»
         head.subtitle = serial && (e.season != null || e.episode != null)
@@ -121,10 +111,9 @@
         subtitle: siteStore('localStorage', prefKey('vp_subs', e)) || 'off',   // без выбора сайт субтитры не включает
         series: serial && +e.season > 0 ? { id: String(e.id), season: +e.season, episode: +e.episode || i + 1 } : undefined,
         autoNext: autoplayNext(),
-        get imdb() { return (imdb ??= readImdb()); },
+        get imdb() { return (imdb ??= imdbOnPage()); },
+        get countries() { return (countries ??= countriesIn(factOf('.kp-dl', 'Страна'))); },
         // не из модели плеера: читают дополнения, и raw нужна здесь же
-        film: String(e.id),
-        get anime() { return (anime ??= readAnime()); },
         raw: e,
       };
     }

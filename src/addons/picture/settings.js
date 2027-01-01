@@ -3,24 +3,15 @@
   // Настройки
   // ======================================================================
   const DEFAULTS = {
-    on: true, auto: true, deband: true, detail: 20, radius: 1, sharp: 20, shadows: 20, grain: 20, split: false,
-    chroma: true, chromaK: 100,          // чёткий цвет (joint bilateral по яркости)
-    vibr: true, vibrance: 20,            // живые цвета
-    dehazeOn: false, dehaze: 50,         // дымка (dark channel prior)
-    ml: true, volume: 20,               // «Объём»: крупная яркость (середина между объектами)
-    fineOn: false, fine: 50,             // «Фактура»: мелкая текстура 3×3 («Тонкая настройка»)
-    sharpMode: 0,                        // 0 = RCAS, 1 = Adaptive Sharpen
+    on: true, auto: true, detail: 20, sharp: 20, shadows: 20, grain: 20, split: false,
+    vibrance: 20,                        // живые цвета; у этого и следующих 0 = выключено
+    dehaze: 0,                           // дымка (dark channel prior)
+    volume: 20,                          // «Объём»: крупная яркость (середина между объектами)
     more: false,                         // открыта ли вторая колонка «Ещё»
-    // «База» (всё по умолчанию нейтрально: картинка как у обычного <video>)
-    baseOpen: true,                      // раскрыт ли раздел «База»
-    snap: true,                          // холст по пикселям экрана (без субпиксельной передискретизации браузером)
-    pf: true,                            // переносить на холст CSS-фильтры страницы с <video> (например, «Резкость видео»)
-    bypass: true,                        // если все эффекты по нулям, показывать исходное видео, а не холст
-    scaler: 2,                           // 0 = билинейное (как в браузере), 1 = бикубическое (Catmull-Rom), 2 = Lanczos-2 (приведение обработанного кадра к размеру экрана)
-    scalerK: 100,                        // сила фильтра масштабирования (смесь с билинейным)
-    tone: true, bgamma: 5, bcontrast: 5, bsat: 5,    // «Свет и контраст»: яркость (гамма) / контраст / насыщенность, -100..100, 0 = без изменений
+    scaler: 2,                           // 0 = билинейное (как в браузере), 2 = Lanczos-2, 4 = RAVU (приведение обработанного кадра к размеру экрана)
+    bgamma: 5, bcontrast: 5, bsat: 5,    // яркость (гамма) / контраст / насыщенность, -100..100, 0 = без изменений
     degrain: false, degrainK: 100, degrainDust: false,       // чистка плёночного зерна (не путать с grain: тот зерно добавляет); сила 0..100 = смесь с исходным
-    autoEase: true,                      // авто-облегчение: при просадках по шагам отключает тяжёлое (Adaptive → RCAS, Фактура, дымка)
+    autoEase: true,                      // авто-облегчение: при просадках по шагам отключает тяжёлое (увеличение проще, без дымки и так далее)
     // HDR: блики и источники света выше диффузного белого (белая точка = 1.0, кожа/стены/небо/субтитры не меняются)
     hdr: false,                          // выключено по умолчанию: холст остаётся в обычном формате
     hdrStr: 60,                          // «Блики» 0..100: искры, лампы, вспышки (60% ≈ почти до потолка; 0 и «Огонь» 0 = как без HDR)
@@ -47,32 +38,14 @@
     xRays: false, xRaysV: 50, xRaysL: 60,         // лучи света (god rays) от самых сильных источников
     hdrForce: false,                     // служебное: считать экран HDR-способным, даже если браузер говорит нет
     // Плавность (интерполяция кадров): отдельная кнопка рядом с ✦
-    frc: 0, frcLast: 2,                  // уровень 0..6 (0 = выкл, ровно прежний путь; 6 = «Классика + RIFE (куски)»), последний включённый уровень (для ⌥M)
-    frcFps: 0,                           // целевая частота: 0 = авто (частота экрана), иначе 60 / 48 / 30
-    frcDbg: 0,                           // отладка: 0 нет, 1 векторы, 2 доверие, 3 выбранный кандидат, 4 маска чистоты, 5 куски RIFE (рамки блоков)
+    frc: 0, frcLast: 2,                  // 0 = выкл (ровно прежний путь), 2 = «Обычная», 6 = «С нейросетью»; последний включённый уровень (для ⌥M)
+    frcFps: 0,                           // целевая частота: 0 = авто (частота экрана), иначе 60 / 30
     frcClean: 40,                        // «Плавность ↔ Чистота» 0..100: 0 = как в 0.11.1, выше = сомнительные места показывают ближайший настоящий кадр
-    frcVec: true,                        // точнее векторы: предсказатель из прошлого потока на грубом уровне + медиана 3×3 (только выбросы)
-    frcChaos: true,                      // отказ на хаотичных сценах: плавно уходит в повтор кадра и возвращается медленнее (при «Чистота» > 0)
-    frcHalf: false,                      // «Классика» тоже уточняет поток на 1/2 кадра (дороже)
     frcAdj: 0,                           // подстройка задержки звука, мс
-    rfDs: 0,                             // RIFE: во сколько раз уменьшать кадр для сети (0 = по уровню: 4 → 1/4, 5 → 1/2; 1 = полный кадр)
-    tlPred: true,                        // куски RIFE: тайлы по карте прошлой пары (быстрее на ~10 мс), false = ждать карту этой пары
-    tlPct: 5,                            // куски RIFE (уровень 6): доля тайлов 64 px, на которых считается сеть: 2 / 5 / 10 / 20 %
-    tlMode: 0,                           // 0 = один прогон сети на пару (t = ½, поток масштабируется), 1 = на каждое t (до 3 положений)
-    tlF32: false,                        // сеть кусков в f32 (по умолчанию f16, если у GPU есть shader-f16)
-    // Резкость по зонам и нейро-режимы (секция в панели плавности; всё выкл, выключенное не стоит ничего)
-    zn: false, znStr: 100, znDbg: 0,     // зоны: сила 0..100 %, отладка 0 нет / 1 зоны / 2 разница ×8
-    nnFire: false, nnBlik: false, nnText: false, nnFace: false,   // сети: огонь (и блики), текст, лица
-    nnUL: false, nnBig: false,           // «Мощный» (Anime4K UL вместо Soft_M/M/VL), лимит 30% кадра вместо 15%
-    zb: false, zbStr: 50,                // «Задний план»: пережатый фон (deblock + средние частоты), сила 0..100 %
-    sr: 0, srPct1: 50, srPct2: 12,       // нейросеть чёткости ×2: 0 выкл, 1 маленькая, 2 большая; доля кадра у каждой своя, %
     aWhen: 1, amode: 1, asize: 0,        // «Аниме» (Anime4K по всему кадру): 0 выкл, 1 само на аниме, 2 всегда; режим 1 = A, 2 = B; размер 0 = Авто, 1..5 = S M L VL UL
     real4k: [],                          // настоящий ли 4K, по фильмам: [[ключ, код ответа], …], новые в конце
     aPick: [],                           // выключатель «Аниме» решает за один фильм или сериал: [[ключ, 0 | 1], …], новые в конце
-    srMix: 100, srAuto: true, srSharp: 50,   // сила сети; «Авто» держит долю в бюджете времени; резкость рядом с сетью, % от обычной
-    srTiles: false, srSplit: false,      // «Показать куски», шторка «до/после» только для сети
-    srPct4: 1, srWhere: 0, srBlur: 2,   // без увеличения: доля кадра у 1440p/4K и размытых мест; 0 фокус, 1 размытые места (опыт); ужатие 2 или 4
-    stillNet: 2, stillWhere: 0, stillPct: 25, stillBlur: 2, stillMix: 100,   // стоп-кадр: свои настройки, на движение не переносятся
+    aSeen: [],                           // «Само на аниме»: что узнано по кадрам, того же вида
     pilot: 0, pilotK: 100, pilotLook: 1,  // 0 = вручную, 1 = «Авто»: бегунки ✦ ставит auto.js; сила 0..150 %; характер: 0 Чисто, 1 Кино, 2 Дерзко
     pilotOff: [], pilotOpen: false,      // что «Авто» не трогает; раскрыт ли список
     // «Экстра» (поверх ручных настроек или «Авто»; на нулях картинка не меняется)
@@ -80,15 +53,15 @@
     ePlans: 0, eEye: 0,                  // «Глубина» (по своей карте, depth/), «Глаз»
     eHdr: 0, eDense: 0, eApart: 0, eTone: 0,   // HDR из кадра, плотность, цвет врозь, тонирование
     eGrab: 0, eGrabC: null,              // «Забрать цвет»: сила и запомненные числа кадра
+    eGrabHas: false,                     // запомнен ли цвет: по этому странице настроек показывать строку силы
     eStyle: 0, eStyleK: 70,              // стиль (0 = нет) и его сила
     eSaved: null, eOpen: false,          // что было до готового набора («Вернуть моё»); раскрыты ли «Свои ручки»
     // выключатели кнопок в плеере (что в какой группе: groups.js); «Картинка» ✦ есть всегда
-    gFine: false, gHdr: false, gHfx: false, gSmooth: false, gSmoothX: false, gNets: false, gAnime: true, gExtra: false,
+    gHdr: false, gHfx: false, gSmooth: false, gAnime: true, gExtra: false,
     gV: 2,                               // версия сохранённого: 1 = раскладка по группам (перенос с 1.3.x), 2 = у «Аниме» отдельно «когда» и «режим»
     nums: false,                         // числа в панелях (время GPU, размеры, доли кадра)
   };
-  const RADII = [3, 6, 12];            // σ guided filter в пикселях кадра 1/4 (×4 = в пикселях видео)
-  const RADIUS_NAMES = ['Мелкий', 'Средний', 'Крупный'];
+  const DETAIL_SIGMA = 6;              // размер деталей «Чёткости»: σ guided filter в пикселях кадра 1/4 (×4 = в пикселях видео)
   const GUIDED_EPS = 0.006;            // чем меньше, тем строже держит контуры (меньше ореолов)
   const MAX_OUT_W = 3840;
   const STATS_EVERY = 3;               // анализ сцены раз в N кадров
@@ -115,10 +88,19 @@
   const VERSION = '0.11.2';
   const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌥' : 'Alt+';
 
+  // чего в сохранённом больше не бывает (убранные нейросети и опыты «Плавности») стирается, убранные качества и частота переходят в оставшиеся.
+  // Правит o на месте, говорит, изменилось ли что-то
+  function plainSaved(o) {
+    const gone = Object.keys(o).filter((k) => /^(sr|still|nn)|^(rfDs|tlPred|tlPct|tlMode|tlF32|frcVec|frcChaos|frcHalf|frcDbg|gSmoothX|zn|znStr|znDbg|zb|zbStr|gNets)$/.test(k));
+    gone.forEach((k) => delete o[k]);
+    let changed = gone.length > 0;
+    const to = (k, v) => { o[k] = v; changed = true; };
+    for (const k of ['frc', 'frcLast']) { if (o[k] === 1 || o[k] === 3) to(k, 2); else if (o[k] === 4 || o[k] === 5) to(k, 6); }
+    if (o.frcFps === 48) to('frcFps', 0);
+    return changed;
+  }
   const saved = { ...GM_getValue('settings3', {}) };
-  // третьей («огромной») сети больше нет: в стоп-кадре вместо неё «Большая», в движении «Выкл»
-  function dropHuge(o) { if (o.sr === 3) o.sr = 0; if (o.stillNet === 3) o.stillNet = 2; delete o.srPct3; return o; }
-  dropHuge(saved);
+  const cleaned = plainSaved(saved);
   if ((saved.hdrV | 0) < 3) { delete saved.hdrCeil; delete saved.hdrGlow; }   // 0.8.2: потолок ×3 (раньше ×2,5 застревал в сохранённых настройках), свечение 20
   if (saved.hdrV !== undefined && (saved.hdrV | 0) < 4) delete saved.hdrRing;   // пометки писались у всех по умолчанию: один раз выключаем
   // перенос с 1.3.x: кнопки появляются по тому, что человек менял, картинка на экране не меняется
@@ -128,25 +110,34 @@
     if (!Object.keys(saved).length) return o;
     // без hdrV в хранилище только то, что записала страница настроек (скрипт всегда пишет всё сразу): набор неполный
     const full = saved.hdrV !== undefined;
-    const had = (k) => k in saved && saved[k] !== DEFAULTS[k];
-    if (!('fineOn' in saved)) o.fineOn = !!saved.ml && saved.fine > 0; if (!(saved.fine > 0)) o.fine = DEFAULTS.fine;
-    if (!(saved.volume > 0)) { if (full || saved.fine > 0) o.ml = false; o.volume = full ? 50 : DEFAULTS.volume; }
+    if (!(saved.volume > 0)) o.volume = full || saved.fine > 0 ? 0 : DEFAULTS.volume;
     if (full && !('scaler' in saved) && !Object.keys(saved).some((k) => /^g[A-Z]/.test(k))) o.scaler = 0;   // раньше по умолчанию было 0
     const flag = (k, v) => { if (!(k in saved)) o[k] = v; };
-    flag('gFine', o.fineOn || o.scaler === 1 || ['radius', 'sharpMode', 'chroma', 'chromaK', 'deband', 'scalerK', 'snap', 'pf', 'bypass'].some(had));
     flag('gHdr', !!saved.hdr);
     if (saved.frc > 0 && !o.gSmooth) hiddenNow.push('Плавность');
     if (saved.hdr && !o.gHfx && ['xBloom', 'xStreak', 'xAfter', 'xHeat', 'xDirt', 'xRays', 'hdrPre'].some((k) => saved[k])) hiddenNow.push('Эффекты HDR');
-    if (!o.gNets && ['zn', 'zb', 'nnFire', 'nnText', 'nnFace'].some((k) => saved[k])) hiddenNow.push('Нейросети и зоны');
+    return o;
+  }
+  // Выключатели с силой стали одним бегунком (0 = выключено), «Тонкой настройки» и «Среднего» увеличения больше нет
+  const GONE = ['vibr', 'ml', 'tone', 'dehazeOn', 'gFine', 'deband', 'radius', 'chroma', 'chromaK', 'fineOn', 'fine', 'sharpMode', 'snap', 'pf', 'bypass', 'scalerK', 'baseOpen'];
+  function merged(o) {
+    if (o.vibr === false) o.vibrance = 0;
+    if (o.ml === false) o.volume = 0;
+    if (o.tone === false) o.bgamma = o.bcontrast = o.bsat = 0;
+    if (o.dehazeOn === false) o.dehaze = 0; else if (o.dehazeOn) o.dehaze ??= 50;
+    if (o.scaler === 1) o.scaler = 2;
+    if (o.eGrabC) o.eGrabHas = true;
+    for (const k of GONE) delete o[k];
     return o;
   }
   // До 1.5.4 умолчания были другими. Кто уже пользовался «Картинкой» (она пишет настройки вместе с hdrV), нового не получает:
   // чего нет в его сохранённом, берётся по-прежнему
   const BEFORE = { detail: 30, sharp: 30, shadows: 30, grain: 10, vibrance: 25, ml: false, volume: 50, tone: false, bgamma: 0, bcontrast: 0, bsat: 0 };
   const used = saved.hdrV !== undefined, old = saved.gV !== DEFAULTS.gV;
+  const stale = GONE.some((k) => k in saved);
   if (old) { if (saved.amode) saved.aWhen = 2; else delete saved.amode; }   // раньше amode 0 = выкл и было записано у всех
-  const RAW = migrate({ ...DEFAULTS, ...(used ? BEFORE : null), ...saved, hdrV: DEFAULTS.hdrV, gV: DEFAULTS.gV });   // сохранённое
+  const RAW = migrate({ ...DEFAULTS, ...merged({ ...(used ? BEFORE : null), ...saved }), hdrV: DEFAULTS.hdrV, gV: DEFAULTS.gV });   // сохранённое
   const S = {};                                    // действующее: заполняет apply() из groups.js
-  if (old) GM_setValue('settings3', RAW);    // перенос записываем сразу: повторный запуск ничего не меняет
+  if (old || cleaned || stale) GM_setValue('settings3', RAW);    // перенос записываем сразу: повторный запуск ничего не меняет
   let saveTimer = null;
   const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => GM_setValue('settings3', RAW), 300); };

@@ -49,14 +49,11 @@
   function syncPageFilter() {
     if (!st) return;
     const root = document.documentElement;
-    let f = '';
-    if (S.pf) {
-      const had = root.classList.contains('vx-on');
-      if (had) root.classList.remove('vx-on');
-      f = getComputedStyle(st.video).filter;
-      if (had) root.classList.add('vx-on');
-      if (f === 'none') f = '';
-    }
+    const had = root.classList.contains('vx-on');
+    if (had) root.classList.remove('vx-on');
+    let f = getComputedStyle(st.video).filter;
+    if (had) root.classList.add('vx-on');
+    if (f === 'none') f = '';
     if (f !== st.pageFilter) { st.pageFilter = f; st.canvas.style.filter = f; }
     pfKey = root.className.replace(/\bvx-on\b/, '').trim();
   }

@@ -3,7 +3,7 @@
 @group(0) @binding(1) var ya: texture_2d<f32>;
 @group(0) @binding(2) var yb: texture_2d<f32>;
 @group(0) @binding(3) var<storage, read_write> fst: array<f32, 16>;
-struct SU { a: vec4f, d: vec4f, e: vec4f };   // a: шаг ячеек, чистота, хаос вкл; d: веса признаков доверия; e: их пороги (как в варпе)
+struct SU { a: vec4f, d: vec4f, e: vec4f };   // a: шаг ячеек, чистота; d: веса признаков доверия; e: их пороги (как в варпе)
 @group(0) @binding(4) var<uniform> su: SU;
 @group(0) @binding(5) var fbaT: texture_2d<f32>;
 var<workgroup> smA: array<vec4f, 256>;
@@ -66,11 +66,8 @@ fn red(tid: u32) {
     let low = smB[0].x * inv;
     let cut = (zres > 0.07 && res > 0.6 * zres) || res > 0.14;
     let g2 = select(1.0, 0.0, cut);
-    let ratio = select(0.0, res / (zres + 0.001), zres > 0.01);
-    let g1 = g2 * (1.0 - smoothstep(0.015, 0.05, outl)) * (1.0 - smoothstep(0.5, 0.8, ratio)) * (1.0 - smoothstep(0.05, 0.12, low));
     fst[0] = select(0.0, 1.0, cut);
     fst[1] = g2;
-    fst[2] = g1;
     fst[3] = res;
     fst[4] = zres;
     fst[5] = outl;
@@ -84,7 +81,7 @@ fn red(tid: u32) {
     if (!cut) { cst = cst + select(0.12, 0.55, raw > cst) * (raw - cst); }
     fst[10] = cst;
     let c0 = mix(0.80, 0.30, su.a.y);
-    fst[11] = select(0.0, smoothstep(c0, c0 + 0.30, cst), su.a.z > 0.5 && su.a.y > 0.01);
+    fst[11] = select(0.0, smoothstep(c0, c0 + 0.30, cst), su.a.y > 0.01);
     fst[12] = smB[0].y * inv;
     fst[13] = smB[0].z * inv;
   }

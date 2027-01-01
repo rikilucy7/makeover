@@ -6,58 +6,51 @@
     real4kSample(newFrame);                         // и при выключенной «Картинке»
     if (!S.on || v.readyState < 2 || !v.videoWidth) {
       if (st.dg && !dgWanted(st)) dgIdle(st);       // заодно снимает задержку звука от «Пыли и царапин»
+      if (!S.on) anEyeFree(st);
       setVisible(false);
       return;
     }
     // «Авто» меряет сцену и тогда, когда играет само видео (всё по нулям, отдых HDR, облегчение)
     if (S.pilot) pilotSample(newFrame); else if (st.pilot) pilotFree(st);
 
-    const stv = stillShown(st);                     // посчитанный стоп-кадр (на паузе): заменяет сеть в движении
-    const away = !stv && st.eased.includes('canvas');       // облегчение убрало холст: играет само видео
+    const away = st.eased.includes('canvas');       // облегчение убрало холст: играет само видео
+    anWatch(st, newFrame);
     if (st.an && !anWanted(st)) anFree(st);
     if (newFrame && !v.paused) anRetry(st);
-    const anime = !stv && !away && anWanted(st);    // «Аниме»: пока включено, сеть чёткости и зоны не считаются
+    const anime = !away && anWanted(st);            // «Аниме»: пока включено, идёт по всему кадру
     if (st.dg && !dgWanted(st)) dgIdle(st);
-    let srF = stv ? null : srFrame(st, away);       // сеть чёткости: null = не считается, дальше всё как без неё
-    if (stv) { srFree(st); st.srOn = true; st.srWhy = ''; }
     const P = params();
-    const dhOn = !!S.dehazeOn && !st.eased.includes('dehaze');
-    const nt = isNeutral(P, dhOn);
+    const dhOn = S.dehaze > 0 && !st.eased.includes('dehaze');
+    const fxOff = noEffects(P, dhOn);
     const dpW = DEPTH.want(st);                     // «Глубина»: есть что считать по глубине
-    const znp = znPlan(st);
     const frcL = S.frc > 0 && !away ? frcPlan(st) : 0;      // 0 = прежний путь без единого лишнего прохода
     if (S.frc > 0) frcKick(st);
     if (!frcL && st.frc.fin) frcOff(st);
     const hdrC = hdrWant() && !st.eased.includes('hdr');                          // карта источников HDR считается (и в покое: по ней HDR просыпается)
-    st.dustWhy = !S.degrainDust ? '' : hdrC ? 'включён HDR' : frcL ? 'включена «Плавность»' : znp.use ? 'включены зоны' : '';
+    st.dustWhy = !S.degrainDust ? '' : hdrC ? 'включён HDR' : frcL ? 'включена «Плавность»' : '';
     const dust = !away && S.degrainDust && !st.dustWhy && !st.eased.includes('dust');      // пыль и царапины правда работают
     // чистка зерна (чистый фильм: спит, но не с работающей пылью); с «Аниме» сети идут по чистому кадру
     const degrain = dgWanted(st) && dgNap(st, newFrame && !away && st.inFlight < 3, dust);
-    const basePass = away || (S.bypass && nt.pass && !S.split && !hdrC && !frcL && !znp.use && !srF && !stv && !anime && !degrain && !dpW);
-    // HDR по требованию: источников нет дольше HDR_IDLE_MS -> вывод без HDR (обычный холст), а если всё остальное по нулям, само видео;
+    // HDR по требованию: источников нет дольше HDR_IDLE_MS -> вывод без HDR (обычный холст);
     // карта считается на каждый кадр, просыпание по первому признаку (чтение 16 байт каждый кадр, пока отдыхаем)
     const hIdle = hdrC && S.hdrIdle && st.hIdle && !S.hdrMask && !S.split;
-    const idlePass = hIdle && S.bypass && nt.pass && !frcL && !znp.use && !srF && !stv && !anime && !degrain && !dpW;
-    st.pass = basePass || idlePass;
+    st.pass = away;
     st.hIdleOn = hIdle;
     if (hdrC && newFrame) hdrIdleClock(st, hIdle);
-    if (basePass) { setVisible(false, away); if (newFrame && st.eased.length) easeProbe(st); return; }   // ничего не меняем: показываем само видео (оно 1:1 как без скрипта)
+    if (away) { setVisible(false, away); if (newFrame && st.eased.length) easeProbe(st); return; }   // холст убран облегчением: играет само видео
     // видеокарта не успевает: три кадра ещё не готовы, этот не отправляем (иначе очередь растёт, и картинка отстаёт всё сильнее)
     if (st.inFlight >= 3) { st.held = true; if (newFrame) lagSkip(st); return; }
     layout();
     const an = anime ? anFrame(st) : null;          // готовый набор сетей (пока новый собирается, идёт прежний или обычная картинка)
     // «Пыль и царапины» показывают кадр с отставанием: что читает <video> помимо чистки и стоит дорого, с ними не уживается
     const dg = degrain ? dgFrame(st, dust, newFrame) : null;
-    if (srF && srF.plan.clean !== !!dg) srF = srFrame(st, away);   // чистка только что уснула или проснулась: сеть сразу берёт другой вход
     const pre = an || dg;                           // готовый кадр вместо <video> на входе главного прохода
     if (pre) P.chromaK = 0;                         // цвет уже прошёл через сеть или чистку: сетка хромы видео тут ни при чём
-    const frcR =frcL ? frcEnsure(st, frcL === 3 || (frcL === 2 && S.frcHalf)) : null;
+    const frcR = frcL ? frcEnsure(st, frcL === 3) : null;
     if (frcR && newFrame) st.frc.srcN++;
-    const hdr = idlePass ? false : cfgCanvas(st, hdrC && !hIdle, hdrC);
-    const hmap = hdrC || znp.fire;                    // карта источников света нужна и «сети на огне» (без HDR-холста)
-    if (hmap) hdrEnsure(st);
+    const hdr = cfgCanvas(st, hdrC && !hIdle, hdrC);
+    if (hdrC) hdrEnsure(st);
     if (dhOn) dhEnsure(st);
-    const znz = znp.use ? znEnsure(st) : null;
     const { device, pipes, sampler } = gpu;
     const dh = st.dh;
     if (!dhOn) { dh.mul = 0; dh.have = false; dh.tmean = 1; dh.t = 0; }
@@ -67,7 +60,6 @@
     // множитель дымки ещё нулевой (темно, ясно): идёт только замер, прозрачность не считается и не применяется
     const dhNap = dh.mul < DH_SLEEP;
     const dhOmega = dhOn && !dhNap ? 0.9 * S.dehaze / 100 * dh.mul : 0;
-    const sigma = RADII[S.radius] ?? RADII[1];
     // звук ↔ вспышка (опрос анализатора «Kinopub: звук» на каждый прогон; удар будит отдыхающий HDR)
     const sn = hdrC && S.hdrSnd ? sndPoll(st) : null;
     const sndOn = !!(hdr && sn && sn.live);
@@ -75,8 +67,8 @@
     const sndAtt = sndOn ? 1 - SND_ATT * (1 - Math.min(1, Math.max(0, 1 - (tNow - sn.hitT - SND_HOLD) / 150))) : 1;
     const preV = sndOn && S.hdrPre ? sndPre(sn, tNow) : 0;
     const debandRange = Math.max(6, 12 * st.vh / 1080);   // в пикселях видео
-    device.queue.writeBuffer(st.ubBlurH, 0, new Float32Array([1 / st.qw, 0, sigma, 0]));
-    device.queue.writeBuffer(st.ubBlurV, 0, new Float32Array([0, 1 / st.qh, sigma, 0]));
+    device.queue.writeBuffer(st.ubBlurH, 0, new Float32Array([1 / st.qw, 0, DETAIL_SIGMA, 0]));
+    device.queue.writeBuffer(st.ubBlurV, 0, new Float32Array([0, 1 / st.qh, DETAIL_SIGMA, 0]));
     device.queue.writeBuffer(st.ubP, 0, new Float32Array([
       P.detail, P.sharp, P.grain, st.frame % 61,
       S.split ? 0.5 : -1, P.shadowK, P.blackPt, P.debandThr,
@@ -84,7 +76,7 @@
       P.vibr, P.fine, P.coarse, dhOmega,
       dhA[0], dhA[1], dhA[2], 0.25,
       P.bgamma, P.bcontrast, P.bsat, 0,
-      P.scaler, P.scalerK, st.outW, st.outH,
+      P.scaler, 0, st.outW, st.outH,
       hdr ? hdrCurve(S.hdrStr) : 0, hdrCeil(), S.hdrZone ? 1 : 0, hdr && S.hdrSplit && S.split ? 1 : 0,
       hdr && S.hdrMask ? 1 : 0, hdrLo(st.T), hdr ? hdrCurve(S.hdrFire) : 0, hdr ? S.hdrGlow / 100 * HDR_GLOW_K : 0,
       1 / Math.max(1, st.qw * st.qh), HDR_LOS, hdr && S.xHeat ? S.xHeatV / 100 : 0, 0,
@@ -106,15 +98,11 @@
     const xt = P.xt;
     if (xt) xtEnsure(st);
     let xtB = [];                                      // привязки «Экстра» (их даёт xtEncode ниже)
-    const mainP = gpu.mainPipe(toneOn, znp.use ? (znp.mush ? 2 : 1) : 0, !!(srF || stv), !!pre, !!xt);
-    const sr = stv || (srF ? srEnsure(st, srF.plan.id, srF.plan.e, srF.plan.pct, srF.plan) : null);
-    if (sr) srUniform(st, sr);
-    // зоны и добавка сетей: привязки берутся в момент рисования (после прохода зон: текстура зон идёт по кругу)
-    const zViews = () => (znz ? [znp.needZone && znz.haveZ ? znz.ztV[znz.zi] : gpu.znG.dummyZ, znp.nets && znz.have ? znz.dV : gpu.znG.dummyD] : null);
+    const mainP = gpu.mainPipe(toneOn, !!pre, !!xt);
     const mkBgMain = () => device.createBindGroup({
       layout: mainP.getBindGroupLayout(0),
       entries: [{ binding: 0, resource: sampler }, { binding: 1, resource: pre ? pre.outView : ext }, { binding: 2, resource: st.qMView }, { binding: 3, resource: { buffer: st.ubP } },
-        { binding: 4, resource: st.dhABView || dhNone() }, { binding: 5, resource: st.q16View }].concat(sr ? [{ binding: 10, resource: sr.resV }, { binding: 11, resource: { buffer: sr.sru } }, { binding: 17, resource: sr.lowV }] : [],znz ? zViews().map((resource, i) => ({ binding: 6 + i, resource })) : [], znz && znp.mush ? [{ binding: 8, resource: znz.zmV[znz.zmi] }, { binding: 9, resource: { buffer: znz.ubM } }] : [], xtB),
+        { binding: 4, resource: st.dhABView || dhNone() }, { binding: 5, resource: st.q16View }].concat(xtB),
     });
     const dhP = dhOn ? (late ? gpu.lateDhDown() : pipes.dhDown) : null;
     const bgDhDown = dhOn ? device.createBindGroup({
@@ -124,24 +112,20 @@
 
     // анализ сцены: раз в N новых кадров, если есть свободный буфер для чтения
     // guided filter, гистограмма и кадр 1/4 нужны, только если что-то их использует; при нулях (и без автоподстройки) пропускаем
-    const needGF = !nt.fx || P.chromaK > 0;
-    const needDown = needGF || S.auto || dhOn || hmap || znp.nets || !!frcR;     // гистограмма нужна и HDR: ключ сцены (порог яркости относителен сцене)
-    const rb = (newFrame && st.frame % STATS_EVERY === 0) || (hmap && !st.scene) ? st.rb.find((r) => !r.busy) : null;
-    const ts = rb && st.qs && !idlePass;
+    const needGF = !fxOff || P.chromaK > 0;
+    const needDown = needGF || S.auto || dhOn || hdrC || !!frcR || !!st.eye?.pipe;     // гистограмма нужна и HDR: ключ сцены (порог яркости относителен сцене)
+    const rb = (newFrame && st.frame % STATS_EVERY === 0) || (hdrC && !st.scene) ? st.rb.find((r) => !r.busy) : null;
+    const ts = rb && st.qs;
     // дымку включили на паузе: новых кадров не будет, меряем стоящий
     const rbA = dhOn && (newFrame ? st.frame % STATS_EVERY === 0 : v.paused && !dh.t) ? st.rbA.find((r) => !r.busy) : null;
     const sharpOn = st.sharpOn = P.sharp > 0.001;
-    const adaptive = S.sharpMode === 1 && !st.eased.includes('adaptive');
-    if (sharpOn && adaptive) aeEnsure(st);
     const xf = { bloom: hdr && (S.xBloom || S.xDirt), streak: hdr && S.xStreak, after: hdr && S.xAfter, rays: hdr && S.xRays };
     const xAny = xf.bloom || xf.streak || xf.after || xf.rays;
     const xm = (xAny ? 1 : 0) | (hdr && S.xHeat ? 2 : 0);
     if (!xAny && st.xp) st.xp.active = false;
     const xpx = xAny ? xpEnsure(st) : null;
-    const scaler = effScaler(!!(znz && znp.dbg) || frcPlan(st) > 0);
-    // мелочь ×2 от сети добавляется в итоговом проходе, когда он рисует сам кадр (не плавность и не отладка зон)
-    const srHi = !!sr && !frcR && !(znz && znp.dbg) && (stv ? st.outW >= st.vw * SR_SCREEN : srF.plan.high);
-    const finalP = gpu.finalPipe(scaler, hdr, xm, srHi, !!(xt && xt.grain));
+    const scaler = effScaler(frcPlan(st) > 0);
+    const finalP = gpu.finalPipe(scaler, hdr, xm, !!(xt && xt.grain));
     st.srcView = sharpOn ? st.shView : st.midView;     // что видит итоговый проход (для снимков пометок и отладки под курсором)
 
     // HDR-карта считается на каждый новый кадр; перерисовка без нового кадра (ползунок, размер) берёт готовую
@@ -149,8 +133,8 @@
     // чтение карты: раз в STATS_EVERY кадров; при «по требованию» около покоя и в покое на каждый новый кадр, а также после перемотки (карта заново)
     const rbH = hdrC && ((newFrame && st.frame % STATS_EVERY === 1) || (S.hdrIdle && (newFrame || !st.hdrHave) && (hIdle || !st.hdrHave || performance.now() - st.hSeen > HDR_IDLE_MS - 200))) ? st.rbH.find((r) => !r.busy) : null;
     // на паузе сменили то, из чего строятся карта и свет «Экспериментов»: пересчитываем по тому же кадру (прошлое не сбрасывается)
-    const mapKey = hmap ? MAP_SET.map((k) => S[k]).join() + hdr : '';
-    if (hmap && (newFrame || !st.hdrHave || (v.paused && mapKey !== st.mapKey))) {
+    const mapKey = hdrC ? MAP_SET.map((k) => S[k]).join() + hdr : '';
+    if (hdrC && (newFrame || !st.hdrHave || (v.paused && mapKey !== st.mapKey))) {
       hdrDo = true;
       st.mapKey = mapKey;
       const cutFresh = !!st.cutT && st.cutT !== st.hdrCutSeen;
@@ -186,7 +170,6 @@
       ravu = { pipe: rp, bg: device.createBindGroup({ layout: rp.getBindGroupLayout(0), entries: [{ binding: 0, resource: sharpOn ? st.shView : st.midView }, { binding: 1, resource: gpu.ravuLut().createView() }] }) };
       finalEntries.push({ binding: 10, resource: st.rv.createView() });
     } else if (st.rv && S.scaler !== 4) { st.rv.destroy(); st.rv = null; }
-    if (srHi) finalEntries.push({ binding: 11, resource: sr.resV }, { binding: 12, resource: { buffer: sr.sru } }, { binding: 13, resource: { buffer: sr.tw } });
     if (xt && xt.grain) finalEntries.push({ binding: 14, resource: { buffer: st.xtU } });
     const bgFinal = device.createBindGroup({ layout: finalP.getBindGroupLayout(0), entries: finalEntries });
     if (frcR) st.frc.fin = { pipe: finalP, entries: finalEntries };
@@ -204,8 +187,8 @@
       }
     }
 
-    // плавность, зоны и «Эксперименты» берут кадр целиком: для них без среза
-    const seen = frcR || znz || xpx || (hdr && S.hdrMask) ? null : st.seen;
+    // плавность и «Эксперименты» берут кадр целиком: для них без среза
+    const seen = frcR || xpx || (hdr && S.hdrMask) ? null : st.seen;
     const cutP = cutOf(seen, st.pw, st.ph), cutO = cutOf(seen, st.outW, st.outH);
     const enc = device.createCommandEncoder();
     let tsB = ts ? { querySet: st.qs, beginningOfPassWriteIndex: 0 } : null;
@@ -218,11 +201,11 @@
       dgEncode(first, st, dg, ext, newFrame);
       if (first !== enc) device.queue.submit([first.finish()]);
     }
-    if (sr && srF) srEncode(enc, st, sr, srF.pipes, srF.plan, dg ? dg.outView : ext, newFrame);   // сеть чёткости меряется отдельно
     if (an) {                                       // «Аниме» сверяет кадр 1/4 с прошлым посчитанным: он нужен раньше сетей
       anEncode(enc, st, an, ext, dg, newFrame, (e) => pass(e, downP, bgDown, st.qY));
       if (tsB) tinyPass(enc, st, take());
     } else if (needDown) pass(enc, downP, bgDown, st.qY, take());
+    anEyeEncode(enc, st);                           // «Аниме»: пока ищем рисованное, меряет сдвиг по тому же кадру 1/4
     if (rb && needDown) {
       enc.clearBuffer(st.hist);
       const cp = enc.beginComputePass();
@@ -311,33 +294,16 @@
       dbgNow = true;
       dbgEncode(enc, st, st.dbgUv, st.srcView, st.dbgRb);
     }
-    if (znz) znEncode(enc, st, znz, ext, znp, newFrame);          // зоны, тайлы и сети, добавка (до главного шейдера)
     st.xtBlur = !!(xt && xt.blur);
     if (xt) xtB = xtEncode(enc, st, seenSrc, late, xt, newFrame, hdrC);      // «Экстра»: числа плана и кадр 240 px
     // «Глубина»: главный проход рисует в запасную текстуру, краска по глубине перекладывает в mid
-    const dp = dpW && !idlePass ? DEPTH.encode(enc, st, seenSrc, late, newFrame || caught) : null;
+    const dp = dpW ? DEPTH.encode(enc, st, seenSrc, late, newFrame || caught) : null;
     if (dp && (!st.dpPre || st.dpPre.width !== st.pw || st.dpPre.height !== st.ph)) { st.dpPre?.destroy(); st.dpPre = mkTex(st.pw, st.ph, 'rgba16float'); }
     if (!dpW && st.dpPre) { st.dpPre.destroy(); st.dpPre = null; }
-    if (!idlePass) pass(enc, mainP, mkBgMain(), dp ? st.dpPre : st.mid, take(), cutP);
+    pass(enc, mainP, mkBgMain(), dp ? st.dpPre : st.mid, take(), cutP);
     if (dp) dp(enc, st.dpPre, st.mid, cutP);
     const tsEnd = ts ? { querySet: st.qs, endOfPassWriteIndex: 1 } : null;
-    if (sharpOn) {                                 // резкость в разрешении обработки
-      if (znz) {                                   // то же с весом зон и ослаблением там, где работает сеть
-        const zv = zViews(), Gz = gpu.znG;
-        if (adaptive) {
-          pass(enc, pipes.aedge, st.bgEdge, st.ae);
-          pass(enc, Gz.adapt, device.createBindGroup({ layout: Gz.adapt.getBindGroupLayout(0), entries: [st.midView, st.ae.createView(), { buffer: st.ubP }, zv[0], zv[1], sampler].map((resource, binding) => ({ binding, resource })) }), st.sh);
-        } else {
-          pass(enc, Gz.rcas, device.createBindGroup({ layout: Gz.rcas.getBindGroupLayout(0), entries: [st.midView, { buffer: st.ubP }, zv[0], zv[1], sampler].map((resource, binding) => ({ binding, resource })) }), st.sh);
-        }
-      } else if (adaptive) {
-        pass(enc, pipes.aedge, st.bgEdge, st.ae, null, cutP);
-        pass(enc, pipes.adapt, st.bgAdapt, st.sh, null, cutP);
-      } else {
-        pass(enc, pipes.rcas, st.bgRcas, st.sh, null, cutP);
-      }
-    }
-    if (sr && sharpOn) srSharpPass(enc, st, sr);
+    if (sharpOn) pass(enc, pipes.rcas, st.bgRcas, st.sh, null, cutP);   // резкость в разрешении обработки
     if (xpx) pass(enc, gpu.xpPipes().comp, xpx.bgComp[xpx.agI], xpx.xC);   // слой света «Экспериментов»
     if (frcR) {                                    // плавность: кольцо A/B, поток (на новый кадр), варп в фазе t по времени показа
       const srcTex = sharpOn ? st.sh : st.mid;
@@ -346,16 +312,10 @@
       if (newFrame || !st.frc.have) frcFrame(enc, st, srcTex, ext, hardF); else frcRefresh(enc, st, srcTex);
       frcWarp(enc, st, frcT(st));
     }
-    let bgF = bgFinal;
-    if (znz && znp.dbg && !frcR) {                 // отладка зон: вместо кадра показываем наложение
-      const e2 = finalEntries.slice();
-      e2[1] = { binding: 1, resource: znDbgPass(enc, st, znz, sharpOn ? st.shView : st.midView, znp.dbg, znp) };
-      bgF = device.createBindGroup({ layout: finalP.getBindGroupLayout(0), entries: e2 });
-    }
-    if (ravu && !idlePass) pass(enc, ravu.pipe, ravu.bg, st.rv, null, cutP);
-    if (!idlePass) pass(enc, finalP, bgF, st.ctx.getCurrentTexture(), tsEnd, cutO);   // к размеру экрана + зерно + шторка (в покое HDR при нулях холст не рисуется: видно само видео)
+    if (ravu) pass(enc, ravu.pipe, ravu.bg, st.rv, null, cutP);
+    pass(enc, finalP, bgFinal, st.ctx.getCurrentTexture(), tsEnd, cutO);   // к размеру экрана + зерно + шторка
     if (frcR) frcDrawn(st.frc);
-    if (!idlePass && st.vis && (newFrame || frcR)) canvasFrames++;
+    if (st.vis && (newFrame || frcR)) canvasFrames++;
     // кольцевой буфер пометок: маленькая копия кадра + маски в тот же кадр, чтение с GPU асинхронно (кадр пропускается, если все буферы чтения заняты)
     let snapJob = null;
     if (hdr && hdrDo && newFrame && S.hdrRing && st.frame % SNAP_EVERY === 2 && st.hdrHave
@@ -375,15 +335,14 @@
     const t0 = performance.now();
     device.queue.submit([enc.finish()]);
     if (dg) dgPost(st);
+    anEyePost(st);
     DEPTH.post();
-    if (znz) znPost(st, znz);
-    if (sr && srF) srPost(st, sr);
     if (frcR) frcPost(st);
     const cur = st;
     const ema = (ms) => {
       cur.ms = cur.ms ? cur.ms * 0.9 + ms * 0.1 : ms;
-      // с чисткой метка начала стоит до неё: и чистка, и сети уже внутри ms
-      cur.msHist.push(ts && !dgMs(cur) && cur.srOn && cur.sr ? srSum(ms, cur.sr.ms) : ms);
+      // с чисткой метка начала стоит до неё: она уже внутри ms
+      cur.msHist.push(ms);
       if (cur.msHist.length > 9) cur.msHist.shift();
       checkEase(cur);
     };
@@ -455,6 +414,6 @@
         if (hasHist) onStats(cur, h);
       }).catch(() => { rb.busy = false; });
     }
-    setVisible(!idlePass && !st.trial, st.soft);
+    setVisible(!st.trial, st.soft);
     if (st.vis) st.soft = false;
   }

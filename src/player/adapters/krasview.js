@@ -49,27 +49,32 @@
       }));
       return { title, original: plain(box.querySelector('.kvl-orig')), episode: plain(box.querySelector('.kvl-ep')), tags };
     }
-    // номер серии из ответа /ajax/serie_next|video_next: подписи в нём может не быть, тогда из адреса серии
-    // (/video/<id>-Nazvanie-15.sezon.21.seriya.Podzagolovok)
-    function episodeFrom(d) {
+    // номер серии: из строк данных (в ответе /ajax/serie_next|video_next подписи может не быть), тогда из адреса серии
+    // (/video/<id>-Nazvanie-15.sezon.21.seriya.Podzagolovok); у своей страницы это и её адрес
+    function episodeNumbers(d) {
       for (const v of Object.values(d)) {
         const m = typeof v === 'string' && (/(\d+)\s*сезон\D{0,5}?(\d+)\s*сери/i.exec(v) || /сезон\s*(\d+)\D{0,5}?серия\s*(\d+)/i.exec(v));
-        if (m) return 'Сезон ' + m[1] + ' · Серия ' + m[2];
+        if (m) return { season: +m[1], episode: +m[2] };
       }
-      const u = /(?:(\d+)\.sezon\.)?(\d+)\.seriya/i.exec(String(d.href || ''));
-      return u ? (u[1] ? 'Сезон ' + u[1] + ' · ' : '') + 'Серия ' + u[2] : '';
+      const address = /(?:(\d+)\.sezon\.)?(\d+)\.seriya/i;
+      const u = address.exec(String(d.href || '')) || (isPageVideo(d) ? address.exec(W.location.pathname) : null);
+      return u ? { season: u[1] ? +u[1] : undefined, episode: +u[2] } : null;
     }
+    const episodeFrom = (d) => {
+      const n = episodeNumbers(d);
+      return n ? (n.season ? 'Сезон ' + n.season + ' · ' : '') + 'Серия ' + n.episode : '';
+    };
     const isPageVideo = (d) => String(d.v_id) === String(pageData.v_id);
+    // та же страница или другая серия того же канала: шапка и сведения страницы относятся и к ней
+    const sameShow = (d) => isPageVideo(d) || (!!d.channel && String(d.channel) === String(pageData.channel));
     // другая серия, открытая внутри плеера: название и плашки те же только в пределах канала
     function headOf(d) {
-      let text = null;
-      if (isPageVideo(d)) text = readHead();
-      else if (d.channel && String(d.channel) === String(pageData.channel)) {
-        text = readHead();
-        if (text) text.episode = episodeFrom(d);
-      }
+      const text = sameShow(d) ? readHead() : null;
       const near = !!(d.next || d.channel);
-      return { title: '', ...text, hasPrevious: near, hasNext: near };
+      const head = { title: '', ...text, hasPrevious: near, hasNext: near };
+      // без раскладки и у другой серии подписи на странице нет: собираем из адреса
+      if (!isPageVideo(d) || !head.episode) head.episode = episodeFrom(d);
+      return head;
     }
     function pageHead(hidden) {
       const box = D.getElementById('kvl-head');
@@ -111,6 +116,17 @@
     }
 
     // ----- данные -> фильм плеера -----
+    // у серии, пришедшей в ответе на «вперёд/назад», заголовка страницы нет: название и номер (их видит система)
+    function titleOf(d) {
+      if (isPageVideo(d)) return stripTitle();
+      if (!sameShow(d)) return '';
+      const name = readHead()?.title || stripTitle().replace(/[\s,.·—-]*(?:\d+\s*(?:сезон|сери)|сезон\s*\d|серия\s*\d).*$/i, '');
+      return [name, episodeFrom(d)].filter(Boolean).join(' — ');
+    }
+    // сведения страницы (их рисует раскладка, позже фильма): пока их нет, undefined, и спросят снова
+    const pageImdb = () => rikiImdbId(D.getElementById('kvl-info')?.dataset.imdb) || imdbOnPage();
+    const pageCountries = () => countriesIn(factOf('.kvl-dl', 'Страна'));
+
     function toMedia(d) {
       const url = d.url, url2 = d.url2;
       const kind = /\.mpd(\?|$)/.test(url) ? 'dash' : /\.m3u8(\?|$)/.test(url) ? 'hls' : 'mp4';
@@ -128,10 +144,18 @@
       }
       const want = +d.track > 0 ? +d.track : savedAudio(d.channel, n);
       const ratio = parseFloat((D.getElementById('html5-container') || D.getElementById('video-container'))?.getAttribute('data-ratio')) || 0;
+      const numbers = d.channel ? episodeNumbers(d) : null;
+      // общий на все серии ключ: им помнят сдвиги звука и субтитров; 'kv', чтобы не совпасть с номерами другого сайта
+      const show = numbers ? 'kv' + d.channel : undefined;
+      const own = sameShow(d);
+      let imdb, countries;
       return {
         id: String(d.v_id),
-        // заголовок страницы описывает только саму страницу; у серии, пришедшей в ответе на «вперёд/назад», его нет
-        title: isPageVideo(d) ? stripTitle() : '',
+        filmKey: show,
+        series: numbers ? { id: show, season: numbers.season ?? 1, episode: numbers.episode } : undefined,
+        get imdb() { return own ? (imdb ??= pageImdb()) : undefined; },
+        get countries() { return own ? (countries ??= pageCountries()) : undefined; },
+        title: titleOf(d),
         head: headOf(d),
         poster: d.image || undefined,
         duration: +d.duration || undefined,
@@ -188,7 +212,8 @@
       const d = media.raw;
       let url, query;
       if (d.next) { url = /*@addr kv.videoNext*/; query = { video_id: d.v_id, direction, auto }; }
-      else if (d.channel && !(auto && +d.forward !== 1)) { url = /*@addr kv.serieNext*/; query = { idx: d.i, channel: d.channel, direction, auto }; }
+      // конец фильма сам дальше не ведёт (в канале фильма лежат ролики), серия — когда плеер об этом просит
+      else if (d.channel && !(auto && +d.forward !== 1 && !episodeNumbers(d))) { url = /*@addr kv.serieNext*/; query = { idx: d.i, channel: d.channel, direction, auto }; }
       else return null;
       const r = await W.fetch(url + '?' + new URLSearchParams(query), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
       let e = null;
@@ -326,7 +351,9 @@
         twinStatic();
       }
       const { startAt, autoplay } = opening(media);
-      const loading = player.load({ ...media, startAt }, { autoplay });
+      // не копией: сведения страницы спрашивают у самого фильма, и они появляются позже
+      media.startAt = startAt;
+      const loading = player.load(media, { autoplay });
       releaseHead();   // шапка уже спрятана своим классом, если уехала на плеер
       return loading;
     }

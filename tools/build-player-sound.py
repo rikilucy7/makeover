@@ -4,7 +4,7 @@ import re
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '1.5.0'
+VERSION = '1.5.1'
 NAME = 'Плеер: звук'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player-sound.user.js')
 

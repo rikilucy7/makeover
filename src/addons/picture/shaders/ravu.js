@@ -28,8 +28,8 @@ fn scaled(uv: vec2f) -> vec3f {
   if (max(f.x, f.y) < 0.002) {
     yr = vg(ix, iy);
   } else {
-    let wx = wts(f.x, 1.0);
-    let wy = wts(f.y, 1.0);
+    let wx = wts(f.x);
+    let wy = wts(f.y);
     for (var j = 0; j < 4; j++) {
       var row = 0.0;
       for (var i = 0; i < 4; i++) { row += vg(ix - 1 + i, iy - 1 + j) * wx[i]; }
@@ -37,7 +37,7 @@ fn scaled(uv: vec2f) -> vec3f {
     }
   }
   yr = clamp(yr, 0.0, 1.0);
-  return mix(cb, cb + vec3f(yr - luma(cb)), p.scl.y);
+  return cb + vec3f(yr - luma(cb));
 }`;
 
   const RAVU_ROWS = 288;

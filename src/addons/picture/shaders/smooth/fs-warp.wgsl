@@ -19,7 +19,6 @@ fn cost(uv: vec2f, v: vec2f, t: f32) -> f32 {
   e += dist(cA(uv + pa - vec2f(o.x, 0.0)), cB(uv + pb - vec2f(o.x, 0.0)));
   return e * 0.3333;
 }
-fn hue(h: f32) -> vec3f { return clamp(abs(fract(h + vec3f(0.0, 0.6667, 0.3333)) * 6.0 - 3.0) - 1.0, vec3f(0.0), vec3f(1.0)); }
 fn cellV(c: vec2i, dm: vec2i) -> vec2f { return textureLoad(fab, clamp(c, vec2i(0), dm - vec2i(1)), 0).xy; }
 // несогласие потока вперёд и назад (пиксели уровня потока): по f1 пришли в точку, обратный поток там должен вернуть назад
 fn fbErr(fuv: vec2f, f1: vec2f) -> f32 {
@@ -43,11 +42,9 @@ fn frcFinal(uv: vec2f, t: f32, fb: vec3f, bl: vec3f, conf: f32, vv: vec2f) -> ve
   let a0 = cA(uv);
   let b0 = cB(uv);
   let fb = select(a0, b0, t >= 0.5);
-  let gate = w.a.w * select(fst[1], fst[2], w.a.y < 1.5) * (1.0 - fst[11]);
+  let gate = w.a.w * fst[1] * (1.0 - fst[11]);
   var o = fb;
-  var conf = 0.0;
-  var conf0 = 0.0;
-  var pick = 0.0;
+  var moved = false;
   var vv = vec2f(0.0);
   if (gate > 0.001) {
     let fuv = uv * w.b.zw;
@@ -60,9 +57,9 @@ fn frcFinal(uv: vec2f, t: f32, fb: vec3f, bl: vec3f, conf: f32, vv: vec2f) -> ve
     let e2 = cost(uv, v2, t);
     var eb = e0;
     vv = v0;
-    if (e1 < eb) { eb = e1; vv = v1; pick = 1.0; }
-    if (e2 < eb) { eb = e2; vv = v2; pick = 2.0; }
-    // «Классика+»: векторы четырёх ближайших ячеек по отдельности (на краю предмета смесь двух движений даёт ложный вектор, а один из соседей верный)
+    if (e1 < eb) { eb = e1; vv = v1; moved = true; }
+    if (e2 < eb) { eb = e2; vv = v2; moved = true; }
+    // уточнение: векторы четырёх ближайших ячеек по отдельности (на краю предмета смесь двух движений даёт ложный вектор, а один из соседей верный)
     if (w.a.y > 2.5) {
       let dm = vec2f(textureDimensions(fab));
       let cp = fuv * dm - vec2f(0.5);
@@ -72,33 +69,20 @@ fn frcFinal(uv: vec2f, t: f32, fb: vec3f, bl: vec3f, conf: f32, vv: vec2f) -> ve
         let va = textureLoad(fab, cc, 0).xy * w.b.xy;
         let vb = -textureLoad(fba, cc, 0).xy * w.b.xy;
         let ea = cost(uv, va, t);
-        if (ea < eb) { eb = ea; vv = va; pick = 3.0; }
+        if (ea < eb) { eb = ea; vv = va; moved = true; }
         let ec = cost(uv, vb, t);
-        if (ec < eb) { eb = ec; vv = vb; pick = 3.0; }
+        if (ec < eb) { eb = ec; vv = vb; moved = true; }
       }
     }
-    conf0 = (1.0 - smoothstep(w.c.z, w.c.w, eb)) * gate;
     var cq = 1.0 - smoothstep(w.c.z * (1.0 - 0.5 * w.d.z), w.c.w * (1.0 - 0.4 * w.d.z), eb);
-    if (pick > 0.5) {
+    if (moved) {
       let vm = length(f1);
       cq = cq * mix(1.0, 1.0 - smoothstep(w.e.x + 0.1 * vm, w.e.y + 0.1 * vm, fbErr(fuv, f1)), w.d.x);
       cq = cq * mix(1.0, 1.0 - smoothstep(w.e.z + 0.1 * vm, w.e.w + 0.1 * vm, rough(fuv)), w.d.y);
     }
-    conf = cq * gate;
+    let conf = cq * gate;
     let bl = mix(cA(uv - t * vv), cB(uv + (1.0 - t) * vv), t);
     o = frcFinal(uv, t, fb, bl, conf, vv);
-  }
-  if (w.a.z > 0.5 && w.a.z < 1.5) {
-    let m = length(vv / w.b.xy);
-    o = mix(o, hue(atan2(vv.y, vv.x) / 6.2831853 + 0.5) * min(1.0, m * 0.25 + 0.15), select(0.0, 0.7, m > 0.05));
-  } else if (w.a.z > 1.5 && w.a.z < 2.5) {
-    o = mix(o, vec3f(1.0 - conf, conf, 0.1), 0.55);
-  } else if (w.a.z > 2.5 && w.a.z < 3.5) {
-    o = mix(o, select(select(select(vec3f(0.5), vec3f(0.2, 0.5, 1.0), pick > 0.5), vec3f(1.0, 0.6, 0.1), pick > 1.5), vec3f(0.9, 0.2, 0.9), pick > 2.5), 0.55);
-  } else if (w.a.z > 3.5) {
-    // маска чистоты: красный = закрыто сверх прежнего (0.11.1), синий = ворота сцены (хаос) ушли в повтор
-    o = mix(o, vec3f(1.0, 0.1, 0.1), clamp(max(conf0 - conf, 0.0) * 1.6, 0.0, 0.85));
-    o = mix(o, vec3f(0.2, 0.35, 1.0), fst[11] * 0.35);
   }
   return vec4f(o, 1.0);
 }

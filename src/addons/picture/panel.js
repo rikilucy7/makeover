@@ -31,8 +31,8 @@
   const footHtml = () =>
     `<div class="vx-foot" data-see-box><span data-stat data-see="stat"></span><button type="button" class="vx-reset" data-see="reset" data-reset${tip('reset')}>Сбросить</button></div>`;
 
-  // кто исполняет изменение настройки: у плавности и зон свои побочные действия
-  const setAny = (k, v) => (/^(frc|rf|tl)/.test(k) ? frcSet : /^(zn|nn|zb)/.test(k) ? znSet : set)(k, v);
+  // кто исполняет изменение настройки: у плавности свои побочные действия
+  const setAny = (k, v) => (/^frc/.test(k) ? frcSet : set)(k, v);
   const typed = (k, v) => (typeof DEFAULTS[k] === 'boolean' ? !!+v : typeof DEFAULTS[k] === 'number' ? +v : v);
 
   function buildPanel(id) {
@@ -49,7 +49,6 @@
       r.addEventListener('dblclick', () => setAny(r.dataset.k, DEFAULTS[r.dataset.k]));
     });
     pop.querySelectorAll('input[type=checkbox][data-k]').forEach((c) => c.addEventListener('change', () => setAny(c.dataset.k, c.checked)));
-    pop.querySelectorAll('select[data-k]').forEach((el) => el.addEventListener('change', () => setAny(el.dataset.k, typed(el.dataset.k, el.value))));
     pop.querySelectorAll('[data-seg] button').forEach((b) => b.addEventListener('click', () => { const k = b.parentNode.dataset.seg; setAny(k, typed(k, b.dataset.v)); }));
     pop.querySelectorAll('details[data-flag]').forEach((d) => d.addEventListener('toggle', () => { put(d.dataset.flag, d.open); save(); }));
     const rs = pop.querySelector('[data-reset]');
@@ -159,7 +158,6 @@
 
   // раз в секунду и при смене группы: кнопки и панели по включённым группам
   function mountPanels(h) {
-    frcExpose();
     if (ui && (ui.player !== h.root || !ui.btn.isConnected || !h.root.contains(ui.pop))) dropPanels();
     let changed = false;
     if (!ui) {
@@ -179,10 +177,9 @@
   // ======================================================================
   // «Картинка»
   // ======================================================================
-  const RADIUS_PICK = ['Мелкие', 'Средние', 'Крупные'];
-  const SCALER_LIST = [[0, 'Как в браузере'], [2, 'Чёткое (Lanczos)'], [4, 'Самое резкое (RAVU)'], [1, 'Среднее (бикубическое), из «Тонкой настройки»']];
+  const SCALER_LIST = [[0, 'Обычное'], [2, 'Чёткое'], [4, 'Резкое']];
 
-  // под списком увеличения: что происходит сейчас (по этому видно, доходит ли до телевизора 4K)
+  // под выбором увеличения: что происходит сейчас (по этому видно, доходит ли до телевизора 4K)
   function scalerText() {
     if (!st || !st.outW || !S.on) return '';
     // 1–2 точки разницы = округление, а не увеличение
@@ -191,7 +188,7 @@
       return 'Сейчас кадр дотягивает браузер' + (st.needW > st.baseW + 2 && st.baseW <= st.vw + 2 ? ': полосы убраны, видео и так не меньше экрана' : '');
     }
     const rest = st.needW > st.outW + 2 ? ', остаток дотягивает браузер' : '';
-    if (S.scaler === 4 && effScaler(frcPlan(st) > 0) !== 4) return 'Сейчас работает Lanczos: ' + (st.eased.includes('scaler') ? 'компьютер не успевает' : 'включена плавность') + rest;
+    if (S.scaler === 4 && effScaler(frcPlan(st) > 0) !== 4) return 'Сейчас работает «Чёткое»: ' + (st.eased.includes('scaler') ? 'компьютер не успевает' : 'включена плавность') + rest;
     return `Сейчас: видео ${st.vw}×${st.vh}, вывод ${st.outW}×${st.outH}${rest}`;
   }
 
@@ -202,7 +199,7 @@
       ['eEye', 'Глаз', 'eEye'], ['film', 'Мягкие света'], ['clean', 'Чистые тени'], ['con', 'Контраст сцены']]],
     ['Цвет', [['vibrance', 'Живые цвета', 'vibrance'], ['bsat', 'Насыщенность', 'bsat', -50], ['eDense', 'Плотность', 'eDense'], ['eApart', 'Цвет врозь', 'eApart'], ['nature', 'Память цвета'],
       ['sat', 'Цветность'], ['toneS', 'Цвет теней', 'eTone'], ['toneL', 'Цвет светов', 'eTone']]],
-    ['Детали', [['detail', 'Чёткость', 'detail'], ['sharp', 'Резкость', 'sharp'], ['volume', 'Объём', 'volume'], ['fine', 'Фактура', 'fine'], ['calm', 'Спокойный фон'], ['deband', 'Ступеньки']]],
+    ['Детали', [['detail', 'Чёткость', 'detail'], ['sharp', 'Резкость', 'sharp'], ['volume', 'Объём', 'volume'], ['fine', 'Фактура'], ['calm', 'Спокойный фон'], ['deband', 'Ступеньки']]],
     ['Плёнка', [['grain', 'Добавить зерно', 'grain'], ['hal', 'Ореол у ламп']]],
     ['Стили', ['Плёнка', 'Серебро', 'Огонь и лёд', 'Золотой час', 'Пустынный зной', 'Трёхцветка', 'Лунный холод', 'Холодный триллер', 'Северный холод', 'Неон', 'Ночной город'].map((n) => [n, n])],
   ];
@@ -254,8 +251,8 @@
     icon: rkIcon('picture'),
     // в «Авто» ручные бегунки спрятаны, и «Сбросить» их не трогает
     get reset() {
-      const own = S.pilot ? ['pilotK', 'pilotLook', 'pilotOff'] : ['pilotK', 'auto', 'detail', 'sharp', 'shadows', 'vibr', 'vibrance', 'ml', 'volume', 'tone', 'bgamma', 'bcontrast', 'bsat'];
-      return own.concat('dehazeOn', 'dehaze', 'grain', 'degrain', 'degrainK', 'degrainDust', 'scaler');
+      const own = S.pilot ? ['pilotK', 'pilotLook', 'pilotOff'] : ['pilotK', 'auto', 'detail', 'sharp', 'shadows', 'vibrance', 'volume', 'bgamma', 'bcontrast', 'bsat'];
+      return own.concat('dehaze', 'grain', 'degrain', 'degrainK', 'degrainDust', 'scaler');
     },
     lit: () => S.on && !lastError,
     err: () => !!lastError,
@@ -279,20 +276,18 @@
         ${slider('detail', 'Чёткость')}
         ${slider('sharp', 'Резкость')}
         ${slider('shadows', 'Тени')}
-        ${sw('vibr', 'Живые цвета')}
-        ${slider('vibrance', 'Сила', { dep: 'vibr' })}
+        ${slider('vibrance', 'Живые цвета')}
         </div>
         <button type="button" class="vx-side-btn" data-side-btn></button>
         </div>
         <div class="vx-side" data-see-box>
-          <div data-manual>${sw('ml', 'Объём')}${slider('volume', 'Сила', { dep: 'ml' })}</div>
-          <div data-manual>${sw('tone', 'Свет и контраст')}
-          ${slider('bgamma', 'Яркость', { dep: 'tone', min: -100 })}
-          ${slider('bcontrast', 'Контраст', { dep: 'tone', min: -100 })}
-          ${slider('bsat', 'Насыщенность', { dep: 'tone', min: -100 })}</div>
+          <div data-manual>${slider('volume', 'Объём')}
+          ${slider('bgamma', 'Яркость', { min: -100 })}
+          ${slider('bcontrast', 'Контраст', { min: -100 })}
+          ${slider('bsat', 'Насыщенность', { min: -100 })}</div>
           ${sw('degrain', 'Убирать зерно')}${slider('degrainK', 'Сила', { dep: 'degrain' })}${sw('degrainDust', 'Пыль и царапины', { dep: 'degrain' })}
-          ${sw('dehazeOn', 'Убирать дымку')}${slider('dehaze', 'Сила', { dep: 'dehazeOn' })}
-          <div class="vx-s vx-pick" ${seeAttr('scaler')}${tip('scaler')}><span>Увеличение</span><select data-k="scaler">${SCALER_LIST.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></div>
+          ${slider('dehaze', 'Убирать дымку')}
+          ${seg('scaler', 'Увеличение', SCALER_LIST)}
           <div class="vx-note" data-scnow ${seeAttr('scaler')}></div>
           ${slider('grain', 'Добавить зерно')}
         </div>
@@ -302,8 +297,6 @@
       pop.querySelector('.vx-body').classList.toggle('vx-off', !S.on);
       pop.classList.toggle('rk-wide', S.more);
       pop.querySelector('[data-side-btn]').textContent = S.more ? 'Свернуть' : 'Ещё';
-      const bic = pop.querySelector('option[value="1"]');
-      bic.hidden = bic.disabled = S.scaler !== 1;
       pop.querySelector('[data-scnow]').textContent = scalerText();
       pop.querySelectorAll('[data-manual]').forEach((el) => { el.hidden = !!S.pilot; });
       pilotShow(pop);
@@ -315,11 +308,11 @@
       if (!S.nums || lastError || !st || !S.on) return setStat(pop, lines, lastError);
       const dropped = droppedOf(st) - st.dropped0;
       const out = lines;
-      if (st.pass) out.push(st.hIdleOn ? 'HDR ждёт источник: показано исходное видео' : 'нейтрально: показано исходное видео, GPU не занят');
-      else out.push(`${st.msSrc === 'gpu' ? 'GPU' : '≈'} ${st.ms.toFixed(1)} мс из ${st.fi.toFixed(1)} мс на кадр`, `обработка ${st.pw}×${st.ph} → вывод ${st.outW}×${st.outH}`);
+      if (st.hIdleOn) out.push('HDR ждёт источник');
+      if (!st.pass) out.push(`${st.msSrc === 'gpu' ? 'GPU' : '≈'} ${st.ms.toFixed(1)} мс из ${st.fi.toFixed(1)} мс на кадр`, `обработка ${st.pw}×${st.ph} → вывод ${st.outW}×${st.outH}`);
       out.push(`пропуск: ${droppedRecent(st)} за ${DROP_WINDOW / 1000} с, ${dropped} всего`);
-      if (S.pf && st.pageFilter && !st.pass) out.push('фильтр страницы перенесён на холст');
-      if (S.dehazeOn && st.dh) out.push(`дымка: A = (${st.dh.A.map((x) => x.toFixed(2)).join(', ')}) · t̄ ${st.dh.tmean.toFixed(2)}`);
+      if (st.pageFilter && !st.pass) out.push('фильтр страницы перенесён на холст');
+      if (S.dehaze > 0 && st.dh) out.push(`дымка: A = (${st.dh.A.map((x) => x.toFixed(2)).join(', ')}) · t̄ ${st.dh.tmean.toFixed(2)}`);
       if (S.auto && !S.pilot && st.scene) {
         out.push(`сцена: яркость ${Math.round(st.scene.mean * 100)}% · чёрный ${Math.round(st.scene.p1 * 100)}%`);
         out.push(`авто: тени ×${st.A.shadowMul.toFixed(1)} · чёткость ×${st.A.detailMul.toFixed(1)} · чёрная точка ${(st.A.blackPt * 100).toFixed(1)}%`);
@@ -328,19 +321,21 @@
     },
   };
 
-  const NOTE = { degrain: 'чистка зерна', pilot: '«Авто»', on: 'обработка', hdr: 'HDR', split: 'шторка', auto: 'автоподстройка', autoEase: 'облегчение', ml: 'многослойная чёткость', dehazeOn: 'дымка' };
+  const NOTE = { degrain: 'чистка зерна', pilot: '«Авто»', on: 'обработка', hdr: 'HDR', split: 'шторка', auto: 'автоподстройка', autoEase: 'облегчение', volume: 'многослойная чёткость', dehaze: 'дымка' };
 
   function set(k, val) {
-    if (NOTE[k] && S[k] !== val) easeNote(NOTE[k] + (val ? ': вкл' : ': выкл'));
+    if (NOTE[k] && !S[k] !== !val) easeNote(NOTE[k] + (val ? ': вкл' : ': выкл'));
     put(k, val);
-    if (k === 'sr' && st) st.srHide = false;
-    if (k === 'aWhen') put('aPick', anOthers());      // выбрали в окне: прежнее решение для этого фильма больше не держим
-    if (['aWhen', 'aPick', 'amode', 'asize', 'on'].includes(k)) anChanged();
+    if (k === 'eGrabC') put('eGrabHas', !!val);
+    if (k === 'aWhen') {                            // выбрали в окне: об этом фильме решаем заново
+      for (const name of ['aPick', 'aSeen']) put(name, anOthers(RAW[name]));
+      anEyeFree(st);
+    }
+    if (['aWhen', 'aPick', 'aSeen', 'amode', 'asize', 'on'].includes(k)) anChanged();
     if (/^g[A-Z]/.test(k)) { groupSync(); const h = HOST.find(); if (h && ui) mountPanels(h); }
     if (k === 'hdr' && val) hdrBad = '';         // новая попытка включить extended-холст
     save();
     syncUi();
     if (k === 'on' && val && st && st.dead) { gpuTry = 0; revive(st); }
-    if (k === 'pf') syncPageFilter();
     kick();
   }

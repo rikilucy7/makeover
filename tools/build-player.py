@@ -8,7 +8,7 @@ import json, os, pathlib
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '4.0.0'
+VERSION = '4.0.1'
 NAME = 'Плеер'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player.user.js')   # адрес публикации: L.PUBLISH
 
@@ -80,6 +80,7 @@ schema = """{
         { key: 'aheadBy', gm: 'aheadBy', type: 'choice', def: 2, live: true, label: 'Во сколько потоков набирать запас', find: 'буфер, параллельно, закачка, скорость', hint: 'Больше потоков: запас набирается быстрее, если сервер отвечает с задержкой. Только на Kinopub. На слабом интернете всегда один.', options: [[1, '1'], [2, '2'], [3, '3']] },
         { key: 'netWarn', gm: 'netWarn', type: 'bool', def: true, live: true, label: 'Показывать проблемы с сетью', find: 'скорость, мбит, нет сети, интернет', hint: 'Строка в углу, когда фильм идёт быстрее, чем скачивается.' },
         { key: 'pausehide', gm: 'pausehide', type: 'bool', def: true, live: true, label: 'Прятать большой значок на паузе' },
+        { key: 'autonext', type: 'choice', def: 'site', live: true, label: 'Следующая серия сама', find: 'автопереход, автовоспроизведение', options: [['site', 'Как в настройках сайта'], ['on', 'Включать'], ['off', 'Не включать']] },
         { key: 'timeLeft', gm: 'timeLeft', type: 'bool', def: true, live: true, label: 'Сколько осталось и во сколько закончится' },
         { key: 'hideTime', gm: 'hideTime', type: 'bool', def: false, live: true, label: 'Скрыть время и полосу', find: 'время, полоса, осталось, прошло, длительность', hint: 'Не видно, сколько прошло и сколько осталось. То же самое в плеере: щёлкните по времени, вернуть — «Показать время».' },
         { key: 'peekReturn', gm: 'peekReturn', type: 'choice', def: 'move', live: true, label: 'Меню после настройки картинки', find: 'ползунок, выключатель, прячется, исчезает, яркость, чёткость, субтитры', hint: 'Пока вы меняете картинку, всё остальное уходит с кадра. «Ждёт движения мыши»: можно смотреть сколько угодно и щёлкать выключателем, меню вернётся, когда вы поведёте мышью.', options: [['move', 'Ждёт движения мыши'], ['auto', 'Возвращается само']] },
@@ -106,7 +107,6 @@ schema = """{
       { id: 'kinopub', title: 'Kinopub', when: %s, items: [
         { key: 'kinopub', gm: 'kp-enabled', type: 'bool', def: true, label: 'Включать Плеер вместо плеера сайта' },
         %s
-        { key: 'autonext', type: 'choice', def: 'site', live: true, needs: 'kinopub', label: 'Следующая серия сама', find: 'автопереход, автовоспроизведение', options: [['site', 'Как в настройках сайта'], ['on', 'Включать'], ['off', 'Не включать']] },
       ] },
       { id: 'krasview', title: 'Krasview', items: [
         { key: 'krasview', gm: 'enabled', type: 'bool', def: true, label: 'Включать Плеер вместо плеера сайта' },

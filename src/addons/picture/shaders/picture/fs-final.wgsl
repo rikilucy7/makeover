@@ -1,4 +1,4 @@
-//! FS_FINAL: Итог: приведение кадра в разрешении обработки к размеру экрана (билинейно, Catmull-Rom или Lanczos-2), зерно и линия шторки
+//! FS_FINAL: Итог: приведение кадра в разрешении обработки к размеру экрана (билинейно или Lanczos-2), зерно и линия шторки
 @group(0) @binding(0) var samp: sampler;
 @group(0) @binding(1) var tex: texture_2d<f32>;
 @group(0) @binding(2) var<uniform> p: P;
@@ -12,12 +12,7 @@ fn lz(x: f32) -> f32 {
   let a = max(abs(x), 1e-4);
   return select(0.0, sin(3.14159265 * a) / (3.14159265 * a) * (sin(1.57079633 * a) / (1.57079633 * a)), a < 2.0);
 }
-fn wts(f: f32, kind: f32) -> vec4f {
-  if (kind < 1.5) {
-    let f2 = f * f;
-    let f3 = f2 * f;
-    return vec4f(-0.5 * f3 + f2 - 0.5 * f, 1.5 * f3 - 2.5 * f2 + 1.0, -1.5 * f3 + 2.0 * f2 + 0.5 * f, 0.5 * f3 - 0.5 * f2);
-  }
+fn wts(f: f32) -> vec4f {
   let w = vec4f(lz(1.0 + f), lz(f), lz(1.0 - f), lz(2.0 - f));
   return w / (w.x + w.y + w.z + w.w);
 }
@@ -28,8 +23,8 @@ fn scaled(uv: vec2f) -> vec3f {
   let pos = uv * ws - vec2f(0.5);
   let i = floor(pos);
   let f = pos - i;
-  let wx = wts(f.x, SCALER);
-  let wy = wts(f.y, SCALER);
+  let wx = wts(f.x);
+  let wy = wts(f.y);
   let ax = wx.z / (wx.y + wx.z);
   let ay = wy.z / (wy.y + wy.z);
   let x0 = (i.x - 0.5) / ws.x;
@@ -44,7 +39,7 @@ fn scaled(uv: vec2f) -> vec3f {
   let r1 = tx(vec2f(x0, y1)) * cx.x + tx(vec2f(x1, y1)) * cx.y + tx(vec2f(x2, y1)) * cx.z;
   let r2 = tx(vec2f(x0, y2)) * cx.x + tx(vec2f(x1, y2)) * cx.y + tx(vec2f(x2, y2)) * cx.z;
   let k = r0 * cy.x + r1 * cy.y + r2 * cy.z;
-  return mix(tx(uv), k, p.scl.y);
+  return k;
 }
 
 @fragment fn fs(vin: VO) -> @location(0) vec4f {

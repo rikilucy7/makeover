@@ -12,9 +12,6 @@
     .vx-pop [hidden] { display: none !important; }
     .vx-s { display: grid; grid-template-columns: 118px 1fr 40px; align-items: center; gap: var(--rk-s-6); margin: 4px 0; min-height: 22px; color: color-mix(in srgb, var(--rk-on-over) 80%, transparent); }
     .vx-s b { color: var(--up-text-strong, #fff); font-weight: var(--rk-fw-medium); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: var(--rk-fs-xs); }
-    .vx-s.vx-pick { grid-template-columns: 118px 1fr; }
-    .vx-pop select { width: 100%; min-width: 0; background: color-mix(in srgb, var(--rk-on-over) 8%, transparent); color: var(--rk-on-over); border: 0; border-radius: var(--rk-r-xs); padding: 4px 6px; font: inherit; }
-    .vx-pop select option, .vx-pop select optgroup { background: var(--up-surface-solid, #1c1c22); }
     .vx-pop .vx-line { margin: 5px 0; }
     .vx-pop .vx-row { margin: 6px 0; }
     .vx-presets { display: flex; flex-wrap: wrap; gap: var(--rk-s-4); margin: 8px 0 6px; }
