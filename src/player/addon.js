@@ -11,6 +11,8 @@
 //   on(имя, f) / события window 'uniplayer:<имя>'     ready, source, fullscreen, audio, quality, subtitle, destroy
 //   addPrompt({ label, button, ms, run })             пилюля Плеера с убывающей полоской, как «Вернуться к»; вернёт, чем убрать, или
 //                            null. У старого Плеера члена нет: проверять и говорить своей подписью
+//   addTimbre(f)             f(поправка | null): 4 фильтра «Исправить глухую озвучку»; вносит их доп, пока обрабатывает звук.
+//                            Вернёт, чем отказаться. У старого Плеера члена нет
 //   journal                  журнал просадок: add(кто, что, {числа, короткие строки}), probe(кто, f); без адресов и названий
 //   CSS на root: переменные темы --up-* (--up-accent, --up-on-accent, --up-over-video, --up-over-video-text) и --up-ui (масштаб)
 //   класс up-ext на панели допа: клики и колесо над ней плеер не трогает
@@ -24,7 +26,7 @@
 //   title    раздел в окне настроек плеера: пункты берутся из описания настроек (R.describe); старый Плеер окна не имеет
 //   buttons  [[ключ настройки, селектор внутри .up-root]]: спрятать кнопку (строка меню: .up-row-<name>), не выключая доп
 //   run      запускается один раз, когда плеер готов (раньше или позже допа, порядок загрузки любой). Всё, что держит доп живым, он берёт
-//            из LIFE: LIFE.listen(цель, событие, f, опции), LIFE.setInterval, LIFE.MutationObserver, LIFE.addStyle. Выключение снимает
+//            из LIFE: LIFE.listen(цель, событие, f, опции), LIFE.setInterval / clearInterval, LIFE.MutationObserver, LIFE.addStyle. Выключение снимает
 //            их все и зовёт off() из LIFE.hook({ off, on }); включение ставит обратно и зовёт on(). Фильм при этом не останавливается.
 //
 // SEE.watch(pop, раздел): «показывать в плеере». Зовётся в конце сборки панели допа; раздел = куда вести на странице настроек, если у
@@ -82,7 +84,8 @@ function rikiLife() {
   return {
     get live() { return live; },
     listen(t, ev, f, o) { add({ on: () => t.addEventListener(ev, f, o), off: () => t.removeEventListener(ev, f, o) }); },
-    setInterval(f, ms) { let id = 0; add({ on() { id = setInterval0(f, ms); }, off() { clear0(id); } }); },
+    setInterval(f, ms) { let id = 0; const x = { on() { id = setInterval0(f, ms); }, off() { clear0(id); } }; add(x); return x; },
+    clearInterval(x) { const i = all.indexOf(x); if (i >= 0) { all.splice(i, 1); x.off(); } },
     MutationObserver: class {
       constructor(f) { this.o = new Observer(f); }
       observe(t, p) { add({ on: () => this.o.observe(t, p), off: () => this.o.disconnect() }); }

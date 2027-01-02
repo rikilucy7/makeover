@@ -4,14 +4,14 @@ import re
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '1.8.3'
+VERSION = '1.8.4'
 NAME = 'Плеер: картинка'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player-picture.user.js')
 
 src = read('addons/picture/index.js')
 vx = L.addon_module(src)
 vx = vx.replace("(function () {\n  'use strict';\n", "(function () {\n  'use strict';\n" + L.OWN_BRIDGE, 1)
-vx = rep(vx, "UW.__vxFrc = { lagMs: v, level: S.frc };", "ownBridge('__vxFrc', { lagMs: v, level: S.frc });")
+vx = rep(vx, "UW.__vxFrc = { lagMs: v, level: S.smooth };", "ownBridge('__vxFrc', { lagMs: v, level: S.smooth });")
 vx = rep(vx, "if (hdrMq) hdrMq.addEventListener?.('change', () => { syncUi(); kick(); });", "if (hdrMq) LIFE.listen(hdrMq, 'change', () => { syncUi(); kick(); });")
 vx = rep(vx, "  const save = () => {", "  let muteSave = false;\n  const save = () => { if (muteSave) return;")
 vx = rep(vx, "  if ((saved.hdrV | 0) < 3) {", "  if (saved.hdrV !== undefined && (saved.hdrV | 0) < 3) {")   # одно поле со страницы настроек = не старая версия
@@ -21,7 +21,7 @@ vx = L.before_end(vx, '\n' + read('addons/picture/as-addon.js'))
 
 d = L.defaults(src)
 
-MAIN = ('pilot', 'pilotK', 'detail', 'sharp', 'shadows', 'vibrance', 'gHdr', 'frc', 'frcClean')      # «Только главное» в панелях плеера
+MAIN = ('pilot', 'pilotK', 'detail', 'sharp', 'shadows', 'vibrance', 'gHdr')      # «Только главное» в панелях плеера
 view = lambda k, label: "        { key: '%s', type: 'view', see: true, label: %s }," % (k, js(label))
 
 
@@ -45,17 +45,16 @@ only = lambda k, eq=None: "{ on: '%s',%s hide: true }" % (k, '' if eq is None el
 manual = only('pilot', 0)      # ручной бегунок: при «Авто» его нет
 gate = lambda *keys: both(*map(only, keys))
 SIGNED = dict(min=-100, max=100, unit='')
-FRC = [[0, 'Выключена'], [2, 'Обычная'], [6, 'С нейросетью']]
 FPS = [[0, 'Как у экрана'], [60, '60'], [30, '30']]
-SMOOTH = ('gSmooth', 'frc')
+SMOOTH = ('gSmooth', 'smooth')
 HDR = ('gHdr', 'hdr')
 HFX = (*HDR, 'gHfx')
 EXTRA = ('gExtra', 'eOn')
-KNOB = both(*map(only, EXTRA), manual)      # при «Авто» ручки «Экстра» не действуют
+KNOB = both(*map(only, EXTRA), manual)      # при «Авто» ручки «Стили» не действуют
 # строка эффекта с его силой и прочим: они видны, пока он включён
 fx = lambda gates, k, label, hint, *parts: [it(k, label, gate(*gates), hint=hint)] + [it(pk, pl, gate(*gates, k)) for pk, pl in parts]
 PAGES = dict(main=('main', 'Основное'), color=('color', 'Свет и цвет'), clean=('clean', 'Зерно'), smooth=('smooth', 'Плавность'),
-             anime=('anime', 'Аниме'), hdr=('hdr', 'HDR'), extra=('extra', 'Экстра'), menu=('menu', 'Прочее'))
+             anime=('anime', 'Аниме'), hdr=('hdr', 'HDR'), extra=('extra', 'Стили'), menu=('menu', 'Прочее'))
 sections = ''.join([
   sec('main', 'Основное', PAGES['main'], [
     "        { key: 'on', type: 'bool', def: true, live: true, label: 'Включена', hint: 'Выключено: кнопки и обработка пропадают целиком.' },",
@@ -77,11 +76,12 @@ sections = ''.join([
     it('degrainDust', 'Пыль и царапины', gate('degrain'), hint='Соринки старой плёнки. Не работает вместе с HDR и «Плавностью».'),
     it('grain', 'Добавить зерно', hint='Мелкий шум: прячет ступеньки на градиентах.')]),
   sec('smooth', 'Плавность', PAGES['smooth'], [
-    it('gSmooth', 'Плавность', see=False, hint='Достраивает кадры, движение плавнее. Сильно грузит видеокарту.', sets={'key': 'frc', 'last': 'frcLast', 'def': 2}),
-    it('frc', 'Качество', gate(*SMOOTH), type='choice', options=FRC, unlisted=0),
-    it('frcClean', 'Чистота вместо плавности', both(only('gSmooth'), only('frc', 2)), step=5), it('frcFps', 'Частота', gate(*SMOOTH), type='choice', options=FPS),
+    it('gSmooth', 'Плавность', see=False, hint='Нейросеть достраивает кадры, движение плавнее. Сильно грузит видеокарту. Нейросеть (11 МБ) скачивается в плеере.', sets=dict(key='smooth')),
+    stored('smooth'),
+    it('frcFps', 'Частота', gate(*SMOOTH), type='choice', options=FPS),
     it('frcAdj', 'Сдвиг звука, мс', gate(*SMOOTH), min=-60, max=60, unit=''),
-    stored('frcLast', min=0, max=6)]),
+    it('frcBlur', 'Смаз на быстрых руках', gate(*SMOOTH), hint='Размывает вдоль движения там, где сеть не уверена.'),
+    it('frcStep', 'Отладка плавности', gate(*SMOOTH), hint='Во время фильма видно, достраиваются ли кадры. На паузе их можно листать стрелками ← →.')]),
   sec('anime', 'Аниме', PAGES['anime'], [
     it('gAnime', 'Аниме', see=False, hint='Нейросети для рисованного кадра: чище линии.', sets={'key': 'aWhen', 'def': 1}),
     it('aWhen', 'Включать', gate('gAnime', 'aWhen'), hint='«Само на аниме» узнаёт рисованное по кадрам, обычно за полминуты. Плавные и нарисованные на компьютере мультфильмы может пропустить, тогда включите «Аниме» в «Улучшениях»: запомнится для фильма или всего сериала.', type='choice',options=[[0, 'Выкл'], [1, 'Само на аниме'], [2, 'Всегда']], unlisted=0),
@@ -103,12 +103,12 @@ sections = ''.join([
     *fx(HFX, 'xHeat', 'Жар огня', 'Почти не видно.', ('xHeatV', 'Жар: сила')),
     *fx(HFX, 'xDirt', 'Грязная линза', 'Пятна поверх взрыва.', ('xDirtV', 'Линза: сила')),
     it('hdrPre', 'Темнее перед ударом', gate(*HFX), hint='Может мигать там, где вспышки нет.')]),
-  sec('extra', 'Экстра', PAGES['extra'], [
-    it('gExtra', 'Экстра', see=False, hint='Киношные стили, глубина и цвет поверх ваших настроек.', sets=dict(key='eOn')),
+  sec('extra', 'Стили', PAGES['extra'], [
+    it('gExtra', 'Стили', see=False, hint='Киношные стили, глубина и цвет поверх ваших настроек.', sets=dict(key='eOn')),
     stored('eOn'), stored('eGrabHas'),
     it('eStyle', 'Стиль', gate(*EXTRA), type='choice', options=[[0, 'Без стиля']] + [[int(i), n] for i, n in re.findall(r"\{ id: (\d+), name: '([^']+)'", read('addons/picture/styles-data.js'))]),
     it('eStyleK', 'Сила стиля', gate(*EXTRA, 'eStyle')),
-    it('ePlans', 'Глубина', KNOB, hint='Ближнее ярче, дальнее спокойнее. Сначала скачайте модель в панели «Экстра».'), it('eEye', 'Глаз', KNOB, hint='Плотнее контраст, живее цвет.'),
+    it('ePlans', 'Глубина', KNOB, hint='Ближнее ярче, дальнее спокойнее. Сначала скачайте модель в панели «Стили».'), it('eEye', 'Глаз', KNOB, hint='Плотнее контраст, живее цвет.'),
     it('eHdr', 'HDR из кадра', KNOB, hint='Тени выше, света мягче. HDR-экран не нужен.'), it('eDense', 'Плотность', KNOB, hint='Яркие цвета плотнее.'),
     it('eApart', 'Цвет врозь', KNOB, hint='Разные цвета расходятся дальше.'), it('eTone', 'Тонирование', KNOB, hint='Тени в холодный, света в тёплый.'),
     it('eGrab', 'Забрать цвет', both(*map(only, EXTRA), manual, only('eGrabHas')), hint='Тянет фильм к запомненному кадру.')]),
@@ -148,6 +148,7 @@ let LIFE = null;
 rikiAddon(R, { api: %d, title: 'Картинка', icon: 'picture', parts: [
   { name: 'Anime4K 4.0.1', url: 'https://github.com/bloc97/Anime4K', author: 'bloc97', licence: 'MIT', use: 'делает чётче аниме' },
   { name: 'RIFE 4.25', url: 'https://github.com/hzwer/Practical-RIFE', author: 'hzwer, Practical-RIFE', licence: 'MIT', use: 'достраивает кадры для плавного движения' },
+  { name: 'RIFE-Next', url: 'https://github.com/playeriv65/RIFE-Next', author: 'playeriv65', licence: 'MIT', use: 'достраивает кадры спокойных сцен и уточняет движение по полным кадрам' },
   { name: 'Depth Anything V2 Small', url: 'https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf', author: 'Depth Anything', licence: 'Apache-2.0', use: 'определяет, что в кадре ближе, для «Глубины»' },
   { name: 'FidelityFX RCAS', url: 'https://github.com/GPUOpen-Effects/FidelityFX-FSR', author: 'AMD', licence: 'MIT' },
   { name: 'RAVU-Lite', url: 'https://github.com/bjin/mpv-prescalers', author: 'bjin', licence: 'LGPL-3.0-or-later' },

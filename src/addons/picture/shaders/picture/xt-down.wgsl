@@ -1,4 +1,4 @@
-//! «Экстра»: кадр 240 px по ширине: средний цвет
+//! «Стили»: кадр 240 px по ширине: средний цвет
 @group(0) @binding(0) var samp: sampler;
 @group(0) @binding(1) var src: texture_external;
 

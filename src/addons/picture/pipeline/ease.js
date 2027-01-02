@@ -14,6 +14,7 @@
     ['hdr', () => hdrWant(), 'без HDR', true],
     ['canvas', () => !S.split, 'без обработки, исходное видео', true, 0.4],
   ];
+  const EASE_WHY = 'компьютер нагрелся или не успевает';      // причина в подписях
   const easeText = (s) => EASE_STEPS.filter(([k]) => s.eased.includes(k)).map(([, , t]) => t).join(', ');
   const EASE_COOLDOWN = 4000;       // мс между шагами: чтобы увидеть эффект предыдущего
   const DROP_WINDOW = 5000;         // мс, окно подсчёта потерянных кадров
@@ -63,7 +64,7 @@
   function easeTell() {
     const Q = easeQ();
     if (!Q?.busy) return;
-    const s = st, v = !S.on || !S.autoEase || !s || s.dead ? null : s.eased.length > 0 || !!s.trial || tight(s);
+    const s = st, v = !S.on || !S.autoEase || !s || s.dead ? null : s.eased.length > 0 || !!s.trial || !!frcEased(s) || tight(s);
     if (EASE.toldQ === Q && EASE.told === v) return;
     EASE.toldQ = Q; EASE.told = v;
     try { Q.busy('картинка', v); } catch (e) { /* ошибка Плеера не должна ронять обработку */ }
@@ -169,7 +170,7 @@
   }
 
   const lagSpan = (s) => (s.lagLog.length ? s.lagLog[s.lagLog.length - 1][0] - s.lagLog[0][0] : 0);
-  const netOn = (s) => frcPlan(s) > 0 && frcEff(s) === 6;   // «С нейросетью» сама держит очередь длинной и облегчает себя сама (frcSecond): по отставанию не судим
+  const netOn = (s) => frcPlan(s) && !s.frc.off;   // плавность сама держит очередь длинной и облегчает себя сама (frcSecond): по отставанию не судим
   // большинство кадров за последние HEAVY_MS опаздывает намного: ждать по шагу незачем, сразу обычное видео
   function heavy(s, now) {
     if (lagSpan(s) < HEAVY_MS) return false;
@@ -190,8 +191,8 @@
       if (a.set && a.want === a.set.key && a.set.n > AN_WARM) anShort(s, a.set);      // пока новая сеть не показала себя, ничего не снимаем
       return true;
     }
-    if (frcPlan(s) <= 0) return false;
-    frcLower(s);
+    if (!frcCanLower(s)) return false;
+    frcLower(s, EASE_WHY);
     return true;
   }
 
@@ -226,7 +227,7 @@
     // видимые шаги ждут, пока Плеер уходит с 4K; до harder, чтобы ожидание не удваивало паузу возврата. Тяжёлая просадка не ждёт
     const seen = steps.some((x) => x[3]);
     // с «Плавностью» одно отставание при свободной видеокарте и без потерь не повод: ни её, ни 4K это не вернёт
-    if (seen && !isHeavy && S.frc > 0 && !dn && gpuFree(cur)) return;
+    if (seen && !isHeavy && S.smooth && !dn && gpuFree(cur)) return;
     if (seen && easeOwn(cur)) return;
     if (seen && !isHeavy && now < cur.waitQ) return;
     let relieved = false;
@@ -301,18 +302,20 @@
   // «Аниме» на повторах не считает: в расход идёт только посчитанная доля
   const netMs = (s) => (anWanted(s) ? (s.an && s.an.set && s.an.set.n ? s.an.set.ms * s.an.set.share : 0) : 0) + dgMs(s);
 
-  // сколько времени видеокарты уходит на один показанный кадр и какая это доля его срока. Цепочка считается на каждый показанный кадр
-  // (с «Плавностью» их столько, сколько у экрана), нейросеть один раз на кадр видео. 1 = кадр готов ровно к сроку
+  // сколько видеокарты занято: цепочка и сети на каждый кадр фильма, с «Плавностью» ещё показ на каждый кадр экрана и RIFE на пару.
+  // load = доля секунды (1 = занята вся), ms = столько на один показанный кадр
   function gpuLoad(s) {
     if (!s.vis || !(s.ms > 0) || !(s.fi > 0)) return null;
-    const film = 1000 / s.fi, smooth = s.frc.lastDraw && performance.now() - s.frc.lastDraw < 1000 && s.frc.hz > 0;
-    const need = Math.max(film, smooth ? Math.min(S.frcFps || s.frc.hz, s.frc.hz) : 0);
+    const film = 1000 / s.fi, smooth = s.frc.netOn && s.frc.lastDraw && performance.now() - s.frc.lastDraw < 1000 && s.frc.hz > 0;
+    const shown = smooth ? Math.max(film, Math.min(S.frcFps || s.frc.hz, s.frc.hz)) : film;
     const net = gpu.ts ? netMs(s) : 0;
-    // с чисткой время цепочки включает всё. Без неё «Аниме» в цепочку не входит (метка начала стоит после него), а метки цепочки
-    // и сети чёткости накладываются на части видеокарт: та же поправка, что в панели сетей
-    const chain = smooth || !dgMs(s) ? s.ms : Math.max(0, s.ms - net);
-    const load = (chain * need + net * film) / 1000;
-    return { load, ms: load * 1000 / need, chain };
+    // с чисткой метки цепочки накрывают и её, и «Аниме»: вычитаем, чтобы не считать дважды. Без чистки «Аниме» в цепочку не входит
+    // (метка начала стоит после него)
+    const chain = dgMs(s) ? Math.max(0, s.ms - net) : s.ms;
+    const own = ((chain + net) * film + (smooth ? s.frc.msDraw * shown : 0)) / 1000;
+    // NET.ms идёт от отправки до ответа, и цепочка с показом работают внутри этого времени: RIFE берёт только то, что они оставили
+    const load = smooth ? own + Math.max(0, 1 - own) * NET.ms * film / 1000 : own;
+    return { load, ms: load * 1000 / shown, chain };
   }
   // что в «Картинке» включено, сколько это занимает и что выключено: строки «вкл» и «выкл» в углу плеера.
   // Снятое облегчением идёт отдельной строкой, спрятанные в Панели группы не называем
@@ -324,7 +327,7 @@
       ['пыль', S.degrain && S.degrainDust && !s.dustWhy, 'degrainDust', 'dust'],
       ['Аниме', anWanted(s), 'aWhen'],
       ['HDR', hdrWant(), 'hdr', 'hdr'],
-      ['плавность', S.frc > 0 && frcEff(s) > 0, 'frc'],
+      ['плавность', S.smooth && s.frc.netOn, 'smooth'],
       ['глубина', S.eOn && S.ePlans > 0, 'ePlans', 'depth'],
       ['дымка', S.dehaze > 0, 'dehaze', 'dehaze'],
     ].filter(([, , key, step]) => keyLive(key) && !eased(step));
@@ -339,5 +342,5 @@
     if (!s || s.dead) return { вкл: false };
     const l = s.lagLog.map((x) => x[1]).sort((a, b) => a - b), at = (p) => (l.length ? Math.round(l[Math.min(l.length - 1, Math.floor(l.length * p))]) : 0);
     const g = gpuLoad(s), now = workNow(s, g);
-    return { вкл: S.on, холст: s.vis, HDR: !!s.hdrCfg && s.vis, кадров_холста: canvasFrames, плавность_кс: frcShownFps(s), gpu: s.vis ? +s.ms.toFixed(1) : 0, gpu_кадр: g ? +g.ms.toFixed(1) : 0, gpu_доля: g ? +g.load.toFixed(3) : 0, задержка: at(0.5), задержка95: at(0.95), облегчено: easeText(s), повод: s.eased.length ? s.easeWhy : '', мешает: S.on && s.dustWhy ? 'пыль: ' + s.dustWhy : '', работает: now.on, выключено: now.off, нейро: neuroLine(s) };
+    return { вкл: S.on, холст: s.vis, HDR: !!s.hdrCfg && s.vis, кадров_холста: canvasFrames, плавность_кс: frcShownFps(s), gpu: s.vis ? +s.ms.toFixed(1) : 0, gpu_кадр: g ? +g.ms.toFixed(1) : 0, gpu_доля: g ? +g.load.toFixed(3) : 0, задержка: at(0.5), задержка95: at(0.95), облегчено: [easeText(s), frcEased(s)].filter(Boolean).join(', '), повод: s.eased.length ? s.easeWhy : '', мешает: S.on && s.dustWhy ? 'пыль: ' + s.dustWhy : '', работает: now.on, выключено: now.off, нейро: neuroLine(s) };
   }

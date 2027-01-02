@@ -6,28 +6,40 @@
   const FEATS = [
     { k: 'night', name: 'Ровная громкость (ночной режим)', hint: 'Громкое тише, а при силе от 40 и тихое громче. Тембр не меняется', ends: ['почти как в фильме', 'почти всё одной громкости'],
       line: 'Насколько сглаживать разницу между тихим и громким. При малой силе только прижимает громкое, тихое поднимает примерно с 40. Не слышно разговоров или орут взрывы: прибавьте. Звук стал плоским: убавьте' },
-    { k: 'speech', name: 'Разборчивая речь', short: 'Голоса громче и чётче', ends: ['почти как в фильме', 'голоса заметно впереди'], line: 'Поднимает частоты голоса, приглушает то, что по бокам, и гул' },
+    { k: 'speech', name: 'Разборчивая речь', short: 'Голоса громче и чётче', key: 'lvl', ends: ['как в фильме', 'голос далеко впереди'], line: 'Голоса громче и чётче, а то, что звучит по бокам, и гул тише. Стало резко или слишком громко: убавьте' },
     { k: 'ess', name: 'Мягкие «с» и «ш»', short: 'Прижимает свистящие «с» и «ш»', ends: ['чуть мягче', 'свиста почти нет'], line: 'Насколько прижимать свист, когда он громче самого голоса. Остальной звук не меняется. Голос стал шепелявым: убавьте' },
     { k: 'quiet', name: 'Тихий режим', short: 'Басы и верха слышны на малой громкости', ends: ['как в фильме', 'больше баса и верхов'], line: 'Работает, только когда громкость плеера ниже 80%: на малой громкости басы и верха слышны хуже' },
     { k: 'space', name: 'Звук как из колонок', short: ' ' },
     { k: 'bass', name: 'Бас для слабых динамиков', short: 'Больше баса на маленьких динамиках', ends: ['как в фильме', 'баса заметно больше'], line: 'Добавляет призвуки, с которыми маленькие динамики звучат басовитее' },
   ];
+  // «Громче»: ползунок без выключателя, 0 = как в фильме
+  const LIFT = { name: 'Громче', ends: ['как в фильме', 'намного громче'], line: 'Поднимает громкость всего фильма. Самые громкие удары прижимаются, чтобы звук не хрипел' };
   const SPACE = {
     hp: { name: 'Звук как из колонок', short: 'Левое и правое не так резко разделены', ends: ['слабое смешивание', 'сильное смешивание'], line: 'Подмешивает каналы друг к другу, как бывает при колонках: левое и правое не так резко разделены' },
     tv: { name: 'Шире звучание', short: 'Стерео шире', ends: ['как в фильме', 'стерео заметно шире'], line: 'Раздвигает стерео: то, что звучит по бокам, громче' },
   };
+  // под каким именем у функции лежит сила (у речи своя шкала, чем у остальных)
+  const strKey = (k) => (FEATS.find((f) => f.k === k) || {}).key || 'str';
+  // где лежит значение ползунка k: объект и поле в нём (из настроек или из умолчаний)
+  const slot = (k, from = S) => (k === 'lift' ? [from[activeProfile()], 'lift'] : [from[activeProfile()][k], strKey(k)]);
   let ui = null;
   let curVideo = null;
 
   const switchHtml = (attr) => `<label class="ka-switch"><input type="checkbox" ${attr}><i></i></label>`;
+  const rangeHtml = (k, max, f) => `
+              <input type="range" min="0" max="${max}" step="1" data-str="${k}">
+              <div class="ka-ends"><span data-end0>${f.ends ? f.ends[0] : ''}</span><span data-end1>${f.ends ? f.ends[1] : ''}</span></div>
+              <div class="ka-note" data-line>${f.line || ''}</div>`;
+  const liftHtml = `
+          <div class="ka-feat" data-see="lift">
+            <div class="ka-ft"><span>${LIFT.name}</span><b data-v="lift"></b></div>
+            <div class="ka-sl">${rangeHtml('lift', 12, LIFT)}</div>
+          </div>`;
   const featHtml = (f) => `
           <div class="ka-feat" data-feat="${f.k}" data-see="${f.k}">
             <div class="ka-ft"><span data-name>${f.name}</span>${switchHtml(`data-on="${f.k}"`)}</div>
             ${f.hint ? `<div class="ka-note">${f.hint}</div>` : ''}${f.short ? `<div class="ka-note ka-short" data-short>${f.short}</div>` : ''}
-            <div class="ka-sl" data-see="${f.k}.str ${f.k}"><div class="ka-lab"><span>Сила</span><b data-v="${f.k}"></b></div>
-              <input type="range" min="0" max="100" step="1" data-str="${f.k}">
-              <div class="ka-ends"><span data-end0>${f.ends ? f.ends[0] : ''}</span><span data-end1>${f.ends ? f.ends[1] : ''}</span></div>
-              <div class="ka-note" data-line>${f.line || ''}</div></div>
+            <div class="ka-sl" data-see="${f.k}.${strKey(f.k)} ${f.k}"><div class="ka-lab"><span>Сила</span><b data-v="${f.k}"></b></div>${rangeHtml(f.k, 100, f)}</div>
             ${f.k === 'night' ? `<div class="ka-sub" data-see="night.scream night"><span>Смягчать резкие всплески</span>${switchHtml('data-scream')}</div>` : ''}
           </div>`;
   function buildPop() {
@@ -42,7 +54,7 @@
         <div class="ka-prof" data-prof data-see="mode"></div>
         <div class="ka-sep" data-see="mode"></div>
         <div class="rk-cols">
-          <div data-see-box>${FEATS.slice(0, 3).map(featHtml).join('')}</div>
+          <div data-see-box>${liftHtml}${FEATS.slice(0, 3).map(featHtml).join('')}</div>
           <div data-side>${FEATS.slice(3).map(featHtml).join('')}
         <button type="button" class="ka-hold" data-hold data-see="hold">Удерживать: слушать оригинал</button>
         <div class="ka-note" style="margin-top:6px" data-see="keys"><kbd>${MOD}N</kbd> ровная громкость · <kbd>${MOD}X</kbd> весь звук вкл/выкл</div>
@@ -58,8 +70,8 @@
     pop.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { S.mode = b.dataset.mode; onAnyChange(); }));
     pop.querySelectorAll('[data-on]').forEach((c) => c.addEventListener('change', () => { S[activeProfile()][c.dataset.on].on = c.checked; onAnyChange(); }));
     pop.querySelectorAll('[data-str]').forEach((r) => {
-      r.addEventListener('input', () => { S[activeProfile()][r.dataset.str].str = +r.value; onAnyChange(); });
-      r.addEventListener('dblclick', () => { S[activeProfile()][r.dataset.str].str = DEFAULTS[activeProfile()][r.dataset.str].str; onAnyChange(); });
+      r.addEventListener('input', () => { const [o, k] = slot(r.dataset.str); o[k] = +r.value; onAnyChange(); });
+      r.addEventListener('dblclick', () => { const [o, k] = slot(r.dataset.str), [d] = slot(r.dataset.str, DEFAULTS); o[k] = d[k]; onAnyChange(); });
     });
     pop.querySelector('[data-scream]').addEventListener('change', (e) => { S[activeProfile()].night.scream = e.target.checked; onAnyChange(); });
     pop.querySelector('[data-reset]').addEventListener('click', () => { S[activeProfile()] = JSON.parse(JSON.stringify(DEFAULTS[activeProfile()])); onAnyChange(); });
@@ -88,9 +100,11 @@
       const on = P[f.k].on;
       row.querySelector(`[data-on="${f.k}"]`).checked = !!on;
       row.classList.toggle('ka-off', !on);
-      const r = row.querySelector(`[data-str="${f.k}"]`);
-      if (document.activeElement !== r) r.value = P[f.k].str;
-      row.querySelector(`[data-v="${f.k}"]`).textContent = P[f.k].str + '%';
+    }
+    for (const r of pop.querySelectorAll('[data-str]')) {
+      const k = r.dataset.str, [o, key] = slot(k), v = o[key];
+      if (document.activeElement !== r) r.value = v;
+      pop.querySelector(`[data-v="${k}"]`).textContent = k === 'lift' ? `${v ? '+' : ''}${v} дБ` : v + '%';
     }
     pop.querySelector('[data-scream]').checked = !!P.night.scream;
     const sf = pop.querySelector('[data-feat="space"]');

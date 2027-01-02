@@ -48,6 +48,8 @@
 
   /*@include shaders/ravu.js*/
 
+  /*@include shaders/sharp.js*/
+
   /*@include shaders/smooth.js*/
 
   /*@include gpu.js*/
@@ -80,6 +82,7 @@
   /*@include pipeline/ease.js*/
 
   /*@include pipeline/render.js*/
+  /*@include pipeline/shot.js*/
 
   /*@include pipeline/hdr-idle.js*/
 
@@ -110,6 +113,8 @@
 
   /*@include smooth/engine.js*/
 
+  /*@include smooth/step.js*/
+
   /*@include smooth/panel.js*/
 
   /*@include model-store.js*/
@@ -117,6 +122,8 @@
 
   
   /*@include smooth/rife-wgsl.js*/
+
+  /*@include smooth/correct.js*/
 
   /*@include smooth/net.js*/
 

@@ -7,7 +7,7 @@
     hfx: { flag: 'gHfx', btn: 'a-vxe', index: 12.3, up: 'hdr',
       keys: ['xBloom', 'xBloomV', 'xStreak', 'xStreakV', 'xStreakL', 'xAfter', 'xAfterL', 'xHeat', 'xHeatV', 'xDirt', 'xDirtV', 'xRays', 'xRaysV', 'xRaysL', 'hdrPre', 'hdrMask', 'hdrRing'] },
     smooth: { flag: 'gSmooth', btn: 'a-vxf', index: 12.4,
-      keys: ['frc', 'frcLast', 'frcFps', 'frcClean', 'frcAdj'] },
+      keys: ['smooth', 'frcFps', 'frcAdj'] },
     extra: { flag: 'gExtra', btn: 'a-vxx', index: 12.05,
       keys: ['eOn', 'eWin', 'ePlans', 'eEye', 'eHdr', 'eDense', 'eApart', 'eTone', 'eGrab', 'eGrabC', 'eGrabHas', 'eStyle', 'eStyleK', 'eSaved'] },
     anime: { flag: 'gAnime', btn: 'a-vxa', index: 12.6, keys: ['aWhen', 'amode', 'asize', 'aPick', 'aSeen'] },
@@ -27,7 +27,7 @@
   // эти настройки меняют цену кадра: после правки облегчение начинается заново, а Плеер может снова пробовать 4K
   const EASE_KEYS = ['degrain', 'degrainK', 'degrainDust', 'pilot', 'volume', 'dehaze', 'autoEase', 'scaler', 'vibrance', 'on', 'hdr', 'split',
     'aWhen', 'amode', 'aPick', 'aSeen', 'asize', 'eOn', 'ePlans', 'eStyle',
-    'frc', 'frcFps',
+    'smooth', 'frcFps',
     'xBloom', 'xStreak', 'xAfter', 'xHeat', 'xDirt', 'xRays'];
   function put(k, v) {
     const same = RAW[k] === v;
@@ -42,7 +42,7 @@
     extra: {},
     hdr: { stop() { if (!st) return; hdrFree(st); st.snd = null; if (st.frc) { st.frc.fin = null; st.frc.have = false; } } },
     hfx: { start: hfxStart, stop: hfxStop },
-    smooth: { start: smoothStart, stop: smoothStop },
+    smooth: { stop: smoothStop },
     anime: { stop() { anPillOff(); anEyeFree(st); if (st && st.an) { st.an.quit = false; anFree(st); } } },
   };
   const groupLive = new Set();
@@ -77,17 +77,7 @@
     if (st.frc) { st.frc.fin = null; st.frc.have = false; }
   }
 
-  // давление на процессор и GPU от браузера (учитывает и температуру)
-  let pressure = null;
-  function smoothStart() {
-    try {
-      if (typeof PressureObserver !== 'function') return;
-      pressure = new PressureObserver((rec) => { const l = rec[rec.length - 1]; if (st && st.frc) st.frc.pressure = l.state; });
-      pressure.observe('cpu', { sampleInterval: 2000 }).catch(() => {});
-    } catch (e) { /* без наблюдателя */ }
-  }
   function smoothStop() {
-    pressure?.disconnect(); pressure = null;
-    if (st && st.frc) { frcOff(st); frcFreeRes(st.frc); st.frc.pressure = ''; }
+    if (st && st.frc) { frcOff(st); frcFreeRes(st.frc); }
     netStop();
   }

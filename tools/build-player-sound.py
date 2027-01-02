@@ -4,7 +4,7 @@ import re
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '1.5.1'
+VERSION = '1.5.2'
 NAME = 'Плеер: звук'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player-sound.user.js')
 
@@ -30,7 +30,7 @@ item = lambda path, label, def_, needs='', **kw: "        { key: %s, gm: 'audio1
 # (ключ, название, пояснение, что значат 0 и 100, зачем двигать): те же слова в панели плеера (src/addons/sound/panel.js)
 FEATS = [('night', 'Ровная громкость (ночной режим)', 'Громкое тише, а при силе от 40 и тихое громче. Тембр не меняется', ('почти как в фильме', 'почти всё одной громкости'),
           'Насколько сглаживать разницу между тихим и громким. При малой силе только прижимает громкое, тихое поднимает примерно с 40. Не слышно разговоров или орут взрывы: прибавьте. Звук стал плоским: убавьте'),
-         ('speech', 'Разборчивая речь', 'Голоса громче и чётче', ('почти как в фильме', 'голоса заметно впереди'), 'Поднимает частоты голоса, приглушает то, что по бокам, и гул'),
+         ('speech', 'Разборчивая речь', 'Голоса громче и чётче', ('как в фильме', 'голос далеко впереди'), 'Голоса громче и чётче, а то, что звучит по бокам, и гул тише. Стало резко или слишком громко: убавьте'),
          ('ess', 'Мягкие «с» и «ш»', 'Прижимает свистящие «с» и «ш»', ('чуть мягче', 'свиста почти нет'), 'Насколько прижимать свист, когда он громче самого голоса. Остальной звук не меняется. Голос стал шепелявым: убавьте'),
          ('quiet', 'Тихий режим', 'Басы и верха слышны на малой громкости', ('как в фильме', 'больше баса и верхов'), 'Работает, только когда громкость плеера ниже 80%: на малой громкости басы и верха слышны хуже'),
          ('space', None, '', None, None),
@@ -43,12 +43,14 @@ MAIN = ('night', 'speech')      # «Только главное» в панел�
 
 
 def profile(p, title):
-    rows = []
+    rows = [item('%s.lift' % p, 'Громче', d[p]['lift'], 'on', type='range', min=0, max=12, unit=' дБ', see='lift', main=True,
+                 hint='0: как в фильме. 12: намного громче. Поднимает громкость всего фильма. Самые громкие удары прижимаются, чтобы звук не хрипел')]
     for k, name, hint, ends, line in FEATS:
         x = d[p][k]
         if k == 'space': (name, ends, line), hint = SPACE[p], SPACE_HINT[p]
         rows.append(item('%s.%s.on' % (p, k), name, x['on'], 'on', type='bool', see=k, **({'main': True} if k in MAIN else {}), **({'hint': hint} if hint else {})))
-        rows.append(item('%s.%s.str' % (p, k), name + ': сила', x['str'], '%s.%s.on' % (p, k), type='range', min=0, max=100, unit='%', see=k + '.str', hint='0: %s. 100: %s. %s' % (ends[0], ends[1], line)))
+        s = 'lvl' if k == 'speech' else 'str'      # у речи своя шкала силы, см. перенос в init
+        rows.append(item('%s.%s.%s' % (p, k, s), name + ': сила', x[s], '%s.%s.on' % (p, k), type='range', min=0, max=100, unit='%', see=k + '.' + s, hint='0: %s. 100: %s. %s' % (ends[0], ends[1], line)))
         if 'scream' in x: rows.append(item('%s.%s.scream' % (p, k), 'Смягчать резкие всплески', x['scream'], '%s.%s.on' % (p, k), type='bool', see=k + '.scream'))
     return "      { id: '%s', title: %s, use: ['mode', '%s'], items: [\n%s\n      ] },\n" % (p, js(title), p, '\n'.join(rows))
 
@@ -87,6 +89,17 @@ init = """for (const [k, was, now] of [['hp.night.str', 35, 55], ['hp.speech.on'
   const id = 'player-sound/' + k, x = R._.doc.items[id];
   if (x && x.t === 1 && x.v === was) R._.merge({ [id]: { v: now, t: 2 } });
 }
+// 1.5.2: у «Разборчивой речи» шкала вдвое длиннее (speech.str → speech.lvl): прежние 100 = нынешние 50. Переводим один раз
+// 1.5.2: «Ровная громкость» больше не делает тише, а раньше при силе от 75 заметно прибавляла на убавленном плеере: таким один раз
+// ставим «Громче» 6. Значение пишем всегда, чтобы перенос не повторился
+const a = R.rawGet('audio1') || {};
+let moved = false;
+for (const p of ['hp', 'tv']) {
+  const x = a[p] = a[p] || {}, sp = x.speech;
+  if (sp && typeof sp.str === 'number' && sp.lvl === undefined) { sp.lvl = Math.round(sp.str / 2); moved = true; }
+  if (x.lift === undefined) { x.lift = x.night && x.night.str >= 75 ? 6 : 0; moved = true; }
+}
+if (moved) R.rawSet('audio1', a);
 """
 L.write('player-sound.user.js', L.bundle(head, comment, schema, [('audio', au)], runner, early=L.early_exit(L.KRASVIEW), frame=L.FRAME, prelude=L.addon_js(),
         page=dict(keys=['audio1'], reload=True), init=init, window=True))

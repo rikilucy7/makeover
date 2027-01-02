@@ -57,9 +57,9 @@
         if (!pipe) { pipe = make(); variants.set(key, pipe); }
         return pipe;
       };
-      // xt: вариант с «Экстра» (без него текст шейдера прежний)
+      // xt: вариант со стилями и ручками (без него текст шейдера прежний)
       // look: проявка «Авто» вместо цепочки света и цвета
-      // sty: стиль «Экстра» поверх результата
+      // sty: стиль поверх результата
       const mainPipe = (tone, an, xt = false, look = false, sty = false) => variant((tone ? 'main-t' : 'main') + (an ? 'a' : '') + (xt ? 'x' : '') + (look ? 'l' : '') + (sty ? 's' : ''), () => {
         let src = FS_MAIN;
         if (look) src = LOOK.patch(src);
@@ -70,7 +70,7 @@
       });
       // итоговый проход: вариант под масштабирование и под HDR (холст rgba16float + extended; без HDR код прежний)
       // xm: биты «Экспериментов» (1 = слой света xC, 2 = «жар» ядра); при 0 код и привязки ровно прежние
-      // xg: зерно «Экстра»
+      // xg: зерно стилей и ручек
       // dith: треугольный шум перед 8 битами (чёрное не трогает)
       // sg: зерно стиля
       const finalPipe = (scaler, hdr, xm = 0, xg = false, dith = false, sg = false) => variant('final' + scaler + (hdr ? 'h' + xm : '') + (xg ? 'g' : '') + (dith ? 'd' : '') + (sg ? 's' : ''), () => {

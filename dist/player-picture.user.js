@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.8.3
+// @version      1.8.4
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1368,7 +1368,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.8.3" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.8.4" }, {
     id: 'player-picture', picture: true, icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 2, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1401,12 +1401,12 @@ const R = rikiInit(Object.assign({ name: "Плеер: картинка", version
         { key: "grain", gm: 'settings3', path: "grain", type: 'range', def: 20, live: true, needs: 'on', label: "Добавить зерно", hint: "Мелкий шум: прячет ступеньки на градиентах.", min: 0, max: 100, unit: "%", see: true },
       ] },
       { id: 'smooth', title: "Плавность", page: {"id": "smooth", "title": "Плавность"}, items: [
-        { key: "gSmooth", gm: 'settings3', path: "gSmooth", type: 'bool', def: false, live: true, needs: 'on', label: "Плавность", hint: "Достраивает кадры, движение плавнее. Сильно грузит видеокарту.", see: false, sets: {"key": "frc", "last": "frcLast", "def": 2} },
-        { key: "frc", gm: 'settings3', path: "frc", type: 'choice', def: 0, live: true, when: [{ on: 'on' }, { on: 'gSmooth', hide: true }, { on: 'frc', hide: true }], label: "Качество", see: true, main: true, options: [[0, "Выключена"], [2, "Обычная"], [6, "С нейросетью"]], unlisted: 0 },
-        { key: "frcClean", gm: 'settings3', path: "frcClean", type: 'range', def: 40, live: true, when: [{ on: 'on' }, { on: 'gSmooth', hide: true }, { on: 'frc', eq: 2, hide: true }], label: "Чистота вместо плавности", min: 0, max: 100, unit: "%", see: true, main: true, step: 5 },
-        { key: "frcFps", gm: 'settings3', path: "frcFps", type: 'choice', def: 0, live: true, when: [{ on: 'on' }, { on: 'gSmooth', hide: true }, { on: 'frc', hide: true }], label: "Частота", see: true, options: [[0, "Как у экрана"], [60, "60"], [30, "30"]] },
-        { key: "frcAdj", gm: 'settings3', path: "frcAdj", type: 'range', def: 0, live: true, when: [{ on: 'on' }, { on: 'gSmooth', hide: true }, { on: 'frc', hide: true }], label: "Сдвиг звука, мс", min: -60, max: 60, unit: "", see: true },
-        { key: "frcLast", gm: 'settings3', path: "frcLast", type: 'range', def: 2, live: true, needs: 'on', label: "", min: 0, max: 6, unit: "%", hidden: true },
+        { key: "gSmooth", gm: 'settings3', path: "gSmooth", type: 'bool', def: false, live: true, needs: 'on', label: "Плавность", hint: "Нейросеть достраивает кадры, движение плавнее. Сильно грузит видеокарту. Нейросеть (11 МБ) скачивается в плеере.", see: false, sets: {"key": "smooth"} },
+        { key: "smooth", gm: 'settings3', path: "smooth", type: 'bool', def: false, live: true, needs: 'on', label: "", hidden: true },
+        { key: "frcFps", gm: 'settings3', path: "frcFps", type: 'choice', def: 0, live: true, when: [{ on: 'on' }, { on: 'gSmooth', hide: true }, { on: 'smooth', hide: true }], label: "Частота", see: true, options: [[0, "Как у экрана"], [60, "60"], [30, "30"]] },
+        { key: "frcAdj", gm: 'settings3', path: "frcAdj", type: 'range', def: 0, live: true, when: [{ on: 'on' }, { on: 'gSmooth', hide: true }, { on: 'smooth', hide: true }], label: "Сдвиг звука, мс", min: -60, max: 60, unit: "", see: true },
+        { key: "frcBlur", gm: 'settings3', path: "frcBlur", type: 'bool', def: false, live: true, when: [{ on: 'on' }, { on: 'gSmooth', hide: true }, { on: 'smooth', hide: true }], label: "Смаз на быстрых руках", hint: "Размывает вдоль движения там, где сеть не уверена.", see: true },
+        { key: "frcStep", gm: 'settings3', path: "frcStep", type: 'bool', def: false, live: true, when: [{ on: 'on' }, { on: 'gSmooth', hide: true }, { on: 'smooth', hide: true }], label: "Отладка плавности", hint: "Во время фильма видно, достраиваются ли кадры. На паузе их можно листать стрелками ← →.", see: true },
       ] },
       { id: 'anime', title: "Аниме", page: {"id": "anime", "title": "Аниме"}, items: [
         { key: "gAnime", gm: 'settings3', path: "gAnime", type: 'bool', def: true, live: true, needs: 'on', label: "Аниме", hint: "Нейросети для рисованного кадра: чище линии.", see: false, sets: {"key": "aWhen", "def": 1} },
@@ -1445,13 +1445,13 @@ const R = rikiInit(Object.assign({ name: "Плеер: картинка", version
         { key: "xDirtV", gm: 'settings3', path: "xDirtV", type: 'range', def: 50, live: true, when: [{ on: 'on' }, { on: 'gHdr', hide: true }, { on: 'hdr', hide: true }, { on: 'gHfx', hide: true }, { on: 'xDirt', hide: true }], label: "Линза: сила", min: 0, max: 100, unit: "%", see: true },
         { key: "hdrPre", gm: 'settings3', path: "hdrPre", type: 'bool', def: false, live: true, when: [{ on: 'on' }, { on: 'gHdr', hide: true }, { on: 'hdr', hide: true }, { on: 'gHfx', hide: true }], label: "Темнее перед ударом", hint: "Может мигать там, где вспышки нет.", see: true },
       ] },
-      { id: 'extra', title: "Экстра", page: {"id": "extra", "title": "Экстра"}, items: [
-        { key: "gExtra", gm: 'settings3', path: "gExtra", type: 'bool', def: false, live: true, needs: 'on', label: "Экстра", hint: "Киношные стили, глубина и цвет поверх ваших настроек.", see: false, sets: {"key": "eOn"} },
+      { id: 'extra', title: "Стили", page: {"id": "extra", "title": "Стили"}, items: [
+        { key: "gExtra", gm: 'settings3', path: "gExtra", type: 'bool', def: false, live: true, needs: 'on', label: "Стили", hint: "Киношные стили, глубина и цвет поверх ваших настроек.", see: false, sets: {"key": "eOn"} },
         { key: "eOn", gm: 'settings3', path: "eOn", type: 'bool', def: true, live: true, needs: 'on', label: "", hidden: true },
         { key: "eGrabHas", gm: 'settings3', path: "eGrabHas", type: 'bool', def: false, live: true, needs: 'on', label: "", hidden: true },
-        { key: "eStyle", gm: 'settings3', path: "eStyle", type: 'choice', def: 0, live: true, when: [{ on: 'on' }, { on: 'gExtra', hide: true }, { on: 'eOn', hide: true }], label: "Стиль", see: true, options: [[0, "Без стиля"], [25, "Тёплая плёнка"], [26, "Холодная ночь"], [27, "Сталь"], [28, "Старое кино"], [29, "Чёрно-белое"]] },
+        { key: "eStyle", gm: 'settings3', path: "eStyle", type: 'choice', def: 0, live: true, when: [{ on: 'on' }, { on: 'gExtra', hide: true }, { on: 'eOn', hide: true }], label: "Стиль", see: true, options: [[0, "Без стиля"], [25, "Тёплая плёнка"], [26, "Холодная ночь"], [27, "Сталь"], [28, "Старое кино"], [29, "Чёрно-белое"], [30, "Медь и бирюза"], [31, "Пурпурный вечер"], [32, "Ядовитая зелень"], [33, "Багровый закат"]] },
         { key: "eStyleK", gm: 'settings3', path: "eStyleK", type: 'range', def: 70, live: true, when: [{ on: 'on' }, { on: 'gExtra', hide: true }, { on: 'eOn', hide: true }, { on: 'eStyle', hide: true }], label: "Сила стиля", min: 0, max: 100, unit: "%", see: true },
-        { key: "ePlans", gm: 'settings3', path: "ePlans", type: 'range', def: 0, live: true, when: [{ on: 'on' }, { on: 'gExtra', hide: true }, { on: 'eOn', hide: true }, { on: 'pilot', eq: 0, hide: true }], label: "Глубина", hint: "Ближнее ярче, дальнее спокойнее. Сначала скачайте модель в панели «Экстра».", min: 0, max: 100, unit: "%", see: true },
+        { key: "ePlans", gm: 'settings3', path: "ePlans", type: 'range', def: 0, live: true, when: [{ on: 'on' }, { on: 'gExtra', hide: true }, { on: 'eOn', hide: true }, { on: 'pilot', eq: 0, hide: true }], label: "Глубина", hint: "Ближнее ярче, дальнее спокойнее. Сначала скачайте модель в панели «Стили».", min: 0, max: 100, unit: "%", see: true },
         { key: "eEye", gm: 'settings3', path: "eEye", type: 'range', def: 0, live: true, when: [{ on: 'on' }, { on: 'gExtra', hide: true }, { on: 'eOn', hide: true }, { on: 'pilot', eq: 0, hide: true }], label: "Глаз", hint: "Плотнее контраст, живее цвет.", min: 0, max: 100, unit: "%", see: true },
         { key: "eHdr", gm: 'settings3', path: "eHdr", type: 'range', def: 0, live: true, when: [{ on: 'on' }, { on: 'gExtra', hide: true }, { on: 'eOn', hide: true }, { on: 'pilot', eq: 0, hide: true }], label: "HDR из кадра", hint: "Тени выше, света мягче. HDR-экран не нужен.", min: 0, max: 100, unit: "%", see: true },
         { key: "eDense", gm: 'settings3', path: "eDense", type: 'range', def: 0, live: true, when: [{ on: 'on' }, { on: 'gExtra', hide: true }, { on: 'eOn', hide: true }, { on: 'pilot', eq: 0, hide: true }], label: "Плотность", hint: "Яркие цвета плотнее.", min: 0, max: 100, unit: "%", see: true },
@@ -1485,7 +1485,7 @@ function rikiXhr(o) {
   return GM_xhr0(o);
 }
 
-const MODEL_URLS = {"rife": "https://raw.githubusercontent.com/rikilucy7/makeover/main/models/rife425_wgsl_f16.bin", "depth": "https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf/resolve/main/model.safetensors"};
+const MODEL_URLS = {"rife": "https://raw.githubusercontent.com/rikilucy7/makeover/main/models/rife425_wgsl_f16.bin", "rifeNext": "https://raw.githubusercontent.com/rikilucy7/makeover/main/models/rifenext_wgsl_f16.bin", "depth": "https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf/resolve/main/model.safetensors"};
 const MODEL_RUN = {};
 const modelSay = (id, d) => document.dispatchEvent(new CustomEvent('riki-model', { detail: JSON.stringify(Object.assign({ id }, d)) }));
 document.addEventListener('riki-model-abort', (ev) => { const r = MODEL_RUN[String(ev.detail)]; if (r) r.abort(); });
@@ -1634,6 +1634,8 @@ const R = rikiPage(BOOT);
 //   on(имя, f) / события window 'uniplayer:<имя>'     ready, source, fullscreen, audio, quality, subtitle, destroy
 //   addPrompt({ label, button, ms, run })             пилюля Плеера с убывающей полоской, как «Вернуться к»; вернёт, чем убрать, или
 //                            null. У старого Плеера члена нет: проверять и говорить своей подписью
+//   addTimbre(f)             f(поправка | null): 4 фильтра «Исправить глухую озвучку»; вносит их доп, пока обрабатывает звук.
+//                            Вернёт, чем отказаться. У старого Плеера члена нет
 //   journal                  журнал просадок: add(кто, что, {числа, короткие строки}), probe(кто, f); без адресов и названий
 //   CSS на root: переменные темы --up-* (--up-accent, --up-on-accent, --up-over-video, --up-over-video-text) и --up-ui (масштаб)
 //   класс up-ext на панели допа: клики и колесо над ней плеер не трогает
@@ -1647,7 +1649,7 @@ const R = rikiPage(BOOT);
 //   title    раздел в окне настроек плеера: пункты берутся из описания настроек (R.describe); старый Плеер окна не имеет
 //   buttons  [[ключ настройки, селектор внутри .up-root]]: спрятать кнопку (строка меню: .up-row-<name>), не выключая доп
 //   run      запускается один раз, когда плеер готов (раньше или позже допа, порядок загрузки любой). Всё, что держит доп живым, он берёт
-//            из LIFE: LIFE.listen(цель, событие, f, опции), LIFE.setInterval, LIFE.MutationObserver, LIFE.addStyle. Выключение снимает
+//            из LIFE: LIFE.listen(цель, событие, f, опции), LIFE.setInterval / clearInterval, LIFE.MutationObserver, LIFE.addStyle. Выключение снимает
 //            их все и зовёт off() из LIFE.hook({ off, on }); включение ставит обратно и зовёт on(). Фильм при этом не останавливается.
 //
 // SEE.watch(pop, раздел): «показывать в плеере». Зовётся в конце сборки панели допа; раздел = куда вести на странице настроек, если у
@@ -1684,8 +1686,9 @@ const R = rikiPage(BOOT);
     // ---------- меню «Улучшения» ----------
     sound: rkLine('M3 10.5v3M7.5 7v10M12 3v18M16.5 7v10M21 10.5v3'),
     picture: rkRing(12, 12, 9.5) + rkLine('M14.3 8l5.5 9.5M9.7 8h10.9M7.4 12l5.5-9.5M9.7 16L4.2 6.5M14.3 16H3.4M16.6 12l-5.5 9.5'),
-    extra: rkLine('M10.5 4.5l1.8 5a2.5 2.5 0 0 0 1.5 1.5l5 1.8-5 1.8a2.5 2.5 0 0 0-1.5 1.5l-1.8 5-1.8-5a2.5 2.5 0 0 0-1.5-1.5l-5-1.8 5-1.8a2.5 2.5 0 0 0 1.5-1.5z')
-      + '<path fill="currentColor" stroke="none" d="M19 1.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/>',
+    // веер цветных плашек
+    extra: rkLine('M10 17.5V5A2.5 2.5 0 0 0 7.5 2.5H5A2.5 2.5 0 0 0 2.5 5v12.5a3.75 3.75 0 0 0 7.5 0zM10 8l2.7-2.7a2.5 2.5 0 0 1 3.5 0l1.8 1.8a2.5 2.5 0 0 1 0 3.5L9 19.6')
+      + rkFill('M15.2 13.8H19a2.5 2.5 0 0 1 2.5 2.5v2.45a2.5 2.5 0 0 1-2.5 2.5H8.4z') + '<circle fill="currentColor" stroke="none" cx="6.25" cy="17.5" r="1.3"/>',
     fine: rkLine('M5 3v9M5 17v4M12 3v3M12 11v10M19 3v11M19 19v2') + rkDot(5, 14.5, 2.5) + rkDot(12, 8.5, 2.5) + rkDot(19, 16.5, 2.5),
     hdr: rkDot(12, 12, 4.2) + rkLine('M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8'),
     hfx: rkLine('M1.5 12h21M18 5.5l1-1M5 19.5l1-1M18 18.5l1 1M5 4.5l1 1') + rkFill('M12 4.5l1.7 5.8L17.5 12l-3.8 1.7L12 19.5l-1.7-5.8L6.5 12l3.8-1.7z'),
@@ -1746,7 +1749,8 @@ function rikiLife() {
   return {
     get live() { return live; },
     listen(t, ev, f, o) { add({ on: () => t.addEventListener(ev, f, o), off: () => t.removeEventListener(ev, f, o) }); },
-    setInterval(f, ms) { let id = 0; add({ on() { id = setInterval0(f, ms); }, off() { clear0(id); } }); },
+    setInterval(f, ms) { let id = 0; const x = { on() { id = setInterval0(f, ms); }, off() { clear0(id); } }; add(x); return x; },
+    clearInterval(x) { const i = all.indexOf(x); if (i >= 0) { all.splice(i, 1); x.off(); } },
     MutationObserver: class {
       constructor(f) { this.o = new Observer(f); }
       observe(t, p) { add({ on: () => this.o.observe(t, p), off: () => this.o.disconnect() }); }
@@ -1848,16 +1852,17 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     xRays: false, xRaysV: 50, xRaysL: 60,         // лучи света (god rays) от самых сильных источников
     hdrForce: false,                     // служебное: считать экран HDR-способным, даже если браузер говорит нет
     // Плавность (интерполяция кадров): отдельная кнопка рядом с ✦
-    frc: 0, frcLast: 2,                  // 0 = выкл (ровно прежний путь), 2 = «Обычная», 6 = «С нейросетью»; последний включённый уровень (для ⌥M)
+    smooth: false,                       // «Плавность» (нейросеть RIFE); выкл = ровно прежний путь
     frcFps: 0,                           // целевая частота: 0 = авто (частота экрана), иначе 60 / 30
-    frcClean: 40,                        // «Плавность ↔ Чистота» 0..100: 0 = как в 0.11.1, выше = сомнительные места показывают ближайший настоящий кадр
     frcAdj: 0,                           // подстройка задержки звука, мс
+    frcBlur: false,                      // «Плавность»: смаз там, где сеть не уверена
+    frcStep: false,                      // «Отладка плавности» (smooth/step.js)
     aWhen: 1, amode: 1, asize: 0,        // «Аниме» (Anime4K по всему кадру): 0 выкл, 1 само на аниме, 2 всегда; режим 1 = A, 2 = B; размер 0 = Авто, 1..5 = S M L VL UL
     real4k: [],                          // настоящий ли 4K, по фильмам: [[ключ, код ответа], …], новые в конце
     aPick: [],                           // выключатель «Аниме» решает за один фильм или сериал: [[ключ, 0 | 1], …], новые в конце
     aSeen: [],                           // «Само на аниме»: что узнано по кадрам, того же вида
     pilot: 0, pilotK: 100,               // 0 = вручную, 1 = «Авто» (look/); его сила 0..150 %
-    // «Экстра» (поверх ручных настроек или «Авто»; на нулях картинка не меняется)
+    // «Стили» (поверх ручных настроек или «Авто»; на нулях картинка не меняется)
     eOn: true, eWin: 0,                  // выключатель раздела; eWin («Окно») спрятан и не действует
     ePlans: 0, eEye: 0,                  // «Глубина» (по своей карте, depth/), «Глаз»
     eHdr: 0, eDense: 0, eApart: 0, eTone: 0,   // HDR из кадра, плотность, цвет врозь, тонирование
@@ -1900,13 +1905,13 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
   // чего в сохранённом больше не бывает (убранные нейросети, опыты «Плавности», виды «Авто») стирается, убранные качества и частота переходят в оставшиеся.
   // Правит o на месте, говорит, изменилось ли что-то
   function plainSaved(o) {
-    const gone = Object.keys(o).filter((k) => /^(sr|still|nn)|^(rfDs|tlPred|tlPct|tlMode|tlF32|frcVec|frcChaos|frcHalf|frcDbg|gSmoothX|zn|znStr|znDbg|zb|zbStr|gNets|pilotLook|pilotOff|pilotOpen)$/.test(k));
+    const gone = Object.keys(o).filter((k) => /^(sr|still|nn)|^(rfDs|tlPred|tlPct|tlMode|tlF32|frcLast|frcClean|frcVec|frcChaos|frcHalf|frcDbg|gSmoothX|zn|znStr|znDbg|zb|zbStr|gNets|pilotLook|pilotOff|pilotOpen)$/.test(k));
     gone.forEach((k) => delete o[k]);
     let changed = gone.length > 0;
     const to = (k, v) => { o[k] = v; changed = true; };
-    for (const k of ['frc', 'frcLast']) { if (o[k] === 1 || o[k] === 3) to(k, 2); else if (o[k] === 4 || o[k] === 5) to(k, 6); }
+    if ('frc' in o) { to('smooth', o.frc > 0); delete o.frc; }      // был уровень (обычная, с нейросетью), остался выключатель
     if (o.frcFps === 48) to('frcFps', 0);
-    // 24 стиля «Экстра» стали пятью (25–29): выбранный и тот, что лежит под «Вернуть моё»
+    // 24 прежних стиля стали пятью (25–29): выбранный и тот, что лежит под «Вернуть моё»
     const style = (id) => ({ 1: 25, 12: 25, 19: 25, 22: 25, 5: 26, 9: 26, 13: 26, 15: 26, 18: 26, 2: 27, 10: 27, 11: 27, 16: 27, 17: 27, 7: 28, 8: 29, 23: 29, 24: 29, 3: 0, 4: 0, 6: 0, 14: 0, 20: 0, 21: 0 })[id];
     if (style(o.eStyle) !== undefined) to('eStyle', style(o.eStyle));
     if (o.eSaved && style(o.eSaved.eStyle) !== undefined) to('eSaved', { ...o.eSaved, eStyle: style(o.eSaved.eStyle) });
@@ -1927,7 +1932,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     if (full && !('scaler' in saved) && !Object.keys(saved).some((k) => /^g[A-Z]/.test(k))) o.scaler = 0;   // раньше по умолчанию было 0
     const flag = (k, v) => { if (!(k in saved)) o[k] = v; };
     flag('gHdr', !!saved.hdr);
-    if (saved.frc > 0 && !o.gSmooth) hiddenNow.push('Плавность');
+    if (saved.smooth && !o.gSmooth) hiddenNow.push('Плавность');
     if (saved.hdr && !o.gHfx && ['xBloom', 'xStreak', 'xAfter', 'xHeat', 'xDirt', 'xRays', 'hdrPre'].some((k) => saved[k])) hiddenNow.push('Эффекты HDR');
     return o;
   }
@@ -2009,18 +2014,19 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     hdrMask: 'Красит места, которые HDR делает ярче. Только для проверки, смотреть фильм так нельзя.',
     hdrRing: 'Хранит последние 2 секунды, чтобы ⌥B сохранил место, где HDR ошибся. Для разбора ошибок.',
 
-    frc: 'Достраивает промежуточные кадры, движение становится плавнее. Тяжёлое. Клавиши ⌥M. «Обычная»: работает на большинстве компьютеров. «С нейросетью»: движение точнее, особенно быстрое, но тяжелее, нейросеть скачивается один раз.',
-    frcClean: 'Только для «Обычной». Что показывать там, где расчёт не уверен. Левее: достроенный кадр, плавнее, но вокруг быстрых предметов бывает «желе». Правее: настоящий кадр, чище, но движение местами рывками. 40% подходит почти всегда.',
+    smooth: 'Нейросеть достраивает промежуточные кадры, движение становится плавнее. Тяжёлое, клавиши ⌥M. Нейросеть скачивается один раз. Если компьютер не успевает, плавность сама уменьшается или выключается, фильм идёт как есть.',
     frcFps: 'До скольких кадров в секунду достраивать. Ровнее всего «Как у экрана»: на экране 120 Гц будет 120. Меньше: легче для компьютера.',
     frcAdj: 'Сдвиг звука, если при включённой плавности он расходится с картинкой.',
-    rife: 'Скачивается кнопкой в панели «Плавность». Пока её нет, «С нейросетью» работает без неё.',
+    frcBlur: 'Размывает вдоль движения там, где сеть не уверена.',
+    frcStep: 'Во время фильма видно, достраиваются ли кадры. На паузе их можно листать стрелками ← →.',
+    rife: 'Скачивается сама, когда вы включаете плавность, или кнопкой здесь. Без неё плавность не работает.',
 
     amode: 'A: мыльное и старое, большинство 1080p. B: почти чистое, большинство 720p.',
     aWhen: 'Нейросеть для рисованного кадра. «Само на аниме» узнаёт рисованное по кадрам, обычно за полминуты. Плавные и нарисованные на компьютере мультфильмы может пропустить, тогда включите «Аниме» в «Улучшениях»: запомнится для фильма или всего сериала. Нагрузка заметная.',
     asize: 'Больше размер: чище линии, но сильнее нагрузка. Часто хватает S. Авто берёт самый большой, который тянет видеокарта.',
     gAnime: 'Кнопка «Аниме» в плеере: нейросети для рисованного. На обычных фильмах ничего не считается.',
-    gExtra: 'Кнопка «Экстра» в плеере: объём, цвет и стили поверх ваших настроек.',
-    eOn: 'Выключено: всё из «Экстры» убрано, настройки сохраняются.',
+    gExtra: 'Кнопка «Стили» в плеере: киношные стили, объём и цвет поверх ваших настроек.',
+    eOn: 'Выключено: стиль и ручки убраны, настройки сохраняются.',
     ePlans: 'Ближнее ярче и сочнее, дальнее спокойнее',
     eEye: 'Как будто сцена ярче экрана: плотнее контраст, живее цвет и детали.',
     eHdr: 'Приподнимает тени и придерживает света. HDR-экран не нужен.',
@@ -2031,7 +2037,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     eRemember: 'Остановитесь на кадре, цвет которого нравится, и нажмите.',
     eStyle: 'Готовый вид поверх картинки: ваших настроек или «Авто».',
     eStyleK: 'Насколько сильно виден стиль.',
-    eBefore: 'Держите: кадр без «Экстры».',
+    eBefore: 'Держите: кадр без стиля и ручек.',
   };
 
   // RAW = что сохранено, S = что действует. Рендер, облегчение, клавиши и панели читают только S.
@@ -2042,7 +2048,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     hfx: { flag: 'gHfx', btn: 'a-vxe', index: 12.3, up: 'hdr',
       keys: ['xBloom', 'xBloomV', 'xStreak', 'xStreakV', 'xStreakL', 'xAfter', 'xAfterL', 'xHeat', 'xHeatV', 'xDirt', 'xDirtV', 'xRays', 'xRaysV', 'xRaysL', 'hdrPre', 'hdrMask', 'hdrRing'] },
     smooth: { flag: 'gSmooth', btn: 'a-vxf', index: 12.4,
-      keys: ['frc', 'frcLast', 'frcFps', 'frcClean', 'frcAdj'] },
+      keys: ['smooth', 'frcFps', 'frcAdj'] },
     extra: { flag: 'gExtra', btn: 'a-vxx', index: 12.05,
       keys: ['eOn', 'eWin', 'ePlans', 'eEye', 'eHdr', 'eDense', 'eApart', 'eTone', 'eGrab', 'eGrabC', 'eGrabHas', 'eStyle', 'eStyleK', 'eSaved'] },
     anime: { flag: 'gAnime', btn: 'a-vxa', index: 12.6, keys: ['aWhen', 'amode', 'asize', 'aPick', 'aSeen'] },
@@ -2062,7 +2068,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
   // эти настройки меняют цену кадра: после правки облегчение начинается заново, а Плеер может снова пробовать 4K
   const EASE_KEYS = ['degrain', 'degrainK', 'degrainDust', 'pilot', 'volume', 'dehaze', 'autoEase', 'scaler', 'vibrance', 'on', 'hdr', 'split',
     'aWhen', 'amode', 'aPick', 'aSeen', 'asize', 'eOn', 'ePlans', 'eStyle',
-    'frc', 'frcFps',
+    'smooth', 'frcFps',
     'xBloom', 'xStreak', 'xAfter', 'xHeat', 'xDirt', 'xRays'];
   function put(k, v) {
     const same = RAW[k] === v;
@@ -2077,7 +2083,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     extra: {},
     hdr: { stop() { if (!st) return; hdrFree(st); st.snd = null; if (st.frc) { st.frc.fin = null; st.frc.have = false; } } },
     hfx: { start: hfxStart, stop: hfxStop },
-    smooth: { start: smoothStart, stop: smoothStop },
+    smooth: { stop: smoothStop },
     anime: { stop() { anPillOff(); anEyeFree(st); if (st && st.an) { st.an.quit = false; anFree(st); } } },
   };
   const groupLive = new Set();
@@ -2112,18 +2118,8 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     if (st.frc) { st.frc.fin = null; st.frc.have = false; }
   }
 
-  // давление на процессор и GPU от браузера (учитывает и температуру)
-  let pressure = null;
-  function smoothStart() {
-    try {
-      if (typeof PressureObserver !== 'function') return;
-      pressure = new PressureObserver((rec) => { const l = rec[rec.length - 1]; if (st && st.frc) st.frc.pressure = l.state; });
-      pressure.observe('cpu', { sampleInterval: 2000 }).catch(() => {});
-    } catch (e) { /* без наблюдателя *∕ }
-  }
   function smoothStop() {
-    pressure?.disconnect(); pressure = null;
-    if (st && st.frc) { frcOff(st); frcFreeRes(st.frc); st.frc.pressure = ''; }
+    if (st && st.frc) { frcOff(st); frcFreeRes(st.frc); }
     netStop();
   }
 
@@ -3786,435 +3782,74 @@ fn ld(q: vec2i, o: vec2i) -> f32 {
     return t;
   }
 
+  // кубическая выборка Киса за пять билинейных, at = место в точках кадра. Обычная выборка при дробном сдвиге мылит: мелкая фактура
+  // тает (поры кожи). a: боковые доли, 0,5 = Catmull-Rom, больше = резче. Шейдеру нужен линейный сэмплер samp
+  const wgslSharp = (a) => `fn sharp(img: texture_2d<f32>, at: vec2f) -> vec4f {
+  let px = 1.0 / vec2f(textureDimensions(img));
+  let c = floor(at - 0.5) + 0.5;
+  let f = at - c;
+  let w0 = f * (-${a} + f * (${2 * a} - ${a} * f));
+  let w3 = f * f * (-${a} + ${a} * f);
+  let w2 = f * (${a} + f * (${3 - 2 * a} - ${2 - a} * f));
+  let w = 1.0 - w0 - w3;
+  let a = (c - 1.0) * px;
+  let b = (c + w2 / w) * px;
+  let d = (c + 2.0) * px;
+  let k = vec4f(w0.x * w.y, w3.x * w.y, w.x * w0.y, w.x * w3.y);
+  let s = textureSampleLevel(img, samp, b, 0.0) * w.x * w.y
+    + textureSampleLevel(img, samp, vec2f(a.x, b.y), 0.0) * k.x + textureSampleLevel(img, samp, vec2f(d.x, b.y), 0.0) * k.y
+    + textureSampleLevel(img, samp, vec2f(b.x, a.y), 0.0) * k.z + textureSampleLevel(img, samp, vec2f(b.x, d.y), 0.0) * k.w;
+  return s / (w.x * w.y + k.x + k.y + k.z + k.w);
+}`;
+
   // ======================================================================
-  // Плавность (интерполяция кадров), 0.10.0: шейдеры
-  // Цепочка vx считается на кадр видео, как раньше. Поток движения (DIS-подобный: патчи 8×8, пирамида 1/4 → 1/8 → 1/16, вперёд и назад)
-  // и доверие к нему считаются на кадр видео, а «варп» (кадр между двумя соседними) на кадр экрана и отдаёт картинку итоговому проходу vx.
-  // Все циклы с константными границами, массивов с индексом-переменной нет (медленно на Apple GPU).
+  // Плавность (интерполяция кадров): шейдеры
+  // Цепочка vx считается на кадр видео, как раньше. Поток и маску пары соседних кадров считает нейросеть (net.js, rife-wgsl.js) на кадр видео,
+  // а кадр между ними строится на кадр экрана и отдаётся итоговому проходу vx.
   // ======================================================================
-  // уровень 0 пирамиды: (I, Ix, Iy) из кадра 1/4 (Y в красном канале)
-  const FS_FP0 = /* wgsl *∕ `
-@group(0) @binding(0) var src: texture_2d<f32>;
-fn Y0(c: vec2i) -> f32 { let d = vec2i(textureDimensions(src)); return textureLoad(src, clamp(c, vec2i(0), d - vec2i(1)), 0).r; }
-@fragment fn fs(vin: VO) -> @location(0) vec4f {
-  let c = vec2i(vin.pos.xy);
-  return vec4f(Y0(c), (Y0(c + vec2i(1, 0)) - Y0(c - vec2i(1, 0))) * 0.5, (Y0(c + vec2i(0, 1)) - Y0(c - vec2i(0, 1))) * 0.5, 0.0);
-}`;
-
-  // следующий уровень пирамиды: среднее 2×2 родителя + градиент
-  const FS_FPN = /* wgsl *∕ `
-@group(0) @binding(0) var src: texture_2d<f32>;
-fn Yb(c0: vec2i) -> f32 {
-  let d = vec2i(textureDimensions(src));
-  let dl = (d + vec2i(1)) / 2;
-  let c = clamp(c0, vec2i(0), dl - vec2i(1)) * 2;
-  let m = d - vec2i(1);
-  return (textureLoad(src, clamp(c, vec2i(0), m), 0).r + textureLoad(src, clamp(c + vec2i(1, 0), vec2i(0), m), 0).r
-        + textureLoad(src, clamp(c + vec2i(0, 1), vec2i(0), m), 0).r + textureLoad(src, clamp(c + vec2i(1, 1), vec2i(0), m), 0).r) * 0.25;
-}
-@fragment fn fs(vin: VO) -> @location(0) vec4f {
-  let c = vec2i(vin.pos.xy);
-  return vec4f(Yb(c), (Yb(c + vec2i(1, 0)) - Yb(c - vec2i(1, 0))) * 0.5, (Yb(c + vec2i(0, 1)) - Yb(c - vec2i(0, 1))) * 0.5, 0.0);
-}`;
-
-  // уровень 1/2 кадра (уточнение): (I, Ix, Iy) прямо из видео
-  const FS_FPH = /* wgsl *∕ `
-struct HU { texel: vec2f, pad: vec2f };
-@group(0) @binding(0) var samp: sampler;
-@group(0) @binding(1) var src: texture_external;
-@group(0) @binding(2) var<uniform> hu: HU;
-fn yy(uv: vec2f) -> f32 { return luma(textureSampleBaseClampToEdge(src, samp, uv).rgb); }
-@fragment fn fs(vin: VO) -> @location(0) vec4f {
-  let t = hu.texel;
-  return vec4f(yy(vin.uv), (yy(vin.uv + vec2f(t.x, 0.0)) - yy(vin.uv - vec2f(t.x, 0.0))) * 0.5, (yy(vin.uv + vec2f(0.0, t.y)) - yy(vin.uv - vec2f(0.0, t.y))) * 0.5, 0.0);
-}`;
-
-  // поток: один рабочий блок (8×8 потоков) = одна ячейка потока, поток = пиксель патча 8×8 вокруг центра ячейки; суммы по патчу идут через общую память.
-  // Выход: (u, v в пикселях уровня, остаток, сумма |∇|² патча). Грубейший уровень: перебор ±R целых; остальные: старт с потока грубого уровня ×2
-  // (или нуля, если ноль точнее), затем обратный Лукас-Канаде. Последовательный код на ячейку (по одному потоку) упирался в задержку, поэтому патч параллельный.
-  const CS_FLOW = /* wgsl *∕ `
-struct FP { lv: vec4f, a: vec4f, b: vec4f, c: vec4f };   // c.x = 1: у грубейшего уровня есть поток прошлой пары (cf)
-@group(0) @binding(0) var samp: sampler;
-@group(0) @binding(1) var tm: texture_2d<f32>;
-@group(0) @binding(2) var tg: texture_2d<f32>;
-@group(0) @binding(3) var cf: texture_2d<f32>;
-@group(0) @binding(4) var<uniform> fp: FP;
-@group(0) @binding(5) var outT: texture_storage_2d<rgba16float, write>;
-var<workgroup> sh: array<vec4f, 64>;
-var<workgroup> wgC: vec4f;
-fn T(p: vec2i) -> vec4f {
-  let d = vec2i(textureDimensions(tm));
-  return textureLoad(tm, clamp(p, vec2i(0), d - vec2i(1)), 0);
-}
-fn G(p: vec2f) -> f32 { return textureSampleLevel(tg, samp, p / fp.lv.xy, 0.0).r; }
-fn red(tid: u32, v: vec4f) -> vec4f {
-  sh[tid] = v;
-  for (var s = 32u; s > 0u; s = s >> 1u) {
-    workgroupBarrier();
-    if (tid < s) { sh[tid] += sh[tid + s]; }
-  }
-  workgroupBarrier();
-  let r = sh[0];
-  workgroupBarrier();
-  return r;
-}
-@compute @workgroup_size(8, 8) fn cs(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_id) lid: vec3u, @builtin(local_invocation_index) tid: u32) {
-  let cell = vec2i(wg.xy);
-  let stride = i32(fp.a.x);
-  let ac = cell * stride + vec2i(stride / 2);
-  let p = ac + vec2i(lid.xy) - vec2i(4);
-  let t = T(p);
-  let lim = fp.lv.x * 0.12;      // предел вектора: 12 % ширины кадра на этом уровне
-  let pc = vec2f(p) + vec2f(0.5);
-  if (tid == 0u) {
-    var c = vec4f(0.0);
-    if (fp.a.w > 0.5) { c = textureSampleLevel(cf, samp, (vec2f(ac) * 0.5) / (fp.b.xy * fp.b.z), 0.0); }
-    wgC = c;
-  }
-  let cs0 = workgroupUniformLoad(&wgC);
-  // «Классика+»: тонкий уровень считаем только там, где остаток грубого потока выше порога; в остальных ячейках берём грубый поток
-  if (fp.a.w > 0.5 && fp.b.w > 0.0 && cs0.z < fp.b.w) {
-    if (tid == 0u) { textureStore(outT, cell, vec4f(cs0.xy * 2.0, cs0.z, cs0.w)); }
-    return;
-  }
-  var u = vec2f(0.0);
-  if (fp.a.w > 0.5) {
-    u = cs0.xy * 2.0;
-    let r2 = red(tid, vec4f(abs(G(pc) - t.r), abs(G(pc + u) - t.r), 0.0, 0.0));
-    if (r2.x < r2.y * 0.85) { u = vec2f(0.0); }
-  } else {
-    var best = vec4f(1e9, 0.0, 0.0, 0.0);
-    let R = i32(fp.a.z);
-    let W = 2 * R + 1;
-    for (var k = 0; k < 2; k++) {
-      let c = i32(tid) + k * 64;
-      if (c < W * W + select(0, 1, fp.c.x > 0.5)) {
-        var uu = vec2f(f32(c % W - R), f32(c / W - R));
-        // предсказатель: поток этой ячейки в прошлой паре (постоянное движение): лишний кандидат без штрафа за длину, дальше радиуса перебора
-        if (c == W * W) { uu = clamp(textureLoad(cf, cell, 0).xy, vec2f(-lim), vec2f(lim)); }
-        var s = 0.0;
-        for (var j = 0; j < 8; j++) {
-          for (var i = 0; i < 8; i++) {
-            let q = ac + vec2i(i - 4, j - 4);
-            s += abs(G(vec2f(q) + vec2f(0.5) + uu) - T(q).r);
-          }
-        }
-        s = s * (1.0 / 64.0) + 0.003 * length(uu);
-        if (s < best.x) { best = vec4f(s, uu, 0.0); }
-      }
-    }
-    sh[tid] = best;
-    for (var s = 32u; s > 0u; s = s >> 1u) {
-      workgroupBarrier();
-      if (tid < s && sh[tid + s].x < sh[tid].x) { sh[tid] = sh[tid + s]; }
-    }
-    workgroupBarrier();
-    let bb = sh[0];
-    workgroupBarrier();
-    u = bb.yz;
-  }
-  let hh = red(tid, vec4f(t.g * t.g, t.g * t.b, t.b * t.b, 0.0));
-  let hxx = hh.x + 0.004;
-  let hyy = hh.z + 0.004;
-  let hxy = hh.y;
-  let det = hxx * hyy - hxy * hxy;
-  let iters = i32(fp.a.y);
-  for (var it = 0; it < 8; it++) {
-    if (it >= iters) { break; }
-    let e = G(pc + u) - t.r;
-    let bb = red(tid, vec4f(t.g * e, t.b * e, 0.0, 0.0));
-    var d = vec2f(hyy * bb.x - hxy * bb.y, hxx * bb.y - hxy * bb.x) / det;
-    let m = length(d);
-    if (m > 1.5) { d = d * (1.5 / m); }
-    u = u - d;
-  }
-  u = clamp(u, vec2f(-lim), vec2f(lim));
-  let fin = red(tid, vec4f(abs(G(pc + u) - t.r), 0.0, 0.0, 0.0));
-  if (tid == 0u) { textureStore(outT, cell, vec4f(u, fin.x * (1.0 / 64.0), hh.x + hh.z)); }
-}`;
-
-  // статистика пары (один рабочий блок): средний поток, разброс, остаток с потоком и без, доля слабых ячеек → ворота (fst[1] = поток годен, fst[0] = склейка).
-  // 0.11.2: ещё доля ячеек с несогласием потока вперёд/назад («замаскировано»), «хаос» сцены (EMA с разными скоростями: вверх быстро, вниз медленно = гистерезис) и его ворота
-  // fst[10] = состояние хаоса, fst[11] = доля ухода в повтор 0..1, fst[12] = доля замаскированных ячеек, fst[13] = доля несогласных ячеек
-  const CS_FSTAT = /* wgsl *∕ `
-@group(0) @binding(0) var fab: texture_2d<f32>;
-@group(0) @binding(1) var ya: texture_2d<f32>;
-@group(0) @binding(2) var yb: texture_2d<f32>;
-@group(0) @binding(3) var<storage, read_write> fst: array<f32, 16>;
-struct SU { a: vec4f, d: vec4f, e: vec4f };   // a: шаг ячеек, чистота; d: веса признаков доверия; e: их пороги (как в варпе)
-@group(0) @binding(4) var<uniform> su: SU;
-@group(0) @binding(5) var fbaT: texture_2d<f32>;
-var<workgroup> smA: array<vec4f, 256>;
-var<workgroup> smB: array<vec4f, 256>;
-fn red(tid: u32) {
-  for (var s = 128u; s > 0u; s = s >> 1u) {
-    workgroupBarrier();
-    if (tid < s) { smA[tid] += smA[tid + s]; smB[tid] += smB[tid + s]; }
-  }
-  workgroupBarrier();
-}
-@compute @workgroup_size(256) fn cs(@builtin(local_invocation_index) tid: u32) {
-  let cd = vec2i(textureDimensions(fab));
-  let n = cd.x * cd.y;
-  var acc = vec4f(0.0);
-  for (var k = i32(tid); k < n; k += 256) {
-    let f = textureLoad(fab, vec2i(k % cd.x, k / cd.x), 0);
-    acc += vec4f(f.x, f.y, 0.0, 1.0);
-  }
-  smA[tid] = acc;
-  smB[tid] = vec4f(0.0);
-  red(tid);
-  let mean = smA[0].xy / max(smA[0].w, 1.0);
-  workgroupBarrier();
-  var a2 = vec4f(0.0);
-  var b2 = vec4f(0.0);
-  let d1 = vec2i(textureDimensions(ya));
-  let stride = i32(su.a.x);
-  for (var k = i32(tid); k < n; k += 256) {
-    let cell = vec2i(k % cd.x, k / cd.x);
-    let f = textureLoad(fab, cell, 0);
-    let dv = length(f.xy - mean);
-    let an = clamp((cell * stride + vec2i(stride / 2)) / 2, vec2i(0), d1 - vec2i(1));
-    let za = abs(textureLoad(ya, an, 0).r - textureLoad(yb, an, 0).r);
-    // «шероховатость»: соседние ячейки двигаются по-разному (край движущегося предмета); у проезда камеры поле гладкое
-    let fr = textureLoad(fab, min(cell + vec2i(1, 0), cd - vec2i(1)), 0).xy;
-    let fd = textureLoad(fab, min(cell + vec2i(0, 1), cd - vec2i(1)), 0).xy;
-    let rough = max(length(f.xy - fr), length(f.xy - fd)) > 1.0 + 0.1 * length(f.xy);
-    // несогласие потока вперёд и назад: по вектору пришли в ячейку, обратный поток там должен вернуть назад
-    let dc = clamp(vec2i(floor((vec2f(cell * stride + vec2i(stride / 2)) + f.xy) / f32(stride))), vec2i(0), cd - vec2i(1));
-    let bk = textureLoad(fbaT, dc, 0).xy;
-    let incons = length(f.xy + bk) > 1.7 + 0.1 * length(f.xy);
-    // оценка доли замаскированного по потоку: те же признаки и веса, что в варпе (без разницы цвета: она считается по пикселям)
-    let vm = length(f.xy);
-    let rg4 = max(max(length(textureLoad(fab, min(cell + vec2i(1, 0), cd - vec2i(1)), 0).xy - f.xy), length(textureLoad(fab, max(cell - vec2i(1, 0), vec2i(0)), 0).xy - f.xy)),
-                  max(length(textureLoad(fab, min(cell + vec2i(0, 1), cd - vec2i(1)), 0).xy - f.xy), length(textureLoad(fab, max(cell - vec2i(0, 1), vec2i(0)), 0).xy - f.xy)));
-    let cq = mix(1.0, 1.0 - smoothstep(su.e.x + 0.1 * vm, su.e.y + 0.1 * vm, length(f.xy + bk)), su.d.x) * mix(1.0, 1.0 - smoothstep(su.e.z + 0.1 * vm, su.e.w + 0.1 * vm, rg4), su.d.y);
-    a2 += vec4f(dv, select(0.0, 1.0, rough), f.z, za);
-    b2 += vec4f(select(0.0, 1.0, f.z > 0.06), 1.0 - cq, select(0.0, 1.0, incons), 0.0);
-  }
-  smA[tid] = a2;
-  smB[tid] = b2;
-  red(tid);
-  if (tid == 0u) {
-    let inv = 1.0 / f32(max(n, 1));
-    let dev = smA[0].x * inv;
-    let outl = smA[0].y * inv;
-    let res = smA[0].z * inv;
-    let zres = smA[0].w * inv;
-    let low = smB[0].x * inv;
-    let cut = (zres > 0.07 && res > 0.6 * zres) || res > 0.14;
-    let g2 = select(1.0, 0.0, cut);
-    fst[0] = select(0.0, 1.0, cut);
-    fst[1] = g2;
-    fst[3] = res;
-    fst[4] = zres;
-    fst[5] = outl;
-    fst[6] = low;
-    fst[7] = mean.x;
-    fst[8] = mean.y;
-    fst[9] = dev;
-    // хаос: много «шероховатых» и слабых ячеек. Вверх быстро (0,55 за пару), вниз медленно (0,12): плавный уход в повтор и возврат с гистерезисом
-    let raw = clamp(smoothstep(0.20, 0.55, low), 0.0, 1.0);
-    var cst = fst[10];
-    if (!cut) { cst = cst + select(0.12, 0.55, raw > cst) * (raw - cst); }
-    fst[10] = cst;
-    let c0 = mix(0.80, 0.30, su.a.y);
-    fst[11] = select(0.0, smoothstep(c0, c0 + 0.30, cst), su.a.y > 0.01);
-    fst[12] = smB[0].y * inv;
-    fst[13] = smB[0].z * inv;
-  }
-}`;
-
-  // 0.11.2: медиана потока 3×3 только по выбросам: если ячейка согласна меньше чем с тремя из восьми соседей (в пределах 1 px + 15% длины), берётся покомпонентная медиана,
-  // иначе вектор остаётся как есть (края и тонкие предметы не размываются там, где поле гладкое)
-  const CS_FMED = /* wgsl *∕ `
-@group(0) @binding(0) var src: texture_2d<f32>;
-@group(0) @binding(1) var dst: texture_storage_2d<rgba16float, write>;
-fn L(p: vec2i, d: vec2i) -> vec4f { return textureLoad(src, clamp(p, vec2i(0), d - vec2i(1)), 0); }
-fn med9(a0: f32, a1: f32, a2: f32, a3: f32, a4: f32, a5: f32, a6: f32, a7: f32, a8: f32) -> f32 {
-  var p0 = a0; var p1 = a1; var p2 = a2; var p3 = a3; var p4 = a4; var p5 = a5; var p6 = a6; var p7 = a7; var p8 = a8;
-  var t = 0.0;
-  t = min(p1, p2); p2 = max(p1, p2); p1 = t;
-  t = min(p4, p5); p5 = max(p4, p5); p4 = t;
-  t = min(p7, p8); p8 = max(p7, p8); p7 = t;
-  t = min(p0, p1); p1 = max(p0, p1); p0 = t;
-  t = min(p3, p4); p4 = max(p3, p4); p3 = t;
-  t = min(p6, p7); p7 = max(p6, p7); p6 = t;
-  t = min(p1, p2); p2 = max(p1, p2); p1 = t;
-  t = min(p4, p5); p5 = max(p4, p5); p4 = t;
-  t = min(p7, p8); p8 = max(p7, p8); p7 = t;
-  t = min(p0, p3); p3 = max(p0, p3); p0 = t;
-  t = min(p5, p8); p8 = max(p5, p8); p5 = t;
-  t = min(p4, p7); p7 = max(p4, p7); p4 = t;
-  t = min(p3, p6); p6 = max(p3, p6); p3 = t;
-  t = min(p1, p4); p4 = max(p1, p4); p1 = t;
-  t = min(p2, p5); p5 = max(p2, p5); p2 = t;
-  t = min(p4, p7); p7 = max(p4, p7); p4 = t;
-  t = min(p4, p2); p2 = max(p4, p2); p4 = t;
-  t = min(p6, p4); p4 = max(p6, p4); p6 = t;
-  t = min(p4, p2); p2 = max(p4, p2); p4 = t;
-  return p4;
-}
-@compute @workgroup_size(8, 8) fn cs(@builtin(global_invocation_id) g: vec3u) {
-  let d = vec2i(textureDimensions(src));
-  if (i32(g.x) >= d.x || i32(g.y) >= d.y) { return; }
-  let p = vec2i(g.xy);
-  let c = L(p, d);
-  let n0 = L(p + vec2i(-1, -1), d); let n1 = L(p + vec2i(0, -1), d); let n2 = L(p + vec2i(1, -1), d);
-  let n3 = L(p + vec2i(-1, 0), d);                                    let n5 = L(p + vec2i(1, 0), d);
-  let n6 = L(p + vec2i(-1, 1), d); let n7 = L(p + vec2i(0, 1), d); let n8 = L(p + vec2i(1, 1), d);
-  let tol = 1.0 + 0.15 * length(c.xy);
-  let agree = select(0.0, 1.0, length(n0.xy - c.xy) < tol) + select(0.0, 1.0, length(n1.xy - c.xy) < tol) + select(0.0, 1.0, length(n2.xy - c.xy) < tol)
-            + select(0.0, 1.0, length(n3.xy - c.xy) < tol) + select(0.0, 1.0, length(n5.xy - c.xy) < tol)
-            + select(0.0, 1.0, length(n6.xy - c.xy) < tol) + select(0.0, 1.0, length(n7.xy - c.xy) < tol) + select(0.0, 1.0, length(n8.xy - c.xy) < tol);
-  var o = c;
-  if (agree < 2.5) {
-    o = vec4f(med9(n0.x, n1.x, n2.x, n3.x, c.x, n5.x, n6.x, n7.x, n8.x), med9(n0.y, n1.y, n2.y, n3.y, c.y, n5.y, n6.y, n7.y, n8.y), c.z, c.w);
-  }
-  textureStore(dst, p, o);
-}`;
-
-  // доверие к потоку пары по ячейкам: годен ли вектор от каждого из двух кадров и насколько сдвигать (гладко, без резкой границы)
-  const CS_FCONF = /* wgsl *∕ `
-struct CU { a: vec4f };      // a: шаг ячеек, чистота
-@group(0) @binding(0) var fab: texture_2d<f32>;
-@group(0) @binding(1) var fba: texture_2d<f32>;
-@group(0) @binding(2) var<uniform> cu: CU;
-@group(0) @binding(3) var outT: texture_storage_2d<rgba16float, write>;
-fn valid(p: vec2i, d: vec2i, f: texture_2d<f32>, b: texture_2d<f32>) -> f32 {
-  let c = clamp(p, vec2i(0), d - vec2i(1));
-  let v = textureLoad(f, c, 0);
-  let stride = cu.a.x;
-  let there = clamp(vec2i(floor((vec2f(c) * stride + vec2f(stride * 0.5) + v.xy) / stride)), vec2i(0), d - vec2i(1));
-  let e = length(v.xy + textureLoad(b, there, 0).xy);
-  let t = 1.0 + 0.1 * length(v.xy);
-  let k = cu.a.y;
-  // и остаток патча: вектор может сходиться сам с собой и всё равно показывать не туда
-  return (1.0 - smoothstep(t * (1.0 - 0.4 * k), 3.0 * t, e)) * (1.0 - smoothstep(0.06 - 0.03 * k, 0.16 - 0.06 * k, v.z));
-}
-@compute @workgroup_size(8, 8) fn cs(@builtin(global_invocation_id) g: vec3u) {
-  let d = vec2i(textureDimensions(fab));
-  if (i32(g.x) >= d.x || i32(g.y) >= d.y) { return; }
-  let p = vec2i(g.xy);
-  var sum = 0.0;
-  var n = 0.0;
-  for (var j = -2; j <= 2; j++) {
-    for (var i = -2; i <= 2; i++) {
-      let o = p + vec2i(i, j);
-      let wt = f32((3 - abs(i)) * (3 - abs(j)));
-      sum += wt * max(valid(o, d, fab, fba), valid(o, d, fba, fab));
-      n += wt;
-    }
-  }
-  textureStore(outT, p, vec4f(valid(p, d, fab, fba), valid(p, d, fba, fab), smoothstep(0.25, 0.75, sum / n), 1.0));
-}`;
-
   // обработанный кадр в очередь плавности (другой формат, поэтому проход, а не копия)
   const FS_FCOPY = /* wgsl *∕ `
 @group(0) @binding(0) var src: texture_2d<f32>;
 @fragment fn fs(vin: VO) -> @location(0) vec4f { return textureLoad(src, vec2i(vin.pos.xy), 0); }`;
 
-  // варп: кадр между A и B в положении x. Берётся один ближайший настоящий кадр и сдвигается по своему потоку; там, где он не годен
-  // (фон закрыт или открылся), берётся соседний. Сомневаемся: меньше сдвиг, а не смесь. Неподвижные надписи не двигаются.
-  const FS_WARP = /* wgsl *∕ `
-fn dist(a: vec3f, b: vec3f) -> f32 { return dot(abs(a - b), vec3f(0.3333)); }
-// в обоих кадрах тут одно и то же
-fn same(uv: vec2f) -> f32 { return 1.0 - smoothstep(0.008, 0.03, dist(cA(uv), cB(uv))); }
-// и это край, а не ровное место. px: пиксель кадра в uv
-fn still(uv: vec2f, px: vec2f) -> f32 {
-  let o = px * 1.5;
-  let edge = dist(cA(uv + vec2f(o.x, 0.0)), cA(uv - vec2f(o.x, 0.0))) + dist(cA(uv + vec2f(0.0, o.y)), cA(uv - vec2f(0.0, o.y)));
-  return same(uv) * smoothstep(0.12, 0.3, edge);
-}
-// надпись здесь или в 3 пикселях рядом: прикрывает и кайму вокруг букв
-fn stillNear(uv: vec2f, px: vec2f) -> f32 {
-  let o = px * 3.0;
-  return max(still(uv, px), max(max(still(uv + vec2f(o.x, 0.0), px), still(uv - vec2f(o.x, 0.0), px)), max(still(uv + vec2f(0.0, o.y), px), still(uv - vec2f(0.0, o.y), px))));
-}
-struct WU { a: vec4f, b: vec4f, c: vec4f };      // a: x, -, -, поток пары годен; b: пиксель уровня потока в uv, uv в поток; c: пиксель кадра в uv
-@group(0) @binding(0) var samp: sampler;
-@group(0) @binding(1) var ta: texture_2d<f32>;
-@group(0) @binding(2) var tb: texture_2d<f32>;
-@group(0) @binding(3) var fab: texture_2d<f32>;
-@group(0) @binding(4) var fba: texture_2d<f32>;
-@group(0) @binding(5) var<uniform> w: WU;
-@group(0) @binding(6) var<storage, read> fst: array<f32, 16>;
-@group(0) @binding(7) var cnf: texture_2d<f32>;
-fn cA(uv: vec2f) -> vec3f { return textureSampleLevel(ta, samp, uv, 0.0).rgb; }
-fn cB(uv: vec2f) -> vec3f { return textureSampleLevel(tb, samp, uv, 0.0).rgb; }
-fn cF(uv: vec2f, back: bool) -> vec3f { if (back) { return cB(uv); } return cA(uv); }
-// поток в долях кадра: от A к B, при back от B к A
-fn flowAt(uv: vec2f, back: bool) -> vec2f {
-  if (back) { return textureSampleLevel(fba, samp, uv * w.b.zw, 0.0).xy * w.b.xy; }
-  return textureSampleLevel(fab, samp, uv * w.b.zw, 0.0).xy * w.b.xy;
-}
-// (годен поток от A, годен поток от B, насколько сдвигать)
-fn conf(uv: vec2f) -> vec3f { return textureSampleLevel(cnf, samp, uv * w.b.zw, 0.0).xyz; }
-// откуда брать цвет в точке uv на расстоянии s (в долях пары) от своего кадра: два шага по собственному потоку кадра
-fn pick(uv: vec2f, s: f32, back: bool) -> vec2f {
-  var v = flowAt(uv, back);
-  v = flowAt(uv - s * v, back);
-  v = flowAt(uv - s * v, back);
-  return uv - s * v;
-}
-@fragment fn fs(vin: VO) -> @location(0) vec4f {
-  let uv = vin.uv;
-  let x = w.a.x;
-  let back = x >= 0.5;
-  let gate = w.a.w * fst[1] * (1.0 - fst[11]);
-  if (gate <= 0.001) { return vec4f(cF(uv, back), 1.0); }
-  let d = select(x, 1.0 - x, back);
-  let stl = stillNear(uv, w.c.xy);
-  let q = conf(uv).z * gate;
-  // сомневаемся: меньше сдвиг, а не смесь двух кадров
-  let s = d * q * (1.0 - stl);
-  let y = pick(uv, s, back);
-  var col = cF(y, back);
-  if (s > 0.001) {
-    let cy = conf(y);
-    var okC = select(cy.x, cy.y, back);
-    // в своём кадре под вектором надпись, а здесь её нет: не тащим букву за фоном
-    if (length((y - uv) / w.c.xy) > 2.0) { okC *= 1.0 - still(y, w.c.xy) * (1.0 - stl); }
-    if (okC < 0.995) {
-      // точка своего кадра пропадает в соседнем или вектор ложный: берём соседний, если там поток годен
-      let n = pick(uv, 1.0 - s, !back);
-      let cn = conf(n);
-      col = mix(col, cF(n, !back), (1.0 - okC) * select(cn.x, cn.y, !back) * q);
-    }
-  }
-  // второй кадр весом по x, чтобы посередине пары картинка не перескакивала: сдвинутый, а если сдвига нет, на месте (кроме надписей)
-  if (s > 0.001) {
-    col = mix(col, cF(pick(uv, (1.0 - d) * q * (1.0 - stl), !back), !back), d);
-  } else if (stl < 0.5) {
-    col = mix(col, cF(uv, !back), d);
-  }
-  return vec4f(col, 1.0);
-}`;
-
-  // «С нейросетью»: пара для сети (вход, решение, выход) и показ по её потоку и маске
-  const netPairSrc = ({ W, H, PW, PH, N }, f16) => `${f16 ? 'enable f16;\n' : ''}alias T = ${f16 ? 'f16' : 'f32'};
+  // пара для сети (вход, решение, выход) и показ по её потоку и маске
+  // ref = ширина основной сети: движение считается в её точках; fast = сдвиг за пару, с которого точка быстрая; GW, GH, GN: вход RIFE-Next
+  const netPairSrc = ({ W, H, PW, PH, N, ref = W, fast, GW = 1, GH = 1, GN = 1 }, f16) => `${f16 ? 'enable f16;\n' : ''}alias T = ${f16 ? 'f16' : 'f32'};
 const W = ${W}u; const H = ${H}u; const PW = ${PW}u; const PH = ${PH}u; const N = ${N}u;
-// Размеры сети приходят заголовком: W, H (картинка), PW, PH (дополненные краем до кратных 64), N (отсчётов на сторону точки), T (f16 или f32)
+const GW = ${GW}u; const GH = ${GH}u; const GN = ${GN}u;
+const MOVE = ${(W / ref).toFixed(6)}; const FAST = ${(fast * W / ref).toFixed(6)};
+// Размеры приходят заголовком: W, H (картинка пары), PW, PH (дополненные краем до кратных 64), N (отсчётов на сторону точки), T (f16 или f32),
+// GW, GH, GN (яркостный вход RIFE-Next: свой размер, кадр растянут на него), MOVE и FAST (сдвиги «точка сдвинулась» и «быстро», в точках пары)
 const SIZE = vec2u(W, H);
 const AREA = W * H;
 const REPEAT = 0.15;          // средняя разница кадров в уровнях 0–255 ниже этой: тот же кадр
 const CUT_DIFF = 33.0;        // склейка: кадры разные, и даже сдвинутые сетью не сходятся (1 % худших точек)
 const CUT_ERR = 115.0;
 const FIXED = 8.0;            // дробные доли уровня в целых суммах
+const CELL = 8u;              // сомнение сети считается по блокам CELL×CELL точек: один блок на рабочую группу
+const DOUBT_FROM = 10.0;      // расхождение сдвинутых кадров, взвешенное их смешением: с этого сомневаемся,
+const DOUBT_FULL = 20.0;      // с этого полностью
+const WIDEN = 3;              // сомнение расширяется на столько блоков в каждую сторону
+const SPREAD = 4;             // и смягчается по стольким же, чтобы не было края
+const CW = (W + CELL - 1u) / CELL;
+const CH = (H + CELL - 1u) / CELL;
+const CELLS = CW * CH;
 
 @group(0) @binding(0) var samp: sampler;
 @group(0) @binding(1) var tA: texture_2d<f32>;
 @group(0) @binding(2) var tB: texture_2d<f32>;
 @group(0) @binding(3) var<storage, read_write> img: array<vec4<T>>;
-@group(0) @binding(4) var<storage, read_write> acc: array<atomic<u32>, 257>;      // [0] сумма разниц кадров, дальше гистограмма расхождения
+@group(0) @binding(4) var<storage, read_write> acc: array<atomic<u32>, 259>;      // [0] сумма разниц кадров, дальше гистограмма расхождения, [257] сдвинувшиеся точки, [258] быстрые
 @group(0) @binding(5) var<storage, read> grids: array<u32>;
 @group(0) @binding(6) var<storage, read_write> ind: array<u32>;
 @group(0) @binding(7) var<storage, read> flw: array<vec4f>;
-@group(0) @binding(8) var<storage, read> mf: array<vec4f>;
+@group(0) @binding(8) var<storage, read> mf: array<vec4<T>>;
 @group(0) @binding(9) var oF: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(10) var oM: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(11) var<storage, read_write> err: array<f32>;
-@group(0) @binding(12) var<storage, read_write> verdict: array<u32, 4>;        // [0] 0 = движение, 1 = повтор, 2 = склейка; [1] разница; [2] расхождение
+@group(0) @binding(12) var<storage, read_write> verdict: array<u32, 4>;        // [0] 0 = движение, 1 = повтор, 2 = склейка; [1] разница; [2] быстрых точек из 1000; [3] сдвинувшихся
+@group(0) @binding(13) var<storage, read_write> cell: array<f32>;              // четыре слоя по CELLS: среднее блока, порог, расширенное, смягчённое
+@group(0) @binding(14) var<storage, read_write> gray: array<vec4<T>>;
 
 // точка сети из кадра: N×N выборок по своему пятну
 fn reduce(t: texture_2d<f32>, p: vec2u) -> vec4<T> {
@@ -4232,6 +3867,23 @@ fn reduce(t: texture_2d<f32>, p: vec2u) -> vec4<T> {
   let q = g.y * PW + g.x;
   img[q] = reduce(tA, p);
   img[q + PW * PH] = reduce(tB, p);
+}
+
+// яркость кадра для RIFE-Next: кадр растянут на GW×GH, GN×GN выборок по пятну точки
+fn luma(t: texture_2d<f32>, p: vec2u) -> vec4<T> {
+  var s = 0.0;
+  for (var j = 0u; j < GN; j++) {
+    for (var i = 0u; i < GN; i++) {
+      s += dot(textureSampleLevel(t, samp, (vec2f(p) + (vec2f(f32(i), f32(j)) + 0.5) / f32(GN)) / vec2f(vec2u(GW, GH)), 0.0).rgb, vec3f(0.2126, 0.7152, 0.0722));
+    }
+  }
+  return vec4<T>(vec4f(s / f32(GN * GN), 0.0, 0.0, 0.0));
+}
+@compute @workgroup_size(8, 8) fn grays(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= GW || g.y >= GH) { return; }
+  let q = g.y * GW + g.x;
+  gray[q] = luma(tA, g.xy);
+  gray[q + GW * GH] = luma(tB, g.xy);
 }
 
 fn levels(a: vec3f, b: vec3f) -> f32 { return dot(abs(a - b), vec3f(85.0)); }     // среднее по каналам × 255
@@ -4259,11 +3911,59 @@ var<workgroup> part: array<f32, 64>;
   for (var i = 0u; i < arrayLength(&grids); i++) { ind[i] = select(grids[i], 0u, same); }
 }
 
+// сомнение: где сдвинутые A и B расходятся, а маска их смешивает, там две позы друг на друге. Заслонения не в счёт: там маска уверена
+@compute @workgroup_size(8, 8) fn cells(@builtin(workgroup_id) w: vec3u, @builtin(global_invocation_id) g: vec3u, @builtin(local_invocation_index) li: u32) {
+  let p = min(g.xy, SIZE - 1u);
+  let m = 1.0 / (1.0 + exp(-f32(mf[(p.y * PW + p.x) * 3u].x)));
+  part[li] = err[p.y * W + p.x] * 4.0 * m * (1.0 - m);
+  workgroupBarrier();
+  if (li != 0u) { return; }
+  var s = 0.0;
+  for (var i = 0; i < 64; i++) { s += part[i]; }
+  cell[w.y * CW + w.x] = s / 64.0;
+}
+fn cellAt(layer: u32, p: vec2i) -> f32 {
+  let c = vec2u(clamp(p, vec2i(0), vec2i(vec2u(CW, CH)) - 1));
+  return cell[layer * CELLS + c.y * CW + c.x];
+}
+// дальше по точке на блок
+@compute @workgroup_size(8, 8) fn doubt(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= CW || g.y >= CH) { return; }
+  var s = 0.0;
+  for (var j = -1; j <= 1; j++) {
+    for (var i = -1; i <= 1; i++) { s += cellAt(0u, vec2i(g.xy) + vec2i(i, j)); }
+  }
+  cell[CELLS + g.y * CW + g.x] = clamp((s / 9.0 - DOUBT_FROM) / (DOUBT_FULL - DOUBT_FROM), 0.0, 1.0);
+}
+@compute @workgroup_size(8, 8) fn widen(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= CW || g.y >= CH) { return; }
+  var m = 0.0;
+  for (var j = -WIDEN; j <= WIDEN; j++) {
+    for (var i = -WIDEN; i <= WIDEN; i++) { m = max(m, cellAt(1u, vec2i(g.xy) + vec2i(i, j))); }
+  }
+  cell[2u * CELLS + g.y * CW + g.x] = m;
+}
+@compute @workgroup_size(8, 8) fn spread(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= CW || g.y >= CH) { return; }
+  var s = 0.0;
+  for (var j = -SPREAD; j <= SPREAD; j++) {
+    for (var i = -SPREAD; i <= SPREAD; i++) { s += cellAt(2u, vec2i(g.xy) + vec2i(i, j)); }
+  }
+  cell[3u * CELLS + g.y * CW + g.x] = s / f32((2 * SPREAD + 1) * (2 * SPREAD + 1));
+}
+// сомнение в точке сети: плавно между центрами блоков
+fn hold(p: vec2u) -> f32 {
+  let c = (vec2f(p) + 0.5) / f32(CELL) - 0.5;
+  let f = fract(c);
+  let i = vec2i(floor(c));
+  return mix(mix(cellAt(3u, i), cellAt(3u, i + vec2i(1, 0)), f.x), mix(cellAt(3u, i + vec2i(0, 1)), cellAt(3u, i + 1), f.x), f.y);
+}
+
 @compute @workgroup_size(8, 8) fn output(@builtin(global_invocation_id) g: vec3u) {
   if (any(g.xy >= SIZE)) { return; }
   let q = g.y * PW + g.x;
   textureStore(oF, g.xy, flw[q] / vec4f(vec2f(SIZE), vec2f(SIZE)));      // поток в долях кадра
-  textureStore(oM, g.xy, vec4f(1.0 / (1.0 + exp(-mf[q * 3u].x)), 0.0, 0.0, 1.0));
+  textureStore(oM, g.xy, vec4f(1.0 / (1.0 + exp(-f32(mf[q * 3u].x))), hold(g.xy), 0.0, 1.0));
 }
 
 // расхождение кадров, сдвинутых потоком в середину пары
@@ -4292,6 +3992,10 @@ fn at(fr: u32, p: vec2f) -> vec3f {
     }
   }
   atomicAdd(&acc[1u + min(u32(s / 9.0), 255u)], 1u);
+  let f = flw[g.y * PW + g.x];
+  let d = length(f.zw - f.xy);
+  if (d > MOVE) { atomicAdd(&acc[257], 1u); }
+  if (d > FAST) { atomicAdd(&acc[258], 1u); }
 }
 @compute @workgroup_size(1) fn decide() {
   let need = max(AREA / 100u, 1u);
@@ -4303,10 +4007,13 @@ fn at(fr: u32, p: vec2f) -> vec3f {
     sum += f32(n) * (f32(b) + 0.5);
   }
   let e = sum / f32(need);
-  verdict[2] = bitcast<u32>(e);
+  verdict[2] = atomicLoad(&acc[258]) * 1000u / AREA;
+  verdict[3] = atomicLoad(&acc[257]) * 1000u / AREA;
   if (bitcast<f32>(verdict[1]) >= CUT_DIFF && e >= CUT_ERR) { verdict[0] = 2u; }
 }`;
+  const FRC_BITE = 0.75;      // резкость выборки цвета в достроенных кадрах (см. wgslSharp)
   const FS_NET = /* wgsl *∕ `
+${wgslSharp(FRC_BITE)}
 fn dist(a: vec3f, b: vec3f) -> f32 { return dot(abs(a - b), vec3f(0.3333)); }
 // в обоих кадрах тут одно и то же
 fn same(uv: vec2f) -> f32 { return 1.0 - smoothstep(0.008, 0.03, dist(cA(uv), cB(uv))); }
@@ -4321,34 +4028,53 @@ fn stillNear(uv: vec2f, px: vec2f) -> f32 {
   let o = px * 3.0;
   return max(still(uv, px), max(max(still(uv + vec2f(o.x, 0.0), px), still(uv - vec2f(o.x, 0.0), px)), max(still(uv + vec2f(0.0, o.y), px), still(uv - vec2f(0.0, o.y), px))));
 }
-struct NU { a: vec4f };      // a: x, пара движется
+struct NU { a: vec4f };      // a: t, пара движется, смаз, точная выборка 0…1
+// доля сомнения сети в расчёте кадра: с целым быстрые сцены дальше от настоящего кадра. Смаз берёт сомнение целиком
+const DOUBT = 0.5;
 @group(0) @binding(0) var samp: sampler;
 @group(0) @binding(1) var ta: texture_2d<f32>;
 @group(0) @binding(2) var tb: texture_2d<f32>;
 @group(0) @binding(3) var tf: texture_2d<f32>;      // поток из середины пары в A (xy) и в B (zw), в долях кадра
-@group(0) @binding(4) var tm: texture_2d<f32>;      // доля A
+@group(0) @binding(4) var tm: texture_2d<f32>;      // доля A (r) и сомнение сети 0…1 (g)
 @group(0) @binding(5) var<uniform> w: NU;
 @group(0) @binding(6) var<storage, read> verdict: array<u32, 4>;
 fn flow(uv: vec2f) -> vec4f { return textureSampleLevel(tf, samp, uv, 0.0); }
 fn cA(uv: vec2f) -> vec3f { return textureSampleLevel(ta, samp, uv, 0.0).rgb; }
 fn cB(uv: vec2f) -> vec3f { return textureSampleLevel(tb, samp, uv, 0.0).rgb; }
+// цвет по сдвигу: доля f от точной выборки, обычная между точками мылит. Где сеть сомневается, f мало: резкая ошибка заметнее мягкой
+fn moved(img: texture_2d<f32>, uv: vec2f, f: f32) -> vec3f {
+  if (f >= 1.0) { return sharp(img, uv * vec2f(textureDimensions(img))).rgb; }
+  let plain = textureSampleLevel(img, samp, uv, 0.0).rgb;
+  if (f <= 0.0) { return plain; }
+  return mix(plain, sharp(img, uv * vec2f(textureDimensions(img))).rgb, f);
+}
 // неподвижная надпись: сеть тащит её за фоном, поэтому буквы и кайма вокруг берутся на месте
 fn held(uv: vec2f) -> f32 {
   let here = same(uv);
   if (here <= 0.0) { return 0.0; }
   return here * stillNear(uv, 1.0 / vec2f(textureDimensions(ta)));
 }
+// смаз: среднее 9 проб вдоль движения, step = вся длина в долях кадра
+fn smear(src: texture_2d<f32>, uv: vec2f, step: vec2f) -> vec3f {
+  var c = vec3f(0.0);
+  for (var i = 0; i < 9; i++) { c += textureSampleLevel(src, samp, uv + (f32(i) / 8.0 - 0.5) * step, 0.0).rgb; }
+  return c / 9.0;
+}
 @fragment fn fs(vin: VO) -> @location(0) vec4f {
   let uv = vin.uv;
-  let x = w.a.x;
+  let t = w.a.x;
   var kind = 3u;                                     // пара без движения: ближайший настоящий кадр
   if (w.a.y > 0.5) { kind = verdict[0]; }
   // повтор показывает A, склейка и пара без движения меняют кадр на середине
-  if (kind == 1u || x < 0.002) { return vec4f(cA(uv), 1.0); }
-  if (kind != 0u || x > 0.998) {
-    if (x < 0.5) { return vec4f(cA(uv), 1.0); }
+  if (kind == 1u || t < 0.002) { return vec4f(cA(uv), 1.0); }
+  if (kind != 0u || t > 0.998) {
+    if (t < 0.5) { return vec4f(cA(uv), 1.0); }
     return vec4f(cB(uv), 1.0);
   }
+  let doubt = textureSampleLevel(tm, samp, uv, 0.0).g;  // сомнение сети
+  let k = doubt * DOUBT;
+  // положение в этой точке: при сомнении ближе к настоящему кадру
+  let x = select(1.0 - (1.0 - t) * (1.0 - 0.5 * k), t * (1.0 - 0.5 * k), t < 0.5);
   // через точку uv в момент x проходит то, что в середине пары было в q
   var q = uv;
   for (var i = 0; i < 3; i++) { let f = flow(q); q = uv + (0.5 - x) * (f.zw - f.xy); }
@@ -4358,8 +4084,27 @@ fn held(uv: vec2f) -> f32 {
   let m = textureSampleLevel(tm, samp, q, 0.0).r;
   let ka = m * (1.0 - x);
   let kb = (1.0 - m) * x;
-  let col = mix(cB(uv + (1.0 - x) * v + bend), cA(uv - x * v + bend), ka / (ka + kb + 1e-6));
-  return vec4f(mix(col, mix(cA(uv), cB(uv), x), held(uv)), 1.0);
+  var share = ka / (ka + kb + 1e-6);
+  // при сомнении поза выбирается одна: чем оно сильнее, тем круче переход от A к B. У самой середины пары сторона тоже одна (0,54)
+  if (k > 0.0) {
+    let y = select(t, mix(t, 0.54, k), abs(t - 0.5) < 0.04);
+    let c = clamp(m, 0.001, 0.999);
+    share = 1.0 / (1.0 + (1.0 - c) / c * pow((y + 0.001) / (1.001 - y), 1.0 + 11.0 * k));
+  }
+  let pa = uv - x * v + bend;
+  let pb = uv + (1.0 - x) * v + bend;
+  var col: vec3f;
+  if (w.a.z > 0.0 && k > 0.0) {      // где сеть сомневается, край размыт вдоль пути: до половины пути за пару, не длиннее 64 точек
+    let dims = vec2f(textureDimensions(ta));
+    let path = v * dims;
+    let len = length(path);
+    let step = path / max(len, 0.001) * min(0.5 * len * doubt, 64.0) / dims;
+    col = mix(smear(tb, pb, step), smear(ta, pa, step), share);
+  } else {
+    let fine = w.a.w * (1.0 - k);
+    col = mix(moved(tb, pb, fine), moved(ta, pa, fine), share);
+  }
+  return vec4f(mix(col, mix(cA(uv), cB(uv), t), held(uv)), 1.0);
 }`;
 
   // ======================================================================
@@ -4420,9 +4165,9 @@ fn held(uv: vec2f) -> f32 {
         if (!pipe) { pipe = make(); variants.set(key, pipe); }
         return pipe;
       };
-      // xt: вариант с «Экстра» (без него текст шейдера прежний)
+      // xt: вариант со стилями и ручками (без него текст шейдера прежний)
       // look: проявка «Авто» вместо цепочки света и цвета
-      // sty: стиль «Экстра» поверх результата
+      // sty: стиль поверх результата
       const mainPipe = (tone, an, xt = false, look = false, sty = false) => variant((tone ? 'main-t' : 'main') + (an ? 'a' : '') + (xt ? 'x' : '') + (look ? 'l' : '') + (sty ? 's' : ''), () => {
         let src = FS_MAIN;
         if (look) src = LOOK.patch(src);
@@ -4433,7 +4178,7 @@ fn held(uv: vec2f) -> f32 {
       });
       // итоговый проход: вариант под масштабирование и под HDR (холст rgba16float + extended; без HDR код прежний)
       // xm: биты «Экспериментов» (1 = слой света xC, 2 = «жар» ядра); при 0 код и привязки ровно прежние
-      // xg: зерно «Экстра»
+      // xg: зерно стилей и ручек
       // dith: треугольный шум перед 8 битами (чёрное не трогает)
       // sg: зерно стиля
       const finalPipe = (scaler, hdr, xm = 0, xg = false, dith = false, sg = false) => variant('final' + scaler + (hdr ? 'h' + xm : '') + (xg ? 'g' : '') + (dith ? 'd' : '') + (sg ? 's' : ''), () => {
@@ -4897,7 +4642,7 @@ struct Style {
   li: vec4f,      // контраст, середина, белое, доля ч/б
   tint: vec4f,    // подкраска теней (a, b) и светов (a, b) на единицу светлоты
   veil: vec4f,    // вуаль rgb в линейном свете; на сколько подкраска обходит кожу
-  k: vec4f,       // x = сила 0..1, y = зерно с учётом силы
+  k: vec4f,       // x = сила 0..1, y = зерно с учётом силы, zw = поворот холодных оттенков (a, b)
   box: vec4f,     // кадр без вшитых чёрных полос, доли (x0, y0, x1, y1)
 };
 @group(0) @binding(17) var<uniform> sty: Style;
@@ -4918,6 +4663,10 @@ fn styleApply(col: vec3f, uv: vec2f) -> vec3f {
   let a = oklab(lin);
   var L = mix(a.x, pow(dot(lin, vec3f(0.38, 0.50, 0.12)), 1.0 / 3.0), sty.li.w);     // ч/б как плёнка с жёлтым фильтром
   var ab = a.yz * (1.0 - sty.li.w);
+  // поворот холодных: небо и вода сдвигаются к оттенку стиля, кожа и огонь (другая половина круга) на месте; густой синий
+  // сдвигается меньше, иначе красный упрётся в ноль и на небе будет виден излом
+  let cold = max(-dot(ab, vec2f(0.57, 0.82)), 0.0);
+  ab += cold / (1.0 + 100.0 * cold * cold) * sty.k.zw;
   // цветность: множитель плавно идёт по кругу оттенков (ось «кожа и огонь ↔ небо и вода»), самое насыщенное меняется меньше
   var C2 = dot(ab, ab);
   let h = dot(ab, vec2f(0.57, 0.82)) / sqrt(C2 + 1e-8);
@@ -5040,16 +4789,21 @@ fn xtGrain(c0: vec3f, pos: vec2f, grain: f32, frame: f32, hi: f32) -> vec3f {
   return clamp(c, vec3f(0.0), vec3f(hi));
 }`;
 
-  // стили: styles-data.js; «Было» (пока держат кнопку) = кадр без «Экстра», ничего не сохраняется
+  // стили: styles-data.js; «Было» (пока держат кнопку) = кадр без стиля и ручек, ничего не сохраняется
   let xtBefore = false;
   // номер = eStyle (не переставлять). ch: цветность тёплого, холодного, прочего и насыщенное темнее · li: контраст, середина, белое, доля ч/б
   // tint: подкраска теней и светов (a, b) · veil: вуаль (линейный свет, только внутри кадра) и обход кожи подкраской · grain: зерно
+  // turn: поворот холодных оттенков (a, b), нет = без поворота
   const XT_STYLES = [
     { id: 25, name: 'Тёплая плёнка', ch: [1.05, 0.60, 0.80, 0.18], li: [0, 0, 0.97, 0], tint: [0.012, 0.022, 0.019, 0.052], veil: [0.0022, 0.0016, 0.0010, 0.35], grain: 0.010 },
     { id: 26, name: 'Холодная ночь', ch: [0.72, 1.05, 0.55, 0], li: [0, -0.13, 0.97, 0], tint: [-0.040, -0.100, -0.020, -0.036], veil: [0, 0, 0, 0.9], grain: 0 },
     { id: 27, name: 'Сталь', ch: [0.45, 0.50, 0.35, 0], li: [0.20, 0, 1, 0], tint: [-0.008, -0.018, -0.006, -0.004], veil: [0, 0, 0, 0], grain: 0.008 },
     { id: 28, name: 'Старое кино', ch: [0.52, 0.42, 0.45, 0], li: [-0.32, 0.14, 0.93, 0], tint: [0.012, 0.022, 0.008, 0.038], veil: [0.0100, 0.0074, 0.0055, 0], grain: 0.013 },
     { id: 29, name: 'Чёрно-белое', ch: [1, 1, 1, 0], li: [0.15, 0.06, 1, 1], tint: [0, 0, 0, 0], veil: [0, 0, 0, 0], grain: 0.012 },
+    { id: 30, name: 'Медь и бирюза', ch: [1, 0.8, 0.55, 0.2], li: [0.12, 0.03, 0.96, 0], tint: [-0.088, -0.066, 0.038, 0.074], veil: [0, 0, 0, 0.88], turn: [-0.46, 0.32], grain: 0.006 },
+    { id: 31, name: 'Пурпурный вечер', ch: [0.86, 1.1, 1, 0], li: [0.1, 0.02, 0.95, 0], tint: [0.138, -0.112, -0.04, -0.022], veil: [0, 0, 0, 0.92], turn: [0.15, -0.1], grain: 0 },
+    { id: 32, name: 'Ядовитая зелень', ch: [0.78, 0.35, 0.8, 0], li: [0.12, -0.05, 0.96, 0], tint: [-0.092, 0.05, -0.034, 0.072], veil: [0, 0, 0, 0.92], turn: [-0.4, 0.5], grain: 0.008 },
+    { id: 33, name: 'Багровый закат', ch: [1, 0.55, 0.7, 0.18], li: [0.1, -0.04, 0.96, 0], tint: [0.13, 0.012, 0.066, 0.058], veil: [0, 0, 0, 0.78], turn: [0.5, 0], grain: 0.006 },
   ];
   const xtStyleOf = (id) => XT_STYLES.find((s) => s.id === id);
   // проба наведением (не сохраняется): номер стиля или null
@@ -5062,7 +4816,7 @@ fn xtGrain(c0: vec3f, pos: vec2f, grain: f32, frame: f32, hi: f32) -> vec3f {
     return look && k > 0 ? { look, k } : null;
   }
 
-  // готовые наборы: ставят только ключи «Экстра»
+  // готовые наборы: ставят только ключи «Стили»
   const XT_KEYS = ['eWin', 'ePlans', 'eEye', 'eHdr', 'eDense', 'eApart', 'eTone', 'eGrab', 'eStyle', 'eStyleK'];
   const XT_PRESETS = [
     ['Кино', { ePlans: 50, eEye: 35, eStyle: 25, eStyleK: 60 }],
@@ -5117,7 +4871,7 @@ fn xtGrain(c0: vec3f, pos: vec2f, grain: f32, frame: f32, hi: f32) -> vec3f {
   };
   // числа стиля для шейдера; grain: 0..1, доля его зерна
   function xtStyleData({ look, k }, grain, box) {
-    return new Float32Array([...look.ch, ...look.li, ...look.tint, ...look.veil, k, k * look.grain * grain, 0, 0, ...box]);
+    return new Float32Array([...look.ch, ...look.li, ...look.tint, ...look.veil, k, k * look.grain * grain, ...(look.turn || [0, 0]), ...box]);
   }
   // буфер стиля этого видео и привязка 17 для главного и итогового проходов
   function xtStyleBind(s, data) {
@@ -5127,7 +4881,7 @@ fn xtGrain(c0: vec3f, pos: vec2f, grain: f32, frame: f32, hi: f32) -> vec3f {
   }
 
   // ---- шейдеры ----------------------------------------------------------------------------------------------------------------------
-  // главный проход: «Экстра» после «Тона базы»; раннего выхода «всё по нулям» в этом варианте нет
+  // главный проход: «Стили» после «Тона базы»; раннего выхода «всё по нулям» в этом варианте нет
   function xtPatchMain(src) {
     src = rep1(src, '@fragment fn fs(vin: VO)', 'const EXTRA: bool = true;\n' + XT_WGSL + '\n@fragment fn fs(vin: VO)');
     src = rep1(src, 'if (p.detail <= 0.0 && p.shadowK <= 0.0', 'if (!EXTRA && p.detail <= 0.0 && p.shadowK <= 0.0');
@@ -7253,7 +7007,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       } else { st.lastMT = -1; quiet(st); st.frcHard = true; }
       safeRender(true);
     };
-    const usePoll = () => my.slow && !video.paused && S.frc <= 0 && my.pollErr < POLL_ERR && typeof VideoFrame === 'function';
+    const usePoll = () => my.slow && !video.paused && !S.smooth && my.pollErr < POLL_ERR && typeof VideoFrame === 'function';
     const loop = (now, md) => {
       if (st !== my || my.dead) return;
       onFrame(md && md.mediaTime, md && md.expectedDisplayTime);
@@ -7276,6 +7030,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       my.pollId = requestAnimationFrame(poll);
     };
     my.vfc = video.requestVideoFrameCallback(loop);
+    netWarm();
     kick();
   }
 
@@ -7374,6 +7129,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     anSaid.clear();
     document.documentElement.classList.remove('vx-on');
     st = null;
+    stepSync();
   }
 
   // сбой (шейдер, видеокарта): всё освобождаем и пробуем снова через gpuAgain. st остаётся мёртвым, чтобы tick() не подключал заново сразу
@@ -7392,7 +7148,12 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
 
   // кадр сменился не по rVFC (перемотка, новый файл, смена размера): карту HDR считаем заново, без сглаживания с прошлым
   function vidEvent(e) {
-    if (st) { if (e.type === 'seeked') { barsReset(st); LOOK.reset(st); dgWake(st, 'перемотка', false); } easeVideo(st); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; if (st.an && st.an.set) st.an.set.have = false; if (st.dg && st.dg.set) st.dg.set.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
+    if (st && e.type === 'resize' && st.video.videoWidth === st.vw && st.video.videoHeight === st.vh) {      // сдвинулась рамка плеера, кадр прежний
+      // пока рамка плавно едет, это событие приходит каждый кадр экрана; на ходу холст догонит с новым кадром фильма, лишние прогоны не нужны
+      if (st.video.paused) kick();
+      return;
+    }
+    if (st) { if (e.type === 'seeked') { barsReset(st); LOOK.reset(st); dgSeek(st); } easeVideo(st); netWarm(); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; if (st.an && st.an.set) st.an.set.have = false; if (st.dg && st.dg.set) st.dg.set.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
     kick();
   }
 
@@ -7796,13 +7557,13 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     p.end();
   }
 
-  // P.style: стиль «Экстра» поверх всей цепочки, какой бы она ни была
+  // P.style: стиль поверх всей цепочки, какой бы она ни была
   function params() {
     const P = tune();
     P.style = xtStylePick();
     return P;
   }
-  // итоговые параметры шейдера = ползунки × автоподстройка, сверху «Экстра»; при «Авто» всё это заменяет проявка (look/)
+  // итоговые параметры шейдера = ползунки × автоподстройка, сверху «Стили»; при «Авто» всё это заменяет проявка (look/)
   function tune() {
     const A = S.auto ? st.A : MANUAL;
     const P = {
@@ -7909,6 +7670,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     ['hdr', () => hdrWant(), 'без HDR', true],
     ['canvas', () => !S.split, 'без обработки, исходное видео', true, 0.4],
   ];
+  const EASE_WHY = 'компьютер нагрелся или не успевает';      // причина в подписях
   const easeText = (s) => EASE_STEPS.filter(([k]) => s.eased.includes(k)).map(([, , t]) => t).join(', ');
   const EASE_COOLDOWN = 4000;       // мс между шагами: чтобы увидеть эффект предыдущего
   const DROP_WINDOW = 5000;         // мс, окно подсчёта потерянных кадров
@@ -7958,7 +7720,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   function easeTell() {
     const Q = easeQ();
     if (!Q?.busy) return;
-    const s = st, v = !S.on || !S.autoEase || !s || s.dead ? null : s.eased.length > 0 || !!s.trial || tight(s);
+    const s = st, v = !S.on || !S.autoEase || !s || s.dead ? null : s.eased.length > 0 || !!s.trial || !!frcEased(s) || tight(s);
     if (EASE.toldQ === Q && EASE.told === v) return;
     EASE.toldQ = Q; EASE.told = v;
     try { Q.busy('картинка', v); } catch (e) { /* ошибка Плеера не должна ронять обработку *∕ }
@@ -8064,7 +7826,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   }
 
   const lagSpan = (s) => (s.lagLog.length ? s.lagLog[s.lagLog.length - 1][0] - s.lagLog[0][0] : 0);
-  const netOn = (s) => frcPlan(s) > 0 && frcEff(s) === 6;   // «С нейросетью» сама держит очередь длинной и облегчает себя сама (frcSecond): по отставанию не судим
+  const netOn = (s) => frcPlan(s) && !s.frc.off;   // плавность сама держит очередь длинной и облегчает себя сама (frcSecond): по отставанию не судим
   // большинство кадров за последние HEAVY_MS опаздывает намного: ждать по шагу незачем, сразу обычное видео
   function heavy(s, now) {
     if (lagSpan(s) < HEAVY_MS) return false;
@@ -8085,8 +7847,8 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       if (a.set && a.want === a.set.key && a.set.n > AN_WARM) anShort(s, a.set);      // пока новая сеть не показала себя, ничего не снимаем
       return true;
     }
-    if (frcPlan(s) <= 0) return false;
-    frcLower(s);
+    if (!frcCanLower(s)) return false;
+    frcLower(s, EASE_WHY);
     return true;
   }
 
@@ -8121,7 +7883,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     // видимые шаги ждут, пока Плеер уходит с 4K; до harder, чтобы ожидание не удваивало паузу возврата. Тяжёлая просадка не ждёт
     const seen = steps.some((x) => x[3]);
     // с «Плавностью» одно отставание при свободной видеокарте и без потерь не повод: ни её, ни 4K это не вернёт
-    if (seen && !isHeavy && S.frc > 0 && !dn && gpuFree(cur)) return;
+    if (seen && !isHeavy && S.smooth && !dn && gpuFree(cur)) return;
     if (seen && easeOwn(cur)) return;
     if (seen && !isHeavy && now < cur.waitQ) return;
     let relieved = false;
@@ -8196,18 +7958,20 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   // «Аниме» на повторах не считает: в расход идёт только посчитанная доля
   const netMs = (s) => (anWanted(s) ? (s.an && s.an.set && s.an.set.n ? s.an.set.ms * s.an.set.share : 0) : 0) + dgMs(s);
 
-  // сколько времени видеокарты уходит на один показанный кадр и какая это доля его срока. Цепочка считается на каждый показанный кадр
-  // (с «Плавностью» их столько, сколько у экрана), нейросеть один раз на кадр видео. 1 = кадр готов ровно к сроку
+  // сколько видеокарты занято: цепочка и сети на каждый кадр фильма, с «Плавностью» ещё показ на каждый кадр экрана и RIFE на пару.
+  // load = доля секунды (1 = занята вся), ms = столько на один показанный кадр
   function gpuLoad(s) {
     if (!s.vis || !(s.ms > 0) || !(s.fi > 0)) return null;
-    const film = 1000 / s.fi, smooth = s.frc.lastDraw && performance.now() - s.frc.lastDraw < 1000 && s.frc.hz > 0;
-    const need = Math.max(film, smooth ? Math.min(S.frcFps || s.frc.hz, s.frc.hz) : 0);
+    const film = 1000 / s.fi, smooth = s.frc.netOn && s.frc.lastDraw && performance.now() - s.frc.lastDraw < 1000 && s.frc.hz > 0;
+    const shown = smooth ? Math.max(film, Math.min(S.frcFps || s.frc.hz, s.frc.hz)) : film;
     const net = gpu.ts ? netMs(s) : 0;
-    // с чисткой время цепочки включает всё. Без неё «Аниме» в цепочку не входит (метка начала стоит после него), а метки цепочки
-    // и сети чёткости накладываются на части видеокарт: та же поправка, что в панели сетей
-    const chain = smooth || !dgMs(s) ? s.ms : Math.max(0, s.ms - net);
-    const load = (chain * need + net * film) / 1000;
-    return { load, ms: load * 1000 / need, chain };
+    // с чисткой метки цепочки накрывают и её, и «Аниме»: вычитаем, чтобы не считать дважды. Без чистки «Аниме» в цепочку не входит
+    // (метка начала стоит после него)
+    const chain = dgMs(s) ? Math.max(0, s.ms - net) : s.ms;
+    const own = ((chain + net) * film + (smooth ? s.frc.msDraw * shown : 0)) / 1000;
+    // NET.ms идёт от отправки до ответа, и цепочка с показом работают внутри этого времени: RIFE берёт только то, что они оставили
+    const load = smooth ? own + Math.max(0, 1 - own) * NET.ms * film / 1000 : own;
+    return { load, ms: load * 1000 / shown, chain };
   }
   // что в «Картинке» включено, сколько это занимает и что выключено: строки «вкл» и «выкл» в углу плеера.
   // Снятое облегчением идёт отдельной строкой, спрятанные в Панели группы не называем
@@ -8219,7 +7983,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       ['пыль', S.degrain && S.degrainDust && !s.dustWhy, 'degrainDust', 'dust'],
       ['Аниме', anWanted(s), 'aWhen'],
       ['HDR', hdrWant(), 'hdr', 'hdr'],
-      ['плавность', S.frc > 0 && frcEff(s) > 0, 'frc'],
+      ['плавность', S.smooth && s.frc.netOn, 'smooth'],
       ['глубина', S.eOn && S.ePlans > 0, 'ePlans', 'depth'],
       ['дымка', S.dehaze > 0, 'dehaze', 'dehaze'],
     ].filter(([, , key, step]) => keyLive(key) && !eased(step));
@@ -8234,7 +7998,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     if (!s || s.dead) return { вкл: false };
     const l = s.lagLog.map((x) => x[1]).sort((a, b) => a - b), at = (p) => (l.length ? Math.round(l[Math.min(l.length - 1, Math.floor(l.length * p))]) : 0);
     const g = gpuLoad(s), now = workNow(s, g);
-    return { вкл: S.on, холст: s.vis, HDR: !!s.hdrCfg && s.vis, кадров_холста: canvasFrames, плавность_кс: frcShownFps(s), gpu: s.vis ? +s.ms.toFixed(1) : 0, gpu_кадр: g ? +g.ms.toFixed(1) : 0, gpu_доля: g ? +g.load.toFixed(3) : 0, задержка: at(0.5), задержка95: at(0.95), облегчено: easeText(s), повод: s.eased.length ? s.easeWhy : '', мешает: S.on && s.dustWhy ? 'пыль: ' + s.dustWhy : '', работает: now.on, выключено: now.off, нейро: neuroLine(s) };
+    return { вкл: S.on, холст: s.vis, HDR: !!s.hdrCfg && s.vis, кадров_холста: canvasFrames, плавность_кс: frcShownFps(s), gpu: s.vis ? +s.ms.toFixed(1) : 0, gpu_кадр: g ? +g.ms.toFixed(1) : 0, gpu_доля: g ? +g.load.toFixed(3) : 0, задержка: at(0.5), задержка95: at(0.95), облегчено: [easeText(s), frcEased(s)].filter(Boolean).join(', '), повод: s.eased.length ? s.easeWhy : '', мешает: S.on && s.dustWhy ? 'пыль: ' + s.dustWhy : '', работает: now.on, выключено: now.off, нейро: neuroLine(s) };
   }
 
   const MAP_SET = Object.keys(DEFAULTS).filter((k) => /^(hdr|x[A-Z])/.test(k));
@@ -8264,8 +8028,8 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     const dhOn = S.dehaze > 0 && !st.eased.includes('dehaze');
     const fxOff = noEffects(P, dhOn);
     const dpW = DEPTH.want(st);                     // «Глубина»: есть что считать по глубине
-    const frcL = S.frc > 0 && !away ? frcPlan(st) : 0;      // 0 = прежний путь без единого лишнего прохода
-    if (S.frc > 0) frcKick(st);
+    const frcL = !away && frcPlan(st);      // false = прежний путь без единого лишнего прохода
+    if (S.smooth) frcKick(st);
     if (!frcL && st.frc.fin) frcOff(st);
     const hdrC = hdrWant() && !st.eased.includes('hdr');                          // карта источников HDR считается (и в покое: по ней HDR просыпается)
     st.dustWhy = !S.degrainDust ? '' : hdrC ? 'включён HDR' : frcL ? 'включена «Плавность»' : '';
@@ -8287,7 +8051,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     const dg = degrain ? dgFrame(st, dust, newFrame) : null;
     const pre = an || dg;                           // готовый кадр вместо <video> на входе главного прохода
     if (pre) P.chromaK = 0;                         // цвет уже прошёл через сеть или чистку: сетка хромы видео тут ни при чём
-    const frcR = frcL ? frcEnsure(st, frcL) : null;
+    const frcR = frcL ? frcEnsure(st) : null;
     if (frcR && newFrame) st.frc.srcN++;
     const hdr = cfgCanvas(st, hdrC && !hIdle, hdrC);
     if (hdrC) hdrEnsure(st);
@@ -8310,8 +8074,8 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     const debandRange = Math.max(6, 12 * st.vh / 1080);   // в пикселях видео
     device.queue.writeBuffer(st.ubBlurH, 0, new Float32Array([1 / st.qw, 0, DETAIL_SIGMA, 0]));
     device.queue.writeBuffer(st.ubBlurV, 0, new Float32Array([0, 1 / st.qh, DETAIL_SIGMA, 0]));
-    device.queue.writeBuffer(st.ubP, 0, new Float32Array([
-      P.detail, P.sharp, P.grain, st.frame % 61,
+    st.pData = new Float32Array([      // копию берёт и «Скриншот» (shot.js)
+      P.detail, P.sharp, P.grain, st.phase = st.frame % 61,
       S.split ? 0.5 : -1, P.shadowK, P.blackPt, P.debandThr,
       1 / st.vw, 1 / st.vh, debandRange, P.chromaK,
       P.vibr, 0, P.coarse, dhOmega,
@@ -8323,7 +8087,8 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       1 / Math.max(1, st.qw * st.qh), HDR_LOS, hdr && S.xHeat ? S.xHeatV / 100 : 0, 0,
       hdr && S.hdrCs ? CS_K : 0, sndOn ? hdrCeil() * (1 + SND_BOOST * sn.conf) : hdrCeil(), sndOn ? 1 + SND_GLOW * sn.conf : 1, sndAtt,
       preV, sndOn ? 1 : 0, st.fitX || 0, st.fitY || 0,
-    ]));
+    ]);
+    device.queue.writeBuffer(st.ubP, 0, st.pData);
     if (newFrame) st.frame++;
 
     const ext = device.importExternalTexture({ source: v });
@@ -8338,7 +8103,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     const toneOn = P.bgamma !== 0 || P.bcontrast !== 0 || P.bsat !== 0;
     const xt = P.xt;
     if (xt) xtEnsure(st);
-    let xtB = [];                                      // привязки «Экстра» или «Авто» (их дают xtEncode и LOOK.encode ниже)
+    let xtB = [];                                      // привязки «Стили» или «Авто» (их дают xtEncode и LOOK.encode ниже)
     // зерно стиля: при чистке зерна с «Зерном» зрителя не складывается
     const styGrain = P.style && P.style.look.grain && !(dgWanted(st) && S.grain > 0) ? 1 : 0;
     const styB = P.style ? [xtStyleBind(st, xtStyleData(P.style, styGrain, xtBox(XT_NONE)))] : [];
@@ -8357,7 +8122,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     // анализ сцены: раз в N новых кадров, если есть свободный буфер для чтения
     // guided filter, гистограмма и кадр 1/4 нужны, только если что-то их использует; при нулях (и без автоподстройки) пропускаем
     const needGF = !fxOff || P.chromaK > 0;
-    const needDown = needGF || S.auto || dhOn || hdrC || !!frcR || !!st.eye?.pipe;     // гистограмма нужна и HDR: ключ сцены (порог яркости относителен сцене)
+    const needDown = needGF || S.auto || dhOn || hdrC || !!st.eye?.pipe;     // гистограмма нужна и HDR: ключ сцены (порог яркости относителен сцене)
     const rb = (newFrame && st.frame % STATS_EVERY === 0) || (hdrC && !st.scene) ? st.rb.find((r) => !r.busy) : null;
     const ts = rb && st.qs;
     // дымку включили на паузе: новых кадров не будет, меряем стоящий
@@ -8368,7 +8133,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     const xm = (xAny ? 1 : 0) | (hdr && S.xHeat ? 2 : 0);
     if (!xAny && st.xp) st.xp.active = false;
     const xpx = xAny ? xpEnsure(st) : null;
-    const scaler = effScaler(frcPlan(st) > 0);
+    const scaler = effScaler(frcPlan(st));
     const finalP = gpu.finalPipe(scaler, hdr, xm, !!(xt && xt.grain), P.look > 0 && !hdr, !!styGrain);      // дизеринг только у «Нового»
     st.srcView = sharpOn ? st.shView : st.midView;     // что видит итоговый проход (для снимков пометок и отладки под курсором)
 
@@ -8417,6 +8182,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     if (xt && xt.grain) finalEntries.push({ binding: 14, resource: { buffer: st.xtU } });
     if (styGrain) finalEntries.push(...styB);
     const bgFinal = device.createBindGroup({ layout: finalP.getBindGroupLayout(0), entries: finalEntries });
+    st.shot = { scaler, grain: !!(xt && xt.grain), dith: P.look > 0, sg: !!styGrain, entries: finalEntries };
     if (frcR) st.frc.fin = { pipe: finalP, entries: finalEntries, hdr: hdr ? [st.hE[st.hI], st.hG, st.hD, st.hCs[st.hCi]] : null };
     if (xpx) {                                      // параметры «Экспериментов» (каждый прогон: ползунки действуют и без нового кадра)
       const fiK = (t) => 1 - Math.exp(-st.fi / t);
@@ -8540,7 +8306,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       dbgEncode(enc, st, st.dbgUv, st.srcView, st.dbgRb);
     }
     st.xtBlur = !!(xt && xt.blur);
-    if (xt) xtB = xtEncode(enc, st, seenSrc, late, xt, newFrame, hdrC);      // «Экстра»: числа плана и кадр 240 px
+    if (xt) xtB = xtEncode(enc, st, seenSrc, late, xt, newFrame, hdrC);      // «Стили»: числа плана и кадр 240 px
     // «Авто»: разбор кадра, который возьмёт главный проход, и числа плана
     if (P.look > 0) xtB = LOOK.encode(enc, st, pre ? pre.outView : ext, !!pre, newFrame, take());
     else LOOK.free(st);
@@ -8553,12 +8319,14 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     const tsEnd = ts ? { querySet: st.qs, endOfPassWriteIndex: 1 } : null;
     if (sharpOn) pass(enc, pipes.rcas, st.bgRcas, st.sh, null, cutP);   // резкость в разрешении обработки
     if (xpx) pass(enc, gpu.xpPipes().comp, xpx.bgComp[xpx.agI], xpx.xC);   // слой света «Экспериментов»
-    const own = !!frcR && frcOwns(st);             // плавность уже идёт: холст рисует только цикл экрана
-    if (frcR) {                                    // плавность: очередь кадров, поток (на новый кадр), варп по своим часам
+    const picked = frcR ? stepPick(st) : null;     // «Отладка плавности» на паузе: на холсте выбранный показ
+    const own = !!frcR && (!!picked || frcOwns(st));      // холст рисует цикл экрана или просмотр
+    if (frcR) {                                    // плавность: очередь кадров, пара сети (на новый кадр), показ по своим часам
       const srcTex = sharpOn ? st.sh : st.mid;
       const hardF = newFrame && st.frcHard;
       st.frcHard = false;
-      if (newFrame || !st.frc.have) frcFrame(enc, st, srcTex, ext, hardF); else frcRefresh(enc, st, srcTex);
+      if (!newFrame && st.frc.have) frcRefresh(enc, st, srcTex);
+      else if (!stepHolds(st)) frcFrame(enc, st, srcTex, hardF);
       if (!own) frcWarp(enc, st, performance.now());
     }
     if (ravu) pass(enc, ravu.pipe, ravu.bg, st.rv, null, cutP);
@@ -8589,6 +8357,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     anEyePost(st);
     DEPTH.post();
     if (frcR) frcPost(st);
+    if (picked && stepPick(st)) frcDrawOnly(st, performance.now());      // очередь могла начаться заново
     const cur = st;
     const ema = (ms) => {
       cur.ms = cur.ms ? cur.ms * 0.9 + ms * 0.1 : ms;
@@ -8667,6 +8436,47 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     }
     setVisible(!st.trial, st.soft);
     if (st.vis) st.soft = false;
+  }
+  // Итоговый проход ещё раз, в свой холст размера видео, из тех же промежуточных картинок, что и на экране (с плавностью это показанный кадр):
+  // без шторки и отладки, HDR в обычном виде. Всё внутри нажатия, поэтому следующий кадр ничего не сменит; ресурсы живут только на это время.
+  // null: на экране само видео, Плеер возьмёт кадр из него
+  async function shotFrame() {
+    if (!S.on || !st || st.dead || !st.vis || !st.shot || lastError) return null;
+    if (!S.split) return shotPaint(st.shot.entries);
+    // шторка сравнения режет саму цепочку (слева оригинал): без неё кадр считается ещё раз, а на экран до конца нажатия ничего не попадает.
+    // Берём выход цепочки: в очереди плавности лежат кадры со шторкой
+    S.split = false;
+    try {
+      render(false);
+      return shotPaint(st.shot.entries.map((e) => (e.binding === 1 ? { binding: 1, resource: st.srcView } : e)));
+    } finally {
+      S.split = true;
+      render(false);
+    }
+  }
+
+  function shotPaint(entries) {
+    const { device, format } = gpu;
+    const { scaler, grain, dith, sg } = st.shot;
+    const data = st.pData.slice();
+    data[46] = data[47] = 0;       // поправка под место картинки в <video> нужна только холсту на экране
+    const ub = device.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(ub, 0, data);
+    const pipe = gpu.finalPipe(scaler, false, 0, grain, dith, sg);
+    const bg = device.createBindGroup({
+      layout: pipe.getBindGroupLayout(0),
+      // 3..9 = карты HDR и его «Экспериментов»: в обычном виде их нет
+      entries: entries.filter((e) => e.binding < 3 || e.binding > 9).map((e) => (e.binding === 2 ? { binding: 2, resource: { buffer: ub } } : e)),
+    });
+    const canvas = new OffscreenCanvas(st.vw, st.vh), ctx = canvas.getContext('webgpu');
+    ctx.configure({ device, format, alphaMode: 'opaque' });
+    const enc = device.createCommandEncoder();
+    pass(enc, pipe, bg, ctx.getCurrentTexture());
+    device.queue.submit([enc.finish()]);
+    const bitmap = canvas.transferToImageBitmap();
+    ctx.unconfigure();
+    ub.destroy();
+    return bitmap;
   }
 
   // HDR по требованию. Источник есть, если хоть один блок поднят сильнее HDR_IDLE_G или на карте есть огонь/вспышка.
@@ -9085,6 +8895,34 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     .vx-toast.vx-corner { left: 20px; transform: none; max-width: 70%; }
 
     .vx-btn.is-err { color: #ff6b6b; }
+    /* «Отладка плавности»: в правом верхнем углу Плеера под окном с данными, видом как оно; под меню и окнами настроек не видна *∕
+    .vx-step { align-self: stretch; contain: inline-size; min-width: min(30em, 100cqi); box-sizing: border-box; display: flex; flex-direction: column; gap: 0.4em;
+      margin-top: var(--up-gap-4); padding: var(--up-stats-pad); border-radius: var(--up-radius-2); background: var(--up-stats-ground); color: var(--up-over-video-text);
+      font-size: var(--up-stats-size); line-height: var(--up-stats-leading); font-variant-numeric: tabular-nums; text-align: left; text-shadow: none; user-select: none; cursor: default; }
+    @container (width < 600px) { .vx-step { font-size: var(--up-stats-size-narrow); } }
+    .vx-step.is-loose { position: absolute; top: 56px; right: 12px; width: 30em; z-index: 84; }
+    /* окно растаяло вместе с кнопками: полоса встаёт на его место *∕
+    .up-stats:not([data-up-shown]) ~ .vx-step { order: -1; margin-top: 0; }
+    .up-root[data-up-menu] .vx-step, .up-root[data-up-panel] .vx-step { visibility: hidden; }
+    .vx-step [hidden] { display: none; }
+    /* идёт разбор кадров на паузе: большие кнопки посреди кадра убраны, иначе на небольшом плеере они заезжают под полосу *∕
+    .up-root:has(.vx-step-row:not([hidden])) .up-mid { visibility: hidden; }
+    .vx-step-state b { font-weight: var(--up-weight-medium); }
+    /* всегда две строки: при листании ничего под подписью не прыгает *∕
+    .vx-step-label { height: 2lh; overflow: hidden; user-select: text; cursor: copy; }
+    .vx-step-row { display: flex; gap: 0.5em; }
+    .vx-step canvas { display: block; width: 100%; height: 1.4em; touch-action: none; }
+    .vx-step-key { display: flex; flex-wrap: wrap; gap: 0 1em; font-size: var(--up-stats-size-small); }
+    .vx-step-key i { font-style: normal; color: inherit; }
+    .vx-step .k-net { color: var(--up-accent, #d9b56a); }
+    .vx-step .k-real { color: #cfcbc2; }
+    .vx-step .k-miss { color: #ff5a52; }
+    /* на паузе небольшому плееру расшифровка не по высоте: под полосой кнопки в середине кадра *∕
+    @container (width < 1100px) { .vx-step-row:not([hidden]) ~ .vx-step-key { display: none; } }
+    .vx-step-key i::before { content: '▮ '; }
+    .vx-step button { flex: none; height: 2em; min-width: 2.8em; border: 0; border-radius: var(--up-radius-2); padding: 0 0.9em; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; font: inherit; line-height: 1; cursor: pointer; }
+    .vx-step button[data-save] { margin-left: auto; }
+    .vx-step button:hover { background: var(--up-accent, #2ecc71); color: var(--up-on-accent, #fff); }
 
     .vx-pop [hidden] { display: none !important; }
     .vx-s { display: grid; grid-template-columns: 118px 1fr 40px; align-items: center; gap: var(--rk-s-6); margin: 4px 0; min-height: 22px; color: color-mix(in srgb, var(--rk-on-over) 80%, transparent); }
@@ -9105,11 +8943,14 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     .vx-pop-extra .vx-cols > :first-child { flex-basis: 480px; }
     .vx-now { display: flex; justify-content: space-between; align-items: baseline; gap: var(--rk-s-8); margin: 8px 0 2px; font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-bold); color: var(--up-text-strong, #fff); }
     .vx-now b { font-variant-numeric: tabular-nums; }
-    .vx-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--rk-s-6); margin: 6px 0; }
+    /* «Без стиля» и девять стилей: два ровных ряда по пять, в узком окне пять рядов по два *∕
+    .vx-styles { container-type: inline-size; }
+    .vx-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--rk-s-6); margin: 6px 0; }
+    @container (width < 430px) { .vx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .vx-tile { min-width: 0; border: 0; padding: 0; background: transparent; color: color-mix(in srgb, var(--rk-on-over) 85%, transparent); font: inherit; font-size: var(--rk-fs-md); line-height: 1.2; text-align: center; cursor: pointer; }
     .vx-tile i { display: block; box-sizing: border-box; aspect-ratio: 16 / 9; border: 3px solid transparent; border-radius: var(--rk-r-xs); background: #000; overflow: hidden; }
     .vx-tile canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
-    .vx-tile span { display: block; margin-top: 4px; min-height: 20px; }
+    .vx-tile span { display: block; margin-top: 4px; min-height: 2.4em; }
     .vx-tile.on { color: var(--up-text-strong, #fff); }
     .vx-tile.on i { border-color: var(--kp-accent, #2ecc71); }
     .vx-before { display: block; width: 100%; margin: 6px 0; border: 0; border-radius: var(--rk-r-xs); padding: 6px; background: color-mix(in srgb, var(--rk-on-over) 8%, transparent); color: var(--rk-on-over); font: inherit; cursor: pointer; touch-action: none; user-select: none; }
@@ -9179,7 +9020,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     `<div class="vx-foot" data-see-box><span data-stat data-see="stat"></span><button type="button" class="vx-reset" data-see="reset" data-reset${tip('reset')}>Сбросить</button></div>`;
 
   // кто исполняет изменение настройки: у плавности свои побочные действия
-  const setAny = (k, v) => (/^frc/.test(k) ? frcSet : set)(k, v);
+  const setAny = (k, v) => (/^(frc|smooth$)/.test(k) ? frcSet : set)(k, v);
   const typed = (k, v) => (typeof DEFAULTS[k] === 'boolean' ? !!+v : typeof DEFAULTS[k] === 'number' ? +v : v);
 
   function buildPanel(id) {
@@ -9205,7 +9046,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     return pop;
   }
 
-  // «Сбросить»: только ключи этой панели; выключатели on, hdr, frc, шторка и кнопки групп не трогаются
+  // «Сбросить»: только ключи этой панели; выключатели on, hdr, smooth, шторка и кнопки групп не трогаются
   function resetPanel(id) {
     for (const k of PANELS[id].reset) if (RAW[k] !== DEFAULTS[k]) setAny(k, DEFAULTS[k]);
     syncUi();
@@ -9224,7 +9065,6 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   const FMT = {
     pct: (v) => v + '%', bgamma: signed, bcontrast: signed, bsat: signed, frcAdj: signed,
     hdrCeil: (v) => '×' + (v / 10).toFixed(1),
-    frcClean: (v) => (v === 0 ? 'плавность' : v === 100 ? 'чистота' : v + '%'),
   };
 
   function setStat(pop, lines, err) {
@@ -9238,9 +9078,9 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   function stateLines() {
     if (lastError) return ['Ошибка: ' + lastError];
     if (!st || !S.on) return [S.on ? 'Ждём видео…' : 'Выключено'];
-    if (st.eased.includes('canvas')) return ['Компьютер не успевает: показано обычное видео, обработка вернётся сама'];
-    if (st.eased.length) return ['Компьютер не успевает, временно убрано: ' + easeText(st)];
-    return null;
+    if (st.eased.includes('canvas')) return [`Показано обычное видео: ${EASE_WHY}. Обработка вернётся сама`];
+    const out = [st.eased.length && `Временно убрано (${EASE_WHY}): ${easeText(st)}`, frcEased(st)].filter(Boolean);
+    return out.length ? out : null;
   }
 
   function panelTick() {
@@ -9249,6 +9089,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     if (p.tick) p.tick(POP[openId]);
   }
   function syncUi() {
+    stepSync();
     for (const id in BTN) {
       const p = PANELS[id];
       BTN[id].classList.toggle('is-on', !!(p.lit && p.lit()));
@@ -9335,7 +9176,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       return 'Сейчас кадр дотягивает браузер' + (st.needW > st.baseW + 2 && st.baseW <= st.vw + 2 ? ': полосы убраны, видео и так не меньше экрана' : '');
     }
     const rest = st.needW > st.outW + 2 ? ', остаток дотягивает браузер' : '';
-    if (S.scaler === 4 && effScaler(frcPlan(st) > 0) !== 4) return 'Сейчас работает «Чёткое»: ' + (st.eased.includes('scaler') ? 'компьютер не успевает' : 'включена плавность') + rest;
+    if (S.scaler === 4 && effScaler(frcPlan(st)) !== 4) return 'Сейчас работает «Чёткое»: ' + (st.eased.includes('scaler') ? EASE_WHY : 'включена плавность') + rest;
     return `Сейчас: видео ${st.vw}×${st.vh}, вывод ${st.outW}×${st.outH}${rest}`;
   }
 
@@ -9451,7 +9292,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     const T = xtThumbs;
     if (!T) return;
     xtThumbs = null;
-    clearInterval(T.timer);
+    LIFE.clearInterval(T.timer);
     for (const c of T.cells) { c.ctx.unconfigure(); c.canvas.width = c.canvas.height = 0; c.canvas.remove(); c.u.destroy(); }
   }
   function xtThumbsMake(pop) {
@@ -9515,7 +9356,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     xtHover = null;
     set('eStyle', XT_ORDER[(at + d + n) % n]);
   }
-  // ← → стиль, ↑ ↓ сила: только пока панель «Экстра» открыта. Ловим на window раньше плеера (он слушает document)
+  // ← → стиль, ↑ ↓ сила: только пока панель «Стили» открыта. Ловим на window раньше плеера (он слушает document)
   LIFE.listen(window, 'keydown', (e) => {
     if (openId !== 'extra' || !POP.extra || !POP.extra.isConnected || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
     const t = e.target;
@@ -9558,7 +9399,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       set(k, Math.min(+r.max, Math.max(+r.min, S[k] + dir * 5)));
     }, { passive: false, capture: true });
 
-    // «Было»: пока держат, кадр без «Экстра»
+    // «Было»: пока держат, кадр без стиля и ручек
     const was = pop.querySelector('[data-before]');
     const show = (on) => { if (xtBefore === on) return; xtBefore = on; was.classList.toggle('on', on); kick(); };
     was.addEventListener('pointerdown', (e) => { if (e.button) return; was.setPointerCapture(e.pointerId); show(true); });
@@ -9582,7 +9423,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
 
   // значок: стопка слоёв
 
-  // набор ставит только ключи «Экстра» (глубину только со скачанной моделью); перед первым набором запоминаем своё
+  // набор ставит только ключи «Стили» (глубину только со скачанной моделью); перед первым набором запоминаем своё
   function xtPreset(vals) {
     if (!RAW.eSaved) set('eSaved', Object.fromEntries(XT_KEYS.map((k) => [k, RAW[k]])));
     for (const k of XT_KEYS) set(k, k in vals && (k !== 'ePlans' || MD.depth.state === 'ready') ? vals[k] : DEFAULTS[k]);
@@ -9601,7 +9442,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     el.textContent = 'Готовится карта глубины';
   }
   PANELS.extra = {
-    btn: 'a-vxx', index: 12.05, title: 'Экстра', see: 'extra', icon: rkIcon('extra'),
+    btn: 'a-vxx', index: 12.05, title: 'Стили', see: 'extra', icon: rkIcon('extra'),
     reset: [...XT_KEYS, 'eGrabC', 'eSaved'],
     lit: () => S.on && S.eOn && (S.ePlans > 0 || S.eEye + S.eHdr + S.eDense + S.eApart + S.eTone > 0 || (!!S.eGrabC && S.eGrab > 0) || (S.eStyle > 0 && S.eStyleK > 0)),
     bind(pop) {
@@ -9616,7 +9457,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
         setTimeout(() => { b.textContent = 'Запомнить цвет этого кадра'; }, 1500);
       });
     },
-    build: () => `${headHtml('Экстра', 'eOn')}
+    build: () => `${headHtml('Стили', 'eOn')}
       <div class="vx-body rk-cols vx-cols">
         <div>
         ${xtStripHtml()}
@@ -9802,14 +9643,16 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   const FRC_DELAY = 2.5;        // D в кадрах фильма: пара для показа и поток по ней (и куски сети) готовы с запасом
   const FRC_DEAD = 6;           // мс: расхождение с целью меньше этого не трогаем, иначе ход перестаёт быть ровным
   const FRC_PULL = 0.025;       // быстрее, чем на эту долю скорости, не догоняем
+  const FRC_WARMUP = 12;      // кадров после сброса: отставание берём средним, первый кадр после пуска часто приходит раньше обычного на десятки мс
   const FRC_LOST = 80;          // мс: дальше это уже сбой, встаём на место сразу
 
-  const frcClockNew = () => ({ off: null, shown: null, tick: 0, D: 0 });
+  const frcClockNew = () => ({ off: null, n: 0, shown: null, tick: 0, D: 0 });
 
   // новый кадр фильма: mt = его время (с), edt = когда его показал бы сам <video> (мс), rate = скорость, fi = интервал кадров (мс экрана)
   function frcClockFrame(c, edt, mt, rate, fi) {
     const off = edt - mt * 1000 / rate;
-    if (c.off === null || Math.abs(off - c.off) > 100) c.off = off;
+    if (c.off === null || Math.abs(off - c.off) > 100) { c.off = off; c.n = 1; }
+    else if (c.n < FRC_WARMUP) c.off += (off - c.off) / ++c.n;
     else c.off += 0.02 * Math.max(-12, Math.min(12, off - c.off));
     if (Math.abs(FRC_DELAY * fi - c.D) > 4) c.D = FRC_DELAY * fi;
   }
@@ -9839,20 +9682,17 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
 
   // ======================================================================
   // Плавность (интерполяция кадров): ресурсы, кадр, показ на частоте экрана, авто-облегчение
-  // Уровни: 0 Выкл · 2 «Обычная» (классика) · 6 «С нейросетью» (поток и маску считает RIFE, net.js; классика не считается) · 3 классика с
-  // уточнением на 1/2 кадра: на нём уровень 6 стоит, пока нет весов, и на слабом компьютере.
+  // Промежуточные кадры строит нейросеть RIFE (net.js): поток и маску на каждую соседнюю пару. Пока она не работает (веса грузятся, строится,
+  // нет файла, ошибка, компьютер не успевает), идут кадры фильма как есть тем же путём, с теми же часами и задержкой: включение и отключение
+  // сети картинку и звук не дёргает.
   // Выкл = ровно прежний путь (ни ресурсов, ни проходов, ни rAF-цикла). Включено: цепочка vx считается на кадр видео, как раньше; результат
-  // ложится в очередь из четырёх кадров, для каждой соседней пары считается поток движения туда и обратно. Что показывать,
-  // решают свои часы (clock.js): на каждый кадр экрана варп берёт из очереди пару вокруг этого времени и строит кадр из ближайшего настоящего.
-  // Картинка идёт с отставанием FRC_DELAY кадров фильма; на столько же задерживает звук «Плеер: звук».
+  // ложится в очередь кадров (FRC_QUEUE, с «Отладкой плавности» длиннее). Что показывать, решают свои часы (clock.js): на каждый кадр экрана
+  // берётся пара из очереди вокруг этого времени и по ней строится кадр. Картинка идёт с отставанием FRC_DELAY кадров фильма; на столько же
+  // задерживает звук «Плеер: звук».
   // ======================================================================
-  const FRC_S0 = 4;                      // шаг ячеек потока на уровне 1/4 (пиксели этого уровня)
-  const FRC_R = 4;                       // радиус перебора на грубейшем уровне
-  const FRC_GATE = 0.035;                // уточнение: тонкий уровень считается только там, где остаток грубого потока выше
-  const FRC_QUEUE = 4;                   // кадров в очереди: с отставанием 2,5 кадра показывается пара на 2–3 кадра старше пришедшего
+  const FRC_QUEUE = 5;                   // кадров в очереди: к отставанию 2,5 кадра добавляется до кадра запаса, с которым Chrome отдаёт кадр до показа
   const FRC_FMT = 'rgb10a2unorm';        // кадры очереди и собранный кадр: вдвое меньше памяти, чем rgba16float (4K: 33 МБ на кадр)
   const FRC_HDR_BIND = [3, 4, 6, 9];     // привязки итогового прохода с картами HDR: у каждого кадра очереди свои
-  const FRC_NAMES = { 0: 'Выкл', 2: 'Обычная', 3: 'Обычная с уточнением', 6: 'С нейросетью' };
 
   // шейдеры и конвейеры создаются один раз на устройство; ошибка шейдера не роняет vx, плавность просто не включается
   function frcInit() {
@@ -9860,16 +9700,9 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     if (g.frcP) return g.frcP;
     if (g.frcBuilding || g.frcErr) return null;
     g.frcBuilding = true;
-    const { device, mk, mod } = g;
+    const { device, mk } = g;
     device.pushErrorScope('validation');
-    const p = {
-      fp0: mk(FS_FP0, 'rgba16float'), fpn: mk(FS_FPN, 'rgba16float'), half: mk(FS_FPH, 'rgba16float'),
-      flow: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_FLOW), entryPoint: 'cs' } }), warp: mk(FS_WARP, FRC_FMT), copy: mk(FS_FCOPY, FRC_FMT),
-      conf: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_FCONF), entryPoint: 'cs' } }),
-      stat: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_FSTAT), entryPoint: 'cs' } }),
-      med: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_FMED), entryPoint: 'cs' } }),
-      net: mk(FS_NET, FRC_FMT),
-    };
+    const p = { copy: mk(FS_FCOPY, FRC_FMT), net: mk(FS_NET, FRC_FMT) };
     device.popErrorScope().then((e) => {
       g.frcBuilding = false;
       if (e) { g.frcErr = e.message; console.error('[vx] плавность: шейдеры:', e.message); } else g.frcP = p;
@@ -9880,27 +9713,30 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   }
 
   const frcNew = () => ({
-    hz: 60, rafDt: 16.7, lastRaf: 0, rafId: 0, lastDraw: 0, miss: [], cap: 99, back: [], hold: BACK_HOLD, backT: -1e9, calmT: 0, have: false,
+    hz: 60, rafDt: 16.7, lastRaf: 0, rafId: 0, lastDraw: 0, miss: [], off: false, back: [], hold: BACK_HOLD, backT: -1e9, calmT: 0, have: false,
     q: [], iq: 0, clock: frcClockNew(), n: 0, next: 0, seen: [], lastKey: '', drawnOn: '',
-    srcN: 0, drawN: 0, srcFps: 0, outFps: 0, msFlow: 0, msDraw: 0, easeT: 0, key: '', fin: null, post: [], stat: null, pressure: '', skipped: 0,
-    res: null, netOn: false, netLow: false, netWin: null,
+    srcN: 0, drawN: 0, srcFps: 0, outFps: 0, msDraw: 0, easeT: 0, key: '', fin: null, post: [], skipped: 0, why: '',
+    res: null, netOn: false, soft: false, fine: 1, fineT: 0, netLow: false, calm: false, netWin: null, stillMt: null,      // calm: прошлая пара почти стояла
+    log: [], at: null,      // «Отладка плавности»: журнал показов и выбранный на паузе (step.js)
+    gone: [],               // показы, чьих кадров в очереди уже нет: { kind, ticks }, только для ленты
   });
 
   function frcFreeRes(fr) {
     const r = fr.res;
     if (!r) return;
-    for (const t of [...r.own, ...r.slot.flatMap((x) => x.hdr)]) t.destroy();
+    for (const t of [...r.own, ...r.slot.flatMap((x) => [...x.hdr, ...(x.net || [])])]) t?.destroy?.();
     for (const t of r.timers) { t.qs.destroy(); t.buf.destroy(); t.rb.destroy(); }
-    fr.res = null; fr.fin = null; fr.have = false; fr.q.length = 0;
+    fr.res = null; fr.fin = null; fr.have = false; fr.q.length = 0; fr.log.length = 0; fr.at = null;
   }
 
   function frcFree(s) { if (s.frc) { s.frc.dead = true; frcFreeRes(s.frc); } }
 
-  // ресурсы под размеры обработки (pw×ph), кадра 1/4 (qw×qh) и уровень: у нейросети свои текстуры пары, у классики пирамида и поток
-  function frcEnsure(s, lvl) {
+  // ресурсы под размеры обработки (pw×ph) и кадра 1/4 (qw×qh). Очередь кадров от сети не зависит: её поток и маску подгоняет frcNetFit
+  function frcEnsure(s) {
     const fr = s.frc;
-    const key = [s.pw, s.ph, s.qw, s.qh, s.vw, s.vh, lvl, lvl === 6 ? NET.net.key : ''].join();
-    if (fr.res && fr.key === key) return fr.res;
+    const n = stepQueue(s, netSize(s.pw, s.ph), fr.res?.slot.length);
+    const key = [s.pw, s.ph, s.qw, s.qh, s.vw, s.vh, n].join();
+    if (fr.res && fr.key === key) { frcNetFit(fr); return fr.res; }
     frcFreeRes(fr);
     fr.key = key;
     const { device } = gpu;
@@ -9910,16 +9746,17 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     const small = (size, usage) => device.createBuffer({ size, usage });
     const buf = (size, usage) => keep(small(size, usage));
     const r = {
-      own,
-      net: lvl === 6 ? NET.net : null,
-      slot: Array.from({ length: FRC_QUEUE }, () => ({
+      own, net: null,
+      slot: Array.from({ length: n }, () => ({
         R: T(s.pw, s.ph, 0, FRC_FMT),
-        st: buf(64, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC),      // статистика этой пары; у нейросети решение о ней
+        st: buf(64, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC),      // решение сети об этой паре
         rb: buf(64, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST), rbBusy: false,
         hdr: [],                                                           // карты HDR этого кадра (создаются по первой копии)
       })),
       out: T(s.pw, s.ph, 0, FRC_FMT),
+      dummy: T(1, 1),
       ubWarp: buf(48, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST),
+      fix: fixRes(s.pw, s.ph, T, buf),
       bgWarp: new Map(),
       timers: gpu.ts ? [0, 1, 2].map(() => ({
         qs: device.createQuerySet({ type: 'timestamp', count: 2 }),
@@ -9928,86 +9765,66 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       })) : [],
     };
     for (const t of r.timers) { t.b = { querySet: t.qs, beginningOfPassWriteIndex: 0 }; t.e = { querySet: t.qs, endOfPassWriteIndex: 1 }; }
-    if (r.net) {
-      for (const x of r.slot) for (const k of ['F', 'M']) x[k] = T(r.net.W, r.net.H, GPUTextureUsage.STORAGE_BINDING);
-    } else frcFlowRes(s, r, lvl === 3, T, buf);
     r.outView = r.out.createView();
     fr.res = r;
     fr.have = false;
+    frcNetFit(fr);
     return r;
   }
 
-  // классика: пирамида, поток и его привязки (plus = есть уточнение на 1/2 кадра)
-  function frcFlowRes(s, r, plus, T, buf) {
-    const { device, sampler } = gpu;
-    const P = gpu.frcP;
-    const L = [];
-    if (plus) L.push({ half: true, w: Math.max(1, Math.round(s.vw / 2)), h: Math.max(1, Math.round(s.vh / 2)), stride: 4, iters: 3 });
-    let w = s.qw, h = s.qh;
-    const strides = [FRC_S0, 4, 4], its = [2, 3, 3];
-    for (let i = 0; i < 3; i++) { L.push({ q: i, w, h, stride: strides[i], iters: its[i] }); w = Math.ceil(w / 2); h = Math.ceil(h / 2); }
-    for (const l of L) { l.cw = Math.ceil(l.w / l.stride); l.ch = Math.ceil(l.h / l.stride); }
-    const cells = (l, extra = 0) => T(l.cw, l.ch, GPUTextureUsage.STORAGE_BINDING | extra);
-    const ub = (size) => buf(size, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
-    for (const x of r.slot) {
-      x.M = [cells(L[0]), cells(L[0])];                                      // поток пары с предыдущим кадром (A→B, B→A) после медианы выбросов
-      x.conf = cells(L[0]);
-    }
-    Object.assign(r, {
-      L, plus,
-      dummy: T(1, 1),
-      Q: [0, 1].map(() => L.map((l) => T(l.w, l.h))),
-      F: [0, 1].map(() => L.map((l) => cells(l, GPUTextureUsage.COPY_SRC))),       // [0] = A→B, [1] = B→A
-      P: [0, 1].map(() => T(L[L.length - 1].cw, L[L.length - 1].ch, GPUTextureUsage.COPY_DST)),   // поток грубейшего уровня прошлой пары: предсказатель
-      fst: buf(64, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC),
-      ubFP: L.map(() => ub(64)), ubStat: ub(48), ubConf: ub(16), ubHalf: ub(16),
-    });
-    L.forEach((l, i) => {
-      const c = L[i + 1];
-      device.queue.writeBuffer(r.ubFP[i], 0, new Float32Array([l.w, l.h, l.cw, l.ch, l.stride, l.iters, FRC_R, c ? 1 : 0,
-        c ? c.cw : 1, c ? c.ch : 1, c ? c.stride : 4, l.half ? FRC_GATE : 0, 0, 0, 0, 0]));
-    });
-    const si = plus ? 1 : 0;                          // уровень 1/4 (по нему считаем статистику пары)
-    device.queue.writeBuffer(r.ubStat, 0, new Float32Array([L[si].stride, 0, 0, 0]));
-    device.queue.writeBuffer(r.ubHalf, 0, new Float32Array([1 / L[0].w, 1 / L[0].h, 0, 0]));
-    const bg = (pipe, entries) => device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: entries.map((resource, binding) => ({ binding, resource })) });
-    const V = (t) => t.createView();
-    r.bgPyr = [0, 1].map((sl) => L.map((l, i) => (l.half ? null : bg(l.q === 0 ? P.fp0 : P.fpn, [V(l.q === 0 ? s.qY : r.Q[sl][i - 1])]))));
-    // чётность: iq = буфер пирамиды самого нового кадра
-    r.bgFlow = [0, 1].map((dir) => [0, 1].map((b) => L.map((l, i) => {
-      const tm = dir === 0 ? 1 - b : b, tg = dir === 0 ? b : 1 - b;
-      return bg(P.flow, [sampler, V(r.Q[tm][i]), V(r.Q[tg][i]), V(i + 1 < L.length ? r.F[dir][i + 1] : r.P[dir]), { buffer: r.ubFP[i] }, V(r.F[dir][i])]);
-    })));
-    r.bgStat = [0, 1].map((b) => bg(P.stat, [V(r.F[0][si]), V(r.Q[1 - b][si + 1]), V(r.Q[b][si + 1]), { buffer: r.fst }, { buffer: r.ubStat }, V(r.F[1][si])]));
-    r.bgMed = r.slot.map((x) => [0, 1].map((dir) => bg(P.med, [V(r.F[dir][0]), V(x.M[dir])])));
-    r.bgConf = r.slot.map((x) => bg(P.conf, [V(x.M[0]), V(x.M[1]), { buffer: r.ubConf }, V(x.conf)]));
+  // сменился размер готовой сети: посчитанное пропало, эти пары идут без движения, очередь и часы те же
+  function frcNetFit(fr) {
+    const r = fr.res, net = NET.net, was = r.net;
+    r.net = net;
+    if (was?.W === net?.W && was?.H === net?.H) return;
+    for (const x of r.slot) { x.net?.forEach((t) => t.destroy()); x.net = null; }
+    r.bgWarp.clear();
+    for (const e of fr.q) { e.ready = false; if (e.move) e.move = false; }
+    fr.log = fr.log.filter((x) => !x.moves);
+    fr.at = null;
+  }
+
+  // поток и маска пары: под размер той сети, что её считает
+  function frcSlotNet(slot, { W, H }) {
+    if (slot.net?.[0].width === W && slot.net[0].height === H) return slot.net;
+    slot.net?.forEach((t) => t.destroy());
+    const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING;
+    return (slot.net = [0, 1].map(() => gpu.device.createTexture({ size: [W, H], format: 'rgba16float', usage })));
   }
 
   // источник вместо ресурсов, пока шейдеры строятся или сломаны
   const frcErr = () => (gpu && gpu.frcErr) || '';
 
-  // эффективный уровень (ползунок и облегчение) и можно ли им пользоваться сейчас: источник заметно медленнее экрана
-  const frcEff = (s) => Math.min(S.frc | 0, s.frc ? s.frc.cap : 99);
+  // включена и не снята из-за нагрузки
+  const frcRuns = (s) => S.smooth && !s.frc?.off;
+  // идёт ли путь плавности (очередь и часы): источник заметно медленнее экрана. Сеть при этом может ещё не работать (netOn)
   function frcPlan(s) {
     const fr = s.frc;
-    const lvl = frcEff(s);
-    if (!S.on || lvl <= 0 || !gpu || frcErr()) return 0;
-    if (!frcInit()) return 0;
+    if (!S.on || !S.smooth || !gpu || frcErr() || !frcInit()) return false;
     const fps = 1000 / s.fi;
     const target = S.frcFps ? Math.min(S.frcFps, fr.hz * 1.05) : fr.hz;
-    if (fps < 8 || fps > target * 0.85) return 0;
-    if (lvl !== 6) { fr.netOn = false; return lvl; }
-    // пока сеть не готова (нет весов, строится, ошибка), стоит классика с уточнением
-    const netOn = netReady(s), built = netOn && !fr.netOn;
+    if (fps < 8 || fps > target * 0.85) return false;
+    const netOn = !fr.off && netReady(s), built = netOn && !fr.netOn;
     fr.netOn = netOn;
     if (built) frcSettle(s);                       // сеть только что построена: рывки сборки не в счёт
-    return netOn ? 6 : 3;
+    return true;
+  }
+  // есть что сбавить: плавность идёт и сеть считает
+  const frcCanLower = (s) => frcPlan(s) && s.frc.netOn;
+  // есть RIFE-Next: она и первая ступень облегчения, зрителю о ней не говорим (разницы на глаз почти нет)
+  const frcNext = (s) => !!s.frc?.res?.net?.light?.gray;
+  // что снято с плавности из-за нагрузки, словами зрителя
+  const frcEased = (s) => (!S.smooth || !(s.frc?.off || (s.frc?.netLow && !frcNext(s))) ? '' : `Плавность ${frcRuns(s) ? 'уменьшена' : 'выключена'}: ${s.frc.why}`);
+  // почему между кадрами фильма ничего не достроено
+  function frcWhy(s) {
+    if (!frcRuns(s)) return 'плавность выключена: ' + s.frc.why;
+    return s.frc.netOn ? 'плавность не успела' : netState().toLowerCase();
   }
 
   function frcOff(s) {
     const fr = s.frc;
     if (!fr) return;
-    fr.have = false; fr.fin = null;
+    fr.have = false; fr.fin = null; fr.log.length = 0; fr.at = null;
     frcPublish(0);
   }
 
@@ -10017,7 +9834,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     const v = ms > 0 ? Math.round(ms) : 0;
     if (v === lagPub || (v && lagPub && Math.abs(v - lagPub) < 2)) return;
     lagPub = v;
-    try { ownBridge('__vxFrc', { lagMs: v, level: S.frc }); UW.dispatchEvent(new UW.Event('vx-frc')); } catch (e) { /* без события *∕ }
+    try { ownBridge('__vxFrc', { lagMs: v, level: S.smooth }); UW.dispatchEvent(new UW.Event('vx-frc')); } catch (e) { /* без события *∕ }
   }
   const frcPublish = (ms) => lagPublish(ms > 0 ? ms + S.frcAdj : 0);      // со своей поправкой пользователя
 
@@ -10046,7 +9863,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   function frcShownFps(s) {
     const fr = s.frc, from = performance.now() - 1000;
     while (fr.seen.length && fr.seen[0].t <= from) fr.seen.shift();
-    return S.frc > 0 && fr.seen.some((x) => x.built) ? fr.seen.length : 0;
+    return S.smooth && fr.seen.some((x) => x.built) ? fr.seen.length : 0;
   }
 
   function frcTimer(fr) {
@@ -10054,17 +9871,17 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     return r && r.timers.find((t) => !t.busy) || null;
   }
   function frcTimerEnd(enc, t) { enc.resolveQuerySet(t.qs, 0, 2, t.buf, 0); enc.copyBufferToBuffer(t.buf, 0, t.rb, 0, 16); }
-  function frcTimerRead(fr, t, kind) {
+  function frcTimerRead(fr, t) {
     t.busy = true;
     t.rb.mapAsync(GPUMapMode.READ).then(() => {
       const a = new BigUint64Array(t.rb.getMappedRange().slice(0));
       t.rb.unmap();
       t.busy = false;
       const ms = Number(a[1] - a[0]) / 1e6;
-      if (ms > 0 && ms < 500) { const k = kind === 'flow' ? 'msFlow' : 'msDraw'; fr[k] = fr[k] ? fr[k] * 0.9 + ms * 0.1 : ms; }
+      if (ms > 0 && ms < 500) fr.msDraw = fr.msDraw ? fr.msDraw * 0.9 + ms * 0.1 : ms;
     }).catch(() => { t.busy = false; });
   }
-  // чтение того, что нужно после submit (таймеры, статистика пары)
+  // то, что идёт после submit (счёт сети)
   function frcPost(s) {
     const fr = s.frc;
     for (const f of fr.post) f();
@@ -10085,84 +9902,28 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     });
   }
 
-  // новый кадр видео: обработанный кадр в очередь, пирамида, поток вперёд и назад, статистика и доверие пары.
-  // src = результат цепочки (резкость или главный проход), ext = внешняя текстура видео (для уточнения на 1/2)
-  function frcFrame(enc, s, src, ext, hard) {
-    const fr = s.frc, r = fr.res, P = gpu.frcP, { device, sampler } = gpu;
+  // новый кадр видео: обработанный кадр в очередь, пара с предыдущим уходит сети.
+  // src = результат цепочки (резкость или главный проход)
+  function frcFrame(enc, s, src, hard) {
+    const fr = s.frc, r = fr.res;
     const rate = s.video.playbackRate || 1;
     const mt = s.lastMT >= 0 ? s.lastMT : s.video.currentTime;
     const first = !fr.have || hard;
     const prev = first ? null : fr.q[fr.q.length - 1];
     if (prev && mt < prev.mt + 1e-4) { frcRefresh(enc, s, src); return; }       // тот же кадр пришёл ещё раз
-    if (first) { fr.q.length = 0; fr.clock = frcClockNew(); }
-    const n = prev ? (prev.n + 1) % FRC_QUEUE : 0;
+    if (first) { fr.q.length = 0; fr.log.length = 0; fr.at = null; fr.clock = frcClockNew(); fr.calm = false; }
+    const n = prev ? (prev.n + 1) % r.slot.length : 0;
     const slot = r.slot[n];
-    if (fr.q.length === FRC_QUEUE) fr.q.shift();
+    if (fr.q.length === r.slot.length) stepForget(fr, fr.q.shift());
     const e = { n, mt, ok: false, gate: 1 };
     fr.q.push(e);
     frcClockFrame(fr.clock, s.frameShown || performance.now(), mt, rate, s.fi);
     frcCopy(enc, src, slot);
     frcKeepHdr(enc, fr, slot);
-    if (r.net) {                                   // поток и маску считает нейросеть, после отправки кадра
-      if (first) { fr.have = true; return; }
-      e.ok = true;
-      fr.post.push(() => netRun(s, e, prev.n, n));
-      return;
-    }
-    const a = 1 - fr.iq;                           // буфер пирамиды позапрошлого кадра: в него пишем новый
-    const tm = first ? null : frcTimer(fr);
-    let tb = tm ? tm.b : null;
-    const take = () => { const t = tb; tb = null; return t; };
-    r.L.forEach((l, i) => {
-      if (l.half) {
-        const bg = device.createBindGroup({ layout: P.half.getBindGroupLayout(0), entries: [{ binding: 0, resource: sampler }, { binding: 1, resource: ext }, { binding: 2, resource: { buffer: r.ubHalf } }] });
-        pass(enc, P.half, bg, r.Q[a][i], take());
-      } else pass(enc, l.q === 0 ? P.fp0 : P.fpn, r.bgPyr[a][i], r.Q[a][i], take());
-    });
-    fr.iq = a;
-    if (first) { fr.have = true; fr.prevOK = false; return; }
+    if (first) { fr.have = true; return; }
     e.ok = true;
-    const lastL = r.L.length - 1;
-    device.queue.writeBuffer(r.ubFP[lastL], 48, new Float32Array([fr.prevOK ? 1 : 0, 0, 0, 0]));
-    device.queue.writeBuffer(r.ubStat, 0, new Float32Array([r.L[r.plus ? 1 : 0].stride, S.frcClean / 100, 0, 0, ...frcWeights()]));
-    device.queue.writeBuffer(r.ubConf, 0, new Float32Array([r.L[0].stride, S.frcClean / 100, 0, 0]));
-    const fp = enc.beginComputePass();
-    fp.setPipeline(P.flow);
-    for (let i = r.L.length - 1; i >= 0; i--) {
-      for (const dir of [0, 1]) { fp.setBindGroup(0, r.bgFlow[dir][a][i]); fp.dispatchWorkgroups(r.L[i].cw, r.L[i].ch); }
-    }
-    fp.end();
-    const cells = [Math.ceil(r.L[0].cw / 8), Math.ceil(r.L[0].ch / 8)];
-    const mp = enc.beginComputePass();               // медиана выбросов потока тонкого уровня, по нему доверие; поток грубейшего уровня запоминается как предсказатель следующей пары
-    mp.setPipeline(P.med);
-    for (const dir of [0, 1]) { mp.setBindGroup(0, r.bgMed[n][dir]); mp.dispatchWorkgroups(...cells); }
-    mp.setPipeline(P.conf);
-    mp.setBindGroup(0, r.bgConf[n]);
-    mp.dispatchWorkgroups(...cells);
-    mp.end();
-    for (const dir of [0, 1]) enc.copyTextureToTexture({ texture: r.F[dir][lastL] }, { texture: r.P[dir] }, [r.L[lastL].cw, r.L[lastL].ch]);
-    fr.prevOK = true;
-    const cp = enc.beginComputePass();
-    cp.setPipeline(P.stat);
-    cp.setBindGroup(0, r.bgStat[a]);
-    cp.dispatchWorkgroups(1);
-    cp.end();
-    enc.copyBufferToBuffer(r.fst, 0, slot.st, 0, 64);
-    if (!slot.rbBusy) {                             // для счётчика и панели: пошла ли пара в дело
-      enc.copyBufferToBuffer(r.fst, 0, slot.rb, 0, 64);
-      slot.rbBusy = true;
-      fr.post.push(() => slot.rb.mapAsync(GPUMapMode.READ).then(() => {
-        fr.stat = new Float32Array(slot.rb.getMappedRange().slice(0));
-        e.gate = fr.stat[1] * (1 - fr.stat[11]);
-        slot.rb.unmap();
-        slot.rbBusy = false;
-      }).catch(() => { slot.rbBusy = false; }));
-    }
-    if (tm) {                                       // метка конца: крошечный проход (метки на compute-проходах Dawn/Metal портят соседние результаты)
-      pass(enc, P.fp0, r.bgPyr[a][r.plus ? 1 : 0], r.dummy, tm.e);
-      frcTimerEnd(enc, tm);
-      fr.post.push(() => frcTimerRead(fr, tm, 'flow'));
-    }
+    e.due = prev.mt * 1000 / rate + fr.clock.off + fr.clock.D;      // когда на экране первая фаза этой пары
+    if (fr.netOn && r.net) fr.post.push(() => netRun(s, e, prev.n, n));      // поток и маску считает нейросеть, после отправки кадра
   }
 
   // кадр уже посчитан заново (ползунок, размер) без нового кадра видео: обновляем только самый новый в очереди
@@ -10172,53 +9933,60 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     frcKeepHdr(enc, fr, slot);
   }
 
-  // варп: кадр между A и B в фазе t в fr.res.out
-  // веса признаков доверия по ползунку «Чистота»: [несогласие вперёд/назад, шероховатость поля, снижение порога разницы цвета, -]
-  function frcWeights() {
-    const k = S.frcClean / 100;
-    return [k * 0.8, k, k * 0.5, 0, 3, 8, 4, 10];   // веса и пороги признаков
-  }
-  // кадр экрана в fr.res.out; возвращает, что показано
-  function frcWarp(enc, s, now, ts) {
-    const fr = s.frc, r = fr.res;
-    const pos = frcPosition(s, now);
-    const pairOK = pos.a !== pos.b && pos.b.ok, e = pos.b;
+  // что показать в кадр экрана now: пара из очереди, положение в ней и пошло ли движение
+  function frcLive(s, now) {
+    const fr = s.frc;
+    const show = frcPosition(s, now);
+    const pairOK = show.a !== show.b && show.b.ok, e = show.b;
     // пара сети решается один раз, перед первой промежуточной фазой: не успела, значит вся без движения
-    if (r.net && pairOK && e.move === undefined && pos.x >= 0.002) { e.move = !!e.ready; if (!e.move) NET.late++; }
-    const moves = r.net ? pairOK && !!e.move : pairOK;
-    frcSeen(fr, pos, moves);
-    gpu.device.queue.writeBuffer(r.ubWarp, 0, r.net ? new Float32Array([pos.x, moves ? 1 : 0, 0, 0]) : frcWarpU(s, pos.x, moves));
-    const pipe = r.net ? gpu.frcP.net : gpu.frcP.warp;
-    const key = pos.a.n * FRC_QUEUE + pos.b.n;
-    let bg = r.bgWarp.get(key);
-    if (!bg) r.bgWarp.set(key, bg = frcWarpBind(s, pipe, pos.a.n, pos.b.n));
-    pass(enc, pipe, bg, r.out, ts);
-    return pos;
+    if (pairOK && e.move === undefined && show.x >= 0.002) {
+      e.move = fr.netOn && !!e.ready;
+      if (!e.move) { e.why = frcWhy(s); if (fr.netOn) NET.late++; }
+    }
+    show.moves = pairOK && !!e.move;
+    show.raw = show.x;
+    if (!show.moves) {                             // без движения: это настоящий кадр, а не фаза пары
+      if (show.x >= 0.5) show.a = show.b; else show.b = show.a;
+      show.x = 0; show.why = e.why;
+    }
+    frcSeen(fr, show, show.moves);
+    stepNote(s, show);
+    return show;
   }
-  // uniform FS_WARP
-  function frcWarpU(s, x, pairOK) {
-    const L0 = s.frc.res.L[0];
-    return new Float32Array([
-      x, 0, 0, pairOK ? 1 : 0,
-      1 / L0.w, 1 / L0.h, L0.w / (L0.cw * L0.stride), L0.h / (L0.ch * L0.stride),
-      1 / s.pw, 1 / s.ph, 0, 0,
-    ]);
+  // доля точной выборки в показе: снятая из-за нагрузки уходит и возвращается за секунду, без скачка резкости
+  const FRC_FINE_MS = 1000;
+  function frcFine(fr, now) {
+    const step = Math.min(100, Math.max(0, now - fr.fineT)) / FRC_FINE_MS;
+    fr.fineT = now;
+    return (fr.fine = fr.soft ? Math.max(0, fr.fine - step) : Math.min(1, fr.fine + step));
+  }
+  // кадр экрана в fr.res.out; show = заданный показ, иначе выбранный на паузе («Отладка плавности») или текущий. Возвращает, что показано
+  function frcWarp(enc, s, now, ts, show = stepPick(s) || frcLive(s, now)) {
+    const r = s.frc.res, { a, b, x, moves } = show;
+    gpu.device.queue.writeBuffer(r.ubWarp, 0, new Float32Array([x, moves ? 1 : 0, S.frcBlur ? 1 : 0, frcFine(s.frc, now)]));
+    const pipe = gpu.frcP.net;
+    const key = a.n * r.slot.length + b.n;
+    const flow = r.slot[b.n].net?.[0];      // у места очереди свои поток и маска, их размер меняется
+    let hit = r.bgWarp.get(key);
+    if (!hit || hit.flow !== flow) r.bgWarp.set(key, hit = { flow, bg: frcWarpBind(s, pipe, a.n, b.n) });
+    pass(enc, pipe, hit.bg, r.out, ts);
+    return show;
   }
   function frcWarpBind(s, pipe, a, b) {
     const r = s.frc.res, A = r.slot[a], B = r.slot[b], V = (t) => t.createView();
-    const pair = r.net ? [V(B.F), V(B.M), { buffer: r.ubWarp }, { buffer: B.st }]
-      : [V(B.M[0]), V(B.M[1]), { buffer: r.ubWarp }, { buffer: B.st }, V(B.conf)];
+    const pair = [...(B.net || [r.dummy, r.dummy]).map(V), { buffer: r.ubWarp }, { buffer: B.st }];
     return gpu.device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [gpu.sampler, V(A.R), V(B.R), ...pair].map((resource, binding) => ({ binding, resource })) });
   }
 
   // показ без нового кадра видео (кадр экрана между кадрами видео): варп + итоговый проход
-  function frcDrawOnly(s, now) {
+  function frcDrawOnly(s, now, show) {
     const fr = s.frc;
     if (!fr.fin || !fr.have || !fr.res || s.dead) return;
     const { device } = gpu;
     const tm = frcTimer(fr);
     const enc = device.createCommandEncoder();
-    const pos = frcWarp(enc, s, now, tm ? tm.b : null);
+    const pos = frcWarp(enc, s, now, tm ? tm.b : null, show);
+    if (pos.phase !== undefined) { s.pData[3] = pos.phase; device.queue.writeBuffer(s.ubP, 12, s.pData, 3, 1); }      // зерно то же, что при этом показе
     const maps = fr.res.slot[(pos.x < 0.5 ? pos.a : pos.b).n].hdr;
     const entries = fr.fin.hdr ? fr.fin.entries.map((e) => {
       const m = maps[FRC_HDR_BIND.indexOf(e.binding)];
@@ -10228,7 +9996,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     pass(enc, fr.fin.pipe, bg, s.ctx.getCurrentTexture(), tm ? tm.e : null);
     if (tm) frcTimerEnd(enc, tm);
     device.queue.submit([enc.finish()]);
-    if (tm) frcTimerRead(fr, tm, 'draw');
+    if (tm) frcTimerRead(fr, tm);
     frcDrawn(s);
     if (s.vis) canvasFrames++;
   }
@@ -10248,7 +10016,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     if (!s || s.dead || !s.frc || s.frc !== my) return;      // цикл прошлого подключения: у нового свой
     const fr = s.frc;
     fr.rafId = 0;
-    if (!S.on || S.frc <= 0 || s.video.paused || document.hidden) return;
+    if (!S.on || !S.smooth || s.video.paused || document.hidden) return;
     const dt = now - fr.lastRaf;
     fr.lastRaf = now;
     fr.n += dt > 3 && dt < 200 ? Math.max(1, Math.round(dt / fr.rafDt)) : 1;
@@ -10259,7 +10027,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       if (late && fr.have) { fr.miss.push(now); fr.skipped++; }
     }
     fr.rafId = requestAnimationFrame((t) => frcRaf(t, fr));
-    if (!fr.have || !fr.fin || !frcPlan(s)) return;
+    if (!fr.have || !fr.fin || !frcPlan(s)) { fr.stillMt = null; return; }
     // ручная частота ниже экрана: рисуем каждый k-й кадр экрана (при кратных частотах ровно, иначе с чередованием); равная экрану и выше = как «Авто»
     const every = S.frcFps ? fr.hz / S.frcFps : 1;
     if (every > 1.07) {
@@ -10267,27 +10035,34 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       if (fr.n < fr.next - 0.01) return;
       fr.next = fr.next + k > fr.n ? fr.next + k : fr.n + k;
     }
-    try { frcDrawOnly(s, now); } catch (e) { fail(e); }
+    try {
+      const show = frcLive(s, now);
+      // сеть не работает: тот же кадр фильма уже на холсте, на частоте экрана его не перерисовываем
+      const still = !fr.netOn && show.a === show.b ? show.a.mt : null;
+      if (still !== null && still === fr.stillMt) return;
+      fr.stillMt = still;
+      frcDrawOnly(s, now, show);
+    } catch (e) { fail(e); }
   }
 
   // снятые ступени плавности возвращаются так же, как шаги в ease.js: спокойно дольше hold — на ступень назад;
   // снова тяжело вскоре после возврата — ждём вдвое дольше
   // пропущенные показы за 5 с как доля обновлений экрана. Редкие бывают и без плавности (браузер, чужие программы): ступень из-за них не снимаем
-  const MISS_MANY = 0.1, MISS_CALM = 0.06, FRC_COSTLY = 0.75;   // FRC_COSTLY: доля времени, при которой своей работе уже почти не хватает экрана
+  const MISS_MANY = 0.1, MISS_CALM = 0.06;
   const missShare = (fr) => fr.miss.length / (5 * fr.hz);
   function frcBack(s, now) {
     const fr = s.frc;
     if (!fr.back.length) return;
-    if (missShare(fr) >= MISS_CALM || fr.pressure === 'serious' || fr.pressure === 'critical'
-      || droppedRecent(s) >= DROP_LIMIT || (s.lagLog.length >= CALM_MIN && lagShare(s, calmLimit(s)) > CALM_SHARE)
+    if (missShare(fr) >= MISS_CALM || droppedRecent(s) >= DROP_LIMIT || (s.lagLog.length >= CALM_MIN && lagShare(s, calmLimit(s)) > CALM_SHARE)
       || (fr.netOn && NET.ms > 0.85 * s.fi)) { fr.calmT = now; return; }
     if (now - fr.calmT < fr.hold) return;
-    const cap = fr.cap;
+    const off = fr.off, said = frcEased(s);
     Object.assign(fr, fr.back.pop());
     fr.backT = fr.calmT = now;
     frcSettle(s);
-    if (fr.cap !== cap) fr.have = false;          // размер сети меняется на ходу, без перезапуска часов
-    easeNote('возвращено: плавность', { уровень: frcEff(s), wait: Math.round(fr.hold / 1000) });
+    if (off) toast('Плавность снова включена', 3000);
+    else if (said && !frcEased(s)) toast('Плавность снова в полную силу', 3000);
+    easeNote('возвращено: плавность', { wait: Math.round(fr.hold / 1000) });
     frcSyncUi();
     kick();
   }
@@ -10299,71 +10074,411 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     easeFresh(s, now);
     fr.easeT = NET.from = now;
     fr.miss.length = 0;
-    fr.msFlow = 0; fr.msDraw = 0; fr.netWin = null; NET.ms = 0;
+    fr.msDraw = 0; fr.netWin = null; NET.ms = 0;
   }
   // настройку плавности или фильм сменили: облегчение начинается с чистого листа
-  function frcFresh(fr) { fr.cap = 99; fr.netLow = false; fr.back.length = 0; fr.hold = BACK_HOLD; }
+  function frcFresh(fr) { fr.off = false; fr.soft = false; fr.netLow = false; fr.back.length = 0; fr.hold = BACK_HOLD; fr.why = ''; }
 
-  // ступенью ниже (судья самой плавности и общее облегчение): у нейросети сначала меньший размер, потом общий путь снятия плавности
-  function frcLower(s) {
+  // ступенью ниже (судья самой плавности и общее облегчение): сначала RIFE-Next на все пары, потом точная выборка в показе и уточнение потока,
+  // потом плавность снимается. Без RIFE-Next: выборка и уточнение, потом RIFE поменьше на все пары, потом снимается
+  function frcLower(s, why) {
     const fr = s.frc, now = performance.now();
-    const cur = frcEff(s);
+    fr.why = why;
     if (now - fr.backT < BACK_HOLD) fr.hold = Math.min(BACK_HOLD_MAX, fr.hold * 2);
     else if (now - fr.backT > BACK_FORGET) fr.hold = BACK_HOLD;
-    fr.back.push({ cap: fr.cap, netLow: fr.netLow });
+    fr.back.push({ off: fr.off, soft: fr.soft, netLow: fr.netLow });
     fr.calmT = now;
-    if (fr.netOn && !fr.netLow) fr.netLow = true;
-    else { fr.cap = cur === 6 ? 3 : cur === 3 ? 2 : 0; fr.have = false; }
+    if (fr.netOn && !fr.netLow && frcNext(s)) fr.netLow = true;
+    else if (fr.netOn && !fr.soft) fr.soft = true;
+    else if (fr.netOn && !fr.netLow) fr.netLow = true;
+    else fr.off = true;
     frcSettle(s);
     frcSyncUi();
-    easeNote('облегчено: плавность', { уровень: frcEff(s) });
+    if (frcEased(s)) toast(frcEased(s), 3000);
+    easeNote('облегчено: плавность', { сеть: fr.off ? 'выключена' : !fr.netLow ? 'та же, выборка обычная' : !frcNext(s) ? 'меньше' : fr.soft ? 'RIFE-Next, выборка обычная' : 'RIFE-Next на все пары', повод: why });
   }
 
   // раз в секунду: скорость входа и выхода, цена, облегчение
   const FRC_EASE_COOLDOWN = 4000;
+  const SOFT_LATE = 0.02;      // точная выборка мелочь: уступает видеокарту уже при редких опозданиях пар, остальные ступени ждут своего порога
   function frcSecond() {
     const s = st;
     if (!s || s.dead || !s.frc) return;
+    netWarm();
+    stepSync();        // полоса отладки появляется и там, где показов нет
     const fr = s.frc;
     fr.srcFps = fr.srcN; fr.srcN = 0;
     fr.outFps = fr.drawN; fr.drawN = 0;
     const now = performance.now();
     if (s.video.currentSrc !== fr.film) { fr.film = s.video.currentSrc; frcFresh(fr); }
     while (fr.miss.length && now - fr.miss[0] > 5000) fr.miss.shift();
-    if (S.frc > 0) frcPublish(frcPlan(s) && fr.have ? fr.clock.D : 0);
+    if (S.smooth) frcPublish(frcPlan(s) && fr.have ? fr.clock.D : 0);
     if (s.video.paused || document.hidden || now < s.quietUntil || !S.autoEase) { fr.calmT = now; fr.miss.length = 0; return; }
-    if (!frcPlan(s)) { frcBack(s, now); return; }        // облегчение убавило плавность до нуля: ждём спокойствия без неё
-    if (!fr.have) return;
+    if (!frcPlan(s) || fr.off) { frcBack(s, now); return; }        // облегчение убавило плавность до нуля: ждём спокойствия без неё
+    if (!fr.have || !frcCanLower(s)) return;        // сеть строится или файла нет: сбавлять нечего
     if (now - fr.easeT < FRC_EASE_COOLDOWN) return;
-    const util = (fr.msFlow * fr.srcFps + fr.msDraw * fr.outFps) / 1000;
-    // одно время видеокарты не повод: свободная сбавляет частоту, и метки завышены. Нужны и пропущенные показы
-    let heavy = fr.miss.length >= 4 && (util > FRC_COSTLY || fr.msFlow > s.fi * 0.6 || droppedRecent(s) >= dropLimit(s));   // потери видео вместе с пропусками: перегрузка настоящая
-    if (fr.netOn) {                              // сеть не укладывается в интервал пары или не успевает к показу (скользящее окно ~5 с)
-      const w = fr.netWin || (fr.netWin = []);
-      w.push([NET.jobs, NET.skipped + NET.late]);
-      if (w.length > 6) w.shift();
-      const dj = w[w.length - 1][0] - w[0][0], dd = w[w.length - 1][1] - w[0][1];
-      heavy = heavy || NET.ms > 0.95 * s.fi || (dj + dd >= 24 && dd / (dj + dd) > 0.1);   // NET.ms — время с ожиданием очереди (не чистая цена), поэтому порог высокий
-    } else fr.netWin = null;
-    if (heavy || missShare(fr) >= MISS_MANY || fr.pressure === 'serious' || fr.pressure === 'critical') {
-      frcLower(s);
-    } else frcBack(s, now);
+    // судим только по тому, что видно зрителю: опоздавшие пары (скользящее окно ~5 с), пропущенные показы, потерянные кадры фильма.
+    // Время видеокарты и нагрев не повод: свободная сбавляет частоту, метки растут вместе с очередью, а кадры приходят к сроку
+    const w = fr.netWin || (fr.netWin = []);
+    w.push([NET.jobs, NET.skipped + NET.late]);
+    if (w.length > 6) w.shift();
+    const dj = w[w.length - 1][0] - w[0][0], dd = w[w.length - 1][1] - w[0][1];
+    const netLate = dj + dd >= 24 ? dd / (dj + dd) : 0, pct = (x) => Math.round(x * 100) + ' %';
+    const why = netLate > (fr.soft ? 0.1 : SOFT_LATE) ? `нейросеть не успевала ${pct(netLate)} кадров`
+      : missShare(fr) >= MISS_MANY ? `экран пропускал ${pct(missShare(fr))} показов`
+        : fr.miss.length >= 4 && droppedRecent(s) >= dropLimit(s) ? `фильм терял кадры, ${droppedRecent(s)} за ${DROP_WINDOW / 1000} с` : '';
+    if (why) frcLower(s, why); else frcBack(s, now);
   }
+
+  // ======================================================================
+  // Показ = что стояло на экране: { a, b (записи очереди), x, moves, why, phase (зерно), t, ticks (сколько разных фаз он простоял), raw }. Журнал живёт, пока его кадры есть в очереди.
+  // Полоса одна на игру и паузу, всё на ней из журнала: лента показов, а над ней в игре состояние словами, на паузе подпись и кнопки.
+  // На паузе стоит последний увиденный, стрелки рисуют показы из журнала тем же путём, что в движении (frcDrawOnly). За краем журнала фильм
+  // без звука проигрывает отрезок вокруг этого места и журнал набирается заново (stepRefill).
+  // ======================================================================
+  const STEP_SECONDS = 2;            // сколько фильма держит очередь при включённом просмотре
+  const STEP_BYTES = 600e6;          // и не больше стольки в текстурах очереди
+  const STEP_SHOT_W = 1920;          // ширина одного кадра в PNG не больше
+  const STEP_RATES = [24000 / 1001, 24, 25, 30000 / 1001, 30, 50, 60000 / 1001, 60];
+  const STEP_LEAD = 0.5, STEP_TAIL = 0.15;      // с фильма: разбег отрезка до нужного места и запас после него (вперёд)
+  const STEP_SETTLE = 150, STEP_WAIT = 6000;    // мс: после паузы доезжают кадры и события; дольше отрезок не ждём
+
+  // длина очереди: обычная, а при просмотре столько кадров, сколько проходит за STEP_SECONDS, в пределах памяти
+  function stepQueue(s, netSizes, have) {
+    if (!S.frcStep) return FRC_QUEUE;
+    const q = s.qw * s.qh;
+    const slot = 4 * s.pw * s.ph + 16 * netSizes.W * netSizes.H + (hdrWant() ? 32 * q : 0);
+    const want = Math.max(FRC_QUEUE, Math.min(Math.round(STEP_SECONDS * 1000 / s.fi) + FRC_QUEUE - 1, Math.floor(STEP_BYTES / slot)));
+    return have && Math.abs(want - have) <= 3 ? have : want;       // мелкое уточнение частоты очередь не пересобирает
+  }
+
+  // показ ушёл на экран
+  function stepNote(s, show) {
+    if (!S.frcStep) return;
+    const log = s.frc.log, last = log[log.length - 1];
+    if (last && last.a === show.a && last.b === show.b && last.x === show.x && last.moves === show.moves) {
+      if (last.raw !== show.raw) { last.raw = show.raw; last.ticks++; }      // тот же кадр фильма стоит вместо следующей фазы
+      last.why ||= show.why;
+      return;
+    }
+    Object.assign(show, { phase: s.phase, t: performance.now(), ticks: 1 });
+    log.push(show);
+    if (s.video.paused || !stepTimer) stepSync();      // в игре полосу ведёт таймер
+  }
+  // кадр ушёл из очереди: его место займёт другой. Показы с ним листать уже нельзя, ленте остаётся их цвет:
+  // крупных кадров в очереди меньше, чем на STEP_SECONDS
+  function stepForget(fr, old) {
+    if (!fr.log.length) return;
+    const held = (x) => x.a !== old && x.b !== old;
+    fr.gone = [...fr.gone, ...fr.log.filter((x) => !held(x)).map((x) => ({ kind: stepKind(x), ticks: x.ticks }))].slice(-stepCells(fr));
+    fr.log = fr.log.filter(held);
+  }
+  const stepCells = (fr) => Math.round(fr.hz * STEP_SECONDS);      // чёрточек на ленте в игре
+
+  // на паузе: выбранный стрелками показ или последний увиденный; null = обычный показ
+  function stepPick(s) {
+    const fr = s.frc;
+    if (!s.video.paused) fr.at = null;
+    return S.frcStep && s.video.paused && !s.video.seeking ? fr.log[stepAt(fr)] || null : null;
+  }
+  // кадр, пришедший уже на паузе на том же месте фильма: очередь с историей из-за него не начинается заново
+  const stepHolds = (s) => S.frcStep && s.video.paused && !s.video.seeking && s.frc.have && Math.abs(s.video.currentTime - s.frc.q[s.frc.q.length - 1].mt) < 0.25;
+
+  const stepOpen = () => !!(S.on && S.frcStep && st && !st.dead && st.vis && st.video.paused && !st.video.seeking && st.frc.have && st.frc.log.length > 1);
+  const stepAt = (fr) => (fr.at === null ? fr.log.length - 1 : fr.at);
+
+  function stepGo(d) {
+    if (stepRun || !stepOpen()) return;          // пока отрезок догружается, нажатия не копятся
+    const fr = st.frc, to = stepAt(fr) + d;
+    if (to < 0 || to >= fr.log.length) { stepRefill(d); return; }
+    stepShow(to);
+  }
+  function stepShow(at) {
+    st.frc.at = at;
+    try { frcDrawOnly(st, performance.now()); } catch (e) { fail(e); }
+    stepSync();
+  }
+  const stepTime = (show) => show.a.mt + show.x * (show.b.mt - show.a.mt);
+
+  // ---- за краем журнала -----------------------------------------------------------------------------------------
+  // Плеер про этот пуск знать не должен: события пуска, паузы и громкости до него не доходят (он слушает сам <video>, а мы документ
+  // раньше). Так не мелькают его значки, а выключенный на время звук не запоминается как настройка
+  let stepRun = null;        // идущая догрузка: { s, d, from, muted, t0 }
+  let stepHush = null;       // <video>, чьи события сейчас не для Плеера
+  for (const ev of ['play', 'playing', 'waiting', 'pause', 'volumechange']) {
+    document.addEventListener(ev, (e) => { if (e.target === stepHush) e.stopPropagation(); }, true);
+  }
+
+  // ожидание по кадрам экрана: таймеры страницы на паузе под нагрузкой приходят с опозданием на секунды
+  function stepWhen(ready, then) {
+    const look = () => (ready() ? then() : requestAnimationFrame(look));
+    requestAnimationFrame(look);
+  }
+  const stepAfter = (ms, then) => { const t = performance.now() + ms; stepWhen(() => performance.now() >= t, then); };
+
+  function stepRefill(d) {
+    const s = st, v = s.video, fr = s.frc, from = stepTime(fr.log[stepAt(fr)]);
+    const frame = s.fi * (v.playbackRate || 1) / 1000;
+    if (d < 0 ? from < frame : v.duration - from < frame * 2) return;      // край фильма
+    const tail = d > 0 ? Math.max(0, Math.min(STEP_TAIL, (fr.res.slot.length - 8) * frame)) : 0;      // короткая очередь не должна вытолкнуть нужное место
+    const run = stepRun = { s, d, from, frame, until: from + FRC_DELAY * frame + tail, muted: v.muted, t0: performance.now() };
+    stepHush = v;
+    v.muted = true;
+    v.currentTime = Math.max(0, from - STEP_LEAD);
+    v.play().catch(() => stepStop());
+    stepSync();
+    stepWhen(() => stepRun !== run || v.currentTime >= run.until || v.ended || performance.now() - run.t0 >= STEP_WAIT, () => {
+      if (stepRun !== run) return;
+      v.pause();
+      stepAfter(STEP_SETTLE, () => stepLand(run));
+    });
+  }
+
+  // отрезок сыгран: показ, следующий за прежним (или перед ним)
+  function stepLand(run) {
+    if (stepRun !== run) return;
+    stepStop();
+    if (!stepOpen()) { stepSync(); return; }
+    const log = st.frc.log, gap = run.frame * 0.05;
+    const at = run.d > 0 ? log.findIndex((x) => stepTime(x) > run.from + gap) : log.map(stepTime).findLastIndex((t) => t < run.from - gap);
+    stepShow(at >= 0 ? at : run.d > 0 ? log.length - 1 : 0);
+  }
+
+  // вернуть паузу и звук; зовётся и когда зритель сам что-то нажал посреди отрезка
+  function stepStop() {
+    const run = stepRun;
+    if (!run) return;
+    stepRun = null;
+    const v = run.s.video;
+    v.pause();
+    v.muted = run.muted;
+    stepAfter(STEP_SETTLE, () => { if (!stepRun) stepHush = null; });      // события паузы и громкости приходят позже
+  }
+
+  function stepFps(q) {
+    const d = q.slice(1).map((e, i) => e.mt - q[i].mt);
+    const fps = d.length ? 1 / median(d) : 1000 / st.fi;
+    return STEP_RATES.find((r) => Math.abs(r / fps - 1) < 0.0004) || fps;
+  }
+
+  const stepReal = (show) => show.a === show.b || show.x < 0.002 || show.x > 0.998;
+
+  // чем был показ: им красится чёрточка ленты и считаются кадры
+  const STEP_KINDS = { net: 'нейросеть', real: 'кадр фильма', miss: 'не успела' };
+  function stepKind(show) {
+    if (show.why) return 'miss';
+    if (stepReal(show)) return 'real';
+    if (!show.moves) return 'miss';
+    if (show.b.kind) return 'real';      // 1 повтор, 2 склейка: картинка в фильме и так та же
+    return 'net';
+  }
+
+  // подпись и имя файла выбранного показа
+  function stepText(show) {
+    const fr = st.frc, { a, b, x } = show, real = stepReal(show), kind = stepKind(show);
+    const n = Math.round((x > 0.998 ? b : a).mt * stepFps(fr.q)), part = real ? 0 : Math.round(x * 100);
+    const t = Math.floor(real ? (x > 0.998 ? b : a).mt : stepTime(show));
+    const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, two = (v) => String(v).padStart(2, '0');
+    const how = kind === 'miss' ? show.why || 'плавность не успела'
+      : kind === 'net' ? 'достроен нейросетью ' + b.net + (b.low ? ` (уменьшена: ${fr.why})` : '') + (S.frcBlur ? ' · со смазом' : '')
+        : real ? 'кадр фильма' : b.kind === 1 ? 'повтор кадра' : 'смена сцены';
+    return {
+      label: `${h ? h + ':' + two(m) : m}:${two(t % 60)} · кадр ${n}${real ? '' : ' + ' + part + ' %'} · ${how}`,
+      file: `кадр-${n}-${part}.png`,
+    };
+  }
+
+  // что плавность делает сейчас: [цвет, слова, идут ли достроенные кадры]
+  function stepState() {
+    const fr = st.frc;
+    if (!frcRuns(st) || st.eased.includes('canvas')) return ['miss', 'Плавность выключена: ' + (frcRuns(st) ? EASE_WHY : st.frc.why)];
+    if (frcErr()) return ['miss', 'Плавность не запустилась'];
+    if (!frcPlan(st)) return ['real', 'Видео и так идёт с частотой экрана'];
+    if (!fr.netOn || !fr.res?.net) return ['miss', netState()];
+    // какая сеть считала последнюю достроенную пару
+    const last = fr.log.findLast((x) => x.moves && x.b.net)?.b;
+    return ['net', last ? `Считает ${last.net}${last.low ? ' (уменьшена)' : ''}` : 'Считает нейросеть', true];
+  }
+  // счётчики за последнюю секунду по журналу (на 4K очередь, а с ней и журнал, короче секунды)
+  function stepCounts() {
+    const log = st.frc.log, now = performance.now();
+    const last = log.filter((x) => x.t > now - 1000).map((x) => [stepKind(x), x.ticks]);
+    const per = 1000 / Math.max(250, Math.min(1000, now - (log[0]?.t ?? now)));
+    const n = (...kinds) => Math.round(last.reduce((sum, [k, ticks]) => sum + (!kinds.length || kinds.includes(k) ? ticks : 0), 0) * per);
+    return `достроено ${n('net')} из ${n()} · не успела ${n('miss')}`;
+  }
+
+  // PNG: предыдущий кадр фильма, показ, следующий кадр, подпись. Все три рисуются тем же путём и снимаются с холста в той же задаче
+  function stepSave() {
+    if (stepRun || !stepOpen()) return;
+    const s = st, fr = s.frc, show = fr.log[stepAt(fr)], { label, file } = stepText(show);
+    let left = show.a, right = show.b;
+    if (stepReal(show)) {
+      const k = fr.q.indexOf(show.x > 0.998 ? show.b : show.a);
+      left = fr.q[k - 1] || fr.q[k]; right = fr.q[k + 1] || fr.q[k];
+    }
+    const alone = (e) => ({ a: e, b: e, x: 0, moves: false, phase: show.phase });
+    const w = Math.min(STEP_SHOT_W, s.canvas.width), h = Math.round(w * s.canvas.height / s.canvas.width), foot = Math.max(28, Math.round(w / 32));
+    const out = document.createElement('canvas');
+    out.width = w * 3; out.height = h + foot;
+    const g = out.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, out.width, out.height);
+    try {
+      [alone(left), show, alone(right)].forEach((v, i) => { frcDrawOnly(s, performance.now(), v); g.drawImage(s.canvas, i * w, 0, w, h); });
+      frcDrawOnly(s, performance.now(), show);
+    } catch (e) { fail(e); return; }
+    g.fillStyle = '#fff'; g.font = `${Math.round(foot * 0.6)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(label, out.width / 2, h + foot / 2, out.width);
+    out.toBlob((blob) => {
+      if (!blob) return;
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = file;
+      link.addEventListener('click', (e) => e.stopPropagation());
+      document.documentElement.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    }, 'image/png');
+  }
+
+  let stepBar = null;        // { el, state, row, label, tape, cells }
+  let stepTimer = 0;         // перерисовка 4 раза в секунду, пока полоса на экране
+  let stepCopied = 0;        // до какого времени стоит «Скопировано»
+  function stepBarMake() {
+    const el = document.createElement('div');
+    el.className = 'vx-step';
+    el.innerHTML = '<div class="vx-step-state"><b></b><span></span></div>'
+      + '<div class="vx-step-label" title="Щелчок копирует подпись"></div>'
+      + '<div class="vx-step-row"><button type="button" data-d="-1" title="Показ назад (←)" aria-label="Показ назад">‹</button>'
+      + '<button type="button" data-d="1" title="Показ вперёд (→)" aria-label="Показ вперёд">›</button><button type="button" data-save>Сохранить</button></div>'
+      + '<canvas></canvas>'
+      + `<div class="vx-step-key">${Object.entries(STEP_KINDS).map(([k, name]) => `<i class="k-${k}">${name}</i>`).join('')}</div>`;
+    HOST.isolate(el);
+    const q = (x) => el.querySelector(x), tape = q('canvas');
+    el.querySelectorAll('button').forEach((b) => b.addEventListener('mousedown', (e) => e.preventDefault()));      // без фокуса: пробел остаётся у плеера
+    el.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => stepGo(+b.dataset.d)));
+    q('[data-save]').addEventListener('click', stepSave);
+    q('.vx-step-label').addEventListener('click', stepCopy);
+    // на паузе лента = шкала: щелчок и перетаскивание выбирают показ
+    const pick = (e) => {
+      if (stepRun || !stepOpen()) return;
+      const log = st.frc.log, box = tape.getBoundingClientRect();
+      let back = Math.floor((box.right - e.clientX) / (box.width / stepBar.cells)), i = log.length - 1;
+      while (i > 0 && back >= log[i].ticks) back -= log[i--].ticks;
+      stepShow(i);
+    };
+    tape.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); tape.setPointerCapture(e.pointerId); pick(e); });
+    tape.addEventListener('pointermove', (e) => { if (tape.hasPointerCapture(e.pointerId)) pick(e); });
+    return { el, state: q('.vx-step-state'), row: q('.vx-step-row'), label: q('.vx-step-label'), tape, cells: 1 };
+  }
+  // чёрточка на показ, новые справа. В игре на всю ширину последние STEP_SECONDS, на паузе только то, что можно листать.
+  // Цвета берутся у расшифровки под лентой
+  function stepTape(paused) {
+    const { el, tape } = stepBar, fr = st.frc, log = fr.log, dpr = window.devicePixelRatio || 1;
+    const w = Math.round(tape.clientWidth * dpr), h = Math.round(tape.clientHeight * dpr);
+    if (tape.width !== w || tape.height !== h) { tape.width = w; tape.height = h; }
+    const g = tape.getContext('2d');
+    g.clearRect(0, 0, w, h);
+    const colors = {};
+    for (const k in STEP_KINDS) colors[k] = getComputedStyle(el.querySelector('.k-' + k)).color;
+    const shows = [...(paused ? [] : fr.gone), ...log.map((x) => ({ kind: stepKind(x), ticks: x.ticks }))];
+    const total = shows.reduce((sum, x) => sum + x.ticks, 0);
+    stepBar.cells = paused ? total : stepCells(fr);
+    const cw = w / stepBar.cells, gap = cw >= 3 ? 1 : 0, at = paused ? stepAt(fr) : -1;
+    let x = w - total * cw, mark = null;
+    shows.forEach((show, i) => {
+      g.fillStyle = colors[show.kind];
+      for (let k = 0; k < show.ticks; k++, x += cw) g.fillRect(x, h * 0.2, Math.max(1, cw - gap), h * 0.6);
+      if (i === at) mark = [x - show.ticks * cw, Math.max(1, show.ticks * cw - gap), g.fillStyle];
+    });
+    if (!mark) return;
+    const [left, width, color] = mark;
+    g.fillStyle = color; g.fillRect(left, 0, width, h);
+    g.fillStyle = '#fff';
+    g.fillRect(left - 2 * dpr, 0, 2 * dpr, h); g.fillRect(left + width, 0, 2 * dpr, h);
+  }
+  function stepCopy() {
+    if (stepRun || !stepOpen() || String(getSelection())) return;      // выделили часть мышью: она и останется
+    navigator.clipboard.writeText(stepText(st.frc.log[stepAt(st.frc)]).label).then(() => {
+      stepCopied = performance.now() + 1000;
+      stepAfter(1000, stepSync);
+      stepSync();
+    }, () => {});
+  }
+  const stepShown = () => !!(S.on && S.frcStep && S.smooth && st && !st.dead && (stepRun || !st.video.paused || stepOpen()));
+  const stepPut = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+  function stepSync() {
+    if (stepRun && stepRun.s !== st) stepStop();
+    const h = stepShown() ? HOST.find() : null;
+    if (!h) { LIFE.clearInterval(stepTimer); stepTimer = 0; stepBar?.el.remove(); return; }
+    stepBar ||= stepBarMake();
+    const { el, state, row, label } = stepBar;
+    // в углу Плеера, под окном с данными; старый Плеер угла не открывает: там полоса лежит сама
+    if (!el.isConnected && !h.up.addCorner?.(el)) { el.classList.add('is-loose'); h.root.appendChild(el); }
+    stepTimer ||= LIFE.setInterval(stepSync, 250);
+    const paused = !!stepRun || stepOpen();
+    state.hidden = paused;
+    row.hidden = label.hidden = !paused;
+    if (paused) stepPut(label, stepRun ? '…' : performance.now() < stepCopied ? 'Скопировано' : stepText(st.frc.log[stepAt(st.frc)]).label);
+    else {
+      const [kind, words, counting] = stepState();
+      state.firstChild.className = 'k-' + kind;
+      stepPut(state.firstChild, words);
+      stepPut(state.lastChild, counting ? ' · ' + stepCounts() : '');
+    }
+    stepTape(paused && !stepRun);
+  }
+  for (const ev of ['play', 'pause', 'seeking', 'seeked', 'emptied']) {
+    document.addEventListener(ev, (e) => {
+      if (!st || e.target !== st.video) return;
+      if (ev !== 'pause') st.frc.at = null;
+      if (ev === 'emptied') stepStop();
+      stepSync();
+    }, true);
+  }
+
+  LIFE.listen(document, 'visibilitychange', () => { if (document.hidden) stepStop(); });      // в скрытой вкладке кадров экрана нет
+  // ← → на паузе: показы. Ловим на window раньше плеера (он слушает document). Любое другое действие посреди отрезка прерывает его,
+  // и дальше плеер получает это действие как обычно
+  LIFE.listen(window, 'pointerdown', (e) => { if (stepRun && !e.composedPath().includes(stepBar.el)) stepStop(); }, true);
+  LIFE.listen(window, 'keydown', (e) => {
+    const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+    if (!d && stepRun && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) { stepStop(); return; }
+    if (!d || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || !(stepRun || stepOpen())) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    stepGo(d);
+  }, true);
 
   // ======================================================================
   // Плавность: кнопка и панель (отдельные от ✦)
   // ======================================================================
   function frcSet(k, val) {
-    if (k === 'frc' && S[k] !== val) easeNote('плавность: ' + (FRC_NAMES[val] || val));
+    if (k === 'smooth' && S[k] !== val) easeNote('плавность: ' + (val ? 'вкл' : 'выкл'));
     put(k, val);
-    if (k === 'frc') {
-      if (val > 0) put('frcLast', val);
-      if (st && st.frc) { frcFresh(st.frc); st.frc.have = false; st.frc.msFlow = 0; st.frc.msDraw = 0; if (!val) frcOff(st); }
-    }
+    if (k === 'smooth' && st && st.frc) { frcFresh(st.frc); st.frc.have = false; st.frc.msDraw = 0; }
+    if (k === 'smooth' && !val) smoothStop();      // память обеих сетей и очереди не держим
     if (k === 'frcFps' && st && st.frc) st.frc.have = false;
     save();
+    netWarm();
     frcSyncUi();
     kick();
+  }
+
+  // зритель сам щёлкнул выключатель (панель, «Улучшения», ⌥M): нейросети нет, значит скачиваем сразу. Настройка, пришедшая со стороны
+  // (перенос старой, Панель), сама ничего не качает: в панели плавности стоит «Скачать»
+  function frcSwitch(on) {
+    frcSet('smooth', on);
+    if (!on) return;
+    mdCheck().then(() => {
+      const ids = ['rife', 'rifeNext'].filter((id) => MD[id].state === 'none' || MD[id].state === 'error');
+      if (!ids.length) return;
+      toast('Плавность: скачивается нейросеть, ' + mdMb(ids.reduce((sum, id) => sum + MODELS[id].size(), 0)), 3000);
+      ids.forEach(mdGet);
+    });
   }
 
   function frcStatLines() {
@@ -10371,70 +10486,53 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     if (frcErr()) return ['Ошибка шейдеров: ' + frcErr()];
     if (!st) return ['Ждём видео…'];
     const fr = st.frc;
-    if (S.frc <= 0) return ['Выключено: GPU и память не заняты'];
-    const lvl = frcEff(st);
-    const lines = [];
-    const fps = 1000 / st.fi;
-    if (!frcPlan(st)) {
-      lines.push(lvl <= 0 ? 'Облегчение дошло до «Выкл»: GPU не тянет' : `Не включается: источник ${fps.toFixed(1)} fps при экране ${fr.hz.toFixed(0)} Гц (интерполяция нужна, когда источник заметно медленнее).`);
-      return lines;
-    }
-    lines.push(`вход ${fr.srcFps} → выход ${fr.outFps} кадров/с (экран ${fr.hz.toFixed(0)} Гц)`);
-    const flow = fr.netOn ? '' : `поток ${fr.msFlow.toFixed(2)} мс на кадр видео, `;
-    lines.push(`GPU: ${flow}показ ${fr.msDraw.toFixed(2)} мс на кадр экрана ≈ ${((fr.msFlow * fr.srcFps + fr.msDraw * fr.outFps) / 10).toFixed(1)}% GPU`);
-    if (lvl === 6) lines.push(...netStatLines(fr));
-    lines.push(`пропуски кадров экрана: ${fr.miss.length} за 5 с, ${fr.skipped} всего · задержка видео ${lagPub} мс`);
-    if (lvl < S.frc) lines.push('облегчено до «' + FRC_NAMES[lvl] + '»');
-    const f = fr.netOn ? null : fr.stat;      // «чистота» и разбор пары есть только у классики
-    if (f && fr.have) lines.push(`пара: ${f[0] > 0.5 ? 'СКЛЕЙКА (повтор)' : 'связна'} · остаток ${(f[3] * 100).toFixed(1)}% против ${(f[4] * 100).toFixed(1)}% без потока · слабых ячеек ${(f[6] * 100).toFixed(0)}% · разброс ${(f[5] * 100).toFixed(1)}%`);
-    if (f && fr.have) lines.push(`чистота ${S.frcClean}%: замаскировано ≈ ${(f[12] * 100).toFixed(0)}% по потоку (без учёта цвета) · хаос ${(f[10] * 100).toFixed(0)}%${f[11] > 0.02 ? ', повтор кадра ' + (f[11] * 100).toFixed(0) + '%' : ''}`);
-    if (fr.pressure && fr.pressure !== 'nominal') lines.push('давление на процессор: ' + fr.pressure);
+    if (!S.smooth) return ['Выключено: GPU и память не заняты'];
+    if (!frcPlan(st)) return [`Не включается: источник ${(1000 / st.fi).toFixed(1)} fps при экране ${fr.hz.toFixed(0)} Гц (интерполяция нужна, когда источник заметно медленнее).`];
+    const lines = [
+      `вход ${fr.srcFps} → выход ${fr.outFps} кадров/с (экран ${fr.hz.toFixed(0)} Гц)`,
+      `GPU: показ ${fr.msDraw.toFixed(2)} мс на кадр экрана ≈ ${(fr.msDraw * fr.outFps / 10).toFixed(1)}% GPU`,
+      ...netStatLines(fr),
+      `пропуски кадров экрана: ${fr.miss.length} за 5 с, ${fr.skipped} всего · задержка видео ${lagPub} мс`,
+    ];
+    if (frcEased(st)) lines.push(frcEased(st));
     return lines;
   }
 
-  // выбрано качество с нейросетью (сейчас или при следующем включении)
-  const frcNeedsNet = () => (S.frc || S.frcLast) === 6;
-  const FRC_PICK = [2, 6];
   // строки без чисел (числа — по настройке «Показывать числа в панелях»)
   function frcShortLines() {
-    const lines = stateLines();
     if (!st || !S.on || frcErr()) return frcStatLines();
-    const out = lines || [];
-    if (S.frc <= 0) return out;
-    if (!frcPlan(st)) out.push(frcEff(st) <= 0 ? 'Компьютер не успевает, плавность временно выключена' : 'Видео и так идёт с частотой экрана');
-    else if (S.frc === 6 && MD.rife.state !== 'ready') out.push('Нейросеть не скачана, кадры достраиваются без неё');
-    else if (frcEff(st) < S.frc) out.push('Компьютер не успевает: качество временно ниже');
+    const out = stateLines() || [];
+    if (!frcRuns(st)) return out;
+    if (!frcPlan(st)) out.push('Видео и так идёт с частотой экрана');
+    else if (!st.frc.netOn) out.push(netState() + (NET.status === 'none' || NET.status === 'error' ? ', плавность не работает' : ''));
     return out;
   }
 
   PANELS.smooth = {
     btn: 'a-vxf', index: 12.4, title: 'Плавность', key: 'M', see: 'smooth',
     icon: rkIcon('smooth'),
-    reset: ['frcFps', 'frcClean', 'frcAdj'],
-    lit: () => S.on && S.frc > 0 && !frcErr(),
+    reset: ['frcFps', 'frcAdj', 'frcBlur', 'frcStep'],
+    lit: () => S.on && S.smooth && !frcErr(),
     toggle: toggleSmooth,
     err: () => !!frcErr(),
-    build: () => `<div class="vx-head"${tip('frc')}><span>Плавность</span><label class="vx-switch"><input type="checkbox" data-frcon><i></i></label></div>
+    build: () => `<div class="vx-head"${tip('smooth')}><span>Плавность</span><label class="vx-switch"><input type="checkbox" data-frcon><i></i></label></div>
       <div class="vx-body">
-        <div class="vx-row" ${seeAttr('frc')}${tip('frc')}><div class="vx-lab"><span>Качество</span></div><div class="vx-seg" data-frcq>${FRC_PICK.map((v) => `<button type="button" data-v="${v}">${FRC_NAMES[v]}</button>`).join('')}</div></div>
-        <div data-frcmd>${mdRow('rife', 'frc')}</div>
-        ${slider('frcClean', 'Чистота вместо плавности', { step: 5 })}
+        ${mdRow('rife', 'smooth')}
+        ${mdRow('rifeNext', 'smooth')}
+        ${sw('frcBlur', 'Смаз на быстрых руках')}
+        <div data-frcuse>${sw('frcStep', 'Отладка плавности')}</div>
         ${seg('frcFps', 'Частота', [[0, 'Как у экрана'], [60, '60'], [30, '30']])}
         ${slider('frcAdj', 'Сдвиг звука, мс', { min: -60, max: 60 })}
       </div>
       ${footHtml()}`,
     bind(pop) {
       mdBind(pop);
-      pop.querySelector('[data-frcon]').addEventListener('change', (e) => frcSet('frc', e.target.checked ? (S.frcLast || 2) : 0));
-      pop.querySelectorAll('[data-frcq] button').forEach((b) => b.addEventListener('click', () => frcSet('frc', +b.dataset.v)));
+      pop.querySelector('[data-frcon]').addEventListener('change', (e) => frcSwitch(e.target.checked));
     },
     sync(pop) {
       mdSync(pop);
-      pop.querySelector('[data-frcon]').checked = S.frc > 0;
-      pop.querySelector('[data-frcmd]').hidden = !frcNeedsNet();
-      pop.querySelector('input[data-k="frcClean"]')?.closest('.vx-s').toggleAttribute('hidden', frcNeedsNet());      // нужна только «Обычной»
-      const level = S.frc > 0 ? S.frc : (S.frcLast || 2);
-      pop.querySelectorAll('[data-frcq] button').forEach((b) => b.classList.toggle('on', +b.dataset.v === level));
+      pop.querySelector('[data-frcon]').checked = S.smooth;
+      pop.querySelector('[data-frcuse]').hidden = !S.smooth;
       pop.querySelector('.vx-body').classList.toggle('vx-off', !S.on);
     },
     tick(pop) { setStat(pop, S.nums ? frcStatLines() : frcShortLines(), !!frcErr()); },
@@ -10496,9 +10594,14 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   const MODEL_BASE = 'https://raw.githubusercontent.com/rikilucy7/makeover/main/models/';
   const MODELS = {
     rife: {
-      name: 'Нейросеть RIFE', why: 'Practical-RIFE, MIT', hint: 'Пока не скачана, кадры достраиваются без неё. Хранится отдельно для каждого сайта.',
+      name: 'Нейросеть RIFE', why: 'Practical-RIFE, MIT', hint: 'Без неё плавность не работает: фильм идёт как есть. Хранится отдельно для каждого сайта.',
       url: () => MODEL_BASE + 'rife425_wgsl_f16.bin', size: () => 11333728,
-      sha: () => '14d97d863cefa5183458f303dc7e2b1e07d95290b3db0ef525a2c1b6fb6b3b5e', key: () => 'wgsl:rife425_wgsl_f16', own: (k) => k.startsWith('wgsl:'),
+      sha: () => '14d97d863cefa5183458f303dc7e2b1e07d95290b3db0ef525a2c1b6fb6b3b5e', key: () => 'wgsl:rife425_wgsl_f16', own: (k) => k.startsWith('wgsl:rife425'),
+    },
+    rifeNext: {
+      name: 'Нейросеть RIFE-Next', why: 'RIFE-Next (playeriv65), MIT', hint: 'Считает спокойные сцены: быстрее и точнее.Без неё всё считает RIFE.',
+      url: () => MODEL_BASE + 'rifenext_wgsl_f16.bin', size: () => 11096144,
+      sha: () => '3f0e1fdb155556dd70d106783faf67067c3262354fc06f6608d662933eacb481', key: () => 'wgsl:rifenext_wgsl_f16', own: (k) => k.startsWith('wgsl:rifenext'),
     },
     // хранится отдельно от остальных моделей (depth/engine.js)
     depth: {
@@ -10581,7 +10684,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   // модель появилась или пропала: то, что от неё зависит, перечитывает хранилище без перезагрузки страницы
   async function mdApply(id) {
     if (id === 'depth') DEPTH.has();
-    else { netStop(); if (st && st.frc) st.frc.have = false; }
+    else netStop();
     syncUi();
     kick();
   }
@@ -10649,12 +10752,13 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   function mdUi() { if (openId && POP[openId]) mdSync(POP[openId]); }
 
   
-  // ----- RIFE 4.25 на WebGPU (WGSL): генераторы свёрток IFRNet/RIFE (сверено с PyTorch). Сеть (hzwer/Practical-RIFE, MIT): одна пара кадров, t = ½ -----
+  // ----- RIFE на WebGPU (WGSL): генераторы свёрток (сверено с PyTorch). Одна пара кадров, t = ½ -----
+  // Сети: RIFE 4.25 (hzwer/Practical-RIFE, MIT) и RIFE-Next (playeriv65/RIFE-Next, MIT, Copyright (c) 2026 playeriv65: та же основа, дообучена). Устройство слоёв общее, различия в arch:
+  // img = каналов картинки (3 цвет, 1 яркость), scales и chans = сетка и ширина блоков, half = признаки вдвое меньше картинки
   // Тензоры лежат по каналам: группа из четырёх каналов c, пиксель p → [(n·C + c)·P + p], n = номер кадра (только в Head)
   const RIFE = (() => {
   const u = (v) => (v >>> 0) + 'u';
   const OCB = 2;                       // групп выходных каналов на поток
-  const CHANNELS = [192, 128, 96, 64, 32], SCALES = [16, 8, 4, 2, 1];
   const groupOf = (w) => (w >= 8 ? 8 : 4);
 
   // ---------------------------------------------------------------- свёртка 3x3 с PReLU; res: прибавить вход в той же точке
@@ -10736,121 +10840,131 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   const corners = (S) => (S === 1 ? [['y0', 'x0', '1.0']]
     : [['y0', 'x0', '(1.0 - ly) * (1.0 - lx)'], ['y0', 'x1', '(1.0 - ly) * lx'], ['y1', 'x0', 'ly * (1.0 - lx)'], ['y1', 'x1', 'ly * lx']]);
 
-  // ---- вход блока 0: resize 1/S [img0, img1, f0, f1, t = ½] -> 4 группы (15 каналов + 0)
-  function genPrep0(s, hdr) {
-    const P = s.PW * s.PH, OP = s.OW * s.OH;
-    const mix4 = (buf, base) => `mix(mix(vec4<f32>(${buf}[${base} + i00]), vec4<f32>(${buf}[${base} + i01]), lx), mix(vec4<f32>(${buf}[${base} + i10]), vec4<f32>(${buf}[${base} + i11]), lx), ly)`;
-    const src = hdr + `@group(0) @binding(1) var<storage, read> img: array<vec4<T>>;
-@group(0) @binding(2) var<storage, read> hf: array<vec4<T>>;
-@group(0) @binding(4) var<storage, read_write> inb: array<vec4<T>>;
-const PW=${u(s.PW)}; const PH=${u(s.PH)}; const P=${u(P)}; const OW=${u(s.OW)}; const OH=${u(s.OH)};
-@compute @workgroup_size(8,8,1)
-fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
-  let x = gid.x; let y = gid.y; if (x >= OW || y >= OH) { return; }
-  let sy = max((f32(y) + 0.5) * ${s.S.toFixed(1)} - 0.5, 0.0); let sx = max((f32(x) + 0.5) * ${s.S.toFixed(1)} - 0.5, 0.0);
-  let y0f = floor(sy); let x0f = floor(sx); let y0 = u32(y0f); let x0 = u32(x0f); let y1 = min(y0 + 1u, PH - 1u); let x1 = min(x0 + 1u, PW - 1u);
-  let ly = sy - y0f; let lx = sx - x0f;
-  let i00 = y0 * PW + x0; let i01 = y0 * PW + x1; let i10 = y1 * PW + x0; let i11 = y1 * PW + x1;
-  let a0 = ${mix4('img', '0u')};
-  let a1 = ${mix4('img', 'P')};
-  let f0 = ${mix4('hf', '0u')};
-  let f1 = ${mix4('hf', 'P')};
-  let o = y * OW + x;
-  inb[o] = vec4<T>(vec4<f32>(a0.x, a0.y, a0.z, a1.x));
-  inb[o + ${u(OP)}] = vec4<T>(vec4<f32>(a1.y, a1.z, f0.x, f0.y));
-  inb[o + ${u(2 * OP)}] = vec4<T>(vec4<f32>(f0.z, f0.w, f1.x, f1.y));
-  inb[o + ${u(3 * OP)}] = vec4<T>(vec4<f32>(f1.z, f1.w, 0.5, 0.0));
-}\n`;
-    return { src, grid: [Math.ceil(s.OW / 8), Math.ceil(s.OH / 8), 1] };
-  }
-
-  // ---- вход блоков 1..4: warp на полном разрешении (PH x PW), затем resize 1/S; 7 групп = 28 каналов
-  // порядок: w0(3) w1(3) wf0(4) wf1(4) t mask feat(8) flow(4)/S
+  // ---- вход блока: warp на полном разрешении (PH x PW), затем resize 1/S; первый блок без потока и маски
+  // порядок каналов: w0 w1 f0(4) f1(4) t [mask feat(8) flow(4)/S]
   function genPrep(s, hdr) {
-    const P = s.PW * s.PH, S = s.S, OP = s.OW * s.OH;
-    const sample = (name, buf) => `fn ${name}(fr: u32, px: f32, py: f32) -> vec4<f32> {
-  let cx = clamp(px, 0.0, f32(PW - 1u)); let cy = clamp(py, 0.0, f32(PH - 1u));
+    const P = s.PW * s.PH, S = s.S, OP = s.OW * s.OH, k = s.half ? 2 : 1, FW = s.PW / k, FH = s.PH / k;
+    const sample = (name, buf, w, h) => `fn ${name}(fr: u32, px: f32, py: f32) -> vec4<f32> {
+  let cx = clamp(px, 0.0, ${(w - 1).toFixed(1)}); let cy = clamp(py, 0.0, ${(h - 1).toFixed(1)});
   let x0f = floor(cx); let y0f = floor(cy); let wx = cx - x0f; let wy = cy - y0f;
-  let x0 = u32(x0f); let y0 = u32(y0f); let x1 = min(x0 + 1u, PW - 1u); let y1 = min(y0 + 1u, PH - 1u);
-  let b = fr * P;
-  return mix(mix(vec4<f32>(${buf}[b + y0 * PW + x0]), vec4<f32>(${buf}[b + y0 * PW + x1]), wx), mix(vec4<f32>(${buf}[b + y1 * PW + x0]), vec4<f32>(${buf}[b + y1 * PW + x1]), wx), wy);
+  let x0 = u32(x0f); let y0 = u32(y0f); let x1 = min(x0 + 1u, ${u(w - 1)}); let y1 = min(y0 + 1u, ${u(h - 1)});
+  let b = fr * ${u(w * h)};
+  return mix(mix(vec4<f32>(${buf}[b + y0 * ${u(w)} + x0]), vec4<f32>(${buf}[b + y0 * ${u(w)} + x1]), wx), mix(vec4<f32>(${buf}[b + y1 * ${u(w)} + x0]), vec4<f32>(${buf}[b + y1 * ${u(w)} + x1]), wx), wy);
 }\n`;
+    const four = (v) => [...'xyzw'].map((c) => `${v}.${c}`);
+    const img = s.img === 3 ? ['w0.x', 'w0.y', 'w0.z', 'w1.x', 'w1.y', 'w1.z'] : ['w0.x', 'w1.x'];
+    const list = [...img, ...four('e0'), ...four('e1'), '0.5'];
+    if (!s.first) list.push('m0.x', 'm0.y', 'm0.z', 'm0.w', ...four('m1'), 'm2.x', ...four('fl').map((c) => `${c} * ${(1 / S).toFixed(8)}`));
+    const groups = [];
+    for (let i = 0; i < list.length; i += 4) groups.push(`vec4<f32>(${[0, 1, 2, 3].map((c) => list[i + c] || '0.0').join(', ')})`);
+    // точка картинки → точка признаков
+    const at = (v) => (s.half ? `(${v}) * 0.5 - 0.25` : v);
     let src = hdr + `@group(0) @binding(1) var<storage, read> img: array<vec4<T>>;
 @group(0) @binding(2) var<storage, read> hf: array<vec4<T>>;
-@group(0) @binding(3) var<storage, read> flw: array<vec4<f32>>;
-@group(0) @binding(5) var<storage, read> mf: array<vec4<f32>>;
-@group(0) @binding(4) var<storage, read_write> inb: array<vec4<T>>;
+${s.first ? '' : `@group(0) @binding(3) var<storage, read> flw: array<vec4<f32>>;
+@group(0) @binding(5) var<storage, read> mf: array<vec4<T>>;
+`}@group(0) @binding(4) var<storage, read_write> inb: array<vec4<T>>;
 const PW=${u(s.PW)}; const PH=${u(s.PH)}; const P=${u(P)}; const OW=${u(s.OW)}; const OH=${u(s.OH)};
-${sample('simg', 'img')}${sample('shf', 'hf')}@compute @workgroup_size(8,8,1)
+${sample('simg', 'img', s.PW, s.PH)}${sample('shf', 'hf', FW, FH)}@compute @workgroup_size(8,8,1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let x = gid.x; let y = gid.y; if (x >= OW || y >= OH) { return; }
   let sy = max((f32(y) + 0.5) * ${S.toFixed(1)} - 0.5, 0.0); let sx = max((f32(x) + 0.5) * ${S.toFixed(1)} - 0.5, 0.0);
   let y0f = floor(sy); let x0f = floor(sx); let y0 = u32(y0f); let x0 = u32(x0f); let y1 = min(y0 + 1u, PH - 1u); let x1 = min(x0 + 1u, PW - 1u);
   let ly = sy - y0f; let lx = sx - x0f;
 `;
-    for (let g = 0; g < 7; g++) src += `  var o${g} = vec4<f32>(0.0);\n`;
+    groups.forEach((_, g) => { src += `  var o${g} = vec4<f32>(0.0);\n`; });
     corners(S).forEach(([cy, cx, w]) => {
       src += `  {\n    let qy = ${cy}; let qx = ${cx}; let wgt = ${w}; let q = qy * PW + qx;
-    let fl = flw[q]; let m0 = mf[q * 3u]; let m1 = mf[q * 3u + 1u]; let m2 = mf[q * 3u + 2u];
-    let fx = f32(qx); let fy = f32(qy);
+${s.first ? '    let fl = vec4<f32>(0.0);\n' : '    let fl = flw[q]; let m0 = vec4<f32>(mf[q * 3u]); let m1 = vec4<f32>(mf[q * 3u + 1u]); let m2 = vec4<f32>(mf[q * 3u + 2u]);\n'}    let fx = f32(qx); let fy = f32(qy);
     let w0 = simg(0u, fx + fl.x, fy + fl.y); let w1 = simg(1u, fx + fl.z, fy + fl.w);
-    let e0 = shf(0u, fx + fl.x, fy + fl.y); let e1 = shf(1u, fx + fl.z, fy + fl.w);
-    o0 = o0 + wgt * vec4<f32>(w0.x, w0.y, w0.z, w1.x);
-    o1 = o1 + wgt * vec4<f32>(w1.y, w1.z, e0.x, e0.y);
-    o2 = o2 + wgt * vec4<f32>(e0.z, e0.w, e1.x, e1.y);
-    o3 = o3 + wgt * vec4<f32>(e1.z, e1.w, 0.5, m0.x);
-    o4 = o4 + wgt * vec4<f32>(m0.y, m0.z, m0.w, m1.x);
-    o5 = o5 + wgt * vec4<f32>(m1.y, m1.z, m1.w, m2.x);
-    o6 = o6 + wgt * fl * ${(1 / S).toFixed(8)};
-  }\n`;
+    let e0 = shf(0u, ${at('fx + fl.x')}, ${at('fy + fl.y')}); let e1 = shf(1u, ${at('fx + fl.z')}, ${at('fy + fl.w')});
+`;
+      groups.forEach((v, g) => { src += `    o${g} = o${g} + wgt * ${v};\n`; });
+      src += '  }\n';
     });
     src += '  let o = y * OW + x;\n';
-    for (let g = 0; g < 7; g++) src += `  inb[o + ${u(g * OP)}] = vec4<T>(o${g});\n`;
+    groups.forEach((_, g) => { src += `  inb[o + ${u(g * OP)}] = vec4<T>(o${g});\n`; });
     src += '}\n';
     return { src, grid: [Math.ceil(s.OW / 8), Math.ceil(s.OH / 8), 1] };
   }
 
-  // ---- пост-обработка блока: PixelShuffle (раскладка группа=канал, 2x2 в компонентах), resize x S, flow*S, накопление
+  // ---- пост-обработка блока: PixelShuffle (раскладка группа=канал, 2x2 в компонентах), resize x S, flow*S, накопление.
+  // out (только у последнего блока): другая сетка {W, H, PW} поверх той же картинки; накопленный поток читается из prev, выход в точках этой сетки
   function genPost(s, hdr) {
-    const P = s.PW * s.PH, S = s.S, h0 = s.PH / S, w0 = s.PW / S, TP = (h0 / 2) * (w0 / 2);
+    const { S, out } = s, h0 = s.PH / S, w0 = s.PW / S, TP = (h0 / 2) * (w0 / 2);
+    const W = out ? out.W : s.PW, H = out ? out.H : s.PH, stride = out ? out.PW : s.PW;
+    const num = (v) => v.toFixed(8);
     let src = hdr + `@group(0) @binding(1) var<storage, read> tmp: array<vec4<T>>;
 @group(0) @binding(2) var<storage, read_write> flw: array<vec4<f32>>;
-@group(0) @binding(4) var<storage, read_write> mf: array<vec4<f32>>;
-const PW=${u(s.PW)}; const PH=${u(s.PH)}; const H0=${u(h0)}; const W0=${u(w0)}; const WH=${u(w0 / 2)};
+${out ? '@group(0) @binding(3) var<storage, read> prev: array<vec4<f32>>;\n' : ''}@group(0) @binding(4) var<storage, read_write> mf: array<vec4<T>>;
+const W=${u(W)}; const H=${u(H)}; const STRIDE=${u(stride)}; const H0=${u(h0)}; const W0=${u(w0)}; const WH=${u(w0 / 2)};
 @compute @workgroup_size(8,8,1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
-  let x = gid.x; let y = gid.y; if (x >= PW || y >= PH) { return; }
+  let x = gid.x; let y = gid.y; if (x >= W || y >= H) { return; }
 `;
     for (let c = 0; c < 13; c++) src += `  var a${c} = 0.0;\n`;
-    if (S === 1) {
+    const same = S === 1 && !out;
+    if (same) {
       src += '  let y0 = y; let x0 = x;\n';
     } else {
-      src += `  let sy = max((f32(y) + 0.5) / ${S.toFixed(1)} - 0.5, 0.0); let sx = max((f32(x) + 0.5) / ${S.toFixed(1)} - 0.5, 0.0);
-  let y0f = floor(sy); let x0f = floor(sx); let y0 = u32(y0f); let x0 = u32(x0f); let y1 = min(y0 + 1u, H0 - 1u); let x1 = min(x0 + 1u, W0 - 1u);
+      src += `  let sy = max((f32(y) + 0.5) * ${num(h0 / H)} - 0.5, 0.0); let sx = max((f32(x) + 0.5) * ${num(w0 / W)} - 0.5, 0.0);
+  let y0f = floor(sy); let x0f = floor(sx); let y0 = min(u32(y0f), H0 - 1u); let x0 = min(u32(x0f), W0 - 1u); let y1 = min(y0 + 1u, H0 - 1u); let x1 = min(x0 + 1u, W0 - 1u);
   let ly = sy - y0f; let lx = sx - x0f;
 `;
     }
-    corners(S).forEach(([cy, cx, w]) => {
+    (same ? corners(1) : corners(2)).forEach(([cy, cx, w]) => {
       src += `  {\n    let cy = ${cy}; let cx = ${cx}; let wgt = ${w}; let comp = (cy & 1u) * 2u + (cx & 1u);
     let base = (cy >> 1u) * WH + (cx >> 1u);\n`;
       for (let c = 0; c < 13; c++) src += `    a${c} = a${c} + wgt * f32(tmp[base + ${u(c * TP)}][comp]);\n`;
       src += '  }\n';
     });
-    src += `  let q = y * PW + x;
+    src += `  let q = y * STRIDE + x;
   var fl = vec4<f32>(a0, a1, a2, a3) * ${S.toFixed(1)};
-${s.first ? '' : '  fl = fl + flw[q];\n'}  flw[q] = fl;
-  mf[q * 3u] = vec4<f32>(a4, a5, a6, a7);
-  mf[q * 3u + 1u] = vec4<f32>(a8, a9, a10, a11);
-  mf[q * 3u + 2u] = vec4<f32>(a12, 0.0, 0.0, 0.0);
+`;
+    if (out) {      // накопленный поток в той же точке картинки
+      src += `  {
+    let py = clamp((f32(y) + 0.5) * ${num(s.PH / H)} - 0.5, 0.0, ${(s.PH - 1).toFixed(1)}); let px = clamp((f32(x) + 0.5) * ${num(s.PW / W)} - 0.5, 0.0, ${(s.PW - 1).toFixed(1)});
+    let b0 = u32(py); let a0x = u32(px); let b1 = min(b0 + 1u, ${u(s.PH - 1)}); let a1x = min(a0x + 1u, ${u(s.PW - 1)}); let ty = py - f32(b0); let tx = px - f32(a0x);
+    let up = mix(mix(prev[b0 * ${u(s.PW)} + a0x], prev[b0 * ${u(s.PW)} + a1x], tx), mix(prev[b1 * ${u(s.PW)} + a0x], prev[b1 * ${u(s.PW)} + a1x], tx), ty);
+    fl = (fl + up) * vec2<f32>(${num(W / s.PW)}, ${num(H / s.PH)}).xyxy;
+  }
+`;
+    } else if (!s.first) src += '  fl = fl + flw[q];\n';
+    src += `  flw[q] = fl;
+  mf[q * 3u] = vec4<T>(vec4f(a4, a5, a6, a7));
+  mf[q * 3u + 1u] = vec4<T>(vec4f(a8, a9, a10, a11));
+  mf[q * 3u + 2u] = vec4<T>(vec4f(a12, 0.0, 0.0, 0.0));
 }\n`;
-    return { src, grid: [Math.ceil(s.PW / 8), Math.ceil(s.PH / 8), 1] };
+    return { src, grid: [Math.ceil(W / 8), Math.ceil(H / 8), 1] };
   }
 
-  // o: {f16, wbuf, layout, PW, PH (кратны 64), pipeCache}. Вход B.img [кадр][PW·PH] vec4<T>, выход B.flw (поток в A и в B, в точках входа) и B.mf.
-  // jobs: {pipe, bg, grid} по порядку; buffers: всё созданное здесь
+  // каналов на входе блока: картинки и признаки обоих кадров, t; дальше ещё маска, 8 признаков и поток
+  const inputs = (arch, b) => 2 * arch.img + 9 + (b ? 13 : 0);
+
+  // где в файле весов что лежит (в vec4): подряд по слоям, у слоя веса, смещение, наклон PReLU. Тот же порядок пишет tools/rife
+  function layers(arch) {
+    const list = {};
+    let at = 0;
+    const add = (name, cin4, cout4, taps = 36) => {
+      const w = at, bo = w + cin4 * cout4 * taps, ao = bo + cout4;
+      list[name] = { cin4, cout4, wo: w, bo, ao };
+      at = ao + cout4;
+    };
+    add('h0', 1, 4); add('h1', 4, 4); add('h2', 4, 4); add('h3', 4, 1, arch.half ? 36 : 64);
+    arch.chans.forEach((c, b) => {
+      add(`b${b}a`, Math.ceil(inputs(arch, b) / 4), c / 8);
+      add(`b${b}b`, c / 8, c / 4);
+      for (let k = 0; k < 8; k++) add(`b${b}r${k}`, c / 4, c / 4);
+      add(`b${b}t`, c / 4, 13, 64);
+    });
+    return { list, vec4: at };
+  }
+
+  // o: {f16, wbuf, arch, PW, PH (кратны 64, у RIFE-Next 128), out (сетка потока и маски, если не сетка сети), pipeCache}.
+  // Вход B.img [кадр][PW·PH] vec4<T>, выход B.flw (поток в A и в B, в точках выхода) и B.mf. jobs: {pipe, bg, grid} по порядку; buffers: всё созданное здесь
   async function create(dev, o) {
-    const { f16, wbuf, PW, PH } = o, L = o.layout.layers, P = PW * PH;
-    const hdr = (f16 ? 'enable f16;\n' : '') + `alias T = ${f16 ? 'f16' : 'f32'};\nalias A = f32;\n`;
+    const { f16, wbuf, arch, PW, PH, out } = o, L = layers(arch).list, P = PW * PH;
+    const hdr = (f16 ? 'enable f16;\n' : '') + `alias T = ${f16 ? 'f16' : 'f32'};\nalias A = T;\n`;
     const buffers = [], jobs = [];
     const mk = (n4, f32) => {
       const b = dev.createBuffer({ size: Math.max(16, n4 * (f32 || !f16 ? 16 : 8)), usage: GPUBufferUsage.STORAGE });
@@ -10858,30 +10972,32 @@ ${s.first ? '' : '  fl = fl + flw[q];\n'}  flw[q] = fl;
       return b;
     };
     const add = (g, bind) => jobs.push({ ...g, bind });
-    const weights = (lay) => { const l = L[lay]; return { cin4: l.cin4, cout4: l.cout4, wo: l.w, bo: l.b, ao: l.a }; };
-    const conv = (lay, s, inp, out) => add(genConv({ ...weights(lay), nb: 1, ...s }, hdr), { 0: wbuf, 1: inp, 4: out });
-    const convT = (lay, s, inp, out) => add(genConvT({ ...weights(lay), nb: 1, ...s }, hdr), { 0: wbuf, 1: inp, 4: out });
-    const B = { img: mk(2 * P), flw: mk(P, true), mf: mk(P * 3, true) };
+    const conv = (lay, s, inp, into) => add(genConv({ ...L[lay], nb: 1, ...s }, hdr), { 0: wbuf, 1: inp, 4: into });
+    const convT = (lay, s, inp, into) => add(genConvT({ ...L[lay], nb: 1, ...s }, hdr), { 0: wbuf, 1: inp, 4: into });
+    const OP = out ? out.PW * out.PH : P;
+    const B = { img: mk(2 * P), flw: mk(OP, true), mf: mk(OP * 3) };
+    const acc = out ? { flw: mk(P, true), mf: mk(P * 3) } : B;      // поток и маска между блоками
     // ---- Head: признаки обоих кадров
     const hx0 = mk(2 * P), hx1 = mk(2 * P), hf = mk(2 * P), half = { OW: PW / 2, OH: PH / 2, WIN: PW / 2, HIN: PH / 2, stride: 1, nb: 2 };
     conv('h0', { ...half, WIN: PW, HIN: PH, stride: 2 }, B.img, hx0);
     conv('h1', half, hx0, hx1);
     conv('h2', half, hx1, hx0);
-    convT('h3', { WIN: PW / 2, HIN: PH / 2, nb: 2 }, hx0, hf);
+    if (arch.half) conv('h3', half, hx0, hf);
+    else convT('h3', { WIN: PW / 2, HIN: PH / 2, nb: 2 }, hx0, hf);
     // ---- блоки
-    CHANNELS.forEach((c, b) => {
-      const S = SCALES[b], h0 = PH / S, w0 = PW / S, h1 = h0 / 2, w1 = w0 / 2, h2 = h0 / 4, w2 = w0 / 4;
-      const c4a = c / 8, c4b = c / 4;
-      const inb = mk(h0 * w0 * (b ? 7 : 4)), a1 = mk(h1 * w1 * c4a), a2 = mk(h2 * w2 * c4b), r0 = mk(h2 * w2 * c4b), r1 = mk(h2 * w2 * c4b), tmp = mk(h1 * w1 * 13);
-      const dim = { PW, PH, OW: w0, OH: h0, S };
-      if (b) add(genPrep(dim, hdr), { 1: B.img, 2: hf, 3: B.flw, 5: B.mf, 4: inb });
-      else add(genPrep0(dim, hdr), { 1: B.img, 2: hf, 4: inb });
+    arch.chans.forEach((c, b) => {
+      const S = arch.scales[b], h0 = PH / S, w0 = PW / S, h1 = h0 / 2, w1 = w0 / 2, h2 = h0 / 4, w2 = w0 / 4;
+      const c4a = c / 8, c4b = c / 4, last = b === arch.chans.length - 1;
+      const inb = mk(h0 * w0 * L[`b${b}a`].cin4), a1 = mk(h1 * w1 * c4a), a2 = mk(h2 * w2 * c4b), r0 = mk(h2 * w2 * c4b), r1 = mk(h2 * w2 * c4b), tmp = mk(h1 * w1 * 13);
+      add(genPrep({ PW, PH, OW: w0, OH: h0, S, first: !b, img: arch.img, half: arch.half }, hdr),
+        b ? { 1: B.img, 2: hf, 3: acc.flw, 5: acc.mf, 4: inb } : { 1: B.img, 2: hf, 4: inb });
       conv(`b${b}a`, { OW: w1, OH: h1, WIN: w0, HIN: h0, stride: 2 }, inb, a1);
       conv(`b${b}b`, { OW: w2, OH: h2, WIN: w1, HIN: h1, stride: 2 }, a1, a2);
       for (let k = 0; k < 8; k++)
         conv(`b${b}r${k}`, { OW: w2, OH: h2, WIN: w2, HIN: h2, stride: 1, res: true }, k === 0 ? a2 : k % 2 ? r0 : r1, k % 2 ? r1 : r0);
       convT(`b${b}t`, { WIN: w2, HIN: h2 }, r1, tmp);
-      add(genPost({ PW, PH, S, first: b === 0 }, hdr), { 1: tmp, 2: B.flw, 4: B.mf });
+      const post = genPost({ PW, PH, S, first: !b, out: last ? out : null }, hdr);
+      add(post, last && out ? { 1: tmp, 2: B.flw, 3: acc.flw, 4: B.mf } : { 1: tmp, 2: acc.flw, 4: acc.mf });
     });
     const cache = o.pipeCache;
     for (const j of jobs) if (!cache.has(j.src)) cache.set(j.src, dev.createComputePipelineAsync({ layout: 'auto', compute: { module: dev.createShaderModule({ code: j.src }), entryPoint: 'main' } }));
@@ -10891,41 +11007,231 @@ ${s.first ? '' : '  fl = fl + flw[q];\n'}  flw[q] = fl;
     }));
     return { B, jobs, buffers };
   }
-    return { create };
+    return { create, layers };
   })();
 
+  const FIX_SRC = /* wgsl *∕ `
+fn dist(a: vec3f, b: vec3f) -> f32 { return dot(abs(a - b), vec3f(0.3333)); }
+// в обоих кадрах тут одно и то же
+fn same(uv: vec2f) -> f32 { return 1.0 - smoothstep(0.008, 0.03, dist(cA(uv), cB(uv))); }
+// и это край, а не ровное место. px: пиксель кадра в uv
+fn still(uv: vec2f, px: vec2f) -> f32 {
+  let o = px * 1.5;
+  let edge = dist(cA(uv + vec2f(o.x, 0.0)), cA(uv - vec2f(o.x, 0.0))) + dist(cA(uv + vec2f(0.0, o.y)), cA(uv - vec2f(0.0, o.y)));
+  return same(uv) * smoothstep(0.12, 0.3, edge);
+}
+// надпись здесь или в 3 пикселях рядом: прикрывает и кайму вокруг букв
+fn stillNear(uv: vec2f, px: vec2f) -> f32 {
+  let o = px * 3.0;
+  return max(still(uv, px), max(max(still(uv + vec2f(o.x, 0.0), px), still(uv - vec2f(o.x, 0.0), px)), max(still(uv + vec2f(0.0, o.y), px), still(uv - vec2f(0.0, o.y), px))));
+}
+struct CU { base: vec2f, step: f32, limit: f32, ka: vec4f, kb: vec4f };      // base: размер, на котором считаем; ka, kb: где яркость в tA, tB (shrink)
+const DAMPING = 4.0 / (255.0 * 255.0);      // к среднему квадрату наклона
+const LUMA = vec4f(0.2126, 0.7152, 0.0722, 0.0);
+const TILE = 8u;                            // ячеек на сторону рабочей группы
+const SIDE = 38u;                           // точек на сторону с окнами крайних ячеек: 4 × TILE + 6
+@group(0) @binding(0) var samp: sampler;
+@group(0) @binding(1) var tA: texture_2d<f32>;      // shrink, apply: кадр A; fit: яркости пары на уровне шага (r = A, g = B)
+@group(0) @binding(2) var tB: texture_2d<f32>;
+@group(0) @binding(3) var tf: texture_2d<f32>;      // поток сети
+@group(0) @binding(4) var m4: texture_2d<f32>;      // сдвиги шага на 1/4 (или пусто)
+@group(0) @binding(5) var m2: texture_2d<f32>;      // на 1/2 (apply)
+@group(0) @binding(6) var out: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(7) var<storage, read> verdict: array<u32, 4>;
+@group(0) @binding(8) var<uniform> c: CU;
+@group(0) @binding(9) var tm: texture_2d<f32>;      // сомнение сети (g)
+
+// яркости двух кадров пары вдвое меньше c.base: r = A, g = B. Несколько отсчётов, когда сам кадр больше базы
+fn pairLuma(uv: vec2f) -> vec2f { return vec2f(dot(textureSampleLevel(tA, samp, uv, 0.0), c.ka), dot(textureSampleLevel(tB, samp, uv, 0.0), c.kb)); }
+@compute @workgroup_size(8, 8) fn shrink(@builtin(global_invocation_id) g: vec3u) {
+  if (any(g.xy >= textureDimensions(out)) || verdict[0] != 0u) { return; }
+  let n = u32(c.step);
+  var s = vec2f(0.0);
+  for (var j = 0u; j < n; j++) {
+    for (var i = 0u; i < n; i++) { s += pairLuma((vec2f(g.xy) + (vec2f(f32(i), f32(j)) + 0.5) / f32(n)) * 2.0 / c.base); }
+  }
+  textureStore(out, g.xy, vec4f(s / f32(n * n), 0.0, 0.0));
+}
+
+fn shift(m: texture_2d<f32>, at: vec2f, cell: f32) -> vec2f { return textureSampleLevel(m, samp, at / (cell * vec2f(textureDimensions(m))), 0.0).xy; }
+// точка уровня: сумма яркостей сдвинутых кадров и их разность там, где обе внутри кадра
+fn seen(p: vec2i, size: vec2i) -> vec2f {
+  let pos = (vec2f(clamp(p, vec2i(0), size - 1)) + 0.5) * c.step;
+  let u = shift(m4, pos, 16.0);
+  let f = (textureSampleLevel(tf, samp, pos / c.base, 0.0) + vec4f(u, -u)) * c.base.xyxy;
+  let a = pos + f.xy;
+  let b = pos + f.zw;
+  let inside = all(a >= vec2f(0.5)) && all(a <= c.base - 0.5) && all(b >= vec2f(0.5)) && all(b <= c.base - 0.5);
+  let span = vec2f(size) * c.step;
+  let x = textureSampleLevel(tA, samp, a / span, 0.0).r;
+  let y = textureSampleLevel(tA, samp, b / span, 0.0).g;
+  return vec2f(x + y, select(0.0, x - y, inside));
+}
+var<workgroup> part: array<vec2f, 1444>;      // SIDE × SIDE
+@compute @workgroup_size(8, 8) fn fit(@builtin(workgroup_id) w: vec3u, @builtin(local_invocation_id) l: vec3u, @builtin(local_invocation_index) li: u32) {
+  if (verdict[0] != 0u) { return; }
+  let size = vec2i(ceil(c.base / c.step));
+  let origin = vec2i(w.xy * TILE * 4u) - 3;
+  for (var i = li; i < SIDE * SIDE; i += 64u) { part[i] = seen(origin + vec2i(vec2u(i % SIDE, i / SIDE)), size); }
+  workgroupBarrier();
+  let cell = w.xy * TILE + l.xy;
+  if (any(cell >= textureDimensions(out))) { return; }
+  var sum = vec3f(0.0);         // наклоны x, y и разность
+  var sq = vec3f(0.0);          // xx, xy, yy
+  var cr = vec2f(0.0);          // xr, yr
+  for (var j = 0u; j < 8u; j++) {
+    for (var i = 0u; i < 8u; i++) {
+      let q = (l.y * 4u + j + 1u) * SIDE + l.x * 4u + i + 1u;
+      let d = vec2f(part[q + 1u].x - part[q - 1u].x, part[q + SIDE].x - part[q - SIDE].x) / 2.0;
+      let r = part[q].y;
+      sum += vec3f(d, r);
+      sq += vec3f(d.x * d.x, d.x * d.y, d.y * d.y);
+      cr += d * r;
+    }
+  }
+  sum /= 64.0;
+  let xx = sq.x / 64.0 - sum.x * sum.x + DAMPING;
+  let xy = sq.y / 64.0 - sum.x * sum.y;
+  let yy = sq.z / 64.0 - sum.y * sum.y + DAMPING;
+  let r = cr / 64.0 - sum.xy * sum.z;
+  var u = vec2f(xy * r.y - yy * r.x, xy * r.x - xx * r.y) / (xx * yy - xy * xy);
+  u *= min(1.0, c.limit / c.step / max(length(u), 1e-6));
+  textureStore(out, cell, vec4f(u * c.step / c.base, 0.0, 0.0));
+}
+
+fn cA(uv: vec2f) -> vec3f { return textureSampleLevel(tA, samp, uv, 0.0).rgb; }
+fn cB(uv: vec2f) -> vec3f { return textureSampleLevel(tB, samp, uv, 0.0).rgb; }
+// сколько поправки снять: неподвижную надпись не сдвигаем
+fn held(uv: vec2f) -> f32 {
+  if (same(uv) <= 0.0) { return 0.0; }
+  return same(uv) * stillNear(uv, 1.0 / vec2f(textureDimensions(tA)));
+}
+// поток сети плюс поправка в поток пары; где сеть сомневается, поправка гаснет
+@compute @workgroup_size(8, 8) fn apply(@builtin(global_invocation_id) g: vec3u) {
+  let dims = textureDimensions(tf);
+  if (any(g.xy >= dims) || verdict[0] != 0u) { return; }
+  let uv = (vec2f(g.xy) + 0.5) / vec2f(dims);
+  let at = uv * c.base;
+  var u = shift(m4, at, 16.0) + shift(m2, at, 8.0);
+  if (length(u * c.base) < 0.25) { u = vec2f(0.0); }      // четверть точки не видна: не тратим на надписи
+  else { u *= (1.0 - textureLoad(tm, g.xy, 0).g) * (1.0 - held(uv)); }
+  textureStore(out, g.xy, textureLoad(tf, g.xy, 0) + vec4f(u, -u));
+}`;
+
+  let fixMade = null;      // { device, pipes }: конвейеры общие для всех размеров сети
+  function fixPipes(device) {
+    if (fixMade?.device !== device) {
+      const module = device.createShaderModule({ code: FIX_SRC });
+      const names = ['shrink', 'fit', 'apply'];
+      fixMade = { device, pipes: Promise.all(names.map((entryPoint) => device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint } })))
+        .then((made) => Object.fromEntries(names.map((n, i) => [n, made[i]]))) };
+    }
+    return fixMade.pipes;
+  }
+
+  // карты уточнения под кадры pw×ph (T и buf: создатели ресурсов очереди). Кадр шире ~1920 уточняется в уменьшенном размере
+  function fixRes(pw, ph, T, buf) {
+    const k = Math.max(1, Math.round(pw / 1920));
+    const base = [Math.ceil(pw / k), Math.ceil(ph / k)];
+    const level = (s) => base.map((v) => Math.ceil(v / s));
+    const map = ([w, h]) => T(w, h, GPUTextureUsage.STORAGE_BINDING);
+    const cells = (s) => map(level(s).map((v) => Math.ceil(v / 4)));
+    const luma = [0.2126, 0.7152, 0.0722, 0], r = [1, 0, 0, 0], g = [0, 1, 0, 0];
+    const uniform = (size, step, limit, ka, kb) => {
+      const b = buf(48, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+      gpu.device.queue.writeBuffer(b, 0, new Float32Array([...size, step, limit, ...ka, ...kb]));
+      return { buffer: b };
+    };
+    return {
+      base, half: map(level(2)), quarter: map(level(4)), m4: cells(4), m2: cells(2), none: T(1, 1),
+      toHalf: uniform(base, k, 0, luma, luma), toQuarter: uniform(level(2), 1, 0, r, g),
+      u4: uniform(base, 4, 3, r, g), u2: uniform(base, 2, 1.5, r, g),
+    };
+  }
+
+  // проходы пары после сети: raw = поток сети, flow = куда положить уточнённый, netH = высота кадра сети
+  function fixPass(ps, device, sampler, pipes, fix, { a, b, raw, flow, mask, verdict, netH }) {
+    const view = (t) => t.createView();
+    const run = (name, res, [w, h]) => {
+      const pipe = pipes[name];
+      ps.setPipeline(pipe);
+      ps.setBindGroup(0, device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: Object.entries(res).map(([binding, resource]) => ({ binding: +binding, resource })) }));
+      ps.dispatchWorkgroups(Math.ceil(w / 8), Math.ceil(h / 8));
+    };
+    const A = view(a), B = view(b), half = view(fix.half), quarter = view(fix.quarter), none = view(fix.none);
+    const shrink = (srcA, srcB, dst, u) => run('shrink', { 0: sampler, 1: srcA, 2: srcB, 6: view(dst), 7: verdict, 8: u }, [dst.width, dst.height]);
+    shrink(A, B, fix.half, fix.toHalf);
+    shrink(half, half, fix.quarter, fix.toQuarter);
+    const fit = (pair, old4, dst, u) => run('fit', { 0: sampler, 1: pair, 3: view(raw), 4: old4, 6: view(dst), 7: verdict, 8: u }, [dst.width, dst.height]);
+    const coarse = 5 * fix.base[1] >= 9 * netH;      // шаг на 1/4 помогает, только когда кадр заметно больше кадра сети
+    if (coarse) fit(quarter, none, fix.m4, fix.u4);
+    const m4 = coarse ? view(fix.m4) : none;
+    fit(half, m4, fix.m2, fix.u2);
+    run('apply', { 0: sampler, 1: A, 2: B, 3: view(raw), 4: m4, 5: view(fix.m2), 6: view(flow), 7: verdict, 8: fix.u2, 9: view(mask) }, [flow.width, flow.height]);
+  }
+
   // ======================================================================
-  // На каждую новую пару кадров очереди: вход сети из двух полных кадров (ширина 768) → RIFE при t = ½ → поток в A и в B и маска в текстуры
-  // кадра B. Там же видеокарта решает судьбу пары: движение, повтор (сеть не считается) или склейка. Показ (FS_NET) берёт цвет из полных кадров.
+  // На каждую новую пару кадров очереди: вход сети из двух полных кадров → сеть при t = ½ → поток в A и в B, маска и сомнение в текстуры кадра B.
+  // Сетка пары (поток, маска, сомнение) одна на все сети: ширина 768 (RIFE поменьше: 640). Там же видеокарта решает судьбу пары: движение,
+  // повтор (сеть не считается) или склейка. Показ (FS_NET) берёт цвет из полных кадров и не знает, какая сеть считала.
   // Что пара движется, решается один раз, перед её первой промежуточной фазой: не успела, значит вся пара без движения.
+  // Какая сеть: RIFE (дороже) для быстрого движения, RIFE-Next для остального и на все пары, когда не успеваем.
   // ======================================================================
-  const NET_LAYOUT = {"layers":{"h0":{"cin4":1,"cout4":4,"w":0,"b":144,"a":148},"h1":{"cin4":4,"cout4":4,"w":152,"b":728,"a":732},"h2":{"cin4":4,"cout4":4,"w":736,"b":1312,"a":1316},"h3":{"cin4":4,"cout4":1,"w":1320,"b":1576,"a":1577},"b0a":{"cin4":4,"cout4":24,"w":1578,"b":5034,"a":5058},"b0b":{"cin4":24,"cout4":48,"w":5082,"b":46554,"a":46602},"b0r0":{"cin4":48,"cout4":48,"w":46650,"b":129594,"a":129642},"b0r1":{"cin4":48,"cout4":48,"w":129690,"b":212634,"a":212682},"b0r2":{"cin4":48,"cout4":48,"w":212730,"b":295674,"a":295722},"b0r3":{"cin4":48,"cout4":48,"w":295770,"b":378714,"a":378762},"b0r4":{"cin4":48,"cout4":48,"w":378810,"b":461754,"a":461802},"b0r5":{"cin4":48,"cout4":48,"w":461850,"b":544794,"a":544842},"b0r6":{"cin4":48,"cout4":48,"w":544890,"b":627834,"a":627882},"b0r7":{"cin4":48,"cout4":48,"w":627930,"b":710874,"a":710922},"b0t":{"cin4":48,"cout4":13,"w":710970,"b":750906,"a":750919},"b1a":{"cin4":7,"cout4":16,"w":750932,"b":754964,"a":754980},"b1b":{"cin4":16,"cout4":32,"w":754996,"b":773428,"a":773460},"b1r0":{"cin4":32,"cout4":32,"w":773492,"b":810356,"a":810388},"b1r1":{"cin4":32,"cout4":32,"w":810420,"b":847284,"a":847316},"b1r2":{"cin4":32,"cout4":32,"w":847348,"b":884212,"a":884244},"b1r3":{"cin4":32,"cout4":32,"w":884276,"b":921140,"a":921172},"b1r4":{"cin4":32,"cout4":32,"w":921204,"b":958068,"a":958100},"b1r5":{"cin4":32,"cout4":32,"w":958132,"b":994996,"a":995028},"b1r6":{"cin4":32,"cout4":32,"w":995060,"b":1031924,"a":1031956},"b1r7":{"cin4":32,"cout4":32,"w":1031988,"b":1068852,"a":1068884},"b1t":{"cin4":32,"cout4":13,"w":1068916,"b":1095540,"a":1095553},"b2a":{"cin4":7,"cout4":12,"w":1095566,"b":1098590,"a":1098602},"b2b":{"cin4":12,"cout4":24,"w":1098614,"b":1108982,"a":1109006},"b2r0":{"cin4":24,"cout4":24,"w":1109030,"b":1129766,"a":1129790},"b2r1":{"cin4":24,"cout4":24,"w":1129814,"b":1150550,"a":1150574},"b2r2":{"cin4":24,"cout4":24,"w":1150598,"b":1171334,"a":1171358},"b2r3":{"cin4":24,"cout4":24,"w":1171382,"b":1192118,"a":1192142},"b2r4":{"cin4":24,"cout4":24,"w":1192166,"b":1212902,"a":1212926},"b2r5":{"cin4":24,"cout4":24,"w":1212950,"b":1233686,"a":1233710},"b2r6":{"cin4":24,"cout4":24,"w":1233734,"b":1254470,"a":1254494},"b2r7":{"cin4":24,"cout4":24,"w":1254518,"b":1275254,"a":1275278},"b2t":{"cin4":24,"cout4":13,"w":1275302,"b":1295270,"a":1295283},"b3a":{"cin4":7,"cout4":8,"w":1295296,"b":1297312,"a":1297320},"b3b":{"cin4":8,"cout4":16,"w":1297328,"b":1301936,"a":1301952},"b3r0":{"cin4":16,"cout4":16,"w":1301968,"b":1311184,"a":1311200},"b3r1":{"cin4":16,"cout4":16,"w":1311216,"b":1320432,"a":1320448},"b3r2":{"cin4":16,"cout4":16,"w":1320464,"b":1329680,"a":1329696},"b3r3":{"cin4":16,"cout4":16,"w":1329712,"b":1338928,"a":1338944},"b3r4":{"cin4":16,"cout4":16,"w":1338960,"b":1348176,"a":1348192},"b3r5":{"cin4":16,"cout4":16,"w":1348208,"b":1357424,"a":1357440},"b3r6":{"cin4":16,"cout4":16,"w":1357456,"b":1366672,"a":1366688},"b3r7":{"cin4":16,"cout4":16,"w":1366704,"b":1375920,"a":1375936},"b3t":{"cin4":16,"cout4":13,"w":1375952,"b":1389264,"a":1389277},"b4a":{"cin4":7,"cout4":4,"w":1389290,"b":1390298,"a":1390302},"b4b":{"cin4":4,"cout4":8,"w":1390306,"b":1391458,"a":1391466},"b4r0":{"cin4":8,"cout4":8,"w":1391474,"b":1393778,"a":1393786},"b4r1":{"cin4":8,"cout4":8,"w":1393794,"b":1396098,"a":1396106},"b4r2":{"cin4":8,"cout4":8,"w":1396114,"b":1398418,"a":1398426},"b4r3":{"cin4":8,"cout4":8,"w":1398434,"b":1400738,"a":1400746},"b4r4":{"cin4":8,"cout4":8,"w":1400754,"b":1403058,"a":1403066},"b4r5":{"cin4":8,"cout4":8,"w":1403074,"b":1405378,"a":1405386},"b4r6":{"cin4":8,"cout4":8,"w":1405394,"b":1407698,"a":1407706},"b4r7":{"cin4":8,"cout4":8,"w":1407714,"b":1410018,"a":1410026},"b4t":{"cin4":8,"cout4":13,"w":1410034,"b":1416690,"a":1416703}},"vec4":1416716};
-  const NET_SIZES = { full: [768, 768 * 432], low: [640, 640 * 360] };      // [ширина, площадь] не больше; low = облегчение
+  // key: под каким именем веса лежат в IndexedDB (models.js)
+  const NETS = {
+    rife: { name: 'RIFE', key: 'wgsl:rife425', img: 3, half: false, scales: [16, 8, 4, 2, 1], chans: [192, 128, 96, 64, 32] },
+    next: { name: 'RIFE-Next', key: 'wgsl:rifenext', img: 1, half: true, scales: [32, 16, 8, 4], chans: [192, 128, 96, 64], lines: 480 },
+  };
+  const NET_SIZES = { full: [768, 768 * 432], low: [640, 640 * 360] };      // [ширина, площадь] не больше; low = RIFE поменьше
+  // когда следующую пару считает RIFE поменьше: из 1000 точек сдвинулось больше чем на точку меньше NET_CALM; от NET_BUSY снова нет
+  const NET_CALM = 40, NET_BUSY = 60;
+  // когда считает RIFE-Next: точек, сдвинувшихся за пару дальше FAST точек основной сети, из 1000 меньше FAST_IN (назад от FAST_OUT),
+  // и так NEXT_WAIT пар подряд: лишний раз взять RIFE лучше, чем метаться
+  const FAST = 12, FAST_IN = 5, FAST_OUT = 15, NEXT_WAIT = 3;
   const NET = {
     status: 'idle',            // idle | loading | ready | none (нет весов) | error
     err: '', errKey: '', preparing: false, epoch: 0,
-    net: null, pipeCache: new Map(), wbuf: null, wbufF16: false,
-    fly: 0, doneAt: 0, from: 0, ms: 0, jobs: 0, skipped: 0, late: 0, repeats: 0, cuts: 0,
+    net: null, pipeCache: new Map(), weights: {},
+    fly: 0, doneAt: 0, end: 0, from: 0, ms: 0, jobs: 0, skipped: 0, late: 0, repeats: 0, cuts: 0,
   };
 
   // вертикальное и узкое видео ограничивает площадь, широкое ширина
   function netSize(pw, ph, low) {
     const [width, area] = NET_SIZES[low ? 'low' : 'full'];
     const k = Math.min(1, width / pw, Math.sqrt(area / (pw * ph)));
-    const W = Math.max(8, Math.round(pw * k)), H = Math.max(8, Math.round(ph * k));
+    // сторону чуть выше кратной 64 подрезаем до неё (не больше 6 %): иначе сеть считает почти пустую полосу дополнения
+    const side = (n) => { const m = Math.floor(n / 64) * 64; return m && m >= n * 0.94 ? m : Math.max(8, Math.round(n)); };
+    const W = side(pw * k), H = side(ph * k);
     return { W, H, PW: Math.ceil(W / 64) * 64, PH: Math.ceil(H / 64) * 64, N: Math.max(1, Math.ceil(pw / W / 2)) };
   }
 
-  const netDrop = (net) => { for (const b of net.buffers) b.destroy(); };
+  // вход RIFE-Next: кадр растянут так, что по короткой стороне не больше lines точек, стороны вверх до кратных 128
+  function grayInput(pw, ph) {
+    const side = Math.min(pw, ph), most = Math.min(NETS.next.lines, side);
+    const fit = (n) => Math.ceil(Math.floor((2 * n * most + side) / (2 * side)) / 128) * 128;
+    const GW = fit(pw), GH = fit(ph);
+    return { GW, GH, GN: Math.max(1, Math.ceil(Math.max(pw / GW, ph / GH) / 1.5)) };
+  }
 
-  // веса: файл rife425_wgsl_f16.bin (export_rife.py), лежит в IndexedDB страницы под ключом «wgsl:имя»
-  async function netWeights(f16, stale) {
-    if (NET.wbuf && NET.wbufF16 === f16) return;
-    const m = (await STORE.list()).find((x) => x.key.startsWith('wgsl:'));
-    if (!m) return;
-    const need = NET_LAYOUT.vec4 * 8, raw = await STORE.get(m.key);
-    if (stale()) return;
-    if (!raw || raw.byteLength !== need) throw new Error(`файл весов «${m.key.slice(5)}» не подходит: ${raw ? raw.byteLength : 0} байт, нужно ${need} (rife425_wgsl_f16.bin)`);
+  const netDrop = (net) => { for (const b of [...net.buffers, ...(net.light?.buffers || [])]) b.destroy(); };
+
+  // веса из IndexedDB страницы (скачивает models.js) в буфер видеокарты; null = файла нет
+  function netWeights(arch, f16) {
+    let job = NET.weights[arch.name];
+    if (job?.f16 !== f16) {
+      job?.buf?.destroy();
+      job = NET.weights[arch.name] = { f16, buf: null };
+      job.done = netLoad(arch, f16, () => NET.weights[arch.name] !== job).then((buf) => (job.buf = buf));
+    }
+    return job.done;
+  }
+
+  async function netLoad(arch, f16, stale) {
+    const m = (await STORE.list()).find((x) => x.key.startsWith(arch.key));
+    if (!m) return null;
+    const need = RIFE.layers(arch).vec4 * 8, raw = await STORE.get(m.key);
+    if (stale()) return null;
+    if (!raw || raw.byteLength !== need) throw new Error(`файл весов «${m.key.slice(5)}» не подходит: ${raw ? raw.byteLength : 0} байт, нужно ${need}`);
     let data = new Uint16Array(raw);
     if (!f16) {
       const lut = new Float32Array(65536), h = data;
@@ -10933,50 +11239,69 @@ ${s.first ? '' : '  fl = fl + flw[q];\n'}  flw[q] = fl;
       data = new Float32Array(h.length);
       for (let i = 0; i < h.length; i++) data[i] = lut[h[i]];
     }
-    NET.wbuf?.destroy();
-    NET.wbuf = gpu.device.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-    gpu.device.queue.writeBuffer(NET.wbuf, 0, data);
-    NET.wbufF16 = f16;
+    const buf = gpu.device.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    gpu.device.queue.writeBuffer(buf, 0, data);
+    return buf;
   }
 
-  // сеть и проходы вокруг неё под один размер
-  async function netBuild(size, f16) {
-    const dev = gpu.device, U = GPUBufferUsage;
-    const rife = await RIFE.create(dev, { f16, wbuf: NET.wbuf, layout: NET_LAYOUT, PW: size.PW, PH: size.PH, pipeCache: NET.pipeCache });
+  // сеть и проходы вокруг неё под один размер пары
+  async function netBuild(arch, size, wbuf, f16) {
+    const dev = gpu.device, U = GPUBufferUsage, gray = arch.img === 1;      // свой яркостный вход другого размера
+    const rife = await RIFE.create(dev, { f16, wbuf, arch, PW: gray ? size.GW : size.PW, PH: gray ? size.GH : size.PH, out: gray ? size : null, pipeCache: NET.pipeCache });
     const module = dev.createShaderModule({ code: netPairSrc(size, f16) });
-    const names = ['input', 'diff', 'gate', 'output', 'warped', 'hist', 'decide'];
-    const made = await Promise.all(names.map((entryPoint) => dev.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint } })));
+    const inputs = gray ? ['grays', 'input'] : ['input'];
+    const after = ['warped', 'cells', 'doubt', 'widen', 'spread', 'output', 'hist', 'decide'];
+    const names = [...inputs, 'diff', 'gate', ...after];
+    const [fix, ...made] = await Promise.all([fixPipes(dev), ...names.map((entryPoint) => dev.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint } }))]);
     const buf = (bytes, usage) => { const b = dev.createBuffer({ size: bytes, usage }); rife.buffers.push(b); return b; };
-    const over = [Math.ceil(size.W / 8), Math.ceil(size.H / 8), 1];
-    const grids = new Uint32Array([...rife.jobs.map((j) => j.grid), over, over, over, [1, 1, 1]].flat());      // что идёт после решения о повторе
+    const over = [Math.ceil(size.W / 8), Math.ceil(size.H / 8), 1];      // группы на кадр пары, они же блоки сомнения
+    const perCell = [Math.ceil(over[0] / 8), Math.ceil(over[1] / 8), 1];
+    const grids = new Uint32Array([...rife.jobs.map((j) => j.grid), over, over, perCell, perCell, perCell, over, over, [1, 1, 1]].flat());      // что идёт после решения о повторе
     const net = {
-      ...size, jobs: rife.jobs, img: rife.B.img, flw: rife.B.flw, mf: rife.B.mf, buffers: rife.buffers, over,
+      ...size, after, jobs: rife.jobs, flw: rife.B.flw, mf: rife.B.mf, buffers: rife.buffers, over, fix,
+      img: gray ? buf(2 * size.PW * size.PH * (f16 ? 8 : 16), U.STORAGE) : rife.B.img,      // цветные кадры пары: разница, расхождение
+      gray: gray ? rife.B.img : null,
+      lines: gray ? size.GH : size.H,      // высота картинки, которую видит сеть (для уточнения потока)
+      label: arch.name + ' ' + (arch.lines || size.W),      // так сеть называется зрителю
+      light: null,
       pipes: Object.fromEntries(names.map((n, i) => [n, made[i]])),
-      acc: buf(257 * 4, U.STORAGE | U.COPY_DST),
+      acc: buf(259 * 4, U.STORAGE | U.COPY_DST),
       err: buf(size.W * size.H * 4, U.STORAGE),
+      cell: buf(over[0] * over[1] * 16, U.STORAGE),      // четыре слоя по блокам
       grids: buf(grids.byteLength, U.STORAGE | U.COPY_DST),
       ind: buf(grids.byteLength, U.STORAGE | U.INDIRECT),
     };
     dev.queue.writeBuffer(net.grids, 0, grids);
+    net.raw = dev.createTexture({ size: [size.W, size.H], format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING });      // поток сети до уточнения
+    rife.buffers.push(net.raw);
     return net;
   }
 
-  async function netPrepare(size, key) {
-    NET.preparing = true; NET.status = 'loading'; NET.err = '';
-    const epoch = NET.epoch, stale = () => epoch !== NET.epoch, dev = gpu.device, f16 = !!gpu.f16;
-    frcSyncUi();
+  // сборка с проверкой видеокарты: негодная сеть не остаётся
+  async function netChecked(arch, size, wbuf, f16) {
+    const dev = gpu.device;
     dev.pushErrorScope('validation');
     let net = null, fail = null;
-    try {
-      await netWeights(f16, stale);
-      if (NET.wbuf && !stale()) net = await netBuild(size, f16);
-    } catch (e) { fail = e; }
+    try { net = await netBuild(arch, size, wbuf, f16); } catch (e) { fail = e; }
     const invalid = await dev.popErrorScope().catch(() => null);
-    NET.preparing = false;
     fail ||= invalid && new Error(invalid.message);
-    if (stale()) { if (net) netDrop(net); return; }
+    if (!fail) return net;
+    if (net) netDrop(net);
+    throw fail;
+  }
+
+  // основная сеть, следом лёгкая: RIFE-Next, а без неё RIFE поменьше (null, если он не меньше основной). Пока лёгкой нет, все пары считает основная
+  async function netPrepare(size, low, gray, key) {
+    NET.preparing = true; NET.status = 'loading'; NET.err = '';
+    const epoch = NET.epoch, stale = () => epoch !== NET.epoch, f16 = !!gpu.f16;
+    frcSyncUi();
+    let net = null, fail = null, wbuf = null;
+    try {
+      wbuf = await netWeights(NETS.rife, f16);
+      if (wbuf && !stale()) net = await netChecked(NETS.rife, { ...size, fast: FAST }, wbuf, f16);
+    } catch (e) { fail = e; }
+    if (stale()) { NET.preparing = false; if (net) netDrop(net); return; }
     if (fail) {
-      if (net) netDrop(net);
       NET.status = 'error'; NET.err = String(fail.message || fail).slice(0, 300); NET.errKey = key;
       console.error('[vx] нейросеть плавности:', fail);
     } else if (net) {
@@ -10985,60 +11310,109 @@ ${s.first ? '' : '  fl = fl + flw[q];\n'}  flw[q] = fl;
     } else NET.status = 'none';
     frcSyncUi();
     kick();
+    if (net) {
+      let light = null;
+      try {
+        const next = await netWeights(NETS.next, f16);
+        if (next && !stale()) light = await netChecked(NETS.next, { ...size, ...gray, fast: FAST }, next, f16);
+      } catch (e) { console.warn('[vx] лёгкая нейросеть плавности:', e); }
+      try {
+        if (!light && low && !stale()) light = await netChecked(NETS.rife, { ...low, ref: size.W, fast: FAST }, wbuf, f16);
+      } catch (e) { console.warn('[vx] меньшая нейросеть плавности:', e); }
+      if (light) { if (stale()) netDrop(light); else NET.net.light = light; }
+    }
+    NET.preparing = false;
   }
 
-  // есть ли чем считать. Нужный размер строится в стороне: пока он не готов, работает прежний
+  // есть ли чем считать. Нужный размер строится в стороне: пока он не готов, работает прежний. До первого кадра размер берётся у видео
   function netReady(s) {
-    const size = netSize(s.pw, s.ph, s.frc.netLow), key = [size.W, size.H, size.N, !!gpu.f16].join();
-    if (NET.net?.key !== key && !NET.preparing && NET.status !== 'none' && !(NET.status === 'error' && NET.errKey === key)) netPrepare(size, key);
+    const w = s.pw || s.video.videoWidth, h = s.ph || s.video.videoHeight;
+    if (Math.min(w, h) < 64) return false;      // размера ещё нет или это заглушка в несколько точек
+    const size = netSize(w, h), gray = grayInput(w, h), key = [size.W, size.H, size.N, gray.GW, gray.GH, gray.GN, !!gpu.f16].join();
+    if (NET.net?.key !== key && !NET.preparing && NET.status !== 'none' && !(NET.status === 'error' && NET.errKey === key)) {
+      const low = netSize(w, h, true);
+      netPrepare(size, low.W * low.H < size.W * size.H ? low : null, gray, key);
+    }
     return !!NET.net;
+  }
+
+  // всё нужное сети заранее, до пуска: веса, а с известным размером видео вся сборка
+  function netWarm() {
+    if (!st || st.dead || !gpu || !S.on || !frcRuns(st)) return;
+    frcInit();
+    for (const arch of Object.values(NETS)) netWeights(arch, !!gpu.f16).catch(() => {});      // о негодном файле скажет сборка
+    netReady(st);
   }
 
   // пара кадров очереди a → b (e = запись пары): отдельной отправкой после кадра, чтобы метки цепочки не считали сеть
   function netRun(s, e, a, b) {
-    const fr = s.frc, r = fr.res, net = r.net, A = r.slot[a], B = r.slot[b], { device, sampler } = gpu;
-    if (NET.fly >= (NET.ms > 0.85 * s.fi ? 1 : 2)) { NET.skipped++; e.gate = 0; return; }      // вторая пара в очередь, только пока сеть укладывается
+    const fr = s.frc, r = fr.res, A = r.slot[a], B = r.slot[b], { device, sampler } = gpu;
+    const net = r.net.light && (fr.netLow || fr.calm) ? r.net.light : r.net;
+    // NET.end: когда видеокарта разберёт очередь. Пока она свободна, пара идёт всегда; в очередь (до 3 пар) только та, что успеет к показу (e.due)
+    const end = Math.max(performance.now(), NET.end) + NET.ms;
+    if (NET.fly && (NET.fly >= 3 || end > e.due)) { NET.skipped++; e.gate = 0; return; }
+    const [flow, mask] = frcSlotNet(B, net);
+    e.net = net.label; e.low = fr.netLow && net !== r.net && !net.gray;      // для «Отладки»: чем считали
+    const fine = !fr.soft;      // под нагрузкой поток не уточняется, как и выборка в показе
     const res = [sampler, A.R.createView(), B.R.createView(), { buffer: net.img }, { buffer: net.acc }, { buffer: net.grids }, { buffer: net.ind },
-      { buffer: net.flw }, { buffer: net.mf }, B.F.createView(), B.M.createView(), { buffer: net.err }, { buffer: B.st }];
-    const uses = { input: [0, 1, 2, 3], diff: [3, 4], gate: [4, 5, 6, 12], output: [7, 8, 9, 10], warped: [3, 7, 11], hist: [4, 11], decide: [4, 12] };
+      { buffer: net.flw }, { buffer: net.mf }, (fine ? net.raw : flow).createView(), mask.createView(), { buffer: net.err }, { buffer: B.st }, { buffer: net.cell },
+      net.gray && { buffer: net.gray }];
+    const uses = { grays: [0, 1, 2, 14], input: [0, 1, 2, 3], diff: [3, 4], gate: [4, 5, 6, 12], warped: [3, 7, 11], cells: [8, 11, 13], doubt: [13], widen: [13], spread: [13], output: [7, 8, 9, 10, 13], hist: [4, 7, 11], decide: [4, 12] };
     const job = (name, grid) => ({ pipe: net.pipes[name], grid, bg: device.createBindGroup({ layout: net.pipes[name].getBindGroupLayout(0), entries: uses[name].map((binding) => ({ binding, resource: res[binding] })) }) });
     const enc = device.createCommandEncoder();
     enc.clearBuffer(net.acc);
     const ps = enc.beginComputePass();
     const set = (j) => { ps.setPipeline(j.pipe); ps.setBindGroup(0, j.bg); };
-    for (const j of [job('input', [net.PW / 8, net.PH / 8]), job('diff', net.over), job('gate', [1])]) { set(j); ps.dispatchWorkgroups(...j.grid); }
-    [...net.jobs, job('output'), job('warped'), job('hist'), job('decide')].forEach((j, i) => { set(j); ps.dispatchWorkgroupsIndirect(net.ind, i * 12); });
+    const first = [job('input', [net.PW / 8, net.PH / 8]), job('diff', net.over), job('gate', [1])];
+    if (net.gray) first.unshift(job('grays', [net.GW / 8, net.GH / 8]));
+    for (const j of first) { set(j); ps.dispatchWorkgroups(...j.grid); }
+    [...net.jobs, ...net.after.map((name) => job(name))].forEach((j, i) => { set(j); ps.dispatchWorkgroupsIndirect(net.ind, i * 12); });
+    if (fine) fixPass(ps, device, sampler, net.fix, r.fix, { a: A.R, b: B.R, raw: net.raw, flow, mask, verdict: { buffer: B.st }, netH: net.lines });
     ps.end();
     const read = !B.rbBusy;
     if (read) enc.copyBufferToBuffer(B.st, 0, B.rb, 0, 16);
     const t0 = performance.now();
     device.queue.submit([enc.finish()]);
-    NET.fly++;
+    NET.fly++; NET.end = end;
     device.queue.onSubmittedWorkDone().then(() => {
       const now = performance.now(), ms = now - Math.max(t0, NET.doneAt);      // без ожидания предыдущей пары
       NET.doneAt = now; NET.fly--; NET.jobs++;
+      NET.end = now + NET.fly * NET.ms;      // оценка заново от того, что сделано на деле
       if (t0 >= NET.from) NET.ms = NET.ms ? NET.ms * 0.8 + ms * 0.2 : ms;      // пары, отправленные до смены ступени, не в счёт
-      e.ready = true;
+      if (B.net?.[0] === flow) e.ready = true;        // пока считали, размер сети мог смениться
     }).catch(() => { NET.fly--; });
     if (!read) return;
     B.rbBusy = true;
     B.rb.mapAsync(GPUMapMode.READ).then(() => {                                // только для счётчика и панели: показ читает решение на видеокарте
-      const kind = new Uint32Array(B.rb.getMappedRange())[0];
+      const [kind, , fast, moved] = new Uint32Array(B.rb.getMappedRange());
       B.rb.unmap();
       B.rbBusy = false;
       e.gate = kind ? 0 : 1;
+      e.kind = kind;
       if (kind === 1) NET.repeats++; else if (kind === 2) NET.cuts++;
+      // пара из очереди до перемотки уже ничего не говорит
+      if (kind !== 1 && fr.q.includes(e)) netPick(fr, !kind, fast, moved);
     }).catch(() => { B.rbBusy = false; });
   }
 
+  // чем считать следующую пару, по движению этой; после склейки (seen = false) основной
+  function netPick(fr, seen, fast, moved) {
+    if (!NET.net?.light?.gray) { fr.calm = seen && moved < (fr.calm ? NET_BUSY : NET_CALM); return; }
+    fr.slow = seen && fast < (fr.calm ? FAST_OUT : FAST_IN) ? (fr.slow || 0) + 1 : 0;
+    fr.calm = fr.slow > 0 && (fr.calm || fr.slow >= NEXT_WAIT);
+  }
+
+  // почему сеть пока не считает
+  const netState = () => (NET.status === 'none' ? 'Нейросеть не скачана' : NET.status === 'error' ? 'Нейросеть не запустилась' : 'Сеть строится');
+
   function netStatLines(fr) {
     if (!fr.netOn) {
-      if (NET.status === 'none') return ['Нейросеть не скачана (кнопка «Скачать» в «Плавности»): пока без неё'];
-      if (NET.status === 'error') return ['Нейросеть: ошибка ' + NET.err + ' (пока без неё)'];
+      if (NET.status === 'none') return ['Нейросеть не скачана (кнопка «Скачать» в «Плавности»): плавность не работает'];
+      if (NET.status === 'error') return ['Нейросеть: ошибка ' + NET.err + ' (плавность не работает)'];
       return [NET.status === 'loading' ? 'Нейросеть: строю…' : 'Нейросеть: ждём кадры…'];
     }
     const n = NET.net;
-    return [`сеть ${n.W}×${n.H}, ${NET.ms.toFixed(0)} мс на пару${gpu.f16 ? '' : ' (без f16)'}`,
+    return [`сеть ${n.label}${n.light ? ' и ' + n.light.label : ''}, ${NET.ms.toFixed(0)} мс на пару${gpu.f16 ? '' : ' (без f16)'}`,
       `пар ${NET.jobs} · повторов ${NET.repeats} · склеек ${NET.cuts} · без движения (не успели) ${NET.late + NET.skipped}`];
   }
 
@@ -11046,8 +11420,8 @@ ${s.first ? '' : '  fl = fl + flw[q];\n'}  flw[q] = fl;
   function netStop() {
     NET.epoch++;
     if (NET.net) netDrop(NET.net);
-    NET.wbuf?.destroy();
-    Object.assign(NET, { net: null, wbuf: null, status: 'idle', err: '', errKey: '' });
+    for (const job of Object.values(NET.weights)) job.buf?.destroy();
+    Object.assign(NET, { net: null, weights: {}, status: 'idle', err: '', errKey: '' });
   }
 
   // ---------------------------------------------------------------------------------------------------------------------------
@@ -11799,7 +12173,7 @@ var<workgroup> d: array<f32, 16>;
   const DG_LINE = 1.5 * 0.28;               // порог для линий; 0,28 = доля зерна в среднем по пяти блокам, перекрытым наполовину
   // на коже остаётся эта доля исходного кадра: поры, потерянные в зерне, иначе выглядят как мыло
   const DG_SKIN = 0.3;
-  const DG_BITE = 0.75;                      // резкость выборки накопленного (см. dgSharp)
+  const DG_BITE = 0.75;                      // резкость выборки накопленного (см. wgslSharp): она повторяется каждый кадр
   const DG_LO = -28, DG_PER = 256 / 24;     // гистограмма энергии узора: log2 от 2^-28 до 2^-4, 256 корзин
 
   const DG_LUMA = 'const LW = vec3f(0.2126, 0.7152, 0.0722);';
@@ -11935,32 +12309,13 @@ ${again ? `      let off = f - ${dgSample('wide', '(vec2f(q) + vec2f(0.5)) / vec
   textureStore(dst, p, vec4f(mix(${dgHintAt(1)}, textureLoad(flow, p, 0).xy, own), 0.0, 0.0));`);
 
   // ---- слияние ---------------------------------------------------------------------------------------------------------------------------
-  // кубическая выборка Киса за пять билинейных. Обычная мылит, а здесь она повторяется каждый кадр и мелкая фактура тает
-  // (поры кожи при дробном сдвиге). a: боковые доли, 0,5 = Catmull-Rom, больше = резче
-  const dgSharp = (a) => `fn sharp(img: texture_2d<f32>, at: vec2f) -> vec4f {
-  let px = 1.0 / vec2f(textureDimensions(img));
-  let c = floor(at - 0.5) + 0.5;
-  let f = at - c;
-  let w0 = f * (-${a} + f * (${2 * a} - ${a} * f));
-  let w3 = f * f * (-${a} + ${a} * f);
-  let w2 = f * (${a} + f * (${3 - 2 * a} - ${2 - a} * f));
-  let w = 1.0 - w0 - w3;
-  let a = (c - 1.0) * px;
-  let b = (c + w2 / w) * px;
-  let d = (c + 2.0) * px;
-  let k = vec4f(w0.x * w.y, w3.x * w.y, w.x * w0.y, w.x * w3.y);
-  let s = ${dgSample('img', 'b')} * w.x * w.y
-    + ${dgSample('img', 'vec2f(a.x, b.y)')} * k.x + ${dgSample('img', 'vec2f(d.x, b.y)')} * k.y
-    + ${dgSample('img', 'vec2f(b.x, a.y)')} * k.z + ${dgSample('img', 'vec2f(b.x, d.y)')} * k.w;
-  return s / (w.x * w.y + k.x + k.y + k.z + k.w);
-}`;
   // прошлый чистый кадр, сдвинутый на место текущего: разница с текущим и счётчик кадров
   // ahead («Пыль и царапины»): тянется следующий кадр, и весит он один голос против всех уже накопленных в cur
   const dgWarpSrc = (ahead) => dgKernel([dgSamp, dgTex('cur'), dgTex('prev'), dgTex('flow'), dgUni, dgOut('dst')], `${ahead ? '  _ = u.reset;\n' : `  if (u.reset > 0.5) { textureStore(dst, p, vec4f(0.0, 0.0, 0.0, 1.0)); return; }
 `}  let f = ${dgSample('flow', 'uv')}.xy * 4.0;
   let m = sharp(prev, vec2f(p) + 0.5 + f);
   let now = textureLoad(cur, p, 0);
-  textureStore(dst, p, vec4f(m.rgb - now.rgb, ${ahead ? '1.0 / max(now.a, 1.0)' : `clamp(m.a, 1.0, ${DG_CAP}.0)`}));`, 'dst', DG_U + '\n' + dgSharp(ahead ? 0.5 : DG_BITE));
+  textureStore(dst, p, vec4f(m.rgb - now.rgb, ${ahead ? '1.0 / max(now.a, 1.0)' : `clamp(m.a, 1.0, ${DG_CAP}.0)`}));`, 'dst', DG_U + '\n' + wgslSharp(ahead ? 0.5 : DG_BITE));
   // разница: крупное (окно 5×5, девять билинейных выборок) и яркостная разница, сглаженная 3×3 (четыре)
   const dgBandsSrc = () => {
     const five = [[-1.5, 0.4], [0, 0.2], [1.5, 0.4]];
@@ -12760,7 +13115,7 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
   const dgResting = (s) => !!(s && s.dg && s.dg.nap.asleep);
   const dgRuns = (s) => dgWanted(s) && !dgResting(s);
 
-  // сразу бодрствует и считает с нуля. Накопленное остаётся, если не спала (ползунок силы на паузе не должен возвращать зерно). soft: сила возвращается плавно (проснулись сами), иначе сразу (перемотка, новый файл, настройки)
+  // сразу бодрствует и считает с нуля. Накопленное остаётся, если не спала (ползунок силы на паузе не должен возвращать зерно). soft: сила возвращается плавно (проснулись сами), иначе сразу (настройки, пыль)
   function dgWake(s, why, soft) {
     const d = s && s.dg;
     if (!d) return;
@@ -12770,6 +13125,9 @@ ${[[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, yy]) => `  {
     d.epoch++;                                 // замер, который ещё читается, к новому счёту не относится
     if (asleep && d.set) d.set.have = false;   // во сне готовый кадр не считался: начинаем с текущего
   }
+
+  // перемотка в том же фильме зерна не меняет: спящая спит дальше и сразу берёт пробу, у бодрствующей отсчёт чистого времени идёт дальше
+  function dgSeek(s) { if (s.dg) Object.assign(s.dg.nap, { probe: 0, hits: 0, wait: DG_PROBE_EVERY }); }
 
   // раз на прогон, до выбора входа главного прохода. false = спит (нужные пробы считаются здесь)
   function dgNap(s, newFrame, dust) {
@@ -13044,7 +13402,7 @@ fn weights(odd: i32) -> vec4f {
     toast(flip(S.hdr, (on) => set('hdr', on)) ? 'HDR: вкл' : 'HDR: выкл');
   }
   function toggleSmooth() {
-    toast(flip(S.frc > 0, (on) => frcSet('frc', on ? S.frcLast || 2 : 0)) ? 'Плавность: ' + FRC_NAMES[S.frc] : 'Плавность: выкл');
+    toast(flip(S.smooth, (on) => frcSwitch(on)) ? 'Плавность: вкл' : 'Плавность: выкл');
   }
   // решает только за этот фильм (сериал): когда включать на остальных, выбирают в окне «Аниме»
   function toggleAnime() {
@@ -13098,21 +13456,26 @@ fn weights(odd: i32) -> vec4f {
       for (const k in DEFAULTS) {
         if (!(k in v) || typeof v[k] !== typeof DEFAULTS[k] || RAW[k] === v[k] || /Open$|^more$|^hdrV$|^gV$/.test(k)) continue;
         if (typeof v[k] === 'object' && JSON.stringify(RAW[k]) === JSON.stringify(v[k])) continue;   // числа кадра и «своё»: сравниваем по содержимому
-        (/^frc/.test(k) ? frcSet : set)(k, v[k]);
+        setAny(k, v[k]);
       }
     } finally { muteSave = false; }
   });
   try { UW.__uniplayer.journal.probe('картинка', easeJournal); } catch (e) { /* старый Плеер без журнала *∕ }
   try { UW.__uniplayer.quality.about4k(real4kText); } catch (e) { /* старый Плеер: без подписи в меню «Качество» *∕ }
+  // «Скриншот» Плеера берёт наш кадр; у старого Плеера точки нет
+  let dropShot = null;
+  const giveShot = () => { try { dropShot = UW.__uniplayer.addFrameSource?.(shotFrame); } catch (e) { /* старый Плеер *∕ } };
+  giveShot();
   LIFE.hook({
     off() {
+      dropShot?.();
       frcPublish(0);
       detach();
       groupsOff();
       dropPanels();
       delete window.__vxFrc;
     },
-    on() { groupSync(); tick(); },
+    on() { giveShot(); groupSync(); tick(); },
   });
 })();
 };
@@ -13128,6 +13491,7 @@ let LIFE = null;
 rikiAddon(R, { api: 2, title: 'Картинка', icon: 'picture', parts: [
   { name: 'Anime4K 4.0.1', url: 'https://github.com/bloc97/Anime4K', author: 'bloc97', licence: 'MIT', use: 'делает чётче аниме' },
   { name: 'RIFE 4.25', url: 'https://github.com/hzwer/Practical-RIFE', author: 'hzwer, Practical-RIFE', licence: 'MIT', use: 'достраивает кадры для плавного движения' },
+  { name: 'RIFE-Next', url: 'https://github.com/playeriv65/RIFE-Next', author: 'playeriv65', licence: 'MIT', use: 'достраивает кадры спокойных сцен и уточняет движение по полным кадрам' },
   { name: 'Depth Anything V2 Small', url: 'https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf', author: 'Depth Anything', licence: 'Apache-2.0', use: 'определяет, что в кадре ближе, для «Глубины»' },
   { name: 'FidelityFX RCAS', url: 'https://github.com/GPUOpen-Effects/FidelityFX-FSR', author: 'AMD', licence: 'MIT' },
   { name: 'RAVU-Lite', url: 'https://github.com/bjin/mpv-prescalers', author: 'bjin', licence: 'LGPL-3.0-or-later' },

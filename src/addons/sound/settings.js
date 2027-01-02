@@ -7,16 +7,18 @@
     master: true,
     mode: 'hp',
     tv: {
+      lift: 0,                          // «Громче», дБ: 0…12, пики держит лимитер
       night: { on: true, str: 62, scream: true },
-      speech: { on: false, str: 60 },
+      speech: { on: false, lvl: 50 },
       ess: { on: false, str: 50 },
       quiet: { on: false, str: 100 },
       space: { on: false, str: 50 },    // у ТВ это расширение стерео
       bass: { on: false, str: 50 },
     },
     hp: {
+      lift: 0,
       night: { on: true, str: 55, scream: true },
-      speech: { on: false, str: 50 },
+      speech: { on: false, lvl: 50 },
       ess: { on: false, str: 50 },
       quiet: { on: false, str: 100 },
       space: { on: false, str: 50 },    // у наушников это кроссфид

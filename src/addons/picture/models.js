@@ -10,9 +10,14 @@
   const MODEL_BASE = 'https://raw.githubusercontent.com/rikilucy7/makeover/main/models/';
   const MODELS = {
     rife: {
-      name: 'Нейросеть RIFE', why: 'Practical-RIFE, MIT', hint: 'Пока не скачана, кадры достраиваются без неё. Хранится отдельно для каждого сайта.',
+      name: 'Нейросеть RIFE', why: 'Practical-RIFE, MIT', hint: 'Без неё плавность не работает: фильм идёт как есть. Хранится отдельно для каждого сайта.',
       url: () => MODEL_BASE + 'rife425_wgsl_f16.bin', size: () => 11333728,
-      sha: () => '14d97d863cefa5183458f303dc7e2b1e07d95290b3db0ef525a2c1b6fb6b3b5e', key: () => 'wgsl:rife425_wgsl_f16', own: (k) => k.startsWith('wgsl:'),
+      sha: () => '14d97d863cefa5183458f303dc7e2b1e07d95290b3db0ef525a2c1b6fb6b3b5e', key: () => 'wgsl:rife425_wgsl_f16', own: (k) => k.startsWith('wgsl:rife425'),
+    },
+    rifeNext: {
+      name: 'Нейросеть RIFE-Next', why: 'RIFE-Next (playeriv65), MIT', hint: 'Считает спокойные сцены: быстрее и точнее.Без неё всё считает RIFE.',
+      url: () => MODEL_BASE + 'rifenext_wgsl_f16.bin', size: () => 11096144,
+      sha: () => '3f0e1fdb155556dd70d106783faf67067c3262354fc06f6608d662933eacb481', key: () => 'wgsl:rifenext_wgsl_f16', own: (k) => k.startsWith('wgsl:rifenext'),
     },
     // хранится отдельно от остальных моделей (depth/engine.js)
     depth: {
@@ -95,7 +100,7 @@
   // модель появилась или пропала: то, что от неё зависит, перечитывает хранилище без перезагрузки страницы
   async function mdApply(id) {
     if (id === 'depth') DEPTH.has();
-    else { netStop(); if (st && st.frc) st.frc.have = false; }
+    else netStop();
     syncUi();
     kick();
   }

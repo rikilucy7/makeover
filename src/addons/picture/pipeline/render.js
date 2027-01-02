@@ -26,8 +26,8 @@
     const dhOn = S.dehaze > 0 && !st.eased.includes('dehaze');
     const fxOff = noEffects(P, dhOn);
     const dpW = DEPTH.want(st);                     // «Глубина»: есть что считать по глубине
-    const frcL = S.frc > 0 && !away ? frcPlan(st) : 0;      // 0 = прежний путь без единого лишнего прохода
-    if (S.frc > 0) frcKick(st);
+    const frcL = !away && frcPlan(st);      // false = прежний путь без единого лишнего прохода
+    if (S.smooth) frcKick(st);
     if (!frcL && st.frc.fin) frcOff(st);
     const hdrC = hdrWant() && !st.eased.includes('hdr');                          // карта источников HDR считается (и в покое: по ней HDR просыпается)
     st.dustWhy = !S.degrainDust ? '' : hdrC ? 'включён HDR' : frcL ? 'включена «Плавность»' : '';
@@ -49,7 +49,7 @@
     const dg = degrain ? dgFrame(st, dust, newFrame) : null;
     const pre = an || dg;                           // готовый кадр вместо <video> на входе главного прохода
     if (pre) P.chromaK = 0;                         // цвет уже прошёл через сеть или чистку: сетка хромы видео тут ни при чём
-    const frcR = frcL ? frcEnsure(st, frcL) : null;
+    const frcR = frcL ? frcEnsure(st) : null;
     if (frcR && newFrame) st.frc.srcN++;
     const hdr = cfgCanvas(st, hdrC && !hIdle, hdrC);
     if (hdrC) hdrEnsure(st);
@@ -72,8 +72,8 @@
     const debandRange = Math.max(6, 12 * st.vh / 1080);   // в пикселях видео
     device.queue.writeBuffer(st.ubBlurH, 0, new Float32Array([1 / st.qw, 0, DETAIL_SIGMA, 0]));
     device.queue.writeBuffer(st.ubBlurV, 0, new Float32Array([0, 1 / st.qh, DETAIL_SIGMA, 0]));
-    device.queue.writeBuffer(st.ubP, 0, new Float32Array([
-      P.detail, P.sharp, P.grain, st.frame % 61,
+    st.pData = new Float32Array([      // копию берёт и «Скриншот» (shot.js)
+      P.detail, P.sharp, P.grain, st.phase = st.frame % 61,
       S.split ? 0.5 : -1, P.shadowK, P.blackPt, P.debandThr,
       1 / st.vw, 1 / st.vh, debandRange, P.chromaK,
       P.vibr, 0, P.coarse, dhOmega,
@@ -85,7 +85,8 @@
       1 / Math.max(1, st.qw * st.qh), HDR_LOS, hdr && S.xHeat ? S.xHeatV / 100 : 0, 0,
       hdr && S.hdrCs ? CS_K : 0, sndOn ? hdrCeil() * (1 + SND_BOOST * sn.conf) : hdrCeil(), sndOn ? 1 + SND_GLOW * sn.conf : 1, sndAtt,
       preV, sndOn ? 1 : 0, st.fitX || 0, st.fitY || 0,
-    ]));
+    ]);
+    device.queue.writeBuffer(st.ubP, 0, st.pData);
     if (newFrame) st.frame++;
 
     const ext = device.importExternalTexture({ source: v });
@@ -100,7 +101,7 @@
     const toneOn = P.bgamma !== 0 || P.bcontrast !== 0 || P.bsat !== 0;
     const xt = P.xt;
     if (xt) xtEnsure(st);
-    let xtB = [];                                      // привязки «Экстра» или «Авто» (их дают xtEncode и LOOK.encode ниже)
+    let xtB = [];                                      // привязки «Стили» или «Авто» (их дают xtEncode и LOOK.encode ниже)
     // зерно стиля: при чистке зерна с «Зерном» зрителя не складывается
     const styGrain = P.style && P.style.look.grain && !(dgWanted(st) && S.grain > 0) ? 1 : 0;
     const styB = P.style ? [xtStyleBind(st, xtStyleData(P.style, styGrain, xtBox(XT_NONE)))] : [];
@@ -119,7 +120,7 @@
     // анализ сцены: раз в N новых кадров, если есть свободный буфер для чтения
     // guided filter, гистограмма и кадр 1/4 нужны, только если что-то их использует; при нулях (и без автоподстройки) пропускаем
     const needGF = !fxOff || P.chromaK > 0;
-    const needDown = needGF || S.auto || dhOn || hdrC || !!frcR || !!st.eye?.pipe;     // гистограмма нужна и HDR: ключ сцены (порог яркости относителен сцене)
+    const needDown = needGF || S.auto || dhOn || hdrC || !!st.eye?.pipe;     // гистограмма нужна и HDR: ключ сцены (порог яркости относителен сцене)
     const rb = (newFrame && st.frame % STATS_EVERY === 0) || (hdrC && !st.scene) ? st.rb.find((r) => !r.busy) : null;
     const ts = rb && st.qs;
     // дымку включили на паузе: новых кадров не будет, меряем стоящий
@@ -130,7 +131,7 @@
     const xm = (xAny ? 1 : 0) | (hdr && S.xHeat ? 2 : 0);
     if (!xAny && st.xp) st.xp.active = false;
     const xpx = xAny ? xpEnsure(st) : null;
-    const scaler = effScaler(frcPlan(st) > 0);
+    const scaler = effScaler(frcPlan(st));
     const finalP = gpu.finalPipe(scaler, hdr, xm, !!(xt && xt.grain), P.look > 0 && !hdr, !!styGrain);      // дизеринг только у «Нового»
     st.srcView = sharpOn ? st.shView : st.midView;     // что видит итоговый проход (для снимков пометок и отладки под курсором)
 
@@ -179,6 +180,7 @@
     if (xt && xt.grain) finalEntries.push({ binding: 14, resource: { buffer: st.xtU } });
     if (styGrain) finalEntries.push(...styB);
     const bgFinal = device.createBindGroup({ layout: finalP.getBindGroupLayout(0), entries: finalEntries });
+    st.shot = { scaler, grain: !!(xt && xt.grain), dith: P.look > 0, sg: !!styGrain, entries: finalEntries };
     if (frcR) st.frc.fin = { pipe: finalP, entries: finalEntries, hdr: hdr ? [st.hE[st.hI], st.hG, st.hD, st.hCs[st.hCi]] : null };
     if (xpx) {                                      // параметры «Экспериментов» (каждый прогон: ползунки действуют и без нового кадра)
       const fiK = (t) => 1 - Math.exp(-st.fi / t);
@@ -302,7 +304,7 @@
       dbgEncode(enc, st, st.dbgUv, st.srcView, st.dbgRb);
     }
     st.xtBlur = !!(xt && xt.blur);
-    if (xt) xtB = xtEncode(enc, st, seenSrc, late, xt, newFrame, hdrC);      // «Экстра»: числа плана и кадр 240 px
+    if (xt) xtB = xtEncode(enc, st, seenSrc, late, xt, newFrame, hdrC);      // «Стили»: числа плана и кадр 240 px
     // «Авто»: разбор кадра, который возьмёт главный проход, и числа плана
     if (P.look > 0) xtB = LOOK.encode(enc, st, pre ? pre.outView : ext, !!pre, newFrame, take());
     else LOOK.free(st);
@@ -315,12 +317,14 @@
     const tsEnd = ts ? { querySet: st.qs, endOfPassWriteIndex: 1 } : null;
     if (sharpOn) pass(enc, pipes.rcas, st.bgRcas, st.sh, null, cutP);   // резкость в разрешении обработки
     if (xpx) pass(enc, gpu.xpPipes().comp, xpx.bgComp[xpx.agI], xpx.xC);   // слой света «Экспериментов»
-    const own = !!frcR && frcOwns(st);             // плавность уже идёт: холст рисует только цикл экрана
-    if (frcR) {                                    // плавность: очередь кадров, поток (на новый кадр), варп по своим часам
+    const picked = frcR ? stepPick(st) : null;     // «Отладка плавности» на паузе: на холсте выбранный показ
+    const own = !!frcR && (!!picked || frcOwns(st));      // холст рисует цикл экрана или просмотр
+    if (frcR) {                                    // плавность: очередь кадров, пара сети (на новый кадр), показ по своим часам
       const srcTex = sharpOn ? st.sh : st.mid;
       const hardF = newFrame && st.frcHard;
       st.frcHard = false;
-      if (newFrame || !st.frc.have) frcFrame(enc, st, srcTex, ext, hardF); else frcRefresh(enc, st, srcTex);
+      if (!newFrame && st.frc.have) frcRefresh(enc, st, srcTex);
+      else if (!stepHolds(st)) frcFrame(enc, st, srcTex, hardF);
       if (!own) frcWarp(enc, st, performance.now());
     }
     if (ravu) pass(enc, ravu.pipe, ravu.bg, st.rv, null, cutP);
@@ -351,6 +355,7 @@
     anEyePost(st);
     DEPTH.post();
     if (frcR) frcPost(st);
+    if (picked && stepPick(st)) frcDrawOnly(st, performance.now());      // очередь могла начаться заново
     const cur = st;
     const ema = (ms) => {
       cur.ms = cur.ms ? cur.ms * 0.9 + ms * 0.1 : ms;

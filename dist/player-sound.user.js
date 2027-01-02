@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: звук
 // @namespace    riki.player.sound
-// @version      1.5.1
+// @version      1.5.2
 // @description  Дополнение к Плееру: ровная громкость (ночной режим), разборчивая речь, тихий режим, объём и бас, отдельно для наушников и телевизора. ⌥X звук вкл/выкл, ⌥N ровная громкость. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1365,7 +1365,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: звук", version: "1.5.1" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: звук", version: "1.5.2" }, {
     id: 'player-sound', icon: 'M2 10v4M6 6v12M10 3v18M14 8v8M18 5v14M22 10v4', order: 5.1, when: { script: 'player', name: 'Плеер', api: 2, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1379,11 +1379,12 @@ const R = rikiInit(Object.assign({ name: "Плеер: звук", version: "1.5.1
         { key: "mode", gm: 'audio1', path: "mode", live: true, needs: 'on', label: "Где слушаете", def: "hp", type: "choice", see: true, main: true, options: [["hp", "Наушники"], ["tv", "Телевизор"]] },
       ] },
       { id: 'hp', title: "Настройки для наушников", use: ['mode', 'hp'], items: [
+        { key: "hp.lift", gm: 'audio1', path: "hp.lift", live: true, needs: 'on', label: "Громче", def: 0, type: "range", min: 0, max: 12, unit: " дБ", see: "lift", main: true, hint: "0: как в фильме. 12: намного громче. Поднимает громкость всего фильма. Самые громкие удары прижимаются, чтобы звук не хрипел" },
         { key: "hp.night.on", gm: 'audio1', path: "hp.night.on", live: true, needs: 'on', label: "Ровная громкость (ночной режим)", def: true, type: "bool", see: "night", main: true, hint: "Громкое тише, а при силе от 40 и тихое громче. Тембр не меняется" },
         { key: "hp.night.str", gm: 'audio1', path: "hp.night.str", live: true, needs: 'hp.night.on', label: "Ровная громкость (ночной режим): сила", def: 55, type: "range", min: 0, max: 100, unit: "%", see: "night.str", hint: "0: почти как в фильме. 100: почти всё одной громкости. Насколько сглаживать разницу между тихим и громким. При малой силе только прижимает громкое, тихое поднимает примерно с 40. Не слышно разговоров или орут взрывы: прибавьте. Звук стал плоским: убавьте" },
         { key: "hp.night.scream", gm: 'audio1', path: "hp.night.scream", live: true, needs: 'hp.night.on', label: "Смягчать резкие всплески", def: true, type: "bool", see: "night.scream" },
         { key: "hp.speech.on", gm: 'audio1', path: "hp.speech.on", live: true, needs: 'on', label: "Разборчивая речь", def: false, type: "bool", see: "speech", main: true, hint: "Голоса громче и чётче" },
-        { key: "hp.speech.str", gm: 'audio1', path: "hp.speech.str", live: true, needs: 'hp.speech.on', label: "Разборчивая речь: сила", def: 50, type: "range", min: 0, max: 100, unit: "%", see: "speech.str", hint: "0: почти как в фильме. 100: голоса заметно впереди. Поднимает частоты голоса, приглушает то, что по бокам, и гул" },
+        { key: "hp.speech.lvl", gm: 'audio1', path: "hp.speech.lvl", live: true, needs: 'hp.speech.on', label: "Разборчивая речь: сила", def: 50, type: "range", min: 0, max: 100, unit: "%", see: "speech.lvl", hint: "0: как в фильме. 100: голос далеко впереди. Голоса громче и чётче, а то, что звучит по бокам, и гул тише. Стало резко или слишком громко: убавьте" },
         { key: "hp.ess.on", gm: 'audio1', path: "hp.ess.on", live: true, needs: 'on', label: "Мягкие «с» и «ш»", def: false, type: "bool", see: "ess", hint: "Прижимает свистящие «с» и «ш»" },
         { key: "hp.ess.str", gm: 'audio1', path: "hp.ess.str", live: true, needs: 'hp.ess.on', label: "Мягкие «с» и «ш»: сила", def: 50, type: "range", min: 0, max: 100, unit: "%", see: "ess.str", hint: "0: чуть мягче. 100: свиста почти нет. Насколько прижимать свист, когда он громче самого голоса. Остальной звук не меняется. Голос стал шепелявым: убавьте" },
         { key: "hp.quiet.on", gm: 'audio1', path: "hp.quiet.on", live: true, needs: 'on', label: "Тихий режим", def: false, type: "bool", see: "quiet", hint: "Басы и верха слышны на малой громкости" },
@@ -1394,11 +1395,12 @@ const R = rikiInit(Object.assign({ name: "Плеер: звук", version: "1.5.1
         { key: "hp.bass.str", gm: 'audio1', path: "hp.bass.str", live: true, needs: 'hp.bass.on', label: "Бас для слабых динамиков: сила", def: 50, type: "range", min: 0, max: 100, unit: "%", see: "bass.str", hint: "0: как в фильме. 100: баса заметно больше. Добавляет призвуки, с которыми маленькие динамики звучат басовитее" },
       ] },
       { id: 'tv', title: "Настройки для телевизора", use: ['mode', 'tv'], items: [
+        { key: "tv.lift", gm: 'audio1', path: "tv.lift", live: true, needs: 'on', label: "Громче", def: 0, type: "range", min: 0, max: 12, unit: " дБ", see: "lift", main: true, hint: "0: как в фильме. 12: намного громче. Поднимает громкость всего фильма. Самые громкие удары прижимаются, чтобы звук не хрипел" },
         { key: "tv.night.on", gm: 'audio1', path: "tv.night.on", live: true, needs: 'on', label: "Ровная громкость (ночной режим)", def: true, type: "bool", see: "night", main: true, hint: "Громкое тише, а при силе от 40 и тихое громче. Тембр не меняется" },
         { key: "tv.night.str", gm: 'audio1', path: "tv.night.str", live: true, needs: 'tv.night.on', label: "Ровная громкость (ночной режим): сила", def: 62, type: "range", min: 0, max: 100, unit: "%", see: "night.str", hint: "0: почти как в фильме. 100: почти всё одной громкости. Насколько сглаживать разницу между тихим и громким. При малой силе только прижимает громкое, тихое поднимает примерно с 40. Не слышно разговоров или орут взрывы: прибавьте. Звук стал плоским: убавьте" },
         { key: "tv.night.scream", gm: 'audio1', path: "tv.night.scream", live: true, needs: 'tv.night.on', label: "Смягчать резкие всплески", def: true, type: "bool", see: "night.scream" },
         { key: "tv.speech.on", gm: 'audio1', path: "tv.speech.on", live: true, needs: 'on', label: "Разборчивая речь", def: false, type: "bool", see: "speech", main: true, hint: "Голоса громче и чётче" },
-        { key: "tv.speech.str", gm: 'audio1', path: "tv.speech.str", live: true, needs: 'tv.speech.on', label: "Разборчивая речь: сила", def: 60, type: "range", min: 0, max: 100, unit: "%", see: "speech.str", hint: "0: почти как в фильме. 100: голоса заметно впереди. Поднимает частоты голоса, приглушает то, что по бокам, и гул" },
+        { key: "tv.speech.lvl", gm: 'audio1', path: "tv.speech.lvl", live: true, needs: 'tv.speech.on', label: "Разборчивая речь: сила", def: 50, type: "range", min: 0, max: 100, unit: "%", see: "speech.lvl", hint: "0: как в фильме. 100: голос далеко впереди. Голоса громче и чётче, а то, что звучит по бокам, и гул тише. Стало резко или слишком громко: убавьте" },
         { key: "tv.ess.on", gm: 'audio1', path: "tv.ess.on", live: true, needs: 'on', label: "Мягкие «с» и «ш»", def: false, type: "bool", see: "ess", hint: "Прижимает свистящие «с» и «ш»" },
         { key: "tv.ess.str", gm: 'audio1', path: "tv.ess.str", live: true, needs: 'tv.ess.on', label: "Мягкие «с» и «ш»: сила", def: 50, type: "range", min: 0, max: 100, unit: "%", see: "ess.str", hint: "0: чуть мягче. 100: свиста почти нет. Насколько прижимать свист, когда он громче самого голоса. Остальной звук не меняется. Голос стал шепелявым: убавьте" },
         { key: "tv.quiet.on", gm: 'audio1', path: "tv.quiet.on", live: true, needs: 'on', label: "Тихий режим", def: false, type: "bool", see: "quiet", hint: "Басы и верха слышны на малой громкости" },
@@ -1421,6 +1423,17 @@ for (const [k, was, now] of [['hp.night.str', 35, 55], ['hp.speech.on', true, fa
   const id = 'player-sound/' + k, x = R._.doc.items[id];
   if (x && x.t === 1 && x.v === was) R._.merge({ [id]: { v: now, t: 2 } });
 }
+// 1.5.2: у «Разборчивой речи» шкала вдвое длиннее (speech.str → speech.lvl): прежние 100 = нынешние 50. Переводим один раз
+// 1.5.2: «Ровная громкость» больше не делает тише, а раньше при силе от 75 заметно прибавляла на убавленном плеере: таким один раз
+// ставим «Громче» 6. Значение пишем всегда, чтобы перенос не повторился
+const a = R.rawGet('audio1') || {};
+let moved = false;
+for (const p of ['hp', 'tv']) {
+  const x = a[p] = a[p] || {}, sp = x.speech;
+  if (sp && typeof sp.str === 'number' && sp.lvl === undefined) { sp.lvl = Math.round(sp.str / 2); moved = true; }
+  if (x.lift === undefined) { x.lift = x.night && x.night.str >= 75 ? 6 : 0; moved = true; }
+}
+if (moved) R.rawSet('audio1', a);
 R.menu();
 if (R.off) return;   // выключен на странице настроек: дальше ни стилей, ни слушателей, ни запросов
 if (R.page) return;
@@ -1543,6 +1556,8 @@ const R = rikiPage(BOOT);
 //   on(имя, f) / события window 'uniplayer:<имя>'     ready, source, fullscreen, audio, quality, subtitle, destroy
 //   addPrompt({ label, button, ms, run })             пилюля Плеера с убывающей полоской, как «Вернуться к»; вернёт, чем убрать, или
 //                            null. У старого Плеера члена нет: проверять и говорить своей подписью
+//   addTimbre(f)             f(поправка | null): 4 фильтра «Исправить глухую озвучку»; вносит их доп, пока обрабатывает звук.
+//                            Вернёт, чем отказаться. У старого Плеера члена нет
 //   journal                  журнал просадок: add(кто, что, {числа, короткие строки}), probe(кто, f); без адресов и названий
 //   CSS на root: переменные темы --up-* (--up-accent, --up-on-accent, --up-over-video, --up-over-video-text) и --up-ui (масштаб)
 //   класс up-ext на панели допа: клики и колесо над ней плеер не трогает
@@ -1556,7 +1571,7 @@ const R = rikiPage(BOOT);
 //   title    раздел в окне настроек плеера: пункты берутся из описания настроек (R.describe); старый Плеер окна не имеет
 //   buttons  [[ключ настройки, селектор внутри .up-root]]: спрятать кнопку (строка меню: .up-row-<name>), не выключая доп
 //   run      запускается один раз, когда плеер готов (раньше или позже допа, порядок загрузки любой). Всё, что держит доп живым, он берёт
-//            из LIFE: LIFE.listen(цель, событие, f, опции), LIFE.setInterval, LIFE.MutationObserver, LIFE.addStyle. Выключение снимает
+//            из LIFE: LIFE.listen(цель, событие, f, опции), LIFE.setInterval / clearInterval, LIFE.MutationObserver, LIFE.addStyle. Выключение снимает
 //            их все и зовёт off() из LIFE.hook({ off, on }); включение ставит обратно и зовёт on(). Фильм при этом не останавливается.
 //
 // SEE.watch(pop, раздел): «показывать в плеере». Зовётся в конце сборки панели допа; раздел = куда вести на странице настроек, если у
@@ -1593,8 +1608,9 @@ const R = rikiPage(BOOT);
     // ---------- меню «Улучшения» ----------
     sound: rkLine('M3 10.5v3M7.5 7v10M12 3v18M16.5 7v10M21 10.5v3'),
     picture: rkRing(12, 12, 9.5) + rkLine('M14.3 8l5.5 9.5M9.7 8h10.9M7.4 12l5.5-9.5M9.7 16L4.2 6.5M14.3 16H3.4M16.6 12l-5.5 9.5'),
-    extra: rkLine('M10.5 4.5l1.8 5a2.5 2.5 0 0 0 1.5 1.5l5 1.8-5 1.8a2.5 2.5 0 0 0-1.5 1.5l-1.8 5-1.8-5a2.5 2.5 0 0 0-1.5-1.5l-5-1.8 5-1.8a2.5 2.5 0 0 0 1.5-1.5z')
-      + '<path fill="currentColor" stroke="none" d="M19 1.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/>',
+    // веер цветных плашек
+    extra: rkLine('M10 17.5V5A2.5 2.5 0 0 0 7.5 2.5H5A2.5 2.5 0 0 0 2.5 5v12.5a3.75 3.75 0 0 0 7.5 0zM10 8l2.7-2.7a2.5 2.5 0 0 1 3.5 0l1.8 1.8a2.5 2.5 0 0 1 0 3.5L9 19.6')
+      + rkFill('M15.2 13.8H19a2.5 2.5 0 0 1 2.5 2.5v2.45a2.5 2.5 0 0 1-2.5 2.5H8.4z') + '<circle fill="currentColor" stroke="none" cx="6.25" cy="17.5" r="1.3"/>',
     fine: rkLine('M5 3v9M5 17v4M12 3v3M12 11v10M19 3v11M19 19v2') + rkDot(5, 14.5, 2.5) + rkDot(12, 8.5, 2.5) + rkDot(19, 16.5, 2.5),
     hdr: rkDot(12, 12, 4.2) + rkLine('M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8'),
     hfx: rkLine('M1.5 12h21M18 5.5l1-1M5 19.5l1-1M18 18.5l1 1M5 4.5l1 1') + rkFill('M12 4.5l1.7 5.8L17.5 12l-3.8 1.7L12 19.5l-1.7-5.8L6.5 12l3.8-1.7z'),
@@ -1655,7 +1671,8 @@ function rikiLife() {
   return {
     get live() { return live; },
     listen(t, ev, f, o) { add({ on: () => t.addEventListener(ev, f, o), off: () => t.removeEventListener(ev, f, o) }); },
-    setInterval(f, ms) { let id = 0; add({ on() { id = setInterval0(f, ms); }, off() { clear0(id); } }); },
+    setInterval(f, ms) { let id = 0; const x = { on() { id = setInterval0(f, ms); }, off() { clear0(id); } }; add(x); return x; },
+    clearInterval(x) { const i = all.indexOf(x); if (i >= 0) { all.splice(i, 1); x.off(); } },
     MutationObserver: class {
       constructor(f) { this.o = new Observer(f); }
       observe(t, p) { add({ on: () => this.o.observe(t, p), off: () => this.o.disconnect() }); }
@@ -1740,16 +1757,18 @@ MODULES.audio = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
     master: true,
     mode: 'hp',
     tv: {
+      lift: 0,                          // «Громче», дБ: 0…12, пики держит лимитер
       night: { on: true, str: 62, scream: true },
-      speech: { on: false, str: 60 },
+      speech: { on: false, lvl: 50 },
       ess: { on: false, str: 50 },
       quiet: { on: false, str: 100 },
       space: { on: false, str: 50 },    // у ТВ это расширение стерео
       bass: { on: false, str: 50 },
     },
     hp: {
+      lift: 0,
       night: { on: true, str: 55, scream: true },
-      speech: { on: false, str: 50 },
+      speech: { on: false, lvl: 50 },
       ess: { on: false, str: 50 },
       quiet: { on: false, str: 100 },
       space: { on: false, str: 50 },    // у наушников это кроссфид
@@ -1787,29 +1806,40 @@ MODULES.audio = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
   // «Как в оригинале» в Плеере просит речь громче, пока идёт отрывок: сила 0–100, 0 = не просит. Действует и при выключенной
   // обработке, но тогда только речь: остальное, что человек выключил, не включаем
   let voiceAsk = 0;
+  // поправка глухой озвучки от Плеера: { filters: 4 фильтра, lift: дБ на 2,8 кГц, cut: дБ на 100 Гц } или null
+  let timbre = null;
+  // срез низа у речи, ослабленный на то, что поправка уже убрала на 100 Гц (срез второго порядка)
+  const lowerCut = (hz, db) => 100 * Math.pow(Math.max(0, Math.pow(10, Math.max(0, 10 * Math.log10(1 + Math.pow(hz / 100, 4)) - db) / 10) - 1), 0.25);
   const OFF = { on: false, str: 0 };
   function effective(vol) {
     const prof = activeProfile();
     const P = S.master ? S[prof] : { night: OFF, speech: OFF, ess: OFF, quiet: OFF, space: OFF, bass: OFF };
     const nightOn = !!P.night.on;
     const ns = P.night.str / 100;
-    const ss = Math.max(P.speech.on ? P.speech.str : 0, voiceAsk) / 100;
+    const voice = Math.max(P.speech.on ? P.speech.lvl : 0, voiceAsk) / 100;     // сила речи: своя настройка или просьба Плеера
     const sp = P.space.str / 100;
     // Тихий режим: 0 дБ при громкости ≥ 0.8, максимум при 0.15 и ниже
     const t = clamp((0.8 - vol) / (0.8 - 0.15), 0, 1) * (P.quiet.str / 100);
+    const volDb = 20 * Math.log10(Math.max(vol, 0.03));
     const atten = -10 + 5 * sp;       // уровень кроссфида, дБ: от −10 до −5
+    const hp = 35 + 45 * voice;
     return {
       prof,
+      timbre,
+      lift: S.master ? P.lift : 0,
+      volDb,
       night: {
         on: nightOn,
-        T: -14 - 26 * ns,             // порог, дБ: при 62% ≈ −30
+        // порог, дБ: при 62% ≈ −30. Громкость плеера стоит до цепочки, поэтому порог едет за ней: сглаживание одинаково на любой громкости
+        T: -14 - 26 * ns + volDb,
         R: 1.5 + 4.17 * ns,           // степень: при 62% ≈ 4
         K: 10, att: 0.005, rel: 0.25,
         scream: nightOn && !!P.night.scream,
         scH: 18 - 8 * ns,             // запас над средней громкостью, выше которого резко гасим
       },
-      // gain: когда просит Плеер, голос ещё и громче целиком, до +6 дБ; пики держит лимитер в конце цепочки
-      speech: { on: ss > 0, pres: 5 * ss, side: -4 * ss, hp: 35 + 45 * ss, gain: 6 * voiceAsk / 100 },
+      // голос (середина стерео) громче целиком (gain) и ещё на 2–4 кГц (pres), бока тише (side); пики держит лимитер в конце цепочки
+      // подъём 2,8 кГц и срез низа меньше на то, что уже сделала поправка озвучки
+      speech: { on: voice > 0, gain: 6 * voice * voice, pres: Math.max(0, 10 * voice - (timbre ? timbre.lift : 0)), side: -10 * voice, hp: timbre ? lowerCut(hp, timbre.cut) : hp },
       // cap: насколько верх голоса может подойти к его середине, max: сильнее не прижимаем, дБ
       ess: { on: P.ess.on && P.ess.str > 0, cap: -8 - P.ess.str / 10, max: 4 + 0.08 * P.ess.str },
       quiet: { on: P.quiet.on, low: 8 * t, high: 4 * t },
@@ -1824,6 +1854,7 @@ MODULES.audio = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValu
   // ======================================================================
   const WORKLET_SRC = `
 const SUB = ${SUB_SAMPLES};
+const BACK_S = 60;
 class KpaNight extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -1833,24 +1864,43 @@ class KpaNight extends AudioWorkletProcessor {
     this.dL = new Float32Array(N); this.dR = new Float32Array(N);
     this.wi = 0; this.idx = 0;
     this.stH = this.mkStage(); this.stS = this.mkStage();
-    this.env = 1e-9; this.gr = 0; this.mk = 0; this.ls = 1e-6;
+    this.env = 1e-9; this.gr = 0; this.mk = 0; this.lf = 0; this.ls = 1e-6;
     this.pl = Math.exp(-1 / (1.5 * sr));
     this.mkc = Math.exp(-1 / (0.05 * sr));
     this.relH = Math.exp(-1 / (0.06 * sr));
     this.relS = Math.exp(-1 / (0.35 * sr));
     this.pa = Math.exp(-1 / (0.01 * sr));
-    this.cfg = { on: false, T: -30, R: 4, K: 10, mk: 0, att: 0.005, rel: 0.25, scOn: false, scH: 12, ceil: 0.891 };
+    this.cfg = { on: false, T: -30, R: 4, K: 10, lift: 0, vol: 0, att: 0.005, rel: 0.25, scOn: false, scH: 12, ceil: 0.891 };
     this.ca = Math.exp(-1 / (0.005 * sr)); this.cr = Math.exp(-1 / (0.25 * sr));
     this.mGr = 0; this.mLim = 0; this.mCnt = 0;
+    // сколько громкости снимает выравнивание, дБ: столько же возвращаем. Копится с начала фильма (newFilm сбрасывает), дальше окно BACK_S
+    this.pIn = 0; this.pOut = 0; this.cut = 0; this.heard = 0;
     this.N2 = 2 * N + 2; this.sil = 0; this.grT = 0; this.lin = 1;
     this.tL = new Float32Array(128); this.tR = new Float32Array(128);
     this.port.onmessage = (e) => {
       const c = this.cfg; const m = e.data || {};
+      if (m.newFilm) { this.heard = 0; this.cut = 0; return; }
       for (const k in m) c[k] = m[k];
       this.ca = Math.exp(-1 / (Math.max(0.0005, c.att) * sr));
       this.cr = Math.exp(-1 / (Math.max(0.005, c.rel) * sr));
     };
   }
+  // энергия до и после выравнивания без громкости плеера; тишина не в счёт. Первые секунды опираемся на обычную речь, −24 дБ
+  learn(env, gr, n) {
+    const c = this.cfg, p = env * Math.pow(10, -c.vol / 10);
+    if (!c.on || p < 1e-5) return;
+    if (!this.heard) {
+      this.pIn = 0.004;
+      this.pOut = this.pIn * Math.pow(10, Math.min(0, (c.T - c.vol + 24) * (1 - 1 / c.R)) / 10);
+    }
+    const sec = n / sampleRate, k = sec / Math.min(BACK_S, this.heard + 2);
+    this.heard = Math.min(BACK_S, this.heard + sec);
+    this.pIn += k * (p - this.pIn);
+    this.pOut += k * (p * Math.pow(10, gr / 10) - this.pOut);
+    this.cut = 10 * Math.log10(this.pIn / this.pOut);
+  }
+  // сглаженное «Громче» через n отсчётов, дБ: идёт вровень с добавкой mk
+  liftAfter(n) { const k = Math.pow(this.mkc, n); return k * this.lf + (1 - k) * this.cfg.lift; }
   mkStage() {
     const N = this.N;
     return { rr: new Float64Array(N), dq: new Float64Array(N + 1), head: 0, tail: 0, avg: new Float64Array(N).fill(1), sum: N, gp: 1, run: 0, calm: false };
@@ -1894,8 +1944,9 @@ class KpaNight extends AudioWorkletProcessor {
     this.env = this.env * pe < 1e-30 ? 0 : this.env * pe;
     const cn = Math.pow(this.cr, n);
     this.gr = this.gr * cn > -1e-12 ? 0 : this.gr * cn;          // цель 0, gr ≤ 0 → отпускание
-    const mn = Math.pow(this.mkc, n), mkT = c.on ? c.mk : 0;
+    const mn = Math.pow(this.mkc, n), mkT = c.lift + (c.on ? this.cut : 0);
     this.mk = mn * this.mk + (1 - mn) * mkT;
+    this.lf = this.liftAfter(n);
     this.grT = 0;
     this.lin = Math.pow(10, (this.gr + this.mk) / 20);
     for (const st of [this.stH, this.stS]) {
@@ -1930,7 +1981,7 @@ class KpaNight extends AudioWorkletProcessor {
     if (this.tL.length < n) { this.tL = new Float32Array(n); this.tR = new Float32Array(n); }
     const tL = this.tL, tR = this.tR;
     const T = c.T, R = c.R, K = c.K, invR = 1 / R;
-    const mkT = c.on ? c.mk : 0;
+    const mkT = c.lift + (c.on ? this.cut : 0);
     const pa = this.pa, qa = 1 - this.pa, ca = this.ca, cr = this.cr, mkc = this.mkc;
     const ceilH = c.ceil * 0.999;
     let ceilS = 1e9;
@@ -1939,8 +1990,12 @@ class KpaNight extends AudioWorkletProcessor {
       const cd = Math.min(-3, Math.max(-22, lsDb + c.scH));
       ceilS = Math.min(ceilH, Math.pow(10, cd / 20));
     }
+    // всплески гасятся по звуку до «Громче»: порог и средняя громкость считаются без него, поэтому добавка не раскручивает сама себя
+    // через возврат прижатого и не упирается в потолок всплесков; выше −1 дБ её держит пиковый лимитер
+    this.lf = this.liftAfter(n);
+    const up = Math.pow(10, this.lf / 20), cS = ceilS * up;
     const dL = this.dL, dR = this.dR, pl = this.pl, ql = 1 - this.pl;
-    let env = this.env, gr = this.gr, mk = this.mk, mGr = this.mGr, ls = this.ls, wi = this.wi, minG = 1, grStart = this.grT, linA = this.lin, silN = 0, mAll = 0;
+    let env = this.env, gr = this.gr, mk = this.mk, mGr = this.mGr, ls = this.ls, wi = this.wi, minG = 1, grStart = this.grT, linA = this.lin, silN = 0, mAll = 0, soft = 0;
     // работа короткими отрезками по SUB отсчётов: log10/pow один раз на отрезок (цель выравнивания и усиление между отрезками линейно), всё остальное по отсчётам
     for (let s0 = 0; s0 < n; s0 += SUB) {
       const s1 = s0 + SUB < n ? s0 + SUB : n, L = s1 - s0;
@@ -1979,19 +2034,20 @@ class KpaNight extends AudioWorkletProcessor {
         const lin = linA + (linB - linA) * ((s - s0 + 1) / L);
         const xl = tL[s] * lin, xr = tR[s] * lin;
         // средняя громкость для гашения скримеров (не учитываем тишину)
-        const pp = 0.5 * (xl * xl + xr * xr);
+        const pp = 0.5 * (xl * xl + xr * xr) / (up * up);
         if (pp > 1e-7) ls = pl * ls + ql * pp;
         // лимитеры
         const pk = Math.max(Math.abs(xl), Math.abs(xr));
         const rH = pk > ceilH ? ceilH / pk : 1;
-        const rS = pk > ceilS ? ceilS / pk : 1;
+        const rS = pk > cS ? cS / pk : 1;
         const i = this.idx++;
         const gH = this.step2(this.stH, i, rH, this.relH);
         const gS = this.step2(this.stS, i, rS, this.relS);
+        soft += gS * gS;
         // задержка на N-1 отсчётов
         dL[wi] = xl; dR[wi] = xr;
         const ri = (wi + 1) % N;
-        const g = gH * gS;
+        const g = Math.min(gH, gS);   // берём сильнейший из двух: перемножение прижимало дважды, и громкое выходило тише тихого
         oL[s] = dL[ri] * g; if (oR !== oL) oR[s] = dR[ri] * g;
         wi = ri;
         if (g < minG) minG = g;
@@ -1999,6 +2055,7 @@ class KpaNight extends AudioWorkletProcessor {
       linA = linB;
     }
     this.env = env; this.gr = gr; this.mk = mk; this.mGr = mGr; this.ls = ls; this.wi = wi; this.grT = grStart; this.lin = linA;
+    this.learn(env, gr + 10 * Math.log10(soft / n), n);
     this.sil = mAll < 1e-6 ? this.sil + n : 0;
     const gdb = 20 * Math.log10(minG);
     if (gdb < this.mLim) this.mLim = gdb;
@@ -2008,7 +2065,7 @@ class KpaNight extends AudioWorkletProcessor {
   report(n) {
     this.mCnt += n;
     if (this.mCnt >= sampleRate * 0.1) {
-      this.port.postMessage({ gr: this.mGr, lim: this.mLim });
+      this.port.postMessage({ gr: this.mGr, lim: this.mLim, mk: this.mk });
       this.mGr = 0; this.mLim = 0; this.mCnt = 0;
     }
   }
@@ -2100,7 +2157,7 @@ registerProcessor('kpa-ess', KpaEss);
 
   // ======================================================================
   // Цепочка обработки. Топология постоянная: выключенная функция просто нейтральна (без щелчков).
-  //   вход → [M/S: речь, мягкие «с» + расширение] → [кроссфид] → [бас] → [тихий режим] → [ночь: выравнивание + лимитер] → выход
+  //   вход → [M/S: поправка глухой озвучки (середина), речь, мягкие «с» + расширение] → [кроссфид] → [бас] → [тихий режим] → [ночь: выравнивание + лимитер] → выход
   // ======================================================================
   const TAU = 0.03;                     // сглаживание изменений параметров, с
   function stereoGain(ctx) {
@@ -2131,11 +2188,14 @@ registerProcessor('kpa-ess', KpaEss);
     spl.connect(mL, 0); spl.connect(mR, 1); spl.connect(sL, 0); spl.connect(sR, 1);
     mL.connect(midBus); mR.connect(midBus); sL.connect(sideBus); sR.connect(sideBus);
     const midHp = biquad(ctx, 'highpass', 0, BW);   // 0 Гц = пропускает без изменений, и фазу тоже
-    const midPres = biquad(ctx, 'peaking', 2000, 0.7, 0);
+    const midPres = biquad(ctx, 'peaking', 2800, 0.9, 0);
     const sideWide = biquad(ctx, 'highshelf', 300, 0.7, 0);
     const sideGain = gainNode(ctx, 1);
     const midOut = gainNode(ctx, 1);
-    midBus.connect(midHp); midHp.connect(midPres); midPres.connect(midOut);
+    // поправка глухой озвучки: 4 фильтра; при нулевом подъёме звук не меняют, и фазу тоже
+    const tone = [0, 1, 2, 3].map(() => biquad(ctx, 'peaking', 1000, 1, 0));
+    [midBus, ...tone, midHp].reduce((from, to) => (from.connect(to), to));
+    midHp.connect(midPres); midPres.connect(midOut);
     sideBus.connect(sideWide); sideWide.connect(sideGain);
     const msMerge = ctx.createChannelMerger(2);
     const sideInv = gainNode(ctx, -1);
@@ -2195,19 +2255,19 @@ registerProcessor('kpa-ess', KpaEss);
       if (forceFallback) throw new Error('принудительно');
       await ensureWorklet(ctx);
       night = new AudioWorkletNode(ctx, 'kpa-night', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
-      night.port.onmessage = (e) => { if (e.data) { gr.lev = e.data.gr; gr.lim = e.data.lim; } };
+      night.port.onmessage = (e) => { if (e.data) { gr.lev = e.data.gr; gr.lim = e.data.lim; gr.mk = e.data.mk; } };
       night.onprocessorerror = () => { try { onGr && onGr('worklet-error'); } catch (e) { /* ничего *∕ } };
       qHigh.connect(night);
     } catch (e) {
       mode = 'fallback'; fallbackReason = String((e && e.message) || e);
       night = null;
     }
-    let lev = null;
+    let lev = null, liftG = null;
     let output;
     if (mode === 'worklet') {
       output = night;
     } else {
-      // Запасной путь: компрессор выравнивания (встроенное упреждение Chrome ~6 мс) + мягкий клиппер у −1 дБFS (без задержки).
+      // Запасной путь: компрессор выравнивания (встроенное упреждение Chrome ~6 мс) + «Громче» + мягкий клиппер у −1 дБFS (без задержки).
       // Гашения скримеров здесь нет. Вход WaveShaper обрезается по ±1, поэтому выход не выше потолка.
       lev = ctx.createDynamicsCompressor();
       lev.knee.value = 10; lev.attack.value = 0.005; lev.release.value = 0.25; lev.ratio.value = 1; lev.threshold.value = 0;
@@ -2215,12 +2275,19 @@ registerProcessor('kpa-ess', KpaEss);
       const a = 0.6, c = Math.pow(10, -1 / 20), cv = new Float32Array(4097);
       for (let i = 0; i < cv.length; i++) { const x = (i / 2048) - 1, ax = Math.abs(x); cv[i] = Math.sign(x) * (ax <= a ? ax : a + (c - a) * Math.tanh((ax - a) / (c - a))); }
       clip.curve = cv;
-      qHigh.connect(lev); lev.connect(clip);
+      liftG = gainNode(ctx, 1);
+      qHigh.connect(lev); lev.connect(liftG); liftG.connect(clip);
       output = clip;
     }
 
     function update(e) {
       const now = ctx.currentTime;
+      // поправка озвучки: тип и частота у фильтра всегда одни, плавно ходит только подъём
+      tone.forEach((b, i) => {
+        const f = e.timbre && e.timbre.filters[i];
+        if (f) { b.type = f.type; b.frequency.value = f.frequency; b.Q.value = f.q; }
+        ramp(b.gain, f ? f.gain : 0, ctx);
+      });
       // речь
       ramp(midHp.frequency, e.speech.on ? e.speech.hp : 0, ctx);
       ramp(midPres.gain, e.speech.on ? e.speech.pres : 0, ctx);
@@ -2240,21 +2307,23 @@ registerProcessor('kpa-ess', KpaEss);
       ramp(qHigh.gain, e.quiet.on ? e.quiet.high : 0, ctx);
       // ночь
       const n = e.night;
-      const makeup = n.on ? Math.max(0, (-24 - n.T) * (1 - 1 / n.R)) : 0;   // уровень диалога около −24 дБ остаётся прежним
-      gr.mk = makeup;
       if (mode === 'worklet') {
-        night.port.postMessage({ on: n.on, T: n.T, R: n.R, K: n.K, mk: makeup, att: n.att, rel: n.rel, scOn: n.scream, scH: n.scH, ceil: Math.pow(10, -1 / 20) });
+        night.port.postMessage({ on: n.on, T: n.T, R: n.R, K: n.K, lift: e.lift, vol: e.volDb, att: n.att, rel: n.rel, scOn: n.scream, scH: n.scH, ceil: Math.pow(10, -1 / 20) });
       } else {
         lev.threshold.setTargetAtTime(n.on ? n.T : 0, now, TAU);
         lev.ratio.setTargetAtTime(n.on ? n.R : 1, now, TAU);
+        ramp(liftG.gain, Math.pow(10, e.lift / 20), ctx);
+        gr.mk = e.lift;
       }
     }
+    // другой фильм: замер, сколько снимает выравнивание, начинается заново
+    function newFilm() { if (night) night.port.postMessage({ newFilm: true }); }
     function getGr() {
       if (mode === 'worklet') return { lev: gr.lev, lim: gr.lim, mk: gr.mk, ess: gr.ess };
       return { lev: lev.reduction, lim: 0, mk: gr.mk };
     }
     function dispose() { try { input.disconnect(); output.disconnect(); } catch (e) { /* уже отключено *∕ } }
-    return { input, output, update, getGr, dispose, mode, fallbackReason, set onProcessorError(f) { onGr = f; } };
+    return { input, output, update, newFilm, getGr, dispose, mode, fallbackReason, set onProcessorError(f) { onGr = f; } };
   }
 
   // ======================================================================
@@ -2287,7 +2356,7 @@ registerProcessor('kpa-ess', KpaEss);
     if (!S.master) return false;
     if (sndAsked || frcLagMs() > 0) return true;
     const p = S[activeProfile()];
-    return p.night.on || p.speech.on || p.ess.on || p.space.on || p.bass.on || (p.quiet.on && !video.muted && video.volume < 0.8);
+    return !!timbre || p.lift > 0 || p.night.on || p.speech.on || p.ess.on || p.space.on || p.bass.on || (p.quiet.on && !video.muted && video.volume < 0.8);
   }
   let ownCtx = null, ownBusy = false;
   let sleeping = false;                 // наш контекст усыплён нами на паузе (а не браузером из-за автоплея)
@@ -2627,28 +2696,40 @@ registerProcessor('kpa-ess', KpaEss);
   const FEATS = [
     { k: 'night', name: 'Ровная громкость (ночной режим)', hint: 'Громкое тише, а при силе от 40 и тихое громче. Тембр не меняется', ends: ['почти как в фильме', 'почти всё одной громкости'],
       line: 'Насколько сглаживать разницу между тихим и громким. При малой силе только прижимает громкое, тихое поднимает примерно с 40. Не слышно разговоров или орут взрывы: прибавьте. Звук стал плоским: убавьте' },
-    { k: 'speech', name: 'Разборчивая речь', short: 'Голоса громче и чётче', ends: ['почти как в фильме', 'голоса заметно впереди'], line: 'Поднимает частоты голоса, приглушает то, что по бокам, и гул' },
+    { k: 'speech', name: 'Разборчивая речь', short: 'Голоса громче и чётче', key: 'lvl', ends: ['как в фильме', 'голос далеко впереди'], line: 'Голоса громче и чётче, а то, что звучит по бокам, и гул тише. Стало резко или слишком громко: убавьте' },
     { k: 'ess', name: 'Мягкие «с» и «ш»', short: 'Прижимает свистящие «с» и «ш»', ends: ['чуть мягче', 'свиста почти нет'], line: 'Насколько прижимать свист, когда он громче самого голоса. Остальной звук не меняется. Голос стал шепелявым: убавьте' },
     { k: 'quiet', name: 'Тихий режим', short: 'Басы и верха слышны на малой громкости', ends: ['как в фильме', 'больше баса и верхов'], line: 'Работает, только когда громкость плеера ниже 80%: на малой громкости басы и верха слышны хуже' },
     { k: 'space', name: 'Звук как из колонок', short: ' ' },
     { k: 'bass', name: 'Бас для слабых динамиков', short: 'Больше баса на маленьких динамиках', ends: ['как в фильме', 'баса заметно больше'], line: 'Добавляет призвуки, с которыми маленькие динамики звучат басовитее' },
   ];
+  // «Громче»: ползунок без выключателя, 0 = как в фильме
+  const LIFT = { name: 'Громче', ends: ['как в фильме', 'намного громче'], line: 'Поднимает громкость всего фильма. Самые громкие удары прижимаются, чтобы звук не хрипел' };
   const SPACE = {
     hp: { name: 'Звук как из колонок', short: 'Левое и правое не так резко разделены', ends: ['слабое смешивание', 'сильное смешивание'], line: 'Подмешивает каналы друг к другу, как бывает при колонках: левое и правое не так резко разделены' },
     tv: { name: 'Шире звучание', short: 'Стерео шире', ends: ['как в фильме', 'стерео заметно шире'], line: 'Раздвигает стерео: то, что звучит по бокам, громче' },
   };
+  // под каким именем у функции лежит сила (у речи своя шкала, чем у остальных)
+  const strKey = (k) => (FEATS.find((f) => f.k === k) || {}).key || 'str';
+  // где лежит значение ползунка k: объект и поле в нём (из настроек или из умолчаний)
+  const slot = (k, from = S) => (k === 'lift' ? [from[activeProfile()], 'lift'] : [from[activeProfile()][k], strKey(k)]);
   let ui = null;
   let curVideo = null;
 
   const switchHtml = (attr) => `<label class="ka-switch"><input type="checkbox" ${attr}><i></i></label>`;
+  const rangeHtml = (k, max, f) => `
+              <input type="range" min="0" max="${max}" step="1" data-str="${k}">
+              <div class="ka-ends"><span data-end0>${f.ends ? f.ends[0] : ''}</span><span data-end1>${f.ends ? f.ends[1] : ''}</span></div>
+              <div class="ka-note" data-line>${f.line || ''}</div>`;
+  const liftHtml = `
+          <div class="ka-feat" data-see="lift">
+            <div class="ka-ft"><span>${LIFT.name}</span><b data-v="lift"></b></div>
+            <div class="ka-sl">${rangeHtml('lift', 12, LIFT)}</div>
+          </div>`;
   const featHtml = (f) => `
           <div class="ka-feat" data-feat="${f.k}" data-see="${f.k}">
             <div class="ka-ft"><span data-name>${f.name}</span>${switchHtml(`data-on="${f.k}"`)}</div>
             ${f.hint ? `<div class="ka-note">${f.hint}</div>` : ''}${f.short ? `<div class="ka-note ka-short" data-short>${f.short}</div>` : ''}
-            <div class="ka-sl" data-see="${f.k}.str ${f.k}"><div class="ka-lab"><span>Сила</span><b data-v="${f.k}"></b></div>
-              <input type="range" min="0" max="100" step="1" data-str="${f.k}">
-              <div class="ka-ends"><span data-end0>${f.ends ? f.ends[0] : ''}</span><span data-end1>${f.ends ? f.ends[1] : ''}</span></div>
-              <div class="ka-note" data-line>${f.line || ''}</div></div>
+            <div class="ka-sl" data-see="${f.k}.${strKey(f.k)} ${f.k}"><div class="ka-lab"><span>Сила</span><b data-v="${f.k}"></b></div>${rangeHtml(f.k, 100, f)}</div>
             ${f.k === 'night' ? `<div class="ka-sub" data-see="night.scream night"><span>Смягчать резкие всплески</span>${switchHtml('data-scream')}</div>` : ''}
           </div>`;
   function buildPop() {
@@ -2663,7 +2744,7 @@ registerProcessor('kpa-ess', KpaEss);
         <div class="ka-prof" data-prof data-see="mode"></div>
         <div class="ka-sep" data-see="mode"></div>
         <div class="rk-cols">
-          <div data-see-box>${FEATS.slice(0, 3).map(featHtml).join('')}</div>
+          <div data-see-box>${liftHtml}${FEATS.slice(0, 3).map(featHtml).join('')}</div>
           <div data-side>${FEATS.slice(3).map(featHtml).join('')}
         <button type="button" class="ka-hold" data-hold data-see="hold">Удерживать: слушать оригинал</button>
         <div class="ka-note" style="margin-top:6px" data-see="keys"><kbd>${MOD}N</kbd> ровная громкость · <kbd>${MOD}X</kbd> весь звук вкл/выкл</div>
@@ -2679,8 +2760,8 @@ registerProcessor('kpa-ess', KpaEss);
     pop.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { S.mode = b.dataset.mode; onAnyChange(); }));
     pop.querySelectorAll('[data-on]').forEach((c) => c.addEventListener('change', () => { S[activeProfile()][c.dataset.on].on = c.checked; onAnyChange(); }));
     pop.querySelectorAll('[data-str]').forEach((r) => {
-      r.addEventListener('input', () => { S[activeProfile()][r.dataset.str].str = +r.value; onAnyChange(); });
-      r.addEventListener('dblclick', () => { S[activeProfile()][r.dataset.str].str = DEFAULTS[activeProfile()][r.dataset.str].str; onAnyChange(); });
+      r.addEventListener('input', () => { const [o, k] = slot(r.dataset.str); o[k] = +r.value; onAnyChange(); });
+      r.addEventListener('dblclick', () => { const [o, k] = slot(r.dataset.str), [d] = slot(r.dataset.str, DEFAULTS); o[k] = d[k]; onAnyChange(); });
     });
     pop.querySelector('[data-scream]').addEventListener('change', (e) => { S[activeProfile()].night.scream = e.target.checked; onAnyChange(); });
     pop.querySelector('[data-reset]').addEventListener('click', () => { S[activeProfile()] = JSON.parse(JSON.stringify(DEFAULTS[activeProfile()])); onAnyChange(); });
@@ -2709,9 +2790,11 @@ registerProcessor('kpa-ess', KpaEss);
       const on = P[f.k].on;
       row.querySelector(`[data-on="${f.k}"]`).checked = !!on;
       row.classList.toggle('ka-off', !on);
-      const r = row.querySelector(`[data-str="${f.k}"]`);
-      if (document.activeElement !== r) r.value = P[f.k].str;
-      row.querySelector(`[data-v="${f.k}"]`).textContent = P[f.k].str + '%';
+    }
+    for (const r of pop.querySelectorAll('[data-str]')) {
+      const k = r.dataset.str, [o, key] = slot(k), v = o[key];
+      if (document.activeElement !== r) r.value = v;
+      pop.querySelector(`[data-v="${k}"]`).textContent = k === 'lift' ? `${v ? '+' : ''}${v} дБ` : v + '%';
     }
     pop.querySelector('[data-scream]').checked = !!P.night.scream;
     const sf = pop.querySelector('[data-feat="space"]');
@@ -2941,10 +3024,27 @@ registerProcessor('kpa-ess', KpaEss);
   });
   // Источник из <video> забирается навсегда, вернуть его браузер не даёт. Выключенный доп пропускает звук прямо, без обработки и задержки.
   const settle = () => { for (const e of engines.values()) { e.hold = false; e.refresh(); try { e.vd.delayTime.setTargetAtTime(frcLagMs() / 1000, e.ctx.currentTime, 0.12); } catch (x) { /* ignore *∕ } } };
+  // Плеер предлагает «Исправить глухую озвучку», только пока доп обрабатывает звук: он и вносит поправку
+  let timbreOff = null;
+  const offerTimbre = () => {
+    if (!LIFE.live || !S.master) {
+      if (timbreOff) timbreOff();
+      timbreOff = null; timbre = null;
+      return;
+    }
+    const u = UW.__uniplayer;
+    if (timbreOff || !u || !u.addTimbre) return;      // Плеер постарше поправку не считает
+    timbreOff = u.addTimbre((t) => {
+      timbre = t;
+      for (const e of engines.values()) e.refresh();
+      if (t) resumeOwn();
+    });
+  };
   LIFE.hook({
     off() {
       if (ui) { ui.btn.remove(); ui.pop.remove(); ui = null; }
       delete window.__kaSnd;
+      offerTimbre();
       settle();
       // таймер засыпания выключен вместе с допом, поэтому усыпляем сразу; пока наше видео играет, звук идёт через этот контекст
       const playing = [...engines.values()].some((e) => e.ctx === ownCtx && e.video.isConnected && !e.video.paused);
@@ -2952,7 +3052,7 @@ registerProcessor('kpa-ess', KpaEss);
     },
     on() {
       ownBridge('__kaSnd', LIFE.snd);
-      tick(); settle();
+      offerTimbre(); tick(); settle();
       if (curVideo && !curVideo.paused) wakeOwn();
       if (curVideo && !curVideo.paused) ensureOwn(curVideo).then(settle);
     },
@@ -2965,14 +3065,24 @@ registerProcessor('kpa-ess', KpaEss);
       if (voiceAsk) resumeOwn();
     });
   } catch (e) { /* плеер сайта: просить некому *∕ }
+  // другой фильм или серия в том же <video>: качество и озвучка меняют только источник
+  try {
+    let film = (UW.__uniplayer.media || {}).id;
+    UW.__uniplayer.on('source', ({ media }) => {
+      if (media.id === film) return;
+      film = media.id;
+      for (const e of engines.values()) if (e.chain) e.chain.newFilm();
+    });
+  } catch (e) { /* плеер сайта: событий нет *∕ }
   // журнал просадок Плеера: переключатели и состояние звука. ход = сколько секунд звука прошло за секунду часов (1 = ровно)
-  const flat = () => { const p = S[S.mode]; return { обработка: S.master, наушники: S.mode === 'hp', 'ровная громкость': p.night.on, речь: p.speech.on, 'мягкие с': p.ess.on, тихий: p.quiet.on, колонки: p.space.on, бас: p.bass.on }; };
+  const flat = () => { const p = S[S.mode]; return { обработка: S.master, наушники: S.mode === 'hp', громче: p.lift > 0, 'ровная громкость': p.night.on, речь: p.speech.on, 'мягкие с': p.ess.on, тихий: p.quiet.on, колонки: p.space.on, бас: p.bass.on }; };
   let was = flat(), clock = null;
   const note = (what, data) => { try { UW.__uniplayer.journal.add('звук', what, data); } catch (e) { /* журнала нет *∕ } };
   // список устройств меняется, когда надели или сняли наушники; названий устройств не читаем
   try { navigator.mediaDevices.addEventListener('devicechange', () => { const c = ownCtx; note('смена устройств', c ? { контекст: c.state, частота: c.sampleRate, задержка_мс: Math.round((c.outputLatency || 0) * 1000) } : {}); }); } catch (e) { /* не HTTPS *∕ }
   const underruns = (c) => { try { const n = c.playbackStats.underrunEvents; return typeof n === 'number' ? n : null; } catch (e) { return null; } };
   noteSound = () => {
+    offerTimbre();      // выключатель всего звука (⌥X) убирает и поправку
     const now = flat();
     for (const k in now) if (now[k] !== was[k]) { try { UW.__uniplayer.journal.add('звук', k + (now[k] ? ': вкл' : ': выкл')); } catch (e) { /* журнала нет *∕ } }
     was = now;
@@ -2989,14 +3099,19 @@ registerProcessor('kpa-ess', KpaEss);
     if (r.обработка) {
       const p = S[activeProfile()], g = e.meter().gr;
       r.выключено = [!p.night.on && 'ровная громкость', !p.speech.on && 'речь', !p.ess.on && 'мягкие «с»', !p.quiet.on && 'тихий режим', !p.space.on && (activeProfile() === 'hp' ? 'как из колонок' : 'шире'), !p.bass.on && 'бас'].filter(Boolean).join(', ');
-      r.что = [p.night.on && 'ровная громкость', p.speech.on && 'речь', p.ess.on && 'мягкие «с»' + (g.ess < -0.5 ? ' −' + Math.round(-g.ess) + ' дБ' : ''), p.space.on && (activeProfile() === 'hp' ? 'звук как из колонок' : 'шире звучание'), p.bass.on && 'бас'].filter(Boolean).join(', ');
-      // итог ночного режима: добавленная громкость минус то, что прижато сейчас
-      if (p.night.on && isFinite(g.lev)) r.дб = Math.round((g.lev + (g.mk || 0)) * 10) / 10;
+      const lift = S.master ? p.lift : 0;
+      r.что = [lift > 0 && '«Громче» +' + lift + ' дБ', p.night.on && 'ровная громкость', p.speech.on && 'речь', p.ess.on && 'мягкие «с»' + (g.ess < -0.5 ? ' −' + Math.round(-g.ess) + ' дБ' : ''), p.space.on && (activeProfile() === 'hp' ? 'звук как из колонок' : 'шире звучание'), p.bass.on && 'бас'].filter(Boolean).join(', ');
+      // итог ровной громкости и «Громче»: добавленная громкость минус то, что прижато сейчас
+      const db = (g.lev || 0) + (g.mk || 0);
+      if ((p.night.on || lift > 0) && isFinite(db)) r.дб = Math.round(db * 10) / 10;
     }
     if (peek !== true && last && last.c === c && u !== null && last.u !== null) { r.срывы = u - last.u; if (r.срывы > 0) r.плохо = true; }
     if (peek !== true && last && last.c === c && now - last.now < 11500) { r.ход = (c.currentTime - last.t) * 1000 / (now - last.now); if (Math.abs(r.ход - 1) > 0.03) r.плохо = true; }
     return r;
   };
+  // новому плееру (пересобран на той же странице) предлагаем поправку заново
+  try { UW.__uniplayer.on('ready', () => { if (timbreOff) timbreOff(); timbreOff = null; offerTimbre(); }); } catch (e) { /* плеер сайта *∕ }
+  offerTimbre();
   try { UW.__uniplayer.journal.probe('звук', probe); } catch (e) { /* старый Плеер без журнала *∕ }
   tick();
 })();

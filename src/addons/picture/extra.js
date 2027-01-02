@@ -1,4 +1,4 @@
-//! «Экстра»: ручки (только «Вручную») и стили (всегда): параметры, шейдеры и ресурсы
+//! «Стили»: ручки (только «Вручную») и стили (всегда): параметры, шейдеры и ресурсы
   const XT_WGSL = /* wgsl */ `
 /*@include shaders/picture/extra.wgsl*/`;
   const STYLE_WGSL = /* wgsl */ `
@@ -12,11 +12,11 @@
   const XT_GRAIN = /* wgsl */ `
 /*@include shaders/picture/xt-grain.wgsl*/`;
 
-  // стили: styles-data.js; «Было» (пока держат кнопку) = кадр без «Экстра», ничего не сохраняется
+  // стили: styles-data.js; «Было» (пока держат кнопку) = кадр без стиля и ручек, ничего не сохраняется
   let xtBefore = false;
   /*@include styles-data.js*/
 
-  // готовые наборы: ставят только ключи «Экстра»
+  // готовые наборы: ставят только ключи «Стили»
   const XT_KEYS = ['eWin', 'ePlans', 'eEye', 'eHdr', 'eDense', 'eApart', 'eTone', 'eGrab', 'eStyle', 'eStyleK'];
   const XT_PRESETS = [
     ['Кино', { ePlans: 50, eEye: 35, eStyle: 25, eStyleK: 60 }],
@@ -71,7 +71,7 @@
   };
   // числа стиля для шейдера; grain: 0..1, доля его зерна
   function xtStyleData({ look, k }, grain, box) {
-    return new Float32Array([...look.ch, ...look.li, ...look.tint, ...look.veil, k, k * look.grain * grain, 0, 0, ...box]);
+    return new Float32Array([...look.ch, ...look.li, ...look.tint, ...look.veil, k, k * look.grain * grain, ...(look.turn || [0, 0]), ...box]);
   }
   // буфер стиля этого видео и привязка 17 для главного и итогового проходов
   function xtStyleBind(s, data) {
@@ -81,7 +81,7 @@
   }
 
   // ---- шейдеры ----------------------------------------------------------------------------------------------------------------------
-  // главный проход: «Экстра» после «Тона базы»; раннего выхода «всё по нулям» в этом варианте нет
+  // главный проход: «Стили» после «Тона базы»; раннего выхода «всё по нулям» в этом варианте нет
   function xtPatchMain(src) {
     src = rep1(src, '@fragment fn fs(vin: VO)', 'const EXTRA: bool = true;\n' + XT_WGSL + '\n@fragment fn fs(vin: VO)');
     src = rep1(src, 'if (p.detail <= 0.0 && p.shadowK <= 0.0', 'if (!EXTRA && p.detail <= 0.0 && p.shadowK <= 0.0');

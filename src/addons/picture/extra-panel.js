@@ -1,7 +1,7 @@
-//! кнопка и панель «Экстра»
+//! кнопка и панель «Стили»
   // значок: стопка слоёв
 
-  // набор ставит только ключи «Экстра» (глубину только со скачанной моделью); перед первым набором запоминаем своё
+  // набор ставит только ключи «Стили» (глубину только со скачанной моделью); перед первым набором запоминаем своё
   function xtPreset(vals) {
     if (!RAW.eSaved) set('eSaved', Object.fromEntries(XT_KEYS.map((k) => [k, RAW[k]])));
     for (const k of XT_KEYS) set(k, k in vals && (k !== 'ePlans' || MD.depth.state === 'ready') ? vals[k] : DEFAULTS[k]);
@@ -20,7 +20,7 @@
     el.textContent = 'Готовится карта глубины';
   }
   PANELS.extra = {
-    btn: 'a-vxx', index: 12.05, title: 'Экстра', see: 'extra', icon: rkIcon('extra'),
+    btn: 'a-vxx', index: 12.05, title: 'Стили', see: 'extra', icon: rkIcon('extra'),
     reset: [...XT_KEYS, 'eGrabC', 'eSaved'],
     lit: () => S.on && S.eOn && (S.ePlans > 0 || S.eEye + S.eHdr + S.eDense + S.eApart + S.eTone > 0 || (!!S.eGrabC && S.eGrab > 0) || (S.eStyle > 0 && S.eStyleK > 0)),
     bind(pop) {
@@ -35,7 +35,7 @@
         setTimeout(() => { b.textContent = 'Запомнить цвет этого кадра'; }, 1500);
       });
     },
-    build: () => `${headHtml('Экстра', 'eOn')}
+    build: () => `${headHtml('Стили', 'eOn')}
       <div class="vx-body rk-cols vx-cols">
         <div>
         ${xtStripHtml()}

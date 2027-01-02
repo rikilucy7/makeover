@@ -8,19 +8,24 @@
       for (const k in DEFAULTS) {
         if (!(k in v) || typeof v[k] !== typeof DEFAULTS[k] || RAW[k] === v[k] || /Open$|^more$|^hdrV$|^gV$/.test(k)) continue;
         if (typeof v[k] === 'object' && JSON.stringify(RAW[k]) === JSON.stringify(v[k])) continue;   // числа кадра и «своё»: сравниваем по содержимому
-        (/^frc/.test(k) ? frcSet : set)(k, v[k]);
+        setAny(k, v[k]);
       }
     } finally { muteSave = false; }
   });
   try { UW.__uniplayer.journal.probe('картинка', easeJournal); } catch (e) { /* старый Плеер без журнала */ }
   try { UW.__uniplayer.quality.about4k(real4kText); } catch (e) { /* старый Плеер: без подписи в меню «Качество» */ }
+  // «Скриншот» Плеера берёт наш кадр; у старого Плеера точки нет
+  let dropShot = null;
+  const giveShot = () => { try { dropShot = UW.__uniplayer.addFrameSource?.(shotFrame); } catch (e) { /* старый Плеер */ } };
+  giveShot();
   LIFE.hook({
     off() {
+      dropShot?.();
       frcPublish(0);
       detach();
       groupsOff();
       dropPanels();
       delete window.__vxFrc;
     },
-    on() { groupSync(); tick(); },
+    on() { giveShot(); groupSync(); tick(); },
   });

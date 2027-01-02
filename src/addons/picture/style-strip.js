@@ -1,4 +1,4 @@
-//! стили панели «Экстра»: миниатюры текущего кадра, проба наведением; колесо над ползунками и «Было»
+//! плитки стилей в панели «Стили»: миниатюры текущего кадра, проба наведением; колесо над ползунками и «Было»
   const XT_THUMB = /* wgsl */ `
 @group(0) @binding(0) var samp: sampler;
 @group(0) @binding(1) var src: texture_external;
@@ -88,7 +88,7 @@
     xtHover = null;
     set('eStyle', XT_ORDER[(at + d + n) % n]);
   }
-  // ← → стиль, ↑ ↓ сила: только пока панель «Экстра» открыта. Ловим на window раньше плеера (он слушает document)
+  // ← → стиль, ↑ ↓ сила: только пока панель «Стили» открыта. Ловим на window раньше плеера (он слушает document)
   window.addEventListener('keydown', (e) => {
     if (openId !== 'extra' || !POP.extra || !POP.extra.isConnected || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
     const t = e.target;
@@ -131,7 +131,7 @@
       set(k, Math.min(+r.max, Math.max(+r.min, S[k] + dir * 5)));
     }, { passive: false, capture: true });
 
-    // «Было»: пока держат, кадр без «Экстра»
+    // «Было»: пока держат, кадр без стиля и ручек
     const was = pop.querySelector('[data-before]');
     const show = (on) => { if (xtBefore === on) return; xtBefore = on; was.classList.toggle('on', on); kick(); };
     was.addEventListener('pointerdown', (e) => { if (e.button) return; was.setPointerCapture(e.pointerId); show(true); });

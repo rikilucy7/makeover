@@ -7,9 +7,9 @@
 
   // класс значка сайта -> имя в наборе
   const ICONS = {
-    'stars': 'stars', 'bookshelf': 'shelf', 'film': 'clapper', 'tv': 'tv', 'music-note-beamed': 'note', 'compass': 'compass', 'bookmark': 'bookmark', 'bookmark-check': 'bookmarkCheck',
+    'stars': 'flame', 'bookshelf': 'shelf', 'film': 'clapper', 'tv': 'tv', 'music-note-beamed': 'note', 'compass': 'compass', 'bookmark': 'bookmark', 'bookmark-check': 'bookmarkCheck',
     'clock-history': 'history', 'bell': 'bell', 'collection': 'stack', 'collection-play': 'grid', 'grid': 'grid', 'award': 'trophy', 'journal-text': 'page', 'book': 'book', 'gem': 'gem',
-    'envelope': 'mail', 'telegram': 'plane', 'speedometer2': 'gauge', 'activity': 'pulse', 'megaphone': 'gift', 'gift': 'gift', 'chat-dots': 'chat', 'chat': 'chat',
+    'envelope': 'mail', 'telegram': 'plane', 'speedometer2': 'gauge', 'activity': 'pulse', 'megaphone': 'horn', 'gift': 'gift', 'chat-dots': 'chat', 'chat': 'chat',
     'layout-sidebar': 'side', 'layout-sidebar-inset': 'sideIn',
     'brush': 'palette', 'palette': 'palette', 'mic': 'mic', 'binoculars': 'globe', 'camera-video': 'mic', 'trophy': 'cup', 'trophy-fill': 'cup', 'eye': 'eye', 'eye-fill': 'eye', 'eye-slash': 'eyeOff',
     'hand-thumbs-up': 'thumbUp', 'hand-thumbs-up-fill': 'thumbFill', 'hand-thumbs-down': 'thumbDown',

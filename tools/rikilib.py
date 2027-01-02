@@ -33,6 +33,7 @@ DATA = LOCAL + 'data/' if LOCAL else 'https://raw.githubusercontent.com/%s/main/
 MODEL_BASE = 'https://raw.githubusercontent.com/rikilucy7/makeover/main/models/'
 MODELS = {
     'rife': ('rife425_wgsl_f16.bin', '14d97d863cefa5183458f303dc7e2b1e07d95290b3db0ef525a2c1b6fb6b3b5e'),
+    'rifeNext': ('rifenext_wgsl_f16.bin', '3f0e1fdb155556dd70d106783faf67067c3262354fc06f6608d662933eacb481'),     # tools/rife/next.py
 }
 
 
@@ -290,7 +291,7 @@ BUTTONS = [
     ('play', 'Пауза'), ('prev', 'Предыдущая серия (значок внизу)'), ('next', 'Следующая серия (значок внизу)'),
     ('skip', 'Назад и вперёд на 15 секунд'), ('episodes', 'Соседние серии у названия'), ('list', 'Список серий'), ('volume', 'Громкость'),
     ('time', 'Время'), ('speed', 'Скорость'), ('quality', 'Качество'), ('audio', 'Озвучка и субтитры'),
-    ('pip', 'Картинка в картинке'), ('airplay', 'AirPlay'), ('fullscreen', 'Во весь экран'),
+    ('screenshot', 'Скриншот'), ('pip', 'Картинка в картинке'), ('airplay', 'AirPlay'), ('fullscreen', 'Во весь экран'),
 ]
 
 
@@ -343,7 +344,7 @@ def addon_module(src):
     """Модуль, который умеет выключаться: слушатели, таймеры, стили и наблюдатели берёт из LIFE."""
     src = body(src)
     src = re.sub(r"(?m)^(  |  for \([^\n]*\) )(window|document|document\.documentElement|W)\.addEventListener\(", r"\1LIFE.listen(\2, ", src)
-    src = re.sub(r"(?<![\w.])setInterval\(", "LIFE.setInterval(", src)
+    src = re.sub(r"(?<![\w.])(set|clear)Interval\(", r"LIFE.\1Interval(", src)
     src = re.sub(r"new MutationObserver\(", "new LIFE.MutationObserver(", src)
     src = re.sub(r"(?<![\w.])GM_addStyle\(", "LIFE.addStyle(", src)
     assert not re.search(r"(?m)^  (window|document|W)\.addEventListener", src)

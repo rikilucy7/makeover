@@ -33,7 +33,7 @@
     `<div class="vx-foot" data-see-box><span data-stat data-see="stat"></span><button type="button" class="vx-reset" data-see="reset" data-reset${tip('reset')}>Сбросить</button></div>`;
 
   // кто исполняет изменение настройки: у плавности свои побочные действия
-  const setAny = (k, v) => (/^frc/.test(k) ? frcSet : set)(k, v);
+  const setAny = (k, v) => (/^(frc|smooth$)/.test(k) ? frcSet : set)(k, v);
   const typed = (k, v) => (typeof DEFAULTS[k] === 'boolean' ? !!+v : typeof DEFAULTS[k] === 'number' ? +v : v);
 
   function buildPanel(id) {
@@ -59,7 +59,7 @@
     return pop;
   }
 
-  // «Сбросить»: только ключи этой панели; выключатели on, hdr, frc, шторка и кнопки групп не трогаются
+  // «Сбросить»: только ключи этой панели; выключатели on, hdr, smooth, шторка и кнопки групп не трогаются
   function resetPanel(id) {
     for (const k of PANELS[id].reset) if (RAW[k] !== DEFAULTS[k]) setAny(k, DEFAULTS[k]);
     syncUi();
@@ -78,7 +78,6 @@
   const FMT = {
     pct: (v) => v + '%', bgamma: signed, bcontrast: signed, bsat: signed, frcAdj: signed,
     hdrCeil: (v) => '×' + (v / 10).toFixed(1),
-    frcClean: (v) => (v === 0 ? 'плавность' : v === 100 ? 'чистота' : v + '%'),
   };
 
   function setStat(pop, lines, err) {
@@ -92,9 +91,9 @@
   function stateLines() {
     if (lastError) return ['Ошибка: ' + lastError];
     if (!st || !S.on) return [S.on ? 'Ждём видео…' : 'Выключено'];
-    if (st.eased.includes('canvas')) return ['Компьютер не успевает: показано обычное видео, обработка вернётся сама'];
-    if (st.eased.length) return ['Компьютер не успевает, временно убрано: ' + easeText(st)];
-    return null;
+    if (st.eased.includes('canvas')) return [`Показано обычное видео: ${EASE_WHY}. Обработка вернётся сама`];
+    const out = [st.eased.length && `Временно убрано (${EASE_WHY}): ${easeText(st)}`, frcEased(st)].filter(Boolean);
+    return out.length ? out : null;
   }
 
   function panelTick() {
@@ -103,6 +102,7 @@
     if (p.tick) p.tick(POP[openId]);
   }
   function syncUi() {
+    stepSync();
     for (const id in BTN) {
       const p = PANELS[id];
       BTN[id].classList.toggle('is-on', !!(p.lit && p.lit()));
@@ -189,7 +189,7 @@
       return 'Сейчас кадр дотягивает браузер' + (st.needW > st.baseW + 2 && st.baseW <= st.vw + 2 ? ': полосы убраны, видео и так не меньше экрана' : '');
     }
     const rest = st.needW > st.outW + 2 ? ', остаток дотягивает браузер' : '';
-    if (S.scaler === 4 && effScaler(frcPlan(st) > 0) !== 4) return 'Сейчас работает «Чёткое»: ' + (st.eased.includes('scaler') ? 'компьютер не успевает' : 'включена плавность') + rest;
+    if (S.scaler === 4 && effScaler(frcPlan(st)) !== 4) return 'Сейчас работает «Чёткое»: ' + (st.eased.includes('scaler') ? EASE_WHY : 'включена плавность') + rest;
     return `Сейчас: видео ${st.vw}×${st.vh}, вывод ${st.outW}×${st.outH}${rest}`;
   }
 

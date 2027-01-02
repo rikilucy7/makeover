@@ -79,7 +79,7 @@
       } else { st.lastMT = -1; quiet(st); st.frcHard = true; }
       safeRender(true);
     };
-    const usePoll = () => my.slow && !video.paused && S.frc <= 0 && my.pollErr < POLL_ERR && typeof VideoFrame === 'function';
+    const usePoll = () => my.slow && !video.paused && !S.smooth && my.pollErr < POLL_ERR && typeof VideoFrame === 'function';
     const loop = (now, md) => {
       if (st !== my || my.dead) return;
       onFrame(md && md.mediaTime, md && md.expectedDisplayTime);
@@ -102,6 +102,7 @@
       my.pollId = requestAnimationFrame(poll);
     };
     my.vfc = video.requestVideoFrameCallback(loop);
+    netWarm();
     kick();
   }
 
@@ -200,6 +201,7 @@
     anSaid.clear();
     document.documentElement.classList.remove('vx-on');
     st = null;
+    stepSync();
   }
 
   // сбой (шейдер, видеокарта): всё освобождаем и пробуем снова через gpuAgain. st остаётся мёртвым, чтобы tick() не подключал заново сразу
@@ -218,7 +220,12 @@
 
   // кадр сменился не по rVFC (перемотка, новый файл, смена размера): карту HDR считаем заново, без сглаживания с прошлым
   function vidEvent(e) {
-    if (st) { if (e.type === 'seeked') { barsReset(st); LOOK.reset(st); dgWake(st, 'перемотка', false); } easeVideo(st); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; if (st.an && st.an.set) st.an.set.have = false; if (st.dg && st.dg.set) st.dg.set.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
+    if (st && e.type === 'resize' && st.video.videoWidth === st.vw && st.video.videoHeight === st.vh) {      // сдвинулась рамка плеера, кадр прежний
+      // пока рамка плавно едет, это событие приходит каждый кадр экрана; на ходу холст догонит с новым кадром фильма, лишние прогоны не нужны
+      if (st.video.paused) kick();
+      return;
+    }
+    if (st) { if (e.type === 'seeked') { barsReset(st); LOOK.reset(st); dgSeek(st); } easeVideo(st); netWarm(); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; if (st.an && st.an.set) st.an.set.have = false; if (st.dg && st.dg.set) st.dg.set.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
     kick();
   }
 

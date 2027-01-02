@@ -8,6 +8,34 @@
     .vx-toast.vx-corner { left: 20px; transform: none; max-width: 70%; }
 
     .vx-btn.is-err { color: #ff6b6b; }
+    /* «Отладка плавности»: в правом верхнем углу Плеера под окном с данными, видом как оно; под меню и окнами настроек не видна */
+    .vx-step { align-self: stretch; contain: inline-size; min-width: min(30em, 100cqi); box-sizing: border-box; display: flex; flex-direction: column; gap: 0.4em;
+      margin-top: var(--up-gap-4); padding: var(--up-stats-pad); border-radius: var(--up-radius-2); background: var(--up-stats-ground); color: var(--up-over-video-text);
+      font-size: var(--up-stats-size); line-height: var(--up-stats-leading); font-variant-numeric: tabular-nums; text-align: left; text-shadow: none; user-select: none; cursor: default; }
+    @container (width < 600px) { .vx-step { font-size: var(--up-stats-size-narrow); } }
+    .vx-step.is-loose { position: absolute; top: 56px; right: 12px; width: 30em; z-index: 84; }
+    /* окно растаяло вместе с кнопками: полоса встаёт на его место */
+    .up-stats:not([data-up-shown]) ~ .vx-step { order: -1; margin-top: 0; }
+    .up-root[data-up-menu] .vx-step, .up-root[data-up-panel] .vx-step { visibility: hidden; }
+    .vx-step [hidden] { display: none; }
+    /* идёт разбор кадров на паузе: большие кнопки посреди кадра убраны, иначе на небольшом плеере они заезжают под полосу */
+    .up-root:has(.vx-step-row:not([hidden])) .up-mid { visibility: hidden; }
+    .vx-step-state b { font-weight: var(--up-weight-medium); }
+    /* всегда две строки: при листании ничего под подписью не прыгает */
+    .vx-step-label { height: 2lh; overflow: hidden; user-select: text; cursor: copy; }
+    .vx-step-row { display: flex; gap: 0.5em; }
+    .vx-step canvas { display: block; width: 100%; height: 1.4em; touch-action: none; }
+    .vx-step-key { display: flex; flex-wrap: wrap; gap: 0 1em; font-size: var(--up-stats-size-small); }
+    .vx-step-key i { font-style: normal; color: inherit; }
+    .vx-step .k-net { color: var(--up-accent, #d9b56a); }
+    .vx-step .k-real { color: #cfcbc2; }
+    .vx-step .k-miss { color: #ff5a52; }
+    /* на паузе небольшому плееру расшифровка не по высоте: под полосой кнопки в середине кадра */
+    @container (width < 1100px) { .vx-step-row:not([hidden]) ~ .vx-step-key { display: none; } }
+    .vx-step-key i::before { content: '▮ '; }
+    .vx-step button { flex: none; height: 2em; min-width: 2.8em; border: 0; border-radius: var(--up-radius-2); padding: 0 0.9em; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; font: inherit; line-height: 1; cursor: pointer; }
+    .vx-step button[data-save] { margin-left: auto; }
+    .vx-step button:hover { background: var(--up-accent, #2ecc71); color: var(--up-on-accent, #fff); }
 
     .vx-pop [hidden] { display: none !important; }
     .vx-s { display: grid; grid-template-columns: 118px 1fr 40px; align-items: center; gap: var(--rk-s-6); margin: 4px 0; min-height: 22px; color: color-mix(in srgb, var(--rk-on-over) 80%, transparent); }
@@ -28,11 +56,14 @@
     .vx-pop-extra .vx-cols > :first-child { flex-basis: 480px; }
     .vx-now { display: flex; justify-content: space-between; align-items: baseline; gap: var(--rk-s-8); margin: 8px 0 2px; font-size: var(--rk-fs-xl); font-weight: var(--rk-fw-bold); color: var(--up-text-strong, #fff); }
     .vx-now b { font-variant-numeric: tabular-nums; }
-    .vx-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--rk-s-6); margin: 6px 0; }
+    /* «Без стиля» и девять стилей: два ровных ряда по пять, в узком окне пять рядов по два */
+    .vx-styles { container-type: inline-size; }
+    .vx-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--rk-s-6); margin: 6px 0; }
+    @container (width < 430px) { .vx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .vx-tile { min-width: 0; border: 0; padding: 0; background: transparent; color: color-mix(in srgb, var(--rk-on-over) 85%, transparent); font: inherit; font-size: var(--rk-fs-md); line-height: 1.2; text-align: center; cursor: pointer; }
     .vx-tile i { display: block; box-sizing: border-box; aspect-ratio: 16 / 9; border: 3px solid transparent; border-radius: var(--rk-r-xs); background: #000; overflow: hidden; }
     .vx-tile canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
-    .vx-tile span { display: block; margin-top: 4px; min-height: 20px; }
+    .vx-tile span { display: block; margin-top: 4px; min-height: 2.4em; }
     .vx-tile.on { color: var(--up-text-strong, #fff); }
     .vx-tile.on i { border-color: var(--kp-accent, #2ecc71); }
     .vx-before { display: block; width: 100%; margin: 6px 0; border: 0; border-radius: var(--rk-r-xs); padding: 6px; background: color-mix(in srgb, var(--rk-on-over) 8%, transparent); color: var(--rk-on-over); font: inherit; cursor: pointer; touch-action: none; user-select: none; }

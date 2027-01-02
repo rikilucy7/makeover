@@ -1,7 +1,7 @@
 //! цепочка обработки Web Audio
   // ======================================================================
   // Цепочка обработки. Топология постоянная: выключенная функция просто нейтральна (без щелчков).
-  //   вход → [M/S: речь, мягкие «с» + расширение] → [кроссфид] → [бас] → [тихий режим] → [ночь: выравнивание + лимитер] → выход
+  //   вход → [M/S: поправка глухой озвучки (середина), речь, мягкие «с» + расширение] → [кроссфид] → [бас] → [тихий режим] → [ночь: выравнивание + лимитер] → выход
   // ======================================================================
   const TAU = 0.03;                     // сглаживание изменений параметров, с
   function stereoGain(ctx) {
@@ -32,11 +32,14 @@
     spl.connect(mL, 0); spl.connect(mR, 1); spl.connect(sL, 0); spl.connect(sR, 1);
     mL.connect(midBus); mR.connect(midBus); sL.connect(sideBus); sR.connect(sideBus);
     const midHp = biquad(ctx, 'highpass', 0, BW);   // 0 Гц = пропускает без изменений, и фазу тоже
-    const midPres = biquad(ctx, 'peaking', 2000, 0.7, 0);
+    const midPres = biquad(ctx, 'peaking', 2800, 0.9, 0);
     const sideWide = biquad(ctx, 'highshelf', 300, 0.7, 0);
     const sideGain = gainNode(ctx, 1);
     const midOut = gainNode(ctx, 1);
-    midBus.connect(midHp); midHp.connect(midPres); midPres.connect(midOut);
+    // поправка глухой озвучки: 4 фильтра; при нулевом подъёме звук не меняют, и фазу тоже
+    const tone = [0, 1, 2, 3].map(() => biquad(ctx, 'peaking', 1000, 1, 0));
+    [midBus, ...tone, midHp].reduce((from, to) => (from.connect(to), to));
+    midHp.connect(midPres); midPres.connect(midOut);
     sideBus.connect(sideWide); sideWide.connect(sideGain);
     const msMerge = ctx.createChannelMerger(2);
     const sideInv = gainNode(ctx, -1);
@@ -96,19 +99,19 @@
       if (forceFallback) throw new Error('принудительно');
       await ensureWorklet(ctx);
       night = new AudioWorkletNode(ctx, 'kpa-night', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
-      night.port.onmessage = (e) => { if (e.data) { gr.lev = e.data.gr; gr.lim = e.data.lim; } };
+      night.port.onmessage = (e) => { if (e.data) { gr.lev = e.data.gr; gr.lim = e.data.lim; gr.mk = e.data.mk; } };
       night.onprocessorerror = () => { try { onGr && onGr('worklet-error'); } catch (e) { /* ничего */ } };
       qHigh.connect(night);
     } catch (e) {
       mode = 'fallback'; fallbackReason = String((e && e.message) || e);
       night = null;
     }
-    let lev = null;
+    let lev = null, liftG = null;
     let output;
     if (mode === 'worklet') {
       output = night;
     } else {
-      // Запасной путь: компрессор выравнивания (встроенное упреждение Chrome ~6 мс) + мягкий клиппер у −1 дБFS (без задержки).
+      // Запасной путь: компрессор выравнивания (встроенное упреждение Chrome ~6 мс) + «Громче» + мягкий клиппер у −1 дБFS (без задержки).
       // Гашения скримеров здесь нет. Вход WaveShaper обрезается по ±1, поэтому выход не выше потолка.
       lev = ctx.createDynamicsCompressor();
       lev.knee.value = 10; lev.attack.value = 0.005; lev.release.value = 0.25; lev.ratio.value = 1; lev.threshold.value = 0;
@@ -116,12 +119,19 @@
       const a = 0.6, c = Math.pow(10, -1 / 20), cv = new Float32Array(4097);
       for (let i = 0; i < cv.length; i++) { const x = (i / 2048) - 1, ax = Math.abs(x); cv[i] = Math.sign(x) * (ax <= a ? ax : a + (c - a) * Math.tanh((ax - a) / (c - a))); }
       clip.curve = cv;
-      qHigh.connect(lev); lev.connect(clip);
+      liftG = gainNode(ctx, 1);
+      qHigh.connect(lev); lev.connect(liftG); liftG.connect(clip);
       output = clip;
     }
 
     function update(e) {
       const now = ctx.currentTime;
+      // поправка озвучки: тип и частота у фильтра всегда одни, плавно ходит только подъём
+      tone.forEach((b, i) => {
+        const f = e.timbre && e.timbre.filters[i];
+        if (f) { b.type = f.type; b.frequency.value = f.frequency; b.Q.value = f.q; }
+        ramp(b.gain, f ? f.gain : 0, ctx);
+      });
       // речь
       ramp(midHp.frequency, e.speech.on ? e.speech.hp : 0, ctx);
       ramp(midPres.gain, e.speech.on ? e.speech.pres : 0, ctx);
@@ -141,19 +151,21 @@
       ramp(qHigh.gain, e.quiet.on ? e.quiet.high : 0, ctx);
       // ночь
       const n = e.night;
-      const makeup = n.on ? Math.max(0, (-24 - n.T) * (1 - 1 / n.R)) : 0;   // уровень диалога около −24 дБ остаётся прежним
-      gr.mk = makeup;
       if (mode === 'worklet') {
-        night.port.postMessage({ on: n.on, T: n.T, R: n.R, K: n.K, mk: makeup, att: n.att, rel: n.rel, scOn: n.scream, scH: n.scH, ceil: Math.pow(10, -1 / 20) });
+        night.port.postMessage({ on: n.on, T: n.T, R: n.R, K: n.K, lift: e.lift, vol: e.volDb, att: n.att, rel: n.rel, scOn: n.scream, scH: n.scH, ceil: Math.pow(10, -1 / 20) });
       } else {
         lev.threshold.setTargetAtTime(n.on ? n.T : 0, now, TAU);
         lev.ratio.setTargetAtTime(n.on ? n.R : 1, now, TAU);
+        ramp(liftG.gain, Math.pow(10, e.lift / 20), ctx);
+        gr.mk = e.lift;
       }
     }
+    // другой фильм: замер, сколько снимает выравнивание, начинается заново
+    function newFilm() { if (night) night.port.postMessage({ newFilm: true }); }
     function getGr() {
       if (mode === 'worklet') return { lev: gr.lev, lim: gr.lim, mk: gr.mk, ess: gr.ess };
       return { lev: lev.reduction, lim: 0, mk: gr.mk };
     }
     function dispose() { try { input.disconnect(); output.disconnect(); } catch (e) { /* уже отключено */ } }
-    return { input, output, update, getGr, dispose, mode, fallbackReason, set onProcessorError(f) { onGr = f; } };
+    return { input, output, update, newFilm, getGr, dispose, mode, fallbackReason, set onProcessorError(f) { onGr = f; } };
   }

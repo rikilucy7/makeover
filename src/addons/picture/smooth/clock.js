@@ -6,14 +6,16 @@
   const FRC_DELAY = 2.5;        // D в кадрах фильма: пара для показа и поток по ней (и куски сети) готовы с запасом
   const FRC_DEAD = 6;           // мс: расхождение с целью меньше этого не трогаем, иначе ход перестаёт быть ровным
   const FRC_PULL = 0.025;       // быстрее, чем на эту долю скорости, не догоняем
+  const FRC_WARMUP = 12;      // кадров после сброса: отставание берём средним, первый кадр после пуска часто приходит раньше обычного на десятки мс
   const FRC_LOST = 80;          // мс: дальше это уже сбой, встаём на место сразу
 
-  const frcClockNew = () => ({ off: null, shown: null, tick: 0, D: 0 });
+  const frcClockNew = () => ({ off: null, n: 0, shown: null, tick: 0, D: 0 });
 
   // новый кадр фильма: mt = его время (с), edt = когда его показал бы сам <video> (мс), rate = скорость, fi = интервал кадров (мс экрана)
   function frcClockFrame(c, edt, mt, rate, fi) {
     const off = edt - mt * 1000 / rate;
-    if (c.off === null || Math.abs(off - c.off) > 100) c.off = off;
+    if (c.off === null || Math.abs(off - c.off) > 100) { c.off = off; c.n = 1; }
+    else if (c.n < FRC_WARMUP) c.off += (off - c.off) / ++c.n;
     else c.off += 0.02 * Math.max(-12, Math.min(12, off - c.off));
     if (Math.abs(FRC_DELAY * fi - c.D) > 4) c.D = FRC_DELAY * fi;
   }

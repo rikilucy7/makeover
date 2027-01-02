@@ -11,7 +11,7 @@
   const DG_LINE = 1.5 * 0.28;               // порог для линий; 0,28 = доля зерна в среднем по пяти блокам, перекрытым наполовину
   // на коже остаётся эта доля исходного кадра: поры, потерянные в зерне, иначе выглядят как мыло
   const DG_SKIN = 0.3;
-  const DG_BITE = 0.75;                      // резкость выборки накопленного (см. dgSharp)
+  const DG_BITE = 0.75;                      // резкость выборки накопленного (см. wgslSharp): она повторяется каждый кадр
   const DG_LO = -28, DG_PER = 256 / 24;     // гистограмма энергии узора: log2 от 2^-28 до 2^-4, 256 корзин
 
   const DG_LUMA = 'const LW = vec3f(0.2126, 0.7152, 0.0722);';
@@ -147,32 +147,13 @@ ${again ? `      let off = f - ${dgSample('wide', '(vec2f(q) + vec2f(0.5)) / vec
   textureStore(dst, p, vec4f(mix(${dgHintAt(1)}, textureLoad(flow, p, 0).xy, own), 0.0, 0.0));`);
 
   // ---- слияние ---------------------------------------------------------------------------------------------------------------------------
-  // кубическая выборка Киса за пять билинейных. Обычная мылит, а здесь она повторяется каждый кадр и мелкая фактура тает
-  // (поры кожи при дробном сдвиге). a: боковые доли, 0,5 = Catmull-Rom, больше = резче
-  const dgSharp = (a) => `fn sharp(img: texture_2d<f32>, at: vec2f) -> vec4f {
-  let px = 1.0 / vec2f(textureDimensions(img));
-  let c = floor(at - 0.5) + 0.5;
-  let f = at - c;
-  let w0 = f * (-${a} + f * (${2 * a} - ${a} * f));
-  let w3 = f * f * (-${a} + ${a} * f);
-  let w2 = f * (${a} + f * (${3 - 2 * a} - ${2 - a} * f));
-  let w = 1.0 - w0 - w3;
-  let a = (c - 1.0) * px;
-  let b = (c + w2 / w) * px;
-  let d = (c + 2.0) * px;
-  let k = vec4f(w0.x * w.y, w3.x * w.y, w.x * w0.y, w.x * w3.y);
-  let s = ${dgSample('img', 'b')} * w.x * w.y
-    + ${dgSample('img', 'vec2f(a.x, b.y)')} * k.x + ${dgSample('img', 'vec2f(d.x, b.y)')} * k.y
-    + ${dgSample('img', 'vec2f(b.x, a.y)')} * k.z + ${dgSample('img', 'vec2f(b.x, d.y)')} * k.w;
-  return s / (w.x * w.y + k.x + k.y + k.z + k.w);
-}`;
   // прошлый чистый кадр, сдвинутый на место текущего: разница с текущим и счётчик кадров
   // ahead («Пыль и царапины»): тянется следующий кадр, и весит он один голос против всех уже накопленных в cur
   const dgWarpSrc = (ahead) => dgKernel([dgSamp, dgTex('cur'), dgTex('prev'), dgTex('flow'), dgUni, dgOut('dst')], `${ahead ? '  _ = u.reset;\n' : `  if (u.reset > 0.5) { textureStore(dst, p, vec4f(0.0, 0.0, 0.0, 1.0)); return; }
 `}  let f = ${dgSample('flow', 'uv')}.xy * 4.0;
   let m = sharp(prev, vec2f(p) + 0.5 + f);
   let now = textureLoad(cur, p, 0);
-  textureStore(dst, p, vec4f(m.rgb - now.rgb, ${ahead ? '1.0 / max(now.a, 1.0)' : `clamp(m.a, 1.0, ${DG_CAP}.0)`}));`, 'dst', DG_U + '\n' + dgSharp(ahead ? 0.5 : DG_BITE));
+  textureStore(dst, p, vec4f(m.rgb - now.rgb, ${ahead ? '1.0 / max(now.a, 1.0)' : `clamp(m.a, 1.0, ${DG_CAP}.0)`}));`, 'dst', DG_U + '\n' + wgslSharp(ahead ? 0.5 : DG_BITE));
   // разница: крупное (окно 5×5, девять билинейных выборок) и яркостная разница, сглаженная 3×3 (четыре)
   const dgBandsSrc = () => {
     const five = [[-1.5, 0.4], [0, 0.2], [1.5, 0.4]];

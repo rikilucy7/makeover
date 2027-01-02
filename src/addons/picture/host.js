@@ -27,7 +27,7 @@
     toast(flip(S.hdr, (on) => set('hdr', on)) ? 'HDR: вкл' : 'HDR: выкл');
   }
   function toggleSmooth() {
-    toast(flip(S.frc > 0, (on) => frcSet('frc', on ? S.frcLast || 2 : 0)) ? 'Плавность: ' + FRC_NAMES[S.frc] : 'Плавность: выкл');
+    toast(flip(S.smooth, (on) => frcSwitch(on)) ? 'Плавность: вкл' : 'Плавность: выкл');
   }
   // решает только за этот фильм (сериал): когда включать на остальных, выбирают в окне «Аниме»
   function toggleAnime() {
