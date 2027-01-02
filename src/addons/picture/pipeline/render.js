@@ -49,7 +49,7 @@
     const dg = degrain ? dgFrame(st, dust, newFrame) : null;
     const pre = an || dg;                           // готовый кадр вместо <video> на входе главного прохода
     if (pre) P.chromaK = 0;                         // цвет уже прошёл через сеть или чистку: сетка хромы видео тут ни при чём
-    const frcR = frcL ? frcEnsure(st, frcL === 3) : null;
+    const frcR = frcL ? frcEnsure(st, frcL) : null;
     if (frcR && newFrame) st.frc.srcN++;
     const hdr = cfgCanvas(st, hdrC && !hIdle, hdrC);
     if (hdrC) hdrEnsure(st);

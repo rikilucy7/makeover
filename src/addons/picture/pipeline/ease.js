@@ -58,7 +58,7 @@
   const QUALITY_WAIT = 15000;       // столько ждём эффекта от 1080p, прежде чем снимать видимое
   const easeQ = () => UW.__uniplayer?.quality;      // у старого Плеера его нет: всё как без договора
   // кадры уже сейчас опаздывают, хоть и не так, чтобы что-то снимать: на 4K не хватит точно
-  const tight = (s) => !tilesOn(s) && s.lagLog.length >= LAG_MIN && performance.now() - s.lagLog[s.lagLog.length - 1][0] < LAG_WINDOW && lagShare(s, lagLimit(s)) > CALM_SHARE;
+  const tight = (s) => !netOn(s) && s.lagLog.length >= LAG_MIN && performance.now() - s.lagLog[s.lagLog.length - 1][0] < LAG_WINDOW && lagShare(s, lagLimit(s)) > CALM_SHARE;
   // true / false = слежу за нагрузкой, тяжело / справляюсь; null = не слежу, за потерями на 4K смотрит сам Плеер
   function easeTell() {
     const Q = easeQ();
@@ -169,7 +169,7 @@
   }
 
   const lagSpan = (s) => (s.lagLog.length ? s.lagLog[s.lagLog.length - 1][0] - s.lagLog[0][0] : 0);
-  const tilesOn = (s) => frcPlan(s) > 0 && frcEff(s) === 6;   // «С нейросетью» сама держит очередь длинной и облегчает себя сама (frcSecond): по отставанию не судим
+  const netOn = (s) => frcPlan(s) > 0 && frcEff(s) === 6;   // «С нейросетью» сама держит очередь длинной и облегчает себя сама (frcSecond): по отставанию не судим
   // большинство кадров за последние HEAVY_MS опаздывает намного: ждать по шагу незачем, сразу обычное видео
   function heavy(s, now) {
     if (lagSpan(s) < HEAVY_MS) return false;
@@ -202,7 +202,7 @@
     dropSeen(cur, now);
     if (cur === st && anDrop(cur)) return;        // «Аниме» на «Авто» сначала уменьшает свою сеть
     if (!S.autoEase || cur !== st) return;
-    const share = lagShare(cur, lagLimit(cur)), rife = tilesOn(cur), can = (x) => !cur.eased.includes(x[0]) && !(cur.vain[x[0]] > now) && x[1]();
+    const share = lagShare(cur, lagLimit(cur)), rife = netOn(cur), can = (x) => !cur.eased.includes(x[0]) && !(cur.vain[x[0]] > now) && x[1]();
     const isLate = !rife && late(cur, share), hard = !rife && heavy(cur, now), judge = lateLong(cur, now, isLate || hard);
     let steps = [], isHeavy = false;
     const back = EASE_STEPS.find((x) => x[0] === EASE.last);
@@ -287,7 +287,7 @@
   // репетиция: кадры считаются за видео, холст ещё не виден. Успевает: показываем, нет: зритель ничего не заметил, ждём дольше
   function checkTrial(cur, now) {
     if (lagSpan(cur) < TRIAL_MS * 0.8 && now - cur.trial < TRIAL_MS * 3) return;
-    const ok = tilesOn(cur) || (cur.lagLog.length >= 12 && lagShare(cur, lagLimit(cur)) < LAG_SHARE);
+    const ok = netOn(cur) || (cur.lagLog.length >= 12 && lagShare(cur, lagLimit(cur)) < LAG_SHARE);
     cur.trial = 0;
     EASE.backT = now; EASE.last = 'canvas';
     if (ok) { cur.soft = true; easeNote('возвращено: ' + EASE_STEPS.find((x) => x[0] === 'canvas')[2], { wait: Math.round(holdOf('canvas') / 1000) }); }

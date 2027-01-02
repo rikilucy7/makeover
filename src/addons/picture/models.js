@@ -95,7 +95,7 @@
   // модель появилась или пропала: то, что от неё зависит, перечитывает хранилище без перезагрузки страницы
   async function mdApply(id) {
     if (id === 'depth') DEPTH.has();
-    else { tlStop(); if (st && st.frc) st.frc.have = false; }
+    else { netStop(); if (st && st.frc) st.frc.have = false; }
     syncUi();
     kick();
   }

@@ -1,10 +1,10 @@
 //! плавность: ресурсы, поток, показ на частоте экрана, задержка звука (__vxFrc)
   // ======================================================================
   // Плавность (интерполяция кадров): ресурсы, кадр, показ на частоте экрана, авто-облегчение
-  // Уровни: 0 Выкл · 2 «Обычная» (классика) · 6 «С нейросетью»: классика с уточнением на 1/2 кадра (3, на нём же уровень стоит без модели и на слабом
-  // компьютере) плюс куски RIFE на трудных тайлах.
+  // Уровни: 0 Выкл · 2 «Обычная» (классика) · 6 «С нейросетью» (поток и маску считает RIFE, net.js; классика не считается) · 3 классика с
+  // уточнением на 1/2 кадра: на нём уровень 6 стоит, пока нет весов, и на слабом компьютере.
   // Выкл = ровно прежний путь (ни ресурсов, ни проходов, ни rAF-цикла). Включено: цепочка vx считается на кадр видео, как раньше; результат
-  // ложится в очередь из четырёх кадров, для каждой соседней пары считается поток движения туда и обратно на кадре 1/4. Что показывать,
+  // ложится в очередь из четырёх кадров, для каждой соседней пары считается поток движения туда и обратно. Что показывать,
   // решают свои часы (clock.js): на каждый кадр экрана варп берёт из очереди пару вокруг этого времени и строит кадр из ближайшего настоящего.
   // Картинка идёт с отставанием FRC_DELAY кадров фильма; на столько же задерживает звук «Плеер: звук».
   // ======================================================================
@@ -30,6 +30,7 @@
       conf: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_FCONF), entryPoint: 'cs' } }),
       stat: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_FSTAT), entryPoint: 'cs' } }),
       med: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_FMED), entryPoint: 'cs' } }),
+      net: mk(FS_NET, FRC_FMT),
     };
     device.popErrorScope().then((e) => {
       g.frcBuilding = false;
@@ -44,57 +45,43 @@
     hz: 60, rafDt: 16.7, lastRaf: 0, rafId: 0, lastDraw: 0, miss: [], cap: 99, back: [], hold: BACK_HOLD, backT: -1e9, calmT: 0, have: false,
     q: [], iq: 0, clock: frcClockNew(), n: 0, next: 0, seen: [], lastKey: '', drawnOn: '',
     srcN: 0, drawN: 0, srcFps: 0, outFps: 0, msFlow: 0, msDraw: 0, easeT: 0, key: '', fin: null, post: [], stat: null, pressure: '', skipped: 0,
-    res: null, tl: null, tlOn: false, tlStep: 0, tlWin: null,
+    res: null, netOn: false, netLow: false, netWin: null,
   });
 
   function frcFreeRes(fr) {
-    tlFreeFrame(fr);
     const r = fr.res;
     if (!r) return;
-    for (const t of [r.out, r.dummy, ...r.Q.flat(), ...r.F[0], ...r.F[1], ...r.P, ...r.slot.flatMap((x) => [x.R, ...x.M, x.conf, ...x.hdr])]) t.destroy();
-    for (const b of [r.fst, ...r.slot.flatMap((x) => [x.st, x.rb]), ...r.ubFP, r.ubWarp, r.ubStat, r.ubConf, r.ubHalf]) b.destroy();
+    for (const t of [...r.own, ...r.slot.flatMap((x) => x.hdr)]) t.destroy();
     for (const t of r.timers) { t.qs.destroy(); t.buf.destroy(); t.rb.destroy(); }
     fr.res = null; fr.fin = null; fr.have = false; fr.q.length = 0;
   }
 
   function frcFree(s) { if (s.frc) { s.frc.dead = true; frcFreeRes(s.frc); } }
 
-  // ресурсы под размеры обработки (pw×ph), кадра 1/4 (qw×qh) и режим (plus = есть уточнение на 1/2 кадра)
-  function frcEnsure(s, plus) {
+  // ресурсы под размеры обработки (pw×ph), кадра 1/4 (qw×qh) и уровень: у нейросети свои текстуры пары, у классики пирамида и поток
+  function frcEnsure(s, lvl) {
     const fr = s.frc;
-    const key = [s.pw, s.ph, s.qw, s.qh, s.vw, s.vh, plus ? 1 : 0].join();
+    const key = [s.pw, s.ph, s.qw, s.qh, s.vw, s.vh, lvl, lvl === 6 ? NET.net.key : ''].join();
     if (fr.res && fr.key === key) return fr.res;
     frcFreeRes(fr);
     fr.key = key;
-    const { device, sampler } = gpu;
-    const P = gpu.frcP;
-    const T = (w, h, extra = 0, format = 'rgba16float') => device.createTexture({ size: [Math.max(1, w), Math.max(1, h)], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | extra });
-    const L = [];
-    if (plus) L.push({ half: true, w: Math.max(1, Math.round(s.vw / 2)), h: Math.max(1, Math.round(s.vh / 2)), stride: 4, iters: 3 });
-    let w = s.qw, h = s.qh;
-    const strides = [FRC_S0, 4, 4], its = [2, 3, 3];
-    for (let i = 0; i < 3; i++) { L.push({ q: i, w, h, stride: strides[i], iters: its[i] }); w = Math.ceil(w / 2); h = Math.ceil(h / 2); }
-    for (const l of L) { l.cw = Math.ceil(l.w / l.stride); l.ch = Math.ceil(l.h / l.stride); }
-    const cells = (l, extra = 0) => device.createTexture({ size: [l.cw, l.ch], format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | extra });
+    const { device } = gpu;
+    const own = [];
+    const keep = (x) => { own.push(x); return x; };
+    const T = (w, h, extra = 0, format = 'rgba16float') => keep(device.createTexture({ size: [Math.max(1, w), Math.max(1, h)], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | extra }));
     const small = (size, usage) => device.createBuffer({ size, usage });
-    const ub = (size) => small(size, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+    const buf = (size, usage) => keep(small(size, usage));
     const r = {
-      L, plus,
+      own,
+      net: lvl === 6 ? NET.net : null,
       slot: Array.from({ length: FRC_QUEUE }, () => ({
         R: T(s.pw, s.ph, 0, FRC_FMT),
-        M: [cells(L[0]), cells(L[0])],                                     // поток пары с предыдущим кадром (A→B, B→A) после медианы выбросов
-        conf: cells(L[0]),
-        st: small(64, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST),   // статистика этой пары
-        rb: small(64, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST), rbBusy: false,
+        st: buf(64, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC),      // статистика этой пары; у нейросети решение о ней
+        rb: buf(64, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST), rbBusy: false,
         hdr: [],                                                           // карты HDR этого кадра (создаются по первой копии)
       })),
       out: T(s.pw, s.ph, 0, FRC_FMT),
-      dummy: T(1, 1),
-      Q: [0, 1].map(() => L.map((l) => T(l.w, l.h))),
-      F: [0, 1].map(() => L.map((l) => cells(l, GPUTextureUsage.COPY_SRC))),       // [0] = A→B, [1] = B→A
-      P: [0, 1].map(() => device.createTexture({ size: [L[L.length - 1].cw, L[L.length - 1].ch], format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST })),   // поток грубейшего уровня прошлой пары: предсказатель
-      fst: small(64, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC),
-      ubFP: L.map(() => ub(64)), ubWarp: ub(48), ubStat: ub(48), ubConf: ub(16), ubHalf: ub(16),
+      ubWarp: buf(48, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST),
       bgWarp: new Map(),
       timers: gpu.ts ? [0, 1, 2].map(() => ({
         qs: device.createQuerySet({ type: 'timestamp', count: 2 }),
@@ -103,6 +90,40 @@
       })) : [],
     };
     for (const t of r.timers) { t.b = { querySet: t.qs, beginningOfPassWriteIndex: 0 }; t.e = { querySet: t.qs, endOfPassWriteIndex: 1 }; }
+    if (r.net) {
+      for (const x of r.slot) for (const k of ['F', 'M']) x[k] = T(r.net.W, r.net.H, GPUTextureUsage.STORAGE_BINDING);
+    } else frcFlowRes(s, r, lvl === 3, T, buf);
+    r.outView = r.out.createView();
+    fr.res = r;
+    fr.have = false;
+    return r;
+  }
+
+  // классика: пирамида, поток и его привязки (plus = есть уточнение на 1/2 кадра)
+  function frcFlowRes(s, r, plus, T, buf) {
+    const { device, sampler } = gpu;
+    const P = gpu.frcP;
+    const L = [];
+    if (plus) L.push({ half: true, w: Math.max(1, Math.round(s.vw / 2)), h: Math.max(1, Math.round(s.vh / 2)), stride: 4, iters: 3 });
+    let w = s.qw, h = s.qh;
+    const strides = [FRC_S0, 4, 4], its = [2, 3, 3];
+    for (let i = 0; i < 3; i++) { L.push({ q: i, w, h, stride: strides[i], iters: its[i] }); w = Math.ceil(w / 2); h = Math.ceil(h / 2); }
+    for (const l of L) { l.cw = Math.ceil(l.w / l.stride); l.ch = Math.ceil(l.h / l.stride); }
+    const cells = (l, extra = 0) => T(l.cw, l.ch, GPUTextureUsage.STORAGE_BINDING | extra);
+    const ub = (size) => buf(size, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+    for (const x of r.slot) {
+      x.M = [cells(L[0]), cells(L[0])];                                      // поток пары с предыдущим кадром (A→B, B→A) после медианы выбросов
+      x.conf = cells(L[0]);
+    }
+    Object.assign(r, {
+      L, plus,
+      dummy: T(1, 1),
+      Q: [0, 1].map(() => L.map((l) => T(l.w, l.h))),
+      F: [0, 1].map(() => L.map((l) => cells(l, GPUTextureUsage.COPY_SRC))),       // [0] = A→B, [1] = B→A
+      P: [0, 1].map(() => T(L[L.length - 1].cw, L[L.length - 1].ch, GPUTextureUsage.COPY_DST)),   // поток грубейшего уровня прошлой пары: предсказатель
+      fst: buf(64, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC),
+      ubFP: L.map(() => ub(64)), ubStat: ub(48), ubConf: ub(16), ubHalf: ub(16),
+    });
     L.forEach((l, i) => {
       const c = L[i + 1];
       device.queue.writeBuffer(r.ubFP[i], 0, new Float32Array([l.w, l.h, l.cw, l.ch, l.stride, l.iters, FRC_R, c ? 1 : 0,
@@ -122,10 +143,6 @@
     r.bgStat = [0, 1].map((b) => bg(P.stat, [V(r.F[0][si]), V(r.Q[1 - b][si + 1]), V(r.Q[b][si + 1]), { buffer: r.fst }, { buffer: r.ubStat }, V(r.F[1][si])]));
     r.bgMed = r.slot.map((x) => [0, 1].map((dir) => bg(P.med, [V(r.F[dir][0]), V(x.M[dir])])));
     r.bgConf = r.slot.map((x) => bg(P.conf, [V(x.M[0]), V(x.M[1]), { buffer: r.ubConf }, V(x.conf)]));
-    r.outView = V(r.out);
-    fr.res = r;
-    fr.have = false;
-    return r;
   }
 
   // источник вместо ресурсов, пока шейдеры строятся или сломаны
@@ -135,19 +152,18 @@
   const frcEff = (s) => Math.min(S.frc | 0, s.frc ? s.frc.cap : 99);
   function frcPlan(s) {
     const fr = s.frc;
-    frcBySize(s);
     const lvl = frcEff(s);
     if (!S.on || lvl <= 0 || !gpu || frcErr()) return 0;
     if (!frcInit()) return 0;
     const fps = 1000 / s.fi;
     const target = S.frcFps ? Math.min(S.frcFps, fr.hz * 1.05) : fr.hz;
     if (fps < 8 || fps > target * 0.85) return 0;
-    // «С нейросетью»: уточнённая классика везде, куски RIFE на трудных тайлах; пока сеть не готова (нет весов, строится, ошибка) — только классика
-    const tlOn = lvl === 6 && tlReady(s);
-    const built = tlOn && !fr.tlOn;
-    fr.tlOn = tlOn;
+    if (lvl !== 6) { fr.netOn = false; return lvl; }
+    // пока сеть не готова (нет весов, строится, ошибка), стоит классика с уточнением
+    const netOn = netReady(s), built = netOn && !fr.netOn;
+    fr.netOn = netOn;
     if (built) frcSettle(s);                       // сеть только что построена: рывки сборки не в счёт
-    return lvl === 6 ? 3 : lvl;
+    return netOn ? 6 : 3;
   }
 
   function frcOff(s) {
@@ -249,6 +265,12 @@
     frcClockFrame(fr.clock, s.frameShown || performance.now(), mt, rate, s.fi);
     frcCopy(enc, src, slot);
     frcKeepHdr(enc, fr, slot);
+    if (r.net) {                                   // поток и маску считает нейросеть, после отправки кадра
+      if (first) { fr.have = true; return; }
+      e.ok = true;
+      fr.post.push(() => netRun(s, e, prev.n, n));
+      return;
+    }
     const a = 1 - fr.iq;                           // буфер пирамиды позапрошлого кадра: в него пишем новый
     const tm = first ? null : frcTimer(fr);
     let tb = tm ? tm.b : null;
@@ -260,7 +282,7 @@
       } else pass(enc, l.q === 0 ? P.fp0 : P.fpn, r.bgPyr[a][i], r.Q[a][i], take());
     });
     fr.iq = a;
-    if (first) { fr.have = true; fr.prevOK = false; tlReset(fr); return; }
+    if (first) { fr.have = true; fr.prevOK = false; return; }
     e.ok = true;
     const lastL = r.L.length - 1;
     device.queue.writeBuffer(r.ubFP[lastL], 48, new Float32Array([fr.prevOK ? 1 : 0, 0, 0, 0]));
@@ -298,7 +320,6 @@
         slot.rbBusy = false;
       }).catch(() => { slot.rbBusy = false; }));
     }
-    if (fr.tlOn) tlFrame(enc, s, prev.n, n);        // куски RIFE (уровень 6): карта трудности и чтение тайлов
     if (tm) {                                       // метка конца: крошечный проход (метки на compute-проходах Dawn/Metal портят соседние результаты)
       pass(enc, P.fp0, r.bgPyr[a][r.plus ? 1 : 0], r.dummy, tm.e);
       frcTimerEnd(enc, tm);
@@ -321,31 +342,35 @@
   }
   // кадр экрана в fr.res.out; возвращает, что показано
   function frcWarp(enc, s, now, ts) {
-    const fr = s.frc, r = fr.res, L0 = r.L[0];
+    const fr = s.frc, r = fr.res;
     const pos = frcPosition(s, now);
-    const pairOK = pos.a !== pos.b && pos.b.ok;
-    frcSeen(fr, pos, pairOK);
-    if (fr.tlOn && fr.tl && fr.tl.res === r) { tlWarp(enc, s, pos, pairOK, ts); return pos; }
-    gpu.device.queue.writeBuffer(r.ubWarp, 0, frcWarpU(s, pos.x, 0, pairOK));
+    const pairOK = pos.a !== pos.b && pos.b.ok, e = pos.b;
+    // пара сети решается один раз, перед первой промежуточной фазой: не успела, значит вся без движения
+    if (r.net && pairOK && e.move === undefined && pos.x >= 0.002) { e.move = !!e.ready; if (!e.move) NET.late++; }
+    const moves = r.net ? pairOK && !!e.move : pairOK;
+    frcSeen(fr, pos, moves);
+    gpu.device.queue.writeBuffer(r.ubWarp, 0, r.net ? new Float32Array([pos.x, moves ? 1 : 0, 0, 0]) : frcWarpU(s, pos.x, moves));
+    const pipe = r.net ? gpu.frcP.net : gpu.frcP.warp;
     const key = pos.a.n * FRC_QUEUE + pos.b.n;
     let bg = r.bgWarp.get(key);
-    if (!bg) r.bgWarp.set(key, bg = frcWarpBind(s, gpu.frcP.warp, r.ubWarp, pos.a.n, pos.b.n));
-    pass(enc, gpu.frcP.warp, bg, r.out, ts);
+    if (!bg) r.bgWarp.set(key, bg = frcWarpBind(s, pipe, pos.a.n, pos.b.n));
+    pass(enc, pipe, bg, r.out, ts);
     return pos;
   }
-  // uniform и привязки FS_WARP (общие с кусками сети); score: не кадр, а карта трудности
-  function frcWarpU(s, x, score, pairOK) {
+  // uniform FS_WARP
+  function frcWarpU(s, x, pairOK) {
     const L0 = s.frc.res.L[0];
     return new Float32Array([
-      x, 0, score, pairOK ? 1 : 0,
+      x, 0, 0, pairOK ? 1 : 0,
       1 / L0.w, 1 / L0.h, L0.w / (L0.cw * L0.stride), L0.h / (L0.ch * L0.stride),
       1 / s.pw, 1 / s.ph, 0, 0,
     ]);
   }
-  function frcWarpBind(s, pipe, ub, a, b) {
+  function frcWarpBind(s, pipe, a, b) {
     const r = s.frc.res, A = r.slot[a], B = r.slot[b], V = (t) => t.createView();
-    return gpu.device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [gpu.sampler, V(A.R), V(B.R), V(B.M[0]), V(B.M[1]), { buffer: ub }, { buffer: B.st }, V(B.conf)]
-      .map((resource, binding) => ({ binding, resource })) });
+    const pair = r.net ? [V(B.F), V(B.M), { buffer: r.ubWarp }, { buffer: B.st }]
+      : [V(B.M[0]), V(B.M[1]), { buffer: r.ubWarp }, { buffer: B.st }, V(B.conf)];
+    return gpu.device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [gpu.sampler, V(A.R), V(B.R), ...pair].map((resource, binding) => ({ binding, resource })) });
   }
 
   // показ без нового кадра видео (кадр экрана между кадрами видео): варп + итоговый проход
@@ -417,13 +442,13 @@
     if (!fr.back.length) return;
     if (missShare(fr) >= MISS_CALM || fr.pressure === 'serious' || fr.pressure === 'critical'
       || droppedRecent(s) >= DROP_LIMIT || (s.lagLog.length >= CALM_MIN && lagShare(s, calmLimit(s)) > CALM_SHARE)
-      || (fr.tlOn && TL.ms > 0.85 * s.fi)) { fr.calmT = now; return; }
+      || (fr.netOn && NET.ms > 0.85 * s.fi)) { fr.calmT = now; return; }
     if (now - fr.calmT < fr.hold) return;
     const cap = fr.cap;
     Object.assign(fr, fr.back.pop());
     fr.backT = fr.calmT = now;
     frcSettle(s);
-    if (fr.cap !== cap) fr.have = false;          // доля кусков растёт на ходу, без перезапуска часов
+    if (fr.cap !== cap) fr.have = false;          // размер сети меняется на ходу, без перезапуска часов
     easeNote('возвращено: плавность', { уровень: frcEff(s), wait: Math.round(fr.hold / 1000) });
     frcSyncUi();
     kick();
@@ -434,43 +459,24 @@
     const fr = s.frc, now = performance.now();
     s.quietUntil = Math.max(s.quietUntil, now + FRC_SETTLE);
     easeFresh(s, now);
-    fr.easeT = TL.from = now;
+    fr.easeT = NET.from = now;
     fr.miss.length = 0;
-    fr.msFlow = 0; fr.msDraw = 0; fr.tlWin = null; TL.ms = 0;
+    fr.msFlow = 0; fr.msDraw = 0; fr.netWin = null; NET.ms = 0;
   }
   // настройку плавности или фильм сменили: облегчение начинается с чистого листа
-  function frcFresh(fr) { fr.cap = 99; fr.tlStep = 0; fr.back.length = 0; fr.hold = BACK_HOLD; fr.big = undefined; fr.no4k = false; }
-  // настоящее 4K важнее кусков сети: выше 1440 строк сначала «Классика»; сеть вернётся обычным порядком после спокойствия, если на
-  // меньшем размере укладывалась с запасом и на этом фильме в 4K ещё не подводила. Ниже 1440 сеть возвращается сразу
-  const FRC_BIG = 1440, FRC_BIG_ROOM = 0.6;
-  function frcBySize(s) {
-    const fr = s.frc, big = s.video.videoHeight > FRC_BIG;
-    if (big === fr.big || !s.video.videoHeight) return;
-    const switched = fr.big !== undefined, slow = fr.msSmall > FRC_BIG_ROOM * s.fi;
-    if (big) fr.small = { cap: fr.cap, tlStep: fr.tlStep, back: fr.back };   // как было на меньшем размере, вместе с тем, что ещё вернуть
-    const trial = !fr.no4k && !slow ? [{ cap: 99, tlStep: TL_STEPS.length - 1 }] : [];
-    Object.assign(fr, big ? { cap: 3, tlStep: 0, back: trial } : fr.small || { cap: 99, tlStep: 0, back: [] }, { big, hold: BACK_HOLD, calmT: performance.now() });
-    if (switched) frcSettle(s);
-  }
+  function frcFresh(fr) { fr.cap = 99; fr.netLow = false; fr.back.length = 0; fr.hold = BACK_HOLD; }
 
-  // ступенью ниже (судья самой плавности и общее облегчение)
+  // ступенью ниже (судья самой плавности и общее облегчение): у нейросети сначала меньший размер, потом общий путь снятия плавности
   function frcLower(s) {
     const fr = s.frc, now = performance.now();
-    if (fr.big && fr.tlOn && fr.cap > 3) {          // сеть не потянула 4K: без неё до конца фильма в этом размере
-      fr.no4k = true; fr.cap = 3; fr.back.length = 0;
-      frcSettle(s); fr.have = false; frcSyncUi();
-      easeNote('облегчено: плавность', { уровень: frcEff(s) });
-      return;
-    }
     const cur = frcEff(s);
     if (now - fr.backT < BACK_HOLD) fr.hold = Math.min(BACK_HOLD_MAX, fr.hold * 2);
     else if (now - fr.backT > BACK_FORGET) fr.hold = BACK_HOLD;
-    fr.back.push({ cap: fr.cap, tlStep: fr.tlStep });
+    fr.back.push({ cap: fr.cap, netLow: fr.netLow });
     fr.calmT = now;
-    if (fr.tlOn && fr.cap > 3) tlEaseNext(fr);   // куски RIFE: сначала меньшая доля тайлов, потом без кусков
-    else fr.cap = cur === 6 ? 3 : cur === 3 ? 2 : 0;
+    if (fr.netOn && !fr.netLow) fr.netLow = true;
+    else { fr.cap = cur === 6 ? 3 : cur === 3 ? 2 : 0; fr.have = false; }
     frcSettle(s);
-    fr.have = false;
     frcSyncUi();
     easeNote('облегчено: плавность', { уровень: frcEff(s) });
   }
@@ -483,27 +489,24 @@
     const fr = s.frc;
     fr.srcFps = fr.srcN; fr.srcN = 0;
     fr.outFps = fr.drawN; fr.drawN = 0;
-    TL.drawWin.push([TL.drawN, TL.drawOn]); TL.drawN = 0; TL.drawOn = 0;
-    if (TL.drawWin.length > 5) TL.drawWin.shift();
     const now = performance.now();
     if (s.video.currentSrc !== fr.film) { fr.film = s.video.currentSrc; frcFresh(fr); }
     while (fr.miss.length && now - fr.miss[0] > 5000) fr.miss.shift();
     if (S.frc > 0) frcPublish(frcPlan(s) && fr.have ? fr.clock.D : 0);
     if (s.video.paused || document.hidden || now < s.quietUntil || !S.autoEase) { fr.calmT = now; fr.miss.length = 0; return; }
-    if (!fr.big && fr.tlOn && TL.ms) fr.msSmall = TL.ms;   // прогноз для 4K: кусков там столько же
     if (!frcPlan(s)) { frcBack(s, now); return; }        // облегчение убавило плавность до нуля: ждём спокойствия без неё
     if (!fr.have) return;
     if (now - fr.easeT < FRC_EASE_COOLDOWN) return;
     const util = (fr.msFlow * fr.srcFps + fr.msDraw * fr.outFps) / 1000;
     // одно время видеокарты не повод: свободная сбавляет частоту, и метки завышены. Нужны и пропущенные показы
     let heavy = fr.miss.length >= 4 && (util > FRC_COSTLY || fr.msFlow > s.fi * 0.6 || droppedRecent(s) >= dropLimit(s));   // потери видео вместе с пропусками: перегрузка настоящая
-    if (fr.tlOn) {                               // куски RIFE: сеть не укладывается в интервал пары или не успевает брать пары (скользящее окно ~5 с)
-      const w = fr.tlWin || (fr.tlWin = []);
-      w.push([TL.jobs, TL.skipped]);
+    if (fr.netOn) {                              // сеть не укладывается в интервал пары или не успевает к показу (скользящее окно ~5 с)
+      const w = fr.netWin || (fr.netWin = []);
+      w.push([NET.jobs, NET.skipped + NET.late]);
       if (w.length > 6) w.shift();
       const dj = w[w.length - 1][0] - w[0][0], dd = w[w.length - 1][1] - w[0][1];
-      heavy = heavy || TL.ms > 0.95 * s.fi || (dj + dd >= 24 && dd / (dj + dd) > 0.3);   // TL.ms — время с ожиданием очереди (не чистая цена), поэтому порог высокий: ступень вниз при задержке, не успевающей за парой
-    } else fr.tlWin = null;
+      heavy = heavy || NET.ms > 0.95 * s.fi || (dj + dd >= 24 && dd / (dj + dd) > 0.1);   // NET.ms — время с ожиданием очереди (не чистая цена), поэтому порог высокий
+    } else fr.netWin = null;
     if (heavy || missShare(fr) >= MISS_MANY || fr.pressure === 'serious' || fr.pressure === 'critical') {
       frcLower(s);
     } else frcBack(s, now);

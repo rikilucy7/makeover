@@ -1,4 +1,4 @@
-//! шейдеры плавности: пирамида, поток, статистика, медиана, перенос кадра, тайлы RIFE
+//! шейдеры плавности: пирамида, поток, статистика, медиана, перенос кадра, нейросеть
   // ======================================================================
   // Плавность (интерполяция кадров), 0.10.0: шейдеры
   // Цепочка vx считается на кадр видео, как раньше. Поток движения (DIS-подобный: патчи 8×8, пирамида 1/4 → 1/8 → 1/16, вперёд и назад)
@@ -50,39 +50,14 @@ fn Y0(c: vec2i) -> f32 { let d = vec2i(textureDimensions(src)); return textureLo
 
   // варп: кадр между A и B в положении x. Берётся один ближайший настоящий кадр и сдвигается по своему потоку; там, где он не годен
   // (фон закрыт или открылся), берётся соседний. Сомневаемся: меньше сдвиг, а не смесь. Неподвижные надписи не двигаются.
-  const FS_WARP_LIB = /* wgsl */ `
+  const FS_WARP = /* wgsl */ `
+/*@include ../shaders/smooth/still.wgsl*/
 /*@include ../shaders/smooth/fs-warp.wgsl*/`;
-  const FS_WARP = FS_WARP_LIB + `
-@fragment fn fs(vin: VO) -> @location(0) vec4f { return vec4f(warpAt(vin.uv).rgb, 1.0); }`;
 
-  // «С нейросетью» (куски RIFE): тот же варп + (1) w.a.z = 1: карта трудности (расхождение сдвинутых кадров; по ней выбираются тайлы),
-  // (2) поверх результата вклеиваются куски RIFE: поток и маска сети на t = ½ лежат в атласе, для положения x поток масштабируется
-  // линейно (в A: ×2x, в B: ×2(1−x)), кадры берутся прямо из очереди A/B (резче, чем собственный выход сети).
-  const FS_TL_DECL = /* wgsl */ `
-/*@include ../shaders/smooth/fs-tl-decl.wgsl*/
-`;
-  const FS_WARP_TL = FS_WARP_LIB + FS_TL_DECL + `
-@fragment fn fs(vin: VO) -> @location(0) vec4f {
-  let uv = vin.uv;
-  let r = warpAt(uv);
-  if (w.a.z > 0.5) { return vec4f(1.0 - r.a, 0.0, 0.0, 1.0); }
-  var o = r.rgb;
-  if (tl.a.x > 0.5 && w.a.w * fst[1] * (1.0 - fst[11]) > 0.001) {     // на склейке кусков нет: показывается ближайший кадр
-    let rr = tlRife(uv, uv / w.c.xy, w.a.x);
-    o = mix(o, rr.rgb, rr.a);
-  }
-  return vec4f(o, 1.0);
-}`;
-
-  // карта трудности по тайлам: среднее по 16×16 отсчётам карты 1/4 кадра (тайл 64 px)
-  const CS_TLS = /* wgsl */ `
-/*@include ../shaders/smooth/cs-tls.wgsl*/`;
-
-  // вход сети: кроп C×C вокруг блока из кадров A и B (повтор края кадра), vec4<T> [кроп][A/B][C·C]
-  const tlXSrc = (C, f16) => `${f16 ? 'enable f16;\n' : ''}alias T = ${f16 ? 'f16' : 'f32'};
-/*@include ../shaders/smooth/tl-in.wgsl*/`;
-
-  // выход сети: поток (в A и в B) и маска (сигмоида) внутренней области блока в атлас
-  const tlESrc = (C) => `
-/*@include ../shaders/smooth/tl-out.wgsl*/`;
-
+  // «С нейросетью»: пара для сети (вход, решение, выход) и показ по её потоку и маске
+  const netPairSrc = ({ W, H, PW, PH, N }, f16) => `${f16 ? 'enable f16;\n' : ''}alias T = ${f16 ? 'f16' : 'f32'};
+const W = ${W}u; const H = ${H}u; const PW = ${PW}u; const PH = ${PH}u; const N = ${N}u;
+/*@include ../shaders/smooth/net-pair.wgsl*/`;
+  const FS_NET = /* wgsl */ `
+/*@include ../shaders/smooth/still.wgsl*/
+/*@include ../shaders/smooth/fs-net.wgsl*/`;

@@ -89,5 +89,5 @@
   function smoothStop() {
     pressure?.disconnect(); pressure = null;
     if (st && st.frc) { frcOff(st); frcFreeRes(st.frc); st.frc.pressure = ''; }
-    tlStop();
+    netStop();
   }

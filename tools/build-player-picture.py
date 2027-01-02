@@ -4,7 +4,7 @@ import re
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '1.8.2'
+VERSION = '1.8.3'
 NAME = 'Плеер: картинка'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player-picture.user.js')
 
@@ -79,7 +79,7 @@ sections = ''.join([
   sec('smooth', 'Плавность', PAGES['smooth'], [
     it('gSmooth', 'Плавность', see=False, hint='Достраивает кадры, движение плавнее. Сильно грузит видеокарту.', sets={'key': 'frc', 'last': 'frcLast', 'def': 2}),
     it('frc', 'Качество', gate(*SMOOTH), type='choice', options=FRC, unlisted=0),
-    it('frcClean', 'Чистота вместо плавности', gate(*SMOOTH), step=5), it('frcFps', 'Частота', gate(*SMOOTH), type='choice', options=FPS),
+    it('frcClean', 'Чистота вместо плавности', both(only('gSmooth'), only('frc', 2)), step=5), it('frcFps', 'Частота', gate(*SMOOTH), type='choice', options=FPS),
     it('frcAdj', 'Сдвиг звука, мс', gate(*SMOOTH), min=-60, max=60, unit=''),
     stored('frcLast', min=0, max=6)]),
   sec('anime', 'Аниме', PAGES['anime'], [

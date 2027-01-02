@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Плеер: картинка
 // @namespace    riki.player.picture
-// @version      1.8.2
+// @version      1.8.3
 // @description  Дополнение к Плееру: резкость, цвет и масштабирование на видеокарте. Отдельно включаются HDR для огня и бликов, плавное движение и эксперименты. ⌥E вкл/выкл, ⌥C шторка, ⌥H HDR, ⌥M плавность. Нужен WebGPU. После установки один раз откройте настройки: https://example.com/RikiLucy7
 // @author       RikiLucy7
 // @homepageURL  https://example.com/RikiLucy7
@@ -1368,7 +1368,7 @@ main>.wide{max-width:1360px}
 }
 
 // ---------------------------------------------------------------------- настройки этого скрипта
-const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.8.2" }, {
+const R = rikiInit(Object.assign({ name: "Плеер: картинка", version: "1.8.3" }, {
     id: 'player-picture', picture: true, icon: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', order: 5.2, when: { script: 'player', name: 'Плеер', api: 2, why: 'Нужен «Плеер»' },
     shared: [{ key: 'kinopub.hosts', group: 'Адреса сайтов', type: 'hosts', def: [], label: 'Свой адрес Kinopub', placeholder: 'адрес из строки браузера',
       hint: 'Скрипты Kinopub работают только на этих адресах. Первый в списке используется для ссылок с Кинопоиска.' },
@@ -1403,7 +1403,7 @@ const R = rikiInit(Object.assign({ name: "Плеер: картинка", version
       { id: 'smooth', title: "Плавность", page: {"id": "smooth", "title": "Плавность"}, items: [
         { key: "gSmooth", gm: 'settings3', path: "gSmooth", type: 'bool', def: false, live: true, needs: 'on', label: "Плавность", hint: "Достраивает кадры, движение плавнее. Сильно грузит видеокарту.", see: false, sets: {"key": "frc", "last": "frcLast", "def": 2} },
         { key: "frc", gm: 'settings3', path: "frc", type: 'choice', def: 0, live: true, when: [{ on: 'on' }, { on: 'gSmooth', hide: true }, { on: 'frc', hide: true }], label: "Качество", see: true, main: true, options: [[0, "Выключена"], [2, "Обычная"], [6, "С нейросетью"]], unlisted: 0 },
-        { key: "frcClean", gm: 'settings3', path: "frcClean", type: 'range', def: 40, live: true, when: [{ on: 'on' }, { on: 'gSmooth', hide: true }, { on: 'frc', hide: true }], label: "Чистота вместо плавности", min: 0, max: 100, unit: "%", see: true, main: true, step: 5 },
+        { key: "frcClean", gm: 'settings3', path: "frcClean", type: 'range', def: 40, live: true, when: [{ on: 'on' }, { on: 'gSmooth', hide: true }, { on: 'frc', eq: 2, hide: true }], label: "Чистота вместо плавности", min: 0, max: 100, unit: "%", see: true, main: true, step: 5 },
         { key: "frcFps", gm: 'settings3', path: "frcFps", type: 'choice', def: 0, live: true, when: [{ on: 'on' }, { on: 'gSmooth', hide: true }, { on: 'frc', hide: true }], label: "Частота", see: true, options: [[0, "Как у экрана"], [60, "60"], [30, "30"]] },
         { key: "frcAdj", gm: 'settings3', path: "frcAdj", type: 'range', def: 0, live: true, when: [{ on: 'on' }, { on: 'gSmooth', hide: true }, { on: 'frc', hide: true }], label: "Сдвиг звука, мс", min: -60, max: 60, unit: "", see: true },
         { key: "frcLast", gm: 'settings3', path: "frcLast", type: 'range', def: 2, live: true, needs: 'on', label: "", min: 0, max: 6, unit: "%", hidden: true },
@@ -2009,11 +2009,11 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
     hdrMask: 'Красит места, которые HDR делает ярче. Только для проверки, смотреть фильм так нельзя.',
     hdrRing: 'Хранит последние 2 секунды, чтобы ⌥B сохранил место, где HDR ошибся. Для разбора ошибок.',
 
-    frc: 'Достраивает промежуточные кадры, движение становится плавнее. Тяжёлое. Клавиши ⌥M. «Обычная»: работает на большинстве компьютеров. «С нейросетью»: самые трудные места точнее, но заметно тяжелее, нейросеть скачивается один раз.',
-    frcClean: 'Что показывать там, где расчёт не уверен. Левее: достроенный кадр, плавнее, но вокруг быстрых предметов бывает «желе». Правее: настоящий кадр, чище, но движение местами рывками. 40% подходит почти всегда.',
+    frc: 'Достраивает промежуточные кадры, движение становится плавнее. Тяжёлое. Клавиши ⌥M. «Обычная»: работает на большинстве компьютеров. «С нейросетью»: движение точнее, особенно быстрое, но тяжелее, нейросеть скачивается один раз.',
+    frcClean: 'Только для «Обычной». Что показывать там, где расчёт не уверен. Левее: достроенный кадр, плавнее, но вокруг быстрых предметов бывает «желе». Правее: настоящий кадр, чище, но движение местами рывками. 40% подходит почти всегда.',
     frcFps: 'До скольких кадров в секунду достраивать. Ровнее всего «Как у экрана»: на экране 120 Гц будет 120. Меньше: легче для компьютера.',
     frcAdj: 'Сдвиг звука, если при включённой плавности он расходится с картинкой.',
-    rife: 'Скачивается кнопкой в панели «Плавность». Без неё «С нейросетью» работает без кусков нейросети.',
+    rife: 'Скачивается кнопкой в панели «Плавность». Пока её нет, «С нейросетью» работает без неё.',
 
     amode: 'A: мыльное и старое, большинство 1080p. B: почти чистое, большинство 720p.',
     aWhen: 'Нейросеть для рисованного кадра. «Само на аниме» узнаёт рисованное по кадрам, обычно за полминуты. Плавные и нарисованные на компьютере мультфильмы может пропустить, тогда включите «Аниме» в «Улучшениях»: запомнится для фильма или всего сериала. Нагрузка заметная.',
@@ -2124,7 +2124,7 @@ MODULES.vx = function (GM_getValue, GM_setValue, GM_listValues, GM_deleteValue, 
   function smoothStop() {
     pressure?.disconnect(); pressure = null;
     if (st && st.frc) { frcOff(st); frcFreeRes(st.frc); st.frc.pressure = ''; }
-    tlStop();
+    netStop();
   }
 
   // ======================================================================
@@ -4116,8 +4116,22 @@ fn valid(p: vec2i, d: vec2i, f: texture_2d<f32>, b: texture_2d<f32>) -> f32 {
 
   // варп: кадр между A и B в положении x. Берётся один ближайший настоящий кадр и сдвигается по своему потоку; там, где он не годен
   // (фон закрыт или открылся), берётся соседний. Сомневаемся: меньше сдвиг, а не смесь. Неподвижные надписи не двигаются.
-  const FS_WARP_LIB = /* wgsl *∕ `
-struct WU { a: vec4f, b: vec4f, c: vec4f };      // a: x, -, карта трудности, поток пары годен; b: пиксель уровня потока в uv, uv в поток; c: пиксель кадра в uv
+  const FS_WARP = /* wgsl *∕ `
+fn dist(a: vec3f, b: vec3f) -> f32 { return dot(abs(a - b), vec3f(0.3333)); }
+// в обоих кадрах тут одно и то же
+fn same(uv: vec2f) -> f32 { return 1.0 - smoothstep(0.008, 0.03, dist(cA(uv), cB(uv))); }
+// и это край, а не ровное место. px: пиксель кадра в uv
+fn still(uv: vec2f, px: vec2f) -> f32 {
+  let o = px * 1.5;
+  let edge = dist(cA(uv + vec2f(o.x, 0.0)), cA(uv - vec2f(o.x, 0.0))) + dist(cA(uv + vec2f(0.0, o.y)), cA(uv - vec2f(0.0, o.y)));
+  return same(uv) * smoothstep(0.12, 0.3, edge);
+}
+// надпись здесь или в 3 пикселях рядом: прикрывает и кайму вокруг букв
+fn stillNear(uv: vec2f, px: vec2f) -> f32 {
+  let o = px * 3.0;
+  return max(still(uv, px), max(max(still(uv + vec2f(o.x, 0.0), px), still(uv - vec2f(o.x, 0.0), px)), max(still(uv + vec2f(0.0, o.y), px), still(uv - vec2f(0.0, o.y), px))));
+}
+struct WU { a: vec4f, b: vec4f, c: vec4f };      // a: x, -, -, поток пары годен; b: пиксель уровня потока в uv, uv в поток; c: пиксель кадра в uv
 @group(0) @binding(0) var samp: sampler;
 @group(0) @binding(1) var ta: texture_2d<f32>;
 @group(0) @binding(2) var tb: texture_2d<f32>;
@@ -4129,7 +4143,6 @@ struct WU { a: vec4f, b: vec4f, c: vec4f };      // a: x, -, карта труд
 fn cA(uv: vec2f) -> vec3f { return textureSampleLevel(ta, samp, uv, 0.0).rgb; }
 fn cB(uv: vec2f) -> vec3f { return textureSampleLevel(tb, samp, uv, 0.0).rgb; }
 fn cF(uv: vec2f, back: bool) -> vec3f { if (back) { return cB(uv); } return cA(uv); }
-fn dist(a: vec3f, b: vec3f) -> f32 { return dot(abs(a - b), vec3f(0.3333)); }
 // поток в долях кадра: от A к B, при back от B к A
 fn flowAt(uv: vec2f, back: bool) -> vec2f {
   if (back) { return textureSampleLevel(fba, samp, uv * w.b.zw, 0.0).xy * w.b.xy; }
@@ -4137,13 +4150,6 @@ fn flowAt(uv: vec2f, back: bool) -> vec2f {
 }
 // (годен поток от A, годен поток от B, насколько сдвигать)
 fn conf(uv: vec2f) -> vec3f { return textureSampleLevel(cnf, samp, uv * w.b.zw, 0.0).xyz; }
-// неподвижная надпись: в обоих кадрах тут одно и то же, и это край, а не ровное место
-fn still(uv: vec2f) -> f32 {
-  let o = w.c.xy * 1.5;
-  let a = cA(uv);
-  let edge = dist(cA(uv + vec2f(o.x, 0.0)), cA(uv - vec2f(o.x, 0.0))) + dist(cA(uv + vec2f(0.0, o.y)), cA(uv - vec2f(0.0, o.y)));
-  return (1.0 - smoothstep(0.008, 0.03, dist(a, cB(uv)))) * smoothstep(0.12, 0.3, edge);
-}
 // откуда брать цвет в точке uv на расстоянии s (в долях пары) от своего кадра: два шага по собственному потоку кадра
 fn pick(uv: vec2f, s: f32, back: bool) -> vec2f {
   var v = flowAt(uv, back);
@@ -4151,22 +4157,14 @@ fn pick(uv: vec2f, s: f32, back: bool) -> vec2f {
   v = flowAt(uv - s * v, back);
   return uv - s * v;
 }
-// rgb: кадр, a: насколько здесь можно верить паре (для карты трудности)
-fn warpAt(uv: vec2f) -> vec4f {
+@fragment fn fs(vin: VO) -> @location(0) vec4f {
+  let uv = vin.uv;
   let x = w.a.x;
   let back = x >= 0.5;
   let gate = w.a.w * fst[1] * (1.0 - fst[11]);
-  if (w.a.z > 0.5) {
-    // карта трудности: насколько в середине пары расходятся сдвинутые кадры (квадрат расхождения ≈ ошибка классики); a = 1 − трудность
-    let y = pick(uv, 0.5, false);
-    let n = pick(uv, 0.5, true);
-    let o = vec2f(w.c.x * 2.0, 0.0);
-    let e = (dist(cA(y), cB(n)) + dist(cA(y + o), cB(n + o)) + dist(cA(y - o), cB(n - o))) * 0.3333;
-    return vec4f(0.0, 0.0, 0.0, 1.0 - min(1.0, e * e * 60.0));
-  }
   if (gate <= 0.001) { return vec4f(cF(uv, back), 1.0); }
   let d = select(x, 1.0 - x, back);
-  let stl = still(uv);
+  let stl = stillNear(uv, w.c.xy);
   let q = conf(uv).z * gate;
   // сомневаемся: меньше сдвиг, а не смесь двух кадров
   let s = d * q * (1.0 - stl);
@@ -4176,7 +4174,7 @@ fn warpAt(uv: vec2f) -> vec4f {
     let cy = conf(y);
     var okC = select(cy.x, cy.y, back);
     // в своём кадре под вектором надпись, а здесь её нет: не тащим букву за фоном
-    if (length((y - uv) / w.c.xy) > 2.0) { okC *= 1.0 - still(y) * (1.0 - stl); }
+    if (length((y - uv) / w.c.xy) > 2.0) { okC *= 1.0 - still(y, w.c.xy) * (1.0 - stl); }
     if (okC < 0.995) {
       // точка своего кадра пропадает в соседнем или вектор ложный: берём соседний, если там поток годен
       let n = pick(uv, 1.0 - s, !back);
@@ -4184,150 +4182,185 @@ fn warpAt(uv: vec2f) -> vec4f {
       col = mix(col, cF(n, !back), (1.0 - okC) * select(cn.x, cn.y, !back) * q);
     }
   }
-  // оба сдвинутых кадра сошлись по цвету: подмешиваем второй (не больше половины среднего с весом по x), меньше шума и дрожания
+  // второй кадр весом по x, чтобы посередине пары картинка не перескакивала: сдвинутый, а если сдвига нет, на месте (кроме надписей)
   if (s > 0.001) {
-    let m = pick(uv, (1.0 - d) * q * (1.0 - stl), !back);
-    let cm = conf(m);
-    let o = cF(m, !back);
-    let agree = (1.0 - smoothstep(0.02, 0.06, dist(col, o))) * select(cm.x, cm.y, !back) * q;
-    col = mix(col, o, d * agree * 0.5);
+    col = mix(col, cF(pick(uv, (1.0 - d) * q * (1.0 - stl), !back), !back), d);
+  } else if (stl < 0.5) {
+    col = mix(col, cF(uv, !back), d);
   }
   return vec4f(col, 1.0);
 }`;
-  const FS_WARP = FS_WARP_LIB + `
-@fragment fn fs(vin: VO) -> @location(0) vec4f { return vec4f(warpAt(vin.uv).rgb, 1.0); }`;
 
-  // «С нейросетью» (куски RIFE): тот же варп + (1) w.a.z = 1: карта трудности (расхождение сдвинутых кадров; по ней выбираются тайлы),
-  // (2) поверх результата вклеиваются куски RIFE: поток и маска сети на t = ½ лежат в атласе, для положения x поток масштабируется
-  // линейно (в A: ×2x, в B: ×2(1−x)), кадры берутся прямо из очереди A/B (резче, чем собственный выход сети).
-  const FS_TL_DECL = /* wgsl *∕ `
-struct TLB { r: vec4f, a: vec4f };
-struct TLU { a: vec4f, c: vec4f };      // a: есть куски, тайлов по x и y, плавное появление; c: размер кадра
-@group(1) @binding(0) var tlF: texture_2d<f32>;
-@group(1) @binding(1) var tlM: texture_2d<f32>;
-@group(1) @binding(2) var<storage, read> tlT: array<u32>;
-@group(1) @binding(3) var<storage, read> tlW: array<f32>;
-@group(1) @binding(4) var<uniform> tlB: array<TLB, 96>;
-@group(1) @binding(5) var<uniform> tl: TLU;
-fn tlWeight(tx: i32, ty: i32) -> f32 {
-  let ntx = i32(tl.a.y);
-  let nty = i32(tl.a.z);
-  let i = clamp(ty, 0, nty - 1) * ntx + clamp(tx, 0, ntx - 1);
-  if (tlT[i] == 0u) { return 0.0; }
-  return tlW[i];
+  // «С нейросетью»: пара для сети (вход, решение, выход) и показ по её потоку и маске
+  const netPairSrc = ({ W, H, PW, PH, N }, f16) => `${f16 ? 'enable f16;\n' : ''}alias T = ${f16 ? 'f16' : 'f32'};
+const W = ${W}u; const H = ${H}u; const PW = ${PW}u; const PH = ${PH}u; const N = ${N}u;
+// Размеры сети приходят заголовком: W, H (картинка), PW, PH (дополненные краем до кратных 64), N (отсчётов на сторону точки), T (f16 или f32)
+const SIZE = vec2u(W, H);
+const AREA = W * H;
+const REPEAT = 0.15;          // средняя разница кадров в уровнях 0–255 ниже этой: тот же кадр
+const CUT_DIFF = 33.0;        // склейка: кадры разные, и даже сдвинутые сетью не сходятся (1 % худших точек)
+const CUT_ERR = 115.0;
+const FIXED = 8.0;            // дробные доли уровня в целых суммах
+
+@group(0) @binding(0) var samp: sampler;
+@group(0) @binding(1) var tA: texture_2d<f32>;
+@group(0) @binding(2) var tB: texture_2d<f32>;
+@group(0) @binding(3) var<storage, read_write> img: array<vec4<T>>;
+@group(0) @binding(4) var<storage, read_write> acc: array<atomic<u32>, 257>;      // [0] сумма разниц кадров, дальше гистограмма расхождения
+@group(0) @binding(5) var<storage, read> grids: array<u32>;
+@group(0) @binding(6) var<storage, read_write> ind: array<u32>;
+@group(0) @binding(7) var<storage, read> flw: array<vec4f>;
+@group(0) @binding(8) var<storage, read> mf: array<vec4f>;
+@group(0) @binding(9) var oF: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(10) var oM: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(11) var<storage, read_write> err: array<f32>;
+@group(0) @binding(12) var<storage, read_write> verdict: array<u32, 4>;        // [0] 0 = движение, 1 = повтор, 2 = склейка; [1] разница; [2] расхождение
+
+// точка сети из кадра: N×N выборок по своему пятну
+fn reduce(t: texture_2d<f32>, p: vec2u) -> vec4<T> {
+  var c = vec3f(0.0);
+  for (var j = 0u; j < N; j++) {
+    for (var i = 0u; i < N; i++) {
+      c += textureSampleLevel(t, samp, (vec2f(p) + (vec2f(f32(i), f32(j)) + 0.5) / f32(N)) / vec2f(SIZE), 0.0).rgb;
+    }
+  }
+  return vec4<T>(vec4f(c / f32(N * N), 1.0));
 }
-// вес куска в точке: внутри тайла его вес, к границе с более слабым соседом (или без куска) плавно сходит к весу соседа. С обеих сторон
-// границы значение одно, поэтому между соседними кусками нет ни шва, ни полоски классики
-fn tlWt(p: vec2f, tc: vec2i) -> f32 {
-  let lt = p - vec2f(tc) * 64.0;
-  let sx = select(-1, 1, lt.x >= 32.0);
-  let sy = select(-1, 1, lt.y >= 32.0);
-  let fx = 1.0 - smoothstep(0.0, 16.0, min(lt.x, 64.0 - lt.x));
-  let fy = 1.0 - smoothstep(0.0, 16.0, min(lt.y, 64.0 - lt.y));
-  let w = tlWeight(tc.x, tc.y);
-  let wx = min(w, tlWeight(tc.x + sx, tc.y));
-  let wy = min(w, tlWeight(tc.x, tc.y + sy));
-  let wc = min(min(wx, wy), tlWeight(tc.x + sx, tc.y + sy));
-  return mix(mix(w, wx, fx), mix(wy, wc, fx), fy);
+@compute @workgroup_size(8, 8) fn input(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= PW || g.y >= PH) { return; }
+  let p = min(g.xy, SIZE - 1u);
+  let q = g.y * PW + g.x;
+  img[q] = reduce(tA, p);
+  img[q + PW * PH] = reduce(tB, p);
 }
-fn tlRife(uv: vec2f, p: vec2f, t: f32) -> vec4f {
-  let ntx = i32(tl.a.y);
-  let nty = i32(tl.a.z);
-  let tc = vec2i(floor(p / 64.0));
-  if (tc.x < 0 || tc.y < 0 || tc.x >= ntx || tc.y >= nty) { return vec4f(0.0); }
-  let bid = tlT[tc.y * ntx + tc.x];
-  if (bid == 0u) { return vec4f(0.0); }
-  let b = tlB[bid - 1u];
-  let lp = p - b.r.xy;
-  let al = tlWt(p, tc) * tl.a.w;
-  if (al < 0.002) { return vec4f(0.0); }
-  let ap = vec2i(floor(lp + b.a.xy));
-  let fl = textureLoad(tlF, ap, 0);
-  let m = textureLoad(tlM, ap, 0).x;
-  let c0 = cA(uv + fl.xy * (2.0 * t) * w.c.xy);
-  let c1 = cB(uv + fl.zw * (2.0 * (1.0 - t)) * w.c.xy);
-  // смаз и прозрачная рука: сдвинутые сетью кадры не сходятся, их смесь легла бы бледной плиткой; там остаётся один ближайший кадр
-  return vec4f(mix(c1, c0, m), al * (1.0 - smoothstep(0.05, 0.14, dist(c0, c1))));
+
+fn levels(a: vec3f, b: vec3f) -> f32 { return dot(abs(a - b), vec3f(85.0)); }     // среднее по каналам × 255
+var<workgroup> part: array<f32, 64>;
+@compute @workgroup_size(8, 8) fn diff(@builtin(global_invocation_id) g: vec3u, @builtin(local_invocation_index) li: u32) {
+  var d = 0.0;
+  if (all(g.xy < SIZE)) {
+    let q = g.y * PW + g.x;
+    d = levels(vec4f(img[q]).rgb, vec4f(img[q + PW * PH]).rgb);
+  }
+  part[li] = d;
+  workgroupBarrier();
+  if (li != 0u) { return; }
+  var s = 0.0;
+  for (var i = 0; i < 64; i++) { s += part[i]; }
+  atomicAdd(&acc[0], u32(s * FIXED + 0.5));
 }
-`;
-  const FS_WARP_TL = FS_WARP_LIB + FS_TL_DECL + `
+// повтор: сеть не считается (все её проходы получают пустую сетку)
+@compute @workgroup_size(1) fn gate() {
+  let d = f32(atomicLoad(&acc[0])) / FIXED / f32(AREA);
+  let same = d < REPEAT;
+  verdict[0] = select(0u, 1u, same);
+  verdict[1] = bitcast<u32>(d);
+  verdict[2] = 0u;
+  for (var i = 0u; i < arrayLength(&grids); i++) { ind[i] = select(grids[i], 0u, same); }
+}
+
+@compute @workgroup_size(8, 8) fn output(@builtin(global_invocation_id) g: vec3u) {
+  if (any(g.xy >= SIZE)) { return; }
+  let q = g.y * PW + g.x;
+  textureStore(oF, g.xy, flw[q] / vec4f(vec2f(SIZE), vec2f(SIZE)));      // поток в долях кадра
+  textureStore(oM, g.xy, vec4f(1.0 / (1.0 + exp(-mf[q * 3u].x)), 0.0, 0.0, 1.0));
+}
+
+// расхождение кадров, сдвинутых потоком в середину пары
+fn at(fr: u32, p: vec2f) -> vec3f {
+  let c = clamp(p, vec2f(0.0), vec2f(SIZE - 1u));
+  let a = vec2u(c);
+  let b = min(a + 1u, SIZE - 1u);
+  let f = c - vec2f(a);
+  let o = fr * PW * PH;
+  let top = mix(vec4f(img[o + a.y * PW + a.x]), vec4f(img[o + a.y * PW + b.x]), f.x);
+  let bot = mix(vec4f(img[o + b.y * PW + a.x]), vec4f(img[o + b.y * PW + b.x]), f.x);
+  return mix(top, bot, f.y).rgb;
+}
+@compute @workgroup_size(8, 8) fn warped(@builtin(global_invocation_id) g: vec3u) {
+  if (any(g.xy >= SIZE)) { return; }
+  let f = flw[g.y * PW + g.x];
+  err[g.y * W + g.x] = levels(at(0u, vec2f(g.xy) + f.xy), at(1u, vec2f(g.xy) + f.zw));
+}
+@compute @workgroup_size(8, 8) fn hist(@builtin(global_invocation_id) g: vec3u) {
+  if (any(g.xy >= SIZE)) { return; }
+  var s = 0.0;
+  for (var j = -1; j <= 1; j++) {
+    for (var i = -1; i <= 1; i++) {
+      let p = vec2u(clamp(vec2i(g.xy) + vec2i(i, j), vec2i(0), vec2i(SIZE) - 1));
+      s += err[p.y * W + p.x];
+    }
+  }
+  atomicAdd(&acc[1u + min(u32(s / 9.0), 255u)], 1u);
+}
+@compute @workgroup_size(1) fn decide() {
+  let need = max(AREA / 100u, 1u);
+  var got = 0u;
+  var sum = 0.0;
+  for (var b = 255; b >= 0 && got < need; b--) {
+    let n = min(atomicLoad(&acc[1 + b]), need - got);
+    got += n;
+    sum += f32(n) * (f32(b) + 0.5);
+  }
+  let e = sum / f32(need);
+  verdict[2] = bitcast<u32>(e);
+  if (bitcast<f32>(verdict[1]) >= CUT_DIFF && e >= CUT_ERR) { verdict[0] = 2u; }
+}`;
+  const FS_NET = /* wgsl *∕ `
+fn dist(a: vec3f, b: vec3f) -> f32 { return dot(abs(a - b), vec3f(0.3333)); }
+// в обоих кадрах тут одно и то же
+fn same(uv: vec2f) -> f32 { return 1.0 - smoothstep(0.008, 0.03, dist(cA(uv), cB(uv))); }
+// и это край, а не ровное место. px: пиксель кадра в uv
+fn still(uv: vec2f, px: vec2f) -> f32 {
+  let o = px * 1.5;
+  let edge = dist(cA(uv + vec2f(o.x, 0.0)), cA(uv - vec2f(o.x, 0.0))) + dist(cA(uv + vec2f(0.0, o.y)), cA(uv - vec2f(0.0, o.y)));
+  return same(uv) * smoothstep(0.12, 0.3, edge);
+}
+// надпись здесь или в 3 пикселях рядом: прикрывает и кайму вокруг букв
+fn stillNear(uv: vec2f, px: vec2f) -> f32 {
+  let o = px * 3.0;
+  return max(still(uv, px), max(max(still(uv + vec2f(o.x, 0.0), px), still(uv - vec2f(o.x, 0.0), px)), max(still(uv + vec2f(0.0, o.y), px), still(uv - vec2f(0.0, o.y), px))));
+}
+struct NU { a: vec4f };      // a: x, пара движется
+@group(0) @binding(0) var samp: sampler;
+@group(0) @binding(1) var ta: texture_2d<f32>;
+@group(0) @binding(2) var tb: texture_2d<f32>;
+@group(0) @binding(3) var tf: texture_2d<f32>;      // поток из середины пары в A (xy) и в B (zw), в долях кадра
+@group(0) @binding(4) var tm: texture_2d<f32>;      // доля A
+@group(0) @binding(5) var<uniform> w: NU;
+@group(0) @binding(6) var<storage, read> verdict: array<u32, 4>;
+fn flow(uv: vec2f) -> vec4f { return textureSampleLevel(tf, samp, uv, 0.0); }
+fn cA(uv: vec2f) -> vec3f { return textureSampleLevel(ta, samp, uv, 0.0).rgb; }
+fn cB(uv: vec2f) -> vec3f { return textureSampleLevel(tb, samp, uv, 0.0).rgb; }
+// неподвижная надпись: сеть тащит её за фоном, поэтому буквы и кайма вокруг берутся на месте
+fn held(uv: vec2f) -> f32 {
+  let here = same(uv);
+  if (here <= 0.0) { return 0.0; }
+  return here * stillNear(uv, 1.0 / vec2f(textureDimensions(ta)));
+}
 @fragment fn fs(vin: VO) -> @location(0) vec4f {
   let uv = vin.uv;
-  let r = warpAt(uv);
-  if (w.a.z > 0.5) { return vec4f(1.0 - r.a, 0.0, 0.0, 1.0); }
-  var o = r.rgb;
-  if (tl.a.x > 0.5 && w.a.w * fst[1] * (1.0 - fst[11]) > 0.001) {     // на склейке кусков нет: показывается ближайший кадр
-    let rr = tlRife(uv, uv / w.c.xy, w.a.x);
-    o = mix(o, rr.rgb, rr.a);
+  let x = w.a.x;
+  var kind = 3u;                                     // пара без движения: ближайший настоящий кадр
+  if (w.a.y > 0.5) { kind = verdict[0]; }
+  // повтор показывает A, склейка и пара без движения меняют кадр на середине
+  if (kind == 1u || x < 0.002) { return vec4f(cA(uv), 1.0); }
+  if (kind != 0u || x > 0.998) {
+    if (x < 0.5) { return vec4f(cA(uv), 1.0); }
+    return vec4f(cB(uv), 1.0);
   }
-  return vec4f(o, 1.0);
+  // через точку uv в момент x проходит то, что в середине пары было в q
+  var q = uv;
+  for (var i = 0; i < 3; i++) { let f = flow(q); q = uv + (0.5 - x) * (f.zw - f.xy); }
+  let f = flow(q);
+  let v = f.zw - f.xy;
+  let bend = (f.xy + 0.5 * v) * (x * (1.0 - x) * 4.0);      // отклонение пути от прямой между A и B
+  let m = textureSampleLevel(tm, samp, q, 0.0).r;
+  let ka = m * (1.0 - x);
+  let kb = (1.0 - m) * x;
+  let col = mix(cB(uv + (1.0 - x) * v + bend), cA(uv - x * v + bend), ka / (ka + kb + 1e-6));
+  return vec4f(mix(col, mix(cA(uv), cB(uv), x), held(uv)), 1.0);
 }`;
-
-  // карта трудности по тайлам: среднее по 16×16 отсчётам карты 1/4 кадра (тайл 64 px)
-  const CS_TLS = /* wgsl *∕ `
-@group(0) @binding(0) var cm: texture_2d<f32>;
-@group(0) @binding(1) var<storage, read_write> sc: array<f32>;
-@group(0) @binding(2) var<uniform> su: vec4<u32>;
-var<workgroup> ws: array<f32, 256>;
-var<workgroup> wn: array<f32, 256>;
-@compute @workgroup_size(16, 16, 1)
-fn cs(@builtin(local_invocation_index) li: u32, @builtin(local_invocation_id) lid: vec3<u32>, @builtin(workgroup_id) wid: vec3<u32>) {
-  let d = vec2<u32>(textureDimensions(cm));
-  let p = wid.xy * 16u + lid.xy;
-  var v = 0.0;
-  var c = 0.0;
-  if (p.x < d.x && p.y < d.y) { v = textureLoad(cm, vec2<i32>(p), 0).x; c = 1.0; }
-  ws[li] = v;
-  wn[li] = c;
-  workgroupBarrier();
-  for (var s = 128u; s > 0u; s = s >> 1u) {
-    if (li < s) { ws[li] = ws[li] + ws[li + s]; wn[li] = wn[li] + wn[li + s]; }
-    workgroupBarrier();
-  }
-  if (li == 0u) { sc[wid.y * su.x + wid.x] = ws[0] / max(wn[0], 1.0); }
-}`;
-
-  // вход сети: кроп C×C вокруг блока из кадров A и B (повтор края кадра), vec4<T> [кроп][A/B][C·C]
-  const tlXSrc = (C, f16) => `${f16 ? 'enable f16;\n' : ''}alias T = ${f16 ? 'f16' : 'f32'};
-@group(0) @binding(0) var tA: texture_2d<f32>;
-@group(0) @binding(1) var tB: texture_2d<f32>;
-@group(0) @binding(2) var<storage, read> org: array<vec2<i32>>;
-@group(0) @binding(3) var<storage, read_write> img: array<vec4<T>>;
-const C = ${C}u; const P = ${C * C}u;
-@compute @workgroup_size(8, 8, 1)
-fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_id) wid: vec3<u32>) {
-  if (gid.x >= C || gid.y >= C) { return; }
-  let n = wid.z;
-  let dm = vec2<i32>(textureDimensions(tA));
-  let p = clamp(org[n] + vec2<i32>(i32(gid.x), i32(gid.y)), vec2<i32>(0), dm - vec2<i32>(1));
-  let a = clamp(textureLoad(tA, p, 0).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
-  let b = clamp(textureLoad(tB, p, 0).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
-  let q = gid.y * C + gid.x;
-  img[(n * 2u) * P + q] = vec4<T>(vec4<f32>(a, 1.0));
-  img[(n * 2u + 1u) * P + q] = vec4<T>(vec4<f32>(b, 1.0));
-}`;
-
-  // выход сети: поток (в A и в B) и маска (сигмоида) внутренней области блока в атлас
-  const tlESrc = (C) => `
-@group(0) @binding(0) var<storage, read> flw: array<vec4<f32>>;
-@group(0) @binding(1) var<storage, read> mf: array<vec4<f32>>;
-@group(0) @binding(2) var<storage, read> dst: array<vec4<i32>>;
-@group(0) @binding(3) var aF: texture_storage_2d<rgba16float, write>;
-@group(0) @binding(4) var aM: texture_storage_2d<rgba16float, write>;
-const C = ${C}u; const P = ${C * C}u;
-@compute @workgroup_size(8, 8, 1)
-fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_id) wid: vec3<u32>) {
-  let n = wid.z;
-  let d = dst[n];
-  if (i32(gid.x) >= d.z || i32(gid.y) >= d.w) { return; }
-  let q = n * P + (gid.y + 32u) * C + gid.x + 32u;
-  let fl = clamp(flw[q], vec4<f32>(-600.0), vec4<f32>(600.0));
-  let m = 1.0 / (1.0 + exp(-mf[q * 3u].x));
-  let at = vec2<i32>(d.x + i32(gid.x), d.y + i32(gid.y));
-  textureStore(aF, at, fl);
-  textureStore(aM, at, vec4<f32>(m, 0.0, 0.0, 1.0));
-}`;
-
 
   // ======================================================================
   // GPU
@@ -7920,7 +7953,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   const QUALITY_WAIT = 15000;       // столько ждём эффекта от 1080p, прежде чем снимать видимое
   const easeQ = () => UW.__uniplayer?.quality;      // у старого Плеера его нет: всё как без договора
   // кадры уже сейчас опаздывают, хоть и не так, чтобы что-то снимать: на 4K не хватит точно
-  const tight = (s) => !tilesOn(s) && s.lagLog.length >= LAG_MIN && performance.now() - s.lagLog[s.lagLog.length - 1][0] < LAG_WINDOW && lagShare(s, lagLimit(s)) > CALM_SHARE;
+  const tight = (s) => !netOn(s) && s.lagLog.length >= LAG_MIN && performance.now() - s.lagLog[s.lagLog.length - 1][0] < LAG_WINDOW && lagShare(s, lagLimit(s)) > CALM_SHARE;
   // true / false = слежу за нагрузкой, тяжело / справляюсь; null = не слежу, за потерями на 4K смотрит сам Плеер
   function easeTell() {
     const Q = easeQ();
@@ -8031,7 +8064,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   }
 
   const lagSpan = (s) => (s.lagLog.length ? s.lagLog[s.lagLog.length - 1][0] - s.lagLog[0][0] : 0);
-  const tilesOn = (s) => frcPlan(s) > 0 && frcEff(s) === 6;   // «С нейросетью» сама держит очередь длинной и облегчает себя сама (frcSecond): по отставанию не судим
+  const netOn = (s) => frcPlan(s) > 0 && frcEff(s) === 6;   // «С нейросетью» сама держит очередь длинной и облегчает себя сама (frcSecond): по отставанию не судим
   // большинство кадров за последние HEAVY_MS опаздывает намного: ждать по шагу незачем, сразу обычное видео
   function heavy(s, now) {
     if (lagSpan(s) < HEAVY_MS) return false;
@@ -8064,7 +8097,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     dropSeen(cur, now);
     if (cur === st && anDrop(cur)) return;        // «Аниме» на «Авто» сначала уменьшает свою сеть
     if (!S.autoEase || cur !== st) return;
-    const share = lagShare(cur, lagLimit(cur)), rife = tilesOn(cur), can = (x) => !cur.eased.includes(x[0]) && !(cur.vain[x[0]] > now) && x[1]();
+    const share = lagShare(cur, lagLimit(cur)), rife = netOn(cur), can = (x) => !cur.eased.includes(x[0]) && !(cur.vain[x[0]] > now) && x[1]();
     const isLate = !rife && late(cur, share), hard = !rife && heavy(cur, now), judge = lateLong(cur, now, isLate || hard);
     let steps = [], isHeavy = false;
     const back = EASE_STEPS.find((x) => x[0] === EASE.last);
@@ -8149,7 +8182,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   // репетиция: кадры считаются за видео, холст ещё не виден. Успевает: показываем, нет: зритель ничего не заметил, ждём дольше
   function checkTrial(cur, now) {
     if (lagSpan(cur) < TRIAL_MS * 0.8 && now - cur.trial < TRIAL_MS * 3) return;
-    const ok = tilesOn(cur) || (cur.lagLog.length >= 12 && lagShare(cur, lagLimit(cur)) < LAG_SHARE);
+    const ok = netOn(cur) || (cur.lagLog.length >= 12 && lagShare(cur, lagLimit(cur)) < LAG_SHARE);
     cur.trial = 0;
     EASE.backT = now; EASE.last = 'canvas';
     if (ok) { cur.soft = true; easeNote('возвращено: ' + EASE_STEPS.find((x) => x[0] === 'canvas')[2], { wait: Math.round(holdOf('canvas') / 1000) }); }
@@ -8254,7 +8287,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     const dg = degrain ? dgFrame(st, dust, newFrame) : null;
     const pre = an || dg;                           // готовый кадр вместо <video> на входе главного прохода
     if (pre) P.chromaK = 0;                         // цвет уже прошёл через сеть или чистку: сетка хромы видео тут ни при чём
-    const frcR = frcL ? frcEnsure(st, frcL === 3) : null;
+    const frcR = frcL ? frcEnsure(st, frcL) : null;
     if (frcR && newFrame) st.frc.srcN++;
     const hdr = cfgCanvas(st, hdrC && !hIdle, hdrC);
     if (hdrC) hdrEnsure(st);
@@ -9806,10 +9839,10 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
 
   // ======================================================================
   // Плавность (интерполяция кадров): ресурсы, кадр, показ на частоте экрана, авто-облегчение
-  // Уровни: 0 Выкл · 2 «Обычная» (классика) · 6 «С нейросетью»: классика с уточнением на 1/2 кадра (3, на нём же уровень стоит без модели и на слабом
-  // компьютере) плюс куски RIFE на трудных тайлах.
+  // Уровни: 0 Выкл · 2 «Обычная» (классика) · 6 «С нейросетью» (поток и маску считает RIFE, net.js; классика не считается) · 3 классика с
+  // уточнением на 1/2 кадра: на нём уровень 6 стоит, пока нет весов, и на слабом компьютере.
   // Выкл = ровно прежний путь (ни ресурсов, ни проходов, ни rAF-цикла). Включено: цепочка vx считается на кадр видео, как раньше; результат
-  // ложится в очередь из четырёх кадров, для каждой соседней пары считается поток движения туда и обратно на кадре 1/4. Что показывать,
+  // ложится в очередь из четырёх кадров, для каждой соседней пары считается поток движения туда и обратно. Что показывать,
   // решают свои часы (clock.js): на каждый кадр экрана варп берёт из очереди пару вокруг этого времени и строит кадр из ближайшего настоящего.
   // Картинка идёт с отставанием FRC_DELAY кадров фильма; на столько же задерживает звук «Плеер: звук».
   // ======================================================================
@@ -9835,6 +9868,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       conf: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_FCONF), entryPoint: 'cs' } }),
       stat: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_FSTAT), entryPoint: 'cs' } }),
       med: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_FMED), entryPoint: 'cs' } }),
+      net: mk(FS_NET, FRC_FMT),
     };
     device.popErrorScope().then((e) => {
       g.frcBuilding = false;
@@ -9849,57 +9883,43 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     hz: 60, rafDt: 16.7, lastRaf: 0, rafId: 0, lastDraw: 0, miss: [], cap: 99, back: [], hold: BACK_HOLD, backT: -1e9, calmT: 0, have: false,
     q: [], iq: 0, clock: frcClockNew(), n: 0, next: 0, seen: [], lastKey: '', drawnOn: '',
     srcN: 0, drawN: 0, srcFps: 0, outFps: 0, msFlow: 0, msDraw: 0, easeT: 0, key: '', fin: null, post: [], stat: null, pressure: '', skipped: 0,
-    res: null, tl: null, tlOn: false, tlStep: 0, tlWin: null,
+    res: null, netOn: false, netLow: false, netWin: null,
   });
 
   function frcFreeRes(fr) {
-    tlFreeFrame(fr);
     const r = fr.res;
     if (!r) return;
-    for (const t of [r.out, r.dummy, ...r.Q.flat(), ...r.F[0], ...r.F[1], ...r.P, ...r.slot.flatMap((x) => [x.R, ...x.M, x.conf, ...x.hdr])]) t.destroy();
-    for (const b of [r.fst, ...r.slot.flatMap((x) => [x.st, x.rb]), ...r.ubFP, r.ubWarp, r.ubStat, r.ubConf, r.ubHalf]) b.destroy();
+    for (const t of [...r.own, ...r.slot.flatMap((x) => x.hdr)]) t.destroy();
     for (const t of r.timers) { t.qs.destroy(); t.buf.destroy(); t.rb.destroy(); }
     fr.res = null; fr.fin = null; fr.have = false; fr.q.length = 0;
   }
 
   function frcFree(s) { if (s.frc) { s.frc.dead = true; frcFreeRes(s.frc); } }
 
-  // ресурсы под размеры обработки (pw×ph), кадра 1/4 (qw×qh) и режим (plus = есть уточнение на 1/2 кадра)
-  function frcEnsure(s, plus) {
+  // ресурсы под размеры обработки (pw×ph), кадра 1/4 (qw×qh) и уровень: у нейросети свои текстуры пары, у классики пирамида и поток
+  function frcEnsure(s, lvl) {
     const fr = s.frc;
-    const key = [s.pw, s.ph, s.qw, s.qh, s.vw, s.vh, plus ? 1 : 0].join();
+    const key = [s.pw, s.ph, s.qw, s.qh, s.vw, s.vh, lvl, lvl === 6 ? NET.net.key : ''].join();
     if (fr.res && fr.key === key) return fr.res;
     frcFreeRes(fr);
     fr.key = key;
-    const { device, sampler } = gpu;
-    const P = gpu.frcP;
-    const T = (w, h, extra = 0, format = 'rgba16float') => device.createTexture({ size: [Math.max(1, w), Math.max(1, h)], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | extra });
-    const L = [];
-    if (plus) L.push({ half: true, w: Math.max(1, Math.round(s.vw / 2)), h: Math.max(1, Math.round(s.vh / 2)), stride: 4, iters: 3 });
-    let w = s.qw, h = s.qh;
-    const strides = [FRC_S0, 4, 4], its = [2, 3, 3];
-    for (let i = 0; i < 3; i++) { L.push({ q: i, w, h, stride: strides[i], iters: its[i] }); w = Math.ceil(w / 2); h = Math.ceil(h / 2); }
-    for (const l of L) { l.cw = Math.ceil(l.w / l.stride); l.ch = Math.ceil(l.h / l.stride); }
-    const cells = (l, extra = 0) => device.createTexture({ size: [l.cw, l.ch], format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | extra });
+    const { device } = gpu;
+    const own = [];
+    const keep = (x) => { own.push(x); return x; };
+    const T = (w, h, extra = 0, format = 'rgba16float') => keep(device.createTexture({ size: [Math.max(1, w), Math.max(1, h)], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | extra }));
     const small = (size, usage) => device.createBuffer({ size, usage });
-    const ub = (size) => small(size, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+    const buf = (size, usage) => keep(small(size, usage));
     const r = {
-      L, plus,
+      own,
+      net: lvl === 6 ? NET.net : null,
       slot: Array.from({ length: FRC_QUEUE }, () => ({
         R: T(s.pw, s.ph, 0, FRC_FMT),
-        M: [cells(L[0]), cells(L[0])],                                     // поток пары с предыдущим кадром (A→B, B→A) после медианы выбросов
-        conf: cells(L[0]),
-        st: small(64, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST),   // статистика этой пары
-        rb: small(64, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST), rbBusy: false,
+        st: buf(64, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC),      // статистика этой пары; у нейросети решение о ней
+        rb: buf(64, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST), rbBusy: false,
         hdr: [],                                                           // карты HDR этого кадра (создаются по первой копии)
       })),
       out: T(s.pw, s.ph, 0, FRC_FMT),
-      dummy: T(1, 1),
-      Q: [0, 1].map(() => L.map((l) => T(l.w, l.h))),
-      F: [0, 1].map(() => L.map((l) => cells(l, GPUTextureUsage.COPY_SRC))),       // [0] = A→B, [1] = B→A
-      P: [0, 1].map(() => device.createTexture({ size: [L[L.length - 1].cw, L[L.length - 1].ch], format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST })),   // поток грубейшего уровня прошлой пары: предсказатель
-      fst: small(64, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC),
-      ubFP: L.map(() => ub(64)), ubWarp: ub(48), ubStat: ub(48), ubConf: ub(16), ubHalf: ub(16),
+      ubWarp: buf(48, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST),
       bgWarp: new Map(),
       timers: gpu.ts ? [0, 1, 2].map(() => ({
         qs: device.createQuerySet({ type: 'timestamp', count: 2 }),
@@ -9908,6 +9928,40 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       })) : [],
     };
     for (const t of r.timers) { t.b = { querySet: t.qs, beginningOfPassWriteIndex: 0 }; t.e = { querySet: t.qs, endOfPassWriteIndex: 1 }; }
+    if (r.net) {
+      for (const x of r.slot) for (const k of ['F', 'M']) x[k] = T(r.net.W, r.net.H, GPUTextureUsage.STORAGE_BINDING);
+    } else frcFlowRes(s, r, lvl === 3, T, buf);
+    r.outView = r.out.createView();
+    fr.res = r;
+    fr.have = false;
+    return r;
+  }
+
+  // классика: пирамида, поток и его привязки (plus = есть уточнение на 1/2 кадра)
+  function frcFlowRes(s, r, plus, T, buf) {
+    const { device, sampler } = gpu;
+    const P = gpu.frcP;
+    const L = [];
+    if (plus) L.push({ half: true, w: Math.max(1, Math.round(s.vw / 2)), h: Math.max(1, Math.round(s.vh / 2)), stride: 4, iters: 3 });
+    let w = s.qw, h = s.qh;
+    const strides = [FRC_S0, 4, 4], its = [2, 3, 3];
+    for (let i = 0; i < 3; i++) { L.push({ q: i, w, h, stride: strides[i], iters: its[i] }); w = Math.ceil(w / 2); h = Math.ceil(h / 2); }
+    for (const l of L) { l.cw = Math.ceil(l.w / l.stride); l.ch = Math.ceil(l.h / l.stride); }
+    const cells = (l, extra = 0) => T(l.cw, l.ch, GPUTextureUsage.STORAGE_BINDING | extra);
+    const ub = (size) => buf(size, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+    for (const x of r.slot) {
+      x.M = [cells(L[0]), cells(L[0])];                                      // поток пары с предыдущим кадром (A→B, B→A) после медианы выбросов
+      x.conf = cells(L[0]);
+    }
+    Object.assign(r, {
+      L, plus,
+      dummy: T(1, 1),
+      Q: [0, 1].map(() => L.map((l) => T(l.w, l.h))),
+      F: [0, 1].map(() => L.map((l) => cells(l, GPUTextureUsage.COPY_SRC))),       // [0] = A→B, [1] = B→A
+      P: [0, 1].map(() => T(L[L.length - 1].cw, L[L.length - 1].ch, GPUTextureUsage.COPY_DST)),   // поток грубейшего уровня прошлой пары: предсказатель
+      fst: buf(64, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC),
+      ubFP: L.map(() => ub(64)), ubStat: ub(48), ubConf: ub(16), ubHalf: ub(16),
+    });
     L.forEach((l, i) => {
       const c = L[i + 1];
       device.queue.writeBuffer(r.ubFP[i], 0, new Float32Array([l.w, l.h, l.cw, l.ch, l.stride, l.iters, FRC_R, c ? 1 : 0,
@@ -9927,10 +9981,6 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     r.bgStat = [0, 1].map((b) => bg(P.stat, [V(r.F[0][si]), V(r.Q[1 - b][si + 1]), V(r.Q[b][si + 1]), { buffer: r.fst }, { buffer: r.ubStat }, V(r.F[1][si])]));
     r.bgMed = r.slot.map((x) => [0, 1].map((dir) => bg(P.med, [V(r.F[dir][0]), V(x.M[dir])])));
     r.bgConf = r.slot.map((x) => bg(P.conf, [V(x.M[0]), V(x.M[1]), { buffer: r.ubConf }, V(x.conf)]));
-    r.outView = V(r.out);
-    fr.res = r;
-    fr.have = false;
-    return r;
   }
 
   // источник вместо ресурсов, пока шейдеры строятся или сломаны
@@ -9940,19 +9990,18 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   const frcEff = (s) => Math.min(S.frc | 0, s.frc ? s.frc.cap : 99);
   function frcPlan(s) {
     const fr = s.frc;
-    frcBySize(s);
     const lvl = frcEff(s);
     if (!S.on || lvl <= 0 || !gpu || frcErr()) return 0;
     if (!frcInit()) return 0;
     const fps = 1000 / s.fi;
     const target = S.frcFps ? Math.min(S.frcFps, fr.hz * 1.05) : fr.hz;
     if (fps < 8 || fps > target * 0.85) return 0;
-    // «С нейросетью»: уточнённая классика везде, куски RIFE на трудных тайлах; пока сеть не готова (нет весов, строится, ошибка) — только классика
-    const tlOn = lvl === 6 && tlReady(s);
-    const built = tlOn && !fr.tlOn;
-    fr.tlOn = tlOn;
+    if (lvl !== 6) { fr.netOn = false; return lvl; }
+    // пока сеть не готова (нет весов, строится, ошибка), стоит классика с уточнением
+    const netOn = netReady(s), built = netOn && !fr.netOn;
+    fr.netOn = netOn;
     if (built) frcSettle(s);                       // сеть только что построена: рывки сборки не в счёт
-    return lvl === 6 ? 3 : lvl;
+    return netOn ? 6 : 3;
   }
 
   function frcOff(s) {
@@ -10054,6 +10103,12 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     frcClockFrame(fr.clock, s.frameShown || performance.now(), mt, rate, s.fi);
     frcCopy(enc, src, slot);
     frcKeepHdr(enc, fr, slot);
+    if (r.net) {                                   // поток и маску считает нейросеть, после отправки кадра
+      if (first) { fr.have = true; return; }
+      e.ok = true;
+      fr.post.push(() => netRun(s, e, prev.n, n));
+      return;
+    }
     const a = 1 - fr.iq;                           // буфер пирамиды позапрошлого кадра: в него пишем новый
     const tm = first ? null : frcTimer(fr);
     let tb = tm ? tm.b : null;
@@ -10065,7 +10120,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       } else pass(enc, l.q === 0 ? P.fp0 : P.fpn, r.bgPyr[a][i], r.Q[a][i], take());
     });
     fr.iq = a;
-    if (first) { fr.have = true; fr.prevOK = false; tlReset(fr); return; }
+    if (first) { fr.have = true; fr.prevOK = false; return; }
     e.ok = true;
     const lastL = r.L.length - 1;
     device.queue.writeBuffer(r.ubFP[lastL], 48, new Float32Array([fr.prevOK ? 1 : 0, 0, 0, 0]));
@@ -10103,7 +10158,6 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
         slot.rbBusy = false;
       }).catch(() => { slot.rbBusy = false; }));
     }
-    if (fr.tlOn) tlFrame(enc, s, prev.n, n);        // куски RIFE (уровень 6): карта трудности и чтение тайлов
     if (tm) {                                       // метка конца: крошечный проход (метки на compute-проходах Dawn/Metal портят соседние результаты)
       pass(enc, P.fp0, r.bgPyr[a][r.plus ? 1 : 0], r.dummy, tm.e);
       frcTimerEnd(enc, tm);
@@ -10126,31 +10180,35 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   }
   // кадр экрана в fr.res.out; возвращает, что показано
   function frcWarp(enc, s, now, ts) {
-    const fr = s.frc, r = fr.res, L0 = r.L[0];
+    const fr = s.frc, r = fr.res;
     const pos = frcPosition(s, now);
-    const pairOK = pos.a !== pos.b && pos.b.ok;
-    frcSeen(fr, pos, pairOK);
-    if (fr.tlOn && fr.tl && fr.tl.res === r) { tlWarp(enc, s, pos, pairOK, ts); return pos; }
-    gpu.device.queue.writeBuffer(r.ubWarp, 0, frcWarpU(s, pos.x, 0, pairOK));
+    const pairOK = pos.a !== pos.b && pos.b.ok, e = pos.b;
+    // пара сети решается один раз, перед первой промежуточной фазой: не успела, значит вся без движения
+    if (r.net && pairOK && e.move === undefined && pos.x >= 0.002) { e.move = !!e.ready; if (!e.move) NET.late++; }
+    const moves = r.net ? pairOK && !!e.move : pairOK;
+    frcSeen(fr, pos, moves);
+    gpu.device.queue.writeBuffer(r.ubWarp, 0, r.net ? new Float32Array([pos.x, moves ? 1 : 0, 0, 0]) : frcWarpU(s, pos.x, moves));
+    const pipe = r.net ? gpu.frcP.net : gpu.frcP.warp;
     const key = pos.a.n * FRC_QUEUE + pos.b.n;
     let bg = r.bgWarp.get(key);
-    if (!bg) r.bgWarp.set(key, bg = frcWarpBind(s, gpu.frcP.warp, r.ubWarp, pos.a.n, pos.b.n));
-    pass(enc, gpu.frcP.warp, bg, r.out, ts);
+    if (!bg) r.bgWarp.set(key, bg = frcWarpBind(s, pipe, pos.a.n, pos.b.n));
+    pass(enc, pipe, bg, r.out, ts);
     return pos;
   }
-  // uniform и привязки FS_WARP (общие с кусками сети); score: не кадр, а карта трудности
-  function frcWarpU(s, x, score, pairOK) {
+  // uniform FS_WARP
+  function frcWarpU(s, x, pairOK) {
     const L0 = s.frc.res.L[0];
     return new Float32Array([
-      x, 0, score, pairOK ? 1 : 0,
+      x, 0, 0, pairOK ? 1 : 0,
       1 / L0.w, 1 / L0.h, L0.w / (L0.cw * L0.stride), L0.h / (L0.ch * L0.stride),
       1 / s.pw, 1 / s.ph, 0, 0,
     ]);
   }
-  function frcWarpBind(s, pipe, ub, a, b) {
+  function frcWarpBind(s, pipe, a, b) {
     const r = s.frc.res, A = r.slot[a], B = r.slot[b], V = (t) => t.createView();
-    return gpu.device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [gpu.sampler, V(A.R), V(B.R), V(B.M[0]), V(B.M[1]), { buffer: ub }, { buffer: B.st }, V(B.conf)]
-      .map((resource, binding) => ({ binding, resource })) });
+    const pair = r.net ? [V(B.F), V(B.M), { buffer: r.ubWarp }, { buffer: B.st }]
+      : [V(B.M[0]), V(B.M[1]), { buffer: r.ubWarp }, { buffer: B.st }, V(B.conf)];
+    return gpu.device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [gpu.sampler, V(A.R), V(B.R), ...pair].map((resource, binding) => ({ binding, resource })) });
   }
 
   // показ без нового кадра видео (кадр экрана между кадрами видео): варп + итоговый проход
@@ -10222,13 +10280,13 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     if (!fr.back.length) return;
     if (missShare(fr) >= MISS_CALM || fr.pressure === 'serious' || fr.pressure === 'critical'
       || droppedRecent(s) >= DROP_LIMIT || (s.lagLog.length >= CALM_MIN && lagShare(s, calmLimit(s)) > CALM_SHARE)
-      || (fr.tlOn && TL.ms > 0.85 * s.fi)) { fr.calmT = now; return; }
+      || (fr.netOn && NET.ms > 0.85 * s.fi)) { fr.calmT = now; return; }
     if (now - fr.calmT < fr.hold) return;
     const cap = fr.cap;
     Object.assign(fr, fr.back.pop());
     fr.backT = fr.calmT = now;
     frcSettle(s);
-    if (fr.cap !== cap) fr.have = false;          // доля кусков растёт на ходу, без перезапуска часов
+    if (fr.cap !== cap) fr.have = false;          // размер сети меняется на ходу, без перезапуска часов
     easeNote('возвращено: плавность', { уровень: frcEff(s), wait: Math.round(fr.hold / 1000) });
     frcSyncUi();
     kick();
@@ -10239,43 +10297,24 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     const fr = s.frc, now = performance.now();
     s.quietUntil = Math.max(s.quietUntil, now + FRC_SETTLE);
     easeFresh(s, now);
-    fr.easeT = TL.from = now;
+    fr.easeT = NET.from = now;
     fr.miss.length = 0;
-    fr.msFlow = 0; fr.msDraw = 0; fr.tlWin = null; TL.ms = 0;
+    fr.msFlow = 0; fr.msDraw = 0; fr.netWin = null; NET.ms = 0;
   }
   // настройку плавности или фильм сменили: облегчение начинается с чистого листа
-  function frcFresh(fr) { fr.cap = 99; fr.tlStep = 0; fr.back.length = 0; fr.hold = BACK_HOLD; fr.big = undefined; fr.no4k = false; }
-  // настоящее 4K важнее кусков сети: выше 1440 строк сначала «Классика»; сеть вернётся обычным порядком после спокойствия, если на
-  // меньшем размере укладывалась с запасом и на этом фильме в 4K ещё не подводила. Ниже 1440 сеть возвращается сразу
-  const FRC_BIG = 1440, FRC_BIG_ROOM = 0.6;
-  function frcBySize(s) {
-    const fr = s.frc, big = s.video.videoHeight > FRC_BIG;
-    if (big === fr.big || !s.video.videoHeight) return;
-    const switched = fr.big !== undefined, slow = fr.msSmall > FRC_BIG_ROOM * s.fi;
-    if (big) fr.small = { cap: fr.cap, tlStep: fr.tlStep, back: fr.back };   // как было на меньшем размере, вместе с тем, что ещё вернуть
-    const trial = !fr.no4k && !slow ? [{ cap: 99, tlStep: TL_STEPS.length - 1 }] : [];
-    Object.assign(fr, big ? { cap: 3, tlStep: 0, back: trial } : fr.small || { cap: 99, tlStep: 0, back: [] }, { big, hold: BACK_HOLD, calmT: performance.now() });
-    if (switched) frcSettle(s);
-  }
+  function frcFresh(fr) { fr.cap = 99; fr.netLow = false; fr.back.length = 0; fr.hold = BACK_HOLD; }
 
-  // ступенью ниже (судья самой плавности и общее облегчение)
+  // ступенью ниже (судья самой плавности и общее облегчение): у нейросети сначала меньший размер, потом общий путь снятия плавности
   function frcLower(s) {
     const fr = s.frc, now = performance.now();
-    if (fr.big && fr.tlOn && fr.cap > 3) {          // сеть не потянула 4K: без неё до конца фильма в этом размере
-      fr.no4k = true; fr.cap = 3; fr.back.length = 0;
-      frcSettle(s); fr.have = false; frcSyncUi();
-      easeNote('облегчено: плавность', { уровень: frcEff(s) });
-      return;
-    }
     const cur = frcEff(s);
     if (now - fr.backT < BACK_HOLD) fr.hold = Math.min(BACK_HOLD_MAX, fr.hold * 2);
     else if (now - fr.backT > BACK_FORGET) fr.hold = BACK_HOLD;
-    fr.back.push({ cap: fr.cap, tlStep: fr.tlStep });
+    fr.back.push({ cap: fr.cap, netLow: fr.netLow });
     fr.calmT = now;
-    if (fr.tlOn && fr.cap > 3) tlEaseNext(fr);   // куски RIFE: сначала меньшая доля тайлов, потом без кусков
-    else fr.cap = cur === 6 ? 3 : cur === 3 ? 2 : 0;
+    if (fr.netOn && !fr.netLow) fr.netLow = true;
+    else { fr.cap = cur === 6 ? 3 : cur === 3 ? 2 : 0; fr.have = false; }
     frcSettle(s);
-    fr.have = false;
     frcSyncUi();
     easeNote('облегчено: плавность', { уровень: frcEff(s) });
   }
@@ -10288,27 +10327,24 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
     const fr = s.frc;
     fr.srcFps = fr.srcN; fr.srcN = 0;
     fr.outFps = fr.drawN; fr.drawN = 0;
-    TL.drawWin.push([TL.drawN, TL.drawOn]); TL.drawN = 0; TL.drawOn = 0;
-    if (TL.drawWin.length > 5) TL.drawWin.shift();
     const now = performance.now();
     if (s.video.currentSrc !== fr.film) { fr.film = s.video.currentSrc; frcFresh(fr); }
     while (fr.miss.length && now - fr.miss[0] > 5000) fr.miss.shift();
     if (S.frc > 0) frcPublish(frcPlan(s) && fr.have ? fr.clock.D : 0);
     if (s.video.paused || document.hidden || now < s.quietUntil || !S.autoEase) { fr.calmT = now; fr.miss.length = 0; return; }
-    if (!fr.big && fr.tlOn && TL.ms) fr.msSmall = TL.ms;   // прогноз для 4K: кусков там столько же
     if (!frcPlan(s)) { frcBack(s, now); return; }        // облегчение убавило плавность до нуля: ждём спокойствия без неё
     if (!fr.have) return;
     if (now - fr.easeT < FRC_EASE_COOLDOWN) return;
     const util = (fr.msFlow * fr.srcFps + fr.msDraw * fr.outFps) / 1000;
     // одно время видеокарты не повод: свободная сбавляет частоту, и метки завышены. Нужны и пропущенные показы
     let heavy = fr.miss.length >= 4 && (util > FRC_COSTLY || fr.msFlow > s.fi * 0.6 || droppedRecent(s) >= dropLimit(s));   // потери видео вместе с пропусками: перегрузка настоящая
-    if (fr.tlOn) {                               // куски RIFE: сеть не укладывается в интервал пары или не успевает брать пары (скользящее окно ~5 с)
-      const w = fr.tlWin || (fr.tlWin = []);
-      w.push([TL.jobs, TL.skipped]);
+    if (fr.netOn) {                              // сеть не укладывается в интервал пары или не успевает к показу (скользящее окно ~5 с)
+      const w = fr.netWin || (fr.netWin = []);
+      w.push([NET.jobs, NET.skipped + NET.late]);
       if (w.length > 6) w.shift();
       const dj = w[w.length - 1][0] - w[0][0], dd = w[w.length - 1][1] - w[0][1];
-      heavy = heavy || TL.ms > 0.95 * s.fi || (dj + dd >= 24 && dd / (dj + dd) > 0.3);   // TL.ms — время с ожиданием очереди (не чистая цена), поэтому порог высокий: ступень вниз при задержке, не успевающей за парой
-    } else fr.tlWin = null;
+      heavy = heavy || NET.ms > 0.95 * s.fi || (dj + dd >= 24 && dd / (dj + dd) > 0.1);   // NET.ms — время с ожиданием очереди (не чистая цена), поэтому порог высокий
+    } else fr.netWin = null;
     if (heavy || missShare(fr) >= MISS_MANY || fr.pressure === 'serious' || fr.pressure === 'critical') {
       frcLower(s);
     } else frcBack(s, now);
@@ -10344,11 +10380,12 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       return lines;
     }
     lines.push(`вход ${fr.srcFps} → выход ${fr.outFps} кадров/с (экран ${fr.hz.toFixed(0)} Гц)`);
-    lines.push(`GPU: поток ${fr.msFlow.toFixed(2)} мс на кадр видео, показ ${fr.msDraw.toFixed(2)} мс на кадр экрана ≈ ${((fr.msFlow * fr.srcFps + fr.msDraw * fr.outFps) / 10).toFixed(1)}% GPU`);
-    if (lvl === 6) lines.push(...tlStatLines(fr));
+    const flow = fr.netOn ? '' : `поток ${fr.msFlow.toFixed(2)} мс на кадр видео, `;
+    lines.push(`GPU: ${flow}показ ${fr.msDraw.toFixed(2)} мс на кадр экрана ≈ ${((fr.msFlow * fr.srcFps + fr.msDraw * fr.outFps) / 10).toFixed(1)}% GPU`);
+    if (lvl === 6) lines.push(...netStatLines(fr));
     lines.push(`пропуски кадров экрана: ${fr.miss.length} за 5 с, ${fr.skipped} всего · задержка видео ${lagPub} мс`);
     if (lvl < S.frc) lines.push('облегчено до «' + FRC_NAMES[lvl] + '»');
-    const f = fr.stat;
+    const f = fr.netOn ? null : fr.stat;      // «чистота» и разбор пары есть только у классики
     if (f && fr.have) lines.push(`пара: ${f[0] > 0.5 ? 'СКЛЕЙКА (повтор)' : 'связна'} · остаток ${(f[3] * 100).toFixed(1)}% против ${(f[4] * 100).toFixed(1)}% без потока · слабых ячеек ${(f[6] * 100).toFixed(0)}% · разброс ${(f[5] * 100).toFixed(1)}%`);
     if (f && fr.have) lines.push(`чистота ${S.frcClean}%: замаскировано ≈ ${(f[12] * 100).toFixed(0)}% по потоку (без учёта цвета) · хаос ${(f[10] * 100).toFixed(0)}%${f[11] > 0.02 ? ', повтор кадра ' + (f[11] * 100).toFixed(0) + '%' : ''}`);
     if (fr.pressure && fr.pressure !== 'nominal') lines.push('давление на процессор: ' + fr.pressure);
@@ -10395,6 +10432,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
       mdSync(pop);
       pop.querySelector('[data-frcon]').checked = S.frc > 0;
       pop.querySelector('[data-frcmd]').hidden = !frcNeedsNet();
+      pop.querySelector('input[data-k="frcClean"]')?.closest('.vx-s').toggleAttribute('hidden', frcNeedsNet());      // нужна только «Обычной»
       const level = S.frc > 0 ? S.frc : (S.frcLast || 2);
       pop.querySelectorAll('[data-frcq] button').forEach((b) => b.classList.toggle('on', +b.dataset.v === level));
       pop.querySelector('.vx-body').classList.toggle('vx-off', !S.on);
@@ -10543,7 +10581,7 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   // модель появилась или пропала: то, что от неё зависит, перечитывает хранилище без перезагрузки страницы
   async function mdApply(id) {
     if (id === 'depth') DEPTH.has();
-    else { tlStop(); if (st && st.frc) st.frc.have = false; }
+    else { netStop(); if (st && st.frc) st.frc.have = false; }
     syncUi();
     kick();
   }
@@ -10611,893 +10649,405 @@ fn lookApply(src: vec3f, uv: vec2f) -> vec3f {
   function mdUi() { if (openId && POP[openId]) mdSync(POP[openId]); }
 
   
-  // ----- RIFE 4.25 на WebGPU (WGSL): генераторы свёрток IFRNet/RIFE (сверено с PyTorch: f16 62–76 дБ, f32 129–141 дБ) -----
-  const WG = (() => {
-  const SB = () => GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
+  // ----- RIFE 4.25 на WebGPU (WGSL): генераторы свёрток IFRNet/RIFE (сверено с PyTorch). Сеть (hzwer/Practical-RIFE, MIT): одна пара кадров, t = ½ -----
+  // Тензоры лежат по каналам: группа из четырёх каналов c, пиксель p → [(n·C + c)·P + p], n = номер кадра (только в Head)
+  const RIFE = (() => {
   const u = (v) => (v >>> 0) + 'u';
-  const hdrOf = (f16, accF32) => (f16 ? 'enable f16;\n' : '') + `alias T = ${f16 ? 'f16' : 'f32'};\nalias A = ${f16 && !accF32 ? 'f16' : 'f32'};\n`;
-  const TYN = (ty) => (ty === 'f32' ? 'f32' : 'T');
+  const OCB = 2;                       // групп выходных каналов на поток
+  const CHANNELS = [192, 128, 96, 64, 32], SCALES = [16, 8, 4, 2, 1];
+  const groupOf = (w) => (w >= 8 ? 8 : 4);
 
-  // ---------------------------------------------------------------- обычная свёртка 3x3
-  // s: {OW,OH,WIN,HIN,stride, segs:[{bi,ty,nv,ps,bs,bo,c4}|{konst:true}], cin4,cout4,wo,bo,ao, prelu, res:{ty,ps,bs,bo,c4}|null,
-  //     outA:{ty,ps,bs,bo,c4}, outB:{split,ty,ps,bs,bo,c4}|null, ocb, tx,ty (размер workgroup), px,py (плитка выходных пикселей на поток)}
+  // ---------------------------------------------------------------- свёртка 3x3 с PReLU; res: прибавить вход в той же точке
   function genConv(s, hdr) {
-    const ocb = s.ocb, NG = Math.ceil(s.cout4 / ocb), PX = s.px || 1, PY = s.py || 1, S = s.stride;
-    const RR = S * (PY - 1) + 3, CC = S * (PX - 1) + 3;
+    const NG = Math.ceil(s.cout4 / OCB), S = s.stride, T = groupOf(s.OW), IP = s.WIN * s.HIN, OP = s.OW * s.OH;
     let src = hdr + '@group(0) @binding(0) var<storage, read> wts: array<vec4<T>>;\n';
-    const usedIn = new Set(s.segs.filter((q) => !q.konst).map((q) => q.bi));
-    const inTy = {}; s.segs.forEach((q) => { if (!q.konst) inTy[q.bi] = q.ty; });
-    for (const bi of usedIn) src += `@group(0) @binding(${1 + bi}) var<storage, read> in${bi}: array<vec4<${TYN(inTy[bi])}>>;\n`;
-    if (s.res) src += `@group(0) @binding(3) var<storage, read> rs: array<vec4<${TYN(s.res.ty)}>>;\n`;
-    src += `@group(0) @binding(4) var<storage, read_write> oa: array<vec4<${TYN(s.outA.ty)}>>;\n`;
-    if (s.outB) src += `@group(0) @binding(5) var<storage, read_write> ob_: array<vec4<${TYN(s.outB.ty)}>>;\n`;
-    if (s.segs.some((q) => q.konst)) src += '@group(0) @binding(6) var<uniform> tt: vec4<f32>;\n';
+    src += '@group(0) @binding(1) var<storage, read> in0: array<vec4<T>>;\n';
+    src += '@group(0) @binding(4) var<storage, read_write> oa: array<vec4<T>>;\n';
     src += `const OW=${u(s.OW)}; const OH=${u(s.OH)}; const WIN=${u(s.WIN)}; const HIN=${u(s.HIN)}; const CIN4=${u(s.cin4)}; const COUT4=${u(s.cout4)};\n`;
-    src += `@compute @workgroup_size(${s.tx},${s.ty},1)\nfn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_id) wid: vec3<u32>) {\n`;
-    src += `  let ox0 = gid.x * ${PX}u; let oy0 = gid.y * ${PY}u;\n  if (ox0 >= OW || oy0 >= OH) { return; }\n  let n = wid.z / ${u(NG)};\n  let gs = (wid.z % ${u(NG)}) * ${u(ocb)};\n`;
-    src += `  let iyb = i32(oy0) * ${S} - 1; let ixb = i32(ox0) * ${S} - 1;\n`;
-    // патч входа RR x CC
-    for (let r = 0; r < RR; r++) {
-      src += `  let iy${r} = iyb + ${r}; let vy${r} = iy${r} >= 0 && iy${r} < i32(HIN);\n`;
-    }
-    for (let c = 0; c < CC; c++) src += `  let ix${c} = ixb + ${c}; let vx${c} = ix${c} >= 0 && ix${c} < i32(WIN);\n`;
-    for (let r = 0; r < RR; r++) for (let c = 0; c < CC; c++)
+    src += `@compute @workgroup_size(${T},${T},1)\nfn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_id) wid: vec3<u32>) {\n`;
+    src += `  let ox = gid.x; let oy = gid.y;\n  if (ox >= OW || oy >= OH) { return; }\n  let n = wid.z / ${u(NG)};\n  let gs = (wid.z % ${u(NG)}) * ${u(OCB)};\n`;
+    src += `  let iyb = i32(oy) * ${S} - 1; let ixb = i32(ox) * ${S} - 1;\n`;
+    // патч входа 3x3
+    for (let r = 0; r < 3; r++) src += `  let iy${r} = iyb + ${r}; let vy${r} = iy${r} >= 0 && iy${r} < i32(HIN);\n`;
+    for (let c = 0; c < 3; c++) src += `  let ix${c} = ixb + ${c}; let vx${c} = ix${c} >= 0 && ix${c} < i32(WIN);\n`;
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++)
       src += `  let v${r}_${c} = vy${r} && vx${c}; let p${r}_${c} = select(0u, u32(iy${r}) * WIN + u32(ix${c}), v${r}_${c});\n`;
-    for (let b = 0; b < ocb; b++) {
-      src += `  let g${b} = min(gs + ${b}u, COUT4 - 1u);\n  let wb${b} = (g${b} * CIN4) * 36u + ${u(s.wo)};\n`;
-      for (let y = 0; y < PY; y++) for (let x = 0; x < PX; x++) src += `  var acc${b}_${y}_${x} = vec4<A>(0.0);\n`;
-    }
-    const fmaTap = (xexpr, ky, kx, jOff) => {
-      // для всех b: weights, затем все пиксели плитки
-      let o = '';
-      for (let b = 0; b < ocb; b++) for (let c = 0; c < 4; c++) {
-        o += `    { let w = vec4<A>(wts[${jOff(b)} + ${(ky * 3 + kx) * 4 + c}u]);\n`;
-        for (let y = 0; y < PY; y++) for (let x = 0; x < PX; x++)
-          o += `      acc${b}_${y}_${x} = fma(vec4<A>(${xexpr(S * y + ky, S * x + kx)}.${'xyzw'[c]}), w, acc${b}_${y}_${x});\n`;
-        o += '    }\n';
-      }
-      return o;
-    };
-    let off = 0;
-    s.segs.forEach((q, k) => {
-      if (q.konst) {
-        for (let r = 0; r < RR; r++) for (let c = 0; c < CC; c++) src += `  let k${k}_${r}_${c} = select(vec4<A>(0.0), vec4<A>(A(tt.x), A(0.0), A(0.0), A(0.0)), v${r}_${c});\n`;
-        // только канал x ненулевой
-        for (let ky = 0; ky < 3; ky++) for (let kx = 0; kx < 3; kx++) for (let b = 0; b < ocb; b++) {
-          src += `  { let w = vec4<A>(wts[wb${b} + ${(off * 9 + ky * 3 + kx) * 4}u]);\n`;
-          for (let y = 0; y < PY; y++) for (let x = 0; x < PX; x++) src += `    acc${b}_${y}_${x} = fma(vec4<A>(k${k}_${S * y + ky}_${S * x + kx}.x), w, acc${b}_${y}_${x});\n`;
-          src += '  }\n';
-        }
-        off += 1;
-      } else {
-        const tn = TYN(q.ty);
-        src += `  for (var j = 0u; j < ${u(q.nv)}; j = j + 1u) {\n`;
-        for (let r = 0; r < RR; r++) for (let c = 0; c < CC; c++)
-          src += `    let x${r}_${c} = vec4<A>(select(vec4<${tn}>(0.0), in${q.bi}[n * ${u(q.bs)} + ${u(q.bo)} + (${u(q.c4)} + j) * ${u(q.cs)} + p${r}_${c} * ${u(q.ps)}], v${r}_${c}));\n`;
-        for (let b = 0; b < ocb; b++) src += `    let wj${b} = wb${b} + (${u(off)} + j) * 36u;\n`;
-        for (let ky = 0; ky < 3; ky++) for (let kx = 0; kx < 3; kx++)
-          src += fmaTap((r, c) => `x${r}_${c}`, ky, kx, (b) => `wj${b}`);
-        src += '  }\n';
-        off += q.nv;
-      }
-    });
-    if (off !== s.cin4) throw new Error(`cin4 mismatch ${off} != ${s.cin4} (${s.name})`);
-    for (let b = 0; b < ocb; b++) {
-      src += `  { let gg = gs + ${b}u;\n    if (gg < COUT4) {\n      let bias = vec4<A>(wts[${u(s.bo)} + gg]);\n`;
-      if (s.prelu) src += `      let al = vec4<A>(wts[${u(s.ao)} + gg]);\n`;
-      for (let y = 0; y < PY; y++) for (let x = 0; x < PX; x++) {
-        src += `      { let oy = oy0 + ${y}u; let ox = ox0 + ${x}u;\n        if (oy < OH && ox < OW) { let pix = oy * OW + ox;\n          var v = acc${b}_${y}_${x} + bias;\n`;
-        if (s.res) src += `          v = v + vec4<A>(rs[n * ${u(s.res.bs)} + ${u(s.res.bo)} + (${u(s.res.c4)} + gg) * ${u(s.res.cs)} + pix * ${u(s.res.ps)}]);\n`;
-        if (s.prelu) src += `          v = select(v * al, v, v > vec4<A>(0.0));\n`;
-        const a = s.outA;
-        if (s.outB) {
-          const bq = s.outB;
-          src += `          if (gg < ${u(bq.split)}) { oa[n * ${u(a.bs)} + ${u(a.bo)} + (${u(a.c4)} + gg) * ${u(a.cs)} + pix * ${u(a.ps)}] = vec4<${TYN(a.ty)}>(v); }\n`;
-          src += `          else { ob_[n * ${u(bq.bs)} + ${u(bq.bo)} + (${u(bq.c4)} + gg - ${u(bq.split)}) * ${u(bq.cs)} + pix * ${u(bq.ps)}] = vec4<${TYN(bq.ty)}>(v); }\n`;
-        } else src += `          oa[n * ${u(a.bs)} + ${u(a.bo)} + (${u(a.c4)} + gg) * ${u(a.cs)} + pix * ${u(a.ps)}] = vec4<${TYN(a.ty)}>(v);\n`;
-        src += '        }\n      }\n';
-      }
-      src += '    }\n  }\n';
+    for (let b = 0; b < OCB; b++)
+      src += `  let g${b} = min(gs + ${b}u, COUT4 - 1u);\n  let wb${b} = (g${b} * CIN4) * 36u + ${u(s.wo)};\n  var acc${b} = vec4<A>(0.0);\n`;
+    src += '  for (var j = 0u; j < CIN4; j = j + 1u) {\n';
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++)
+      src += `    let x${r}_${c} = vec4<A>(select(vec4<T>(0.0), in0[(n * CIN4 + j) * ${u(IP)} + p${r}_${c}], v${r}_${c}));\n`;
+    for (let b = 0; b < OCB; b++) src += `    let wj${b} = wb${b} + j * 36u;\n`;
+    for (let ky = 0; ky < 3; ky++) for (let kx = 0; kx < 3; kx++) for (let b = 0; b < OCB; b++) for (let c = 0; c < 4; c++)
+      src += `    acc${b} = fma(vec4<A>(x${ky}_${kx}.${'xyzw'[c]}), vec4<A>(wts[wj${b} + ${(ky * 3 + kx) * 4 + c}u]), acc${b});\n`;
+    src += '  }\n';
+    for (let b = 0; b < OCB; b++) {
+      src += `  { let gg = gs + ${b}u;\n    if (gg < COUT4) {\n      let pix = oy * OW + ox;\n      var v = acc${b} + vec4<A>(wts[${u(s.bo)} + gg]);\n`;
+      if (s.res) src += `      v = v + vec4<A>(in0[(n * COUT4 + gg) * ${u(OP)} + pix]);\n`;
+      src += `      v = select(v * vec4<A>(wts[${u(s.ao)} + gg]), v, v > vec4<A>(0.0));\n      oa[(n * COUT4 + gg) * ${u(OP)} + pix] = vec4<T>(v);\n    }\n  }\n`;
     }
     src += '}\n';
-    return { src, grid: [Math.ceil(s.OW / (s.tx * PX)), Math.ceil(s.OH / (s.ty * PY)), s.nb * NG] };
+    return { src, grid: [Math.ceil(s.OW / T), Math.ceil(s.OH / T), s.nb * NG] };
   }
 
   // ---------------------------------------------------------------- ConvTranspose2d 4x4 stride 2 pad 1 (фазовая форма)
-  // поток группа 0 -> outF (+ 2*bilinear_up(prev), если accum), группы >=1 -> outX, слот gg-1
   const DYT = [[-1, 0], [0, 1]];
   function genConvT(s, hdr) {
-    const ocb = s.ocb, NG = Math.ceil(s.cout4 / ocb), q = s.seg;
+    const NG = Math.ceil(s.cout4 / OCB), T = groupOf(s.WIN), IP = s.WIN * s.HIN;
     let src = hdr + '@group(0) @binding(0) var<storage, read> wts: array<vec4<T>>;\n';
-    src += `@group(0) @binding(1) var<storage, read> in0: array<vec4<${TYN(q.ty)}>>;\n`;
-    if (s.accum) src += '@group(0) @binding(3) var<storage, read> prev: array<vec4<f32>>;\n';
-    if (!s.plain) src += '@group(0) @binding(4) var<storage, read_write> of_: array<vec4<f32>>;\n';
-    if (s.plain || s.cout4 > 1) src += `@group(0) @binding(5) var<storage, read_write> ox_: array<vec4<${TYN(s.outX.ty)}>>;\n`;
+    src += '@group(0) @binding(1) var<storage, read> in0: array<vec4<T>>;\n';
+    src += '@group(0) @binding(4) var<storage, read_write> oa: array<vec4<T>>;\n';
     src += `const WIN=${u(s.WIN)}; const HIN=${u(s.HIN)}; const CIN4=${u(s.cin4)}; const COUT4=${u(s.cout4)}; const OWD=${u(s.WIN * 2)};\n`;
-    if (s.accum) {
-      src += `const HP=${u(s.accum.HP)}; const WP=${u(s.accum.WP)};\n`;
-      src += `fn upflow(n: u32, oy: u32, ox: u32) -> vec4<f32> {
-  let sy = max((f32(oy) + 0.5) * 0.5 - 0.5, 0.0); let sx = max((f32(ox) + 0.5) * 0.5 - 0.5, 0.0);
-  let y0f = floor(sy); let x0f = floor(sx);
-  let y0 = u32(y0f); let x0 = u32(x0f); let y1 = min(y0 + 1u, HP - 1u); let x1 = min(x0 + 1u, WP - 1u);
-  let ly = sy - y0f; let lx = sx - x0f; let b = n * HP * WP;
-  return mix(mix(prev[b + y0 * WP + x0], prev[b + y0 * WP + x1], lx), mix(prev[b + y1 * WP + x0], prev[b + y1 * WP + x1], lx), ly);
-}\n`;
-    }
-    src += `@compute @workgroup_size(${s.tx},${s.ty},1)\nfn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_id) wid: vec3<u32>) {\n`;
-    src += `  let mx = gid.x; let my = gid.y;\n  if (mx >= WIN || my >= HIN) { return; }\n  let n = wid.z / ${u(NG)};\n  let gs = (wid.z % ${u(NG)}) * ${u(ocb)};\n`;
+    src += `@compute @workgroup_size(${T},${T},1)\nfn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_id) wid: vec3<u32>) {\n`;
+    src += `  let mx = gid.x; let my = gid.y;\n  if (mx >= WIN || my >= HIN) { return; }\n  let n = wid.z / ${u(NG)};\n  let gs = (wid.z % ${u(NG)}) * ${u(OCB)};\n`;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const k = `${dy + 1}${dx + 1}`;
       src += `  let yy${k} = i32(my) + (${dy}); let xx${k} = i32(mx) + (${dx});\n`;
       src += `  let v${k} = yy${k} >= 0 && yy${k} < i32(HIN) && xx${k} >= 0 && xx${k} < i32(WIN);\n`;
       src += `  let p${k} = select(0u, u32(yy${k}) * WIN + u32(xx${k}), v${k});\n`;
     }
-    for (let b = 0; b < ocb; b++) {
+    for (let b = 0; b < OCB; b++) {
       src += `  let g${b} = min(gs + ${b}u, COUT4 - 1u);\n  let wb${b} = (g${b} * CIN4) * 64u + ${u(s.wo)};\n`;
       for (let ph = 0; ph < 4; ph++) src += `  var a${ph}_${b} = vec4<A>(0.0);\n`;
     }
-    src += `  for (var j = 0u; j < CIN4; j = j + 1u) {\n`;
+    src += '  for (var j = 0u; j < CIN4; j = j + 1u) {\n';
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const k = `${dy + 1}${dx + 1}`;
-      src += `    let x${k} = vec4<A>(select(vec4<${TYN(q.ty)}>(0.0), in0[n * ${u(q.bs)} + ${u(q.bo)} + (${u(q.c4)} + j) * ${u(q.cs)} + p${k} * ${u(q.ps)}], v${k}));\n`;
+      src += `    let x${k} = vec4<A>(select(vec4<T>(0.0), in0[(n * CIN4 + j) * ${u(IP)} + p${k}], v${k}));\n`;
     }
-    for (let b = 0; b < ocb; b++) src += `    let wj${b} = wb${b} + j * 64u;\n`;
+    for (let b = 0; b < OCB; b++) src += `    let wj${b} = wb${b} + j * 64u;\n`;
     for (let py = 0; py < 2; py++) for (let px = 0; px < 2; px++) for (let sy = 0; sy < 2; sy++) for (let sx = 0; sx < 2; sx++) {
       const dy = DYT[py][sy], dx = DYT[px][sx], k = `${dy + 1}${dx + 1}`, tap = ((py * 2 + px) * 2 + sy) * 2 + sx;
-      for (let b = 0; b < ocb; b++) for (let c = 0; c < 4; c++)
+      for (let b = 0; b < OCB; b++) for (let c = 0; c < 4; c++)
         src += `    a${py * 2 + px}_${b} = fma(vec4<A>(x${k}.${'xyzw'[c]}), vec4<A>(wts[wj${b} + ${tap * 4 + c}u]), a${py * 2 + px}_${b});\n`;
     }
     src += '  }\n';
-    for (let b = 0; b < ocb; b++) {
+    for (let b = 0; b < OCB; b++) {
       src += `  { let gg = gs + ${b}u;\n    if (gg < COUT4) {\n      let bias = vec4<A>(wts[${u(s.bo)} + gg]);\n`;
-      for (let ph = 0; ph < 4; ph++) {
-        const py = ph >> 1, px = ph & 1;
-        src += `      { let oy = my * 2u + ${py}u; let ox = mx * 2u + ${px}u; let pix = oy * OWD + ox;\n        var v = a${ph}_${b} + bias;\n`;
-        if (s.plain) { src += `        ox_[n * ${u(s.outX.bs)} + ${u(s.outX.bo)} + (${u(s.outX.c4)} + gg) * ${u(s.outX.cs)} + pix * ${u(s.outX.ps)}] = vec4<${TYN(s.outX.ty)}>(v);\n      }\n`; continue; }
-        src += '        if (gg == 0u) {\n          var f = vec4<f32>(v);\n';
-        if (s.accum) src += '          f = f + 2.0 * upflow(n, oy, ox);\n';
-        src += `          of_[n * ${u(s.outF.bs)} + pix] = f;\n        }`;
-        if (s.cout4 > 1) src += ` else { ox_[n * ${u(s.outX.bs)} + ${u(s.outX.bo)} + (${u(s.outX.c4)} + gg - 1u) * ${u(s.outX.cs)} + pix * ${u(s.outX.ps)}] = vec4<${TYN(s.outX.ty)}>(v); }`;
-        src += '\n      }\n';
-      }
+      for (let ph = 0; ph < 4; ph++)
+        src += `      oa[(n * COUT4 + gg) * ${u(4 * IP)} + (my * 2u + ${ph >> 1}u) * OWD + mx * 2u + ${ph & 1}u] = vec4<T>(a${ph}_${b} + bias);\n`;
       src += '    }\n  }\n';
     }
     src += '}\n';
-    return { src, grid: [Math.ceil(s.WIN / s.tx), Math.ceil(s.HIN / s.ty), s.nb * NG] };
+    return { src, grid: [Math.ceil(s.WIN / T), Math.ceil(s.HIN / T), s.nb * NG] };
   }
 
+  // четыре соседа для bilinear (align_corners=False); при масштабе 1 берётся сама точка
+  const corners = (S) => (S === 1 ? [['y0', 'x0', '1.0']]
+    : [['y0', 'x0', '(1.0 - ly) * (1.0 - lx)'], ['y0', 'x1', '(1.0 - ly) * lx'], ['y1', 'x0', 'ly * (1.0 - lx)'], ['y1', 'x1', 'ly * lx']]);
 
-  const padMult = (scale) => Math.round(64 / scale);  // H/s0 должно делиться на 4, s0 = 16/scale
-
-  // ---- вход блока 0: resize 1/S (bilinear, align_corners=False) [img0, img1, f0, f1, t] -> 4 группы (15 канала + 0)
+  // ---- вход блока 0: resize 1/S [img0, img1, f0, f1, t = ½] -> 4 группы (15 каналов + 0)
   function genPrep0(s, hdr) {
-    const P = s.PW * s.PH;
-    let src = hdr + `@group(0) @binding(1) var<storage, read> img: array<vec4<T>>;
+    const P = s.PW * s.PH, OP = s.OW * s.OH;
+    const mix4 = (buf, base) => `mix(mix(vec4<f32>(${buf}[${base} + i00]), vec4<f32>(${buf}[${base} + i01]), lx), mix(vec4<f32>(${buf}[${base} + i10]), vec4<f32>(${buf}[${base} + i11]), lx), ly)`;
+    const src = hdr + `@group(0) @binding(1) var<storage, read> img: array<vec4<T>>;
 @group(0) @binding(2) var<storage, read> hf: array<vec4<T>>;
 @group(0) @binding(4) var<storage, read_write> inb: array<vec4<T>>;
-@group(0) @binding(6) var<uniform> tt: vec4<f32>;
 const PW=${u(s.PW)}; const PH=${u(s.PH)}; const P=${u(P)}; const OW=${u(s.OW)}; const OH=${u(s.OH)};
 @compute @workgroup_size(8,8,1)
-fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_id) wid: vec3<u32>) {
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let x = gid.x; let y = gid.y; if (x >= OW || y >= OH) { return; }
-  let n = wid.z;
   let sy = max((f32(y) + 0.5) * ${s.S.toFixed(1)} - 0.5, 0.0); let sx = max((f32(x) + 0.5) * ${s.S.toFixed(1)} - 0.5, 0.0);
   let y0f = floor(sy); let x0f = floor(sx); let y0 = u32(y0f); let x0 = u32(x0f); let y1 = min(y0 + 1u, PH - 1u); let x1 = min(x0 + 1u, PW - 1u);
   let ly = sy - y0f; let lx = sx - x0f;
   let i00 = y0 * PW + x0; let i01 = y0 * PW + x1; let i10 = y1 * PW + x0; let i11 = y1 * PW + x1;
-  let b0 = (n * 2u) * P; let b1 = (n * 2u + 1u) * P;
-  let a0 = mix(mix(vec4<f32>(img[b0 + i00]), vec4<f32>(img[b0 + i01]), lx), mix(vec4<f32>(img[b0 + i10]), vec4<f32>(img[b0 + i11]), lx), ly);
-  let a1 = mix(mix(vec4<f32>(img[b1 + i00]), vec4<f32>(img[b1 + i01]), lx), mix(vec4<f32>(img[b1 + i10]), vec4<f32>(img[b1 + i11]), lx), ly);
-  let f0 = mix(mix(vec4<f32>(hf[b0 + i00]), vec4<f32>(hf[b0 + i01]), lx), mix(vec4<f32>(hf[b0 + i10]), vec4<f32>(hf[b0 + i11]), lx), ly);
-  let f1 = mix(mix(vec4<f32>(hf[b1 + i00]), vec4<f32>(hf[b1 + i01]), lx), mix(vec4<f32>(hf[b1 + i10]), vec4<f32>(hf[b1 + i11]), lx), ly);
-  let o = n * ${u(s.inb.bs)} + (y * OW + x) * ${u(s.inb.ps)};
+  let a0 = ${mix4('img', '0u')};
+  let a1 = ${mix4('img', 'P')};
+  let f0 = ${mix4('hf', '0u')};
+  let f1 = ${mix4('hf', 'P')};
+  let o = y * OW + x;
   inb[o] = vec4<T>(vec4<f32>(a0.x, a0.y, a0.z, a1.x));
-  inb[o + ${u(s.inb.cs)}] = vec4<T>(vec4<f32>(a1.y, a1.z, f0.x, f0.y));
-  inb[o + ${u(2 * s.inb.cs)}] = vec4<T>(vec4<f32>(f0.z, f0.w, f1.x, f1.y));
-  inb[o + ${u(3 * s.inb.cs)}] = vec4<T>(vec4<f32>(f1.z, f1.w, tt.x, 0.0));
+  inb[o + ${u(OP)}] = vec4<T>(vec4<f32>(a1.y, a1.z, f0.x, f0.y));
+  inb[o + ${u(2 * OP)}] = vec4<T>(vec4<f32>(f0.z, f0.w, f1.x, f1.y));
+  inb[o + ${u(3 * OP)}] = vec4<T>(vec4<f32>(f1.z, f1.w, 0.5, 0.0));
 }\n`;
-    return { src, grid: [Math.ceil(s.OW / 8), Math.ceil(s.OH / 8), s.N] };
+    return { src, grid: [Math.ceil(s.OW / 8), Math.ceil(s.OH / 8), 1] };
   }
 
   // ---- вход блоков 1..4: warp на полном разрешении (PH x PW), затем resize 1/S; 7 групп = 28 каналов
   // порядок: w0(3) w1(3) wf0(4) wf1(4) t mask feat(8) flow(4)/S
   function genPrep(s, hdr) {
-    const P = s.PW * s.PH, S = s.S;
+    const P = s.PW * s.PH, S = s.S, OP = s.OW * s.OH;
+    const sample = (name, buf) => `fn ${name}(fr: u32, px: f32, py: f32) -> vec4<f32> {
+  let cx = clamp(px, 0.0, f32(PW - 1u)); let cy = clamp(py, 0.0, f32(PH - 1u));
+  let x0f = floor(cx); let y0f = floor(cy); let wx = cx - x0f; let wy = cy - y0f;
+  let x0 = u32(x0f); let y0 = u32(y0f); let x1 = min(x0 + 1u, PW - 1u); let y1 = min(y0 + 1u, PH - 1u);
+  let b = fr * P;
+  return mix(mix(vec4<f32>(${buf}[b + y0 * PW + x0]), vec4<f32>(${buf}[b + y0 * PW + x1]), wx), mix(vec4<f32>(${buf}[b + y1 * PW + x0]), vec4<f32>(${buf}[b + y1 * PW + x1]), wx), wy);
+}\n`;
     let src = hdr + `@group(0) @binding(1) var<storage, read> img: array<vec4<T>>;
 @group(0) @binding(2) var<storage, read> hf: array<vec4<T>>;
 @group(0) @binding(3) var<storage, read> flw: array<vec4<f32>>;
 @group(0) @binding(5) var<storage, read> mf: array<vec4<f32>>;
 @group(0) @binding(4) var<storage, read_write> inb: array<vec4<T>>;
-@group(0) @binding(6) var<uniform> tt: vec4<f32>;
 const PW=${u(s.PW)}; const PH=${u(s.PH)}; const P=${u(P)}; const OW=${u(s.OW)}; const OH=${u(s.OH)};
-fn simg(n: u32, fr: u32, px: f32, py: f32) -> vec4<f32> {
-  let cx = clamp(px, 0.0, f32(PW - 1u)); let cy = clamp(py, 0.0, f32(PH - 1u));
-  let x0f = floor(cx); let y0f = floor(cy); let wx = cx - x0f; let wy = cy - y0f;
-  let x0 = u32(x0f); let y0 = u32(y0f); let x1 = min(x0 + 1u, PW - 1u); let y1 = min(y0 + 1u, PH - 1u);
-  let b = (n * 2u + fr) * P;
-  return mix(mix(vec4<f32>(img[b + y0 * PW + x0]), vec4<f32>(img[b + y0 * PW + x1]), wx), mix(vec4<f32>(img[b + y1 * PW + x0]), vec4<f32>(img[b + y1 * PW + x1]), wx), wy);
-}
-fn shf(n: u32, fr: u32, px: f32, py: f32) -> vec4<f32> {
-  let cx = clamp(px, 0.0, f32(PW - 1u)); let cy = clamp(py, 0.0, f32(PH - 1u));
-  let x0f = floor(cx); let y0f = floor(cy); let wx = cx - x0f; let wy = cy - y0f;
-  let x0 = u32(x0f); let y0 = u32(y0f); let x1 = min(x0 + 1u, PW - 1u); let y1 = min(y0 + 1u, PH - 1u);
-  let b = (n * 2u + fr) * P;
-  return mix(mix(vec4<f32>(hf[b + y0 * PW + x0]), vec4<f32>(hf[b + y0 * PW + x1]), wx), mix(vec4<f32>(hf[b + y1 * PW + x0]), vec4<f32>(hf[b + y1 * PW + x1]), wx), wy);
-}
-@compute @workgroup_size(8,8,1)
-fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_id) wid: vec3<u32>) {
+${sample('simg', 'img')}${sample('shf', 'hf')}@compute @workgroup_size(8,8,1)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let x = gid.x; let y = gid.y; if (x >= OW || y >= OH) { return; }
-  let n = wid.z;
   let sy = max((f32(y) + 0.5) * ${S.toFixed(1)} - 0.5, 0.0); let sx = max((f32(x) + 0.5) * ${S.toFixed(1)} - 0.5, 0.0);
   let y0f = floor(sy); let x0f = floor(sx); let y0 = u32(y0f); let x0 = u32(x0f); let y1 = min(y0 + 1u, PH - 1u); let x1 = min(x0 + 1u, PW - 1u);
   let ly = sy - y0f; let lx = sx - x0f;
 `;
     for (let g = 0; g < 7; g++) src += `  var o${g} = vec4<f32>(0.0);\n`;
-    const corners = S === 1 ? [['y0', 'x0', '1.0']] : [['y0', 'x0', '(1.0 - ly) * (1.0 - lx)'], ['y0', 'x1', '(1.0 - ly) * lx'], ['y1', 'x0', 'ly * (1.0 - lx)'], ['y1', 'x1', 'ly * lx']];
-    corners.forEach(([cy, cx, w], k) => {
-      src += `  {\n    let qy = ${cy}; let qx = ${cx}; let wgt = ${w}; let q = n * P + qy * PW + qx;
+    corners(S).forEach(([cy, cx, w]) => {
+      src += `  {\n    let qy = ${cy}; let qx = ${cx}; let wgt = ${w}; let q = qy * PW + qx;
     let fl = flw[q]; let m0 = mf[q * 3u]; let m1 = mf[q * 3u + 1u]; let m2 = mf[q * 3u + 2u];
     let fx = f32(qx); let fy = f32(qy);
-    let w0 = simg(n, 0u, fx + fl.x, fy + fl.y); let w1 = simg(n, 1u, fx + fl.z, fy + fl.w);
-    let e0 = shf(n, 0u, fx + fl.x, fy + fl.y); let e1 = shf(n, 1u, fx + fl.z, fy + fl.w);
+    let w0 = simg(0u, fx + fl.x, fy + fl.y); let w1 = simg(1u, fx + fl.z, fy + fl.w);
+    let e0 = shf(0u, fx + fl.x, fy + fl.y); let e1 = shf(1u, fx + fl.z, fy + fl.w);
     o0 = o0 + wgt * vec4<f32>(w0.x, w0.y, w0.z, w1.x);
     o1 = o1 + wgt * vec4<f32>(w1.y, w1.z, e0.x, e0.y);
     o2 = o2 + wgt * vec4<f32>(e0.z, e0.w, e1.x, e1.y);
-    o3 = o3 + wgt * vec4<f32>(e1.z, e1.w, tt.x, m0.x);
+    o3 = o3 + wgt * vec4<f32>(e1.z, e1.w, 0.5, m0.x);
     o4 = o4 + wgt * vec4<f32>(m0.y, m0.z, m0.w, m1.x);
     o5 = o5 + wgt * vec4<f32>(m1.y, m1.z, m1.w, m2.x);
     o6 = o6 + wgt * fl * ${(1 / S).toFixed(8)};
   }\n`;
     });
-    src += `  let o = n * ${u(s.inb.bs)} + (y * OW + x) * ${u(s.inb.ps)};\n`;
-    for (let g = 0; g < 7; g++) src += `  inb[o + ${u(g * s.inb.cs)}] = vec4<T>(o${g});\n`;
+    src += '  let o = y * OW + x;\n';
+    for (let g = 0; g < 7; g++) src += `  inb[o + ${u(g * OP)}] = vec4<T>(o${g});\n`;
     src += '}\n';
-    return { src, grid: [Math.ceil(s.OW / 8), Math.ceil(s.OH / 8), s.N] };
+    return { src, grid: [Math.ceil(s.OW / 8), Math.ceil(s.OH / 8), 1] };
   }
 
   // ---- пост-обработка блока: PixelShuffle (раскладка группа=канал, 2x2 в компонентах), resize x S, flow*S, накопление
   function genPost(s, hdr) {
-    const P = s.PW * s.PH, S = s.S, h0 = s.PH / S, w0 = s.PW / S, T_ = s.tmp;
+    const P = s.PW * s.PH, S = s.S, h0 = s.PH / S, w0 = s.PW / S, TP = (h0 / 2) * (w0 / 2);
     let src = hdr + `@group(0) @binding(1) var<storage, read> tmp: array<vec4<T>>;
 @group(0) @binding(2) var<storage, read_write> flw: array<vec4<f32>>;
 @group(0) @binding(4) var<storage, read_write> mf: array<vec4<f32>>;
-const PW=${u(s.PW)}; const PH=${u(s.PH)}; const P=${u(P)}; const H0=${u(h0)}; const W0=${u(w0)}; const WH=${u(w0 / 2)};
+const PW=${u(s.PW)}; const PH=${u(s.PH)}; const H0=${u(h0)}; const W0=${u(w0)}; const WH=${u(w0 / 2)};
 @compute @workgroup_size(8,8,1)
-fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_id) wid: vec3<u32>) {
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let x = gid.x; let y = gid.y; if (x >= PW || y >= PH) { return; }
-  let n = wid.z;
 `;
     for (let c = 0; c < 13; c++) src += `  var a${c} = 0.0;\n`;
     if (S === 1) {
-      src += '  let ly = 0.0; let lx = 0.0; let y0 = y; let x0 = x; let y1 = y; let x1 = x;\n';
+      src += '  let y0 = y; let x0 = x;\n';
     } else {
       src += `  let sy = max((f32(y) + 0.5) / ${S.toFixed(1)} - 0.5, 0.0); let sx = max((f32(x) + 0.5) / ${S.toFixed(1)} - 0.5, 0.0);
   let y0f = floor(sy); let x0f = floor(sx); let y0 = u32(y0f); let x0 = u32(x0f); let y1 = min(y0 + 1u, H0 - 1u); let x1 = min(x0 + 1u, W0 - 1u);
   let ly = sy - y0f; let lx = sx - x0f;
 `;
     }
-    const corners = S === 1 ? [['y0', 'x0', '1.0']] : [['y0', 'x0', '(1.0 - ly) * (1.0 - lx)'], ['y0', 'x1', '(1.0 - ly) * lx'], ['y1', 'x0', 'ly * (1.0 - lx)'], ['y1', 'x1', 'ly * lx']];
-    corners.forEach(([cy, cx, w]) => {
+    corners(S).forEach(([cy, cx, w]) => {
       src += `  {\n    let cy = ${cy}; let cx = ${cx}; let wgt = ${w}; let comp = (cy & 1u) * 2u + (cx & 1u);
-    let base = n * ${u(T_.bs)} + ((cy >> 1u) * WH + (cx >> 1u)) * ${u(T_.ps)};\n`;
-      for (let c = 0; c < 13; c++) src += `    a${c} = a${c} + wgt * f32(tmp[base + ${u(c * T_.cs)}][comp]);\n`;
+    let base = (cy >> 1u) * WH + (cx >> 1u);\n`;
+      for (let c = 0; c < 13; c++) src += `    a${c} = a${c} + wgt * f32(tmp[base + ${u(c * TP)}][comp]);\n`;
       src += '  }\n';
     });
-    src += `  let q = n * P + y * PW + x;
+    src += `  let q = y * PW + x;
   var fl = vec4<f32>(a0, a1, a2, a3) * ${S.toFixed(1)};
 ${s.first ? '' : '  fl = fl + flw[q];\n'}  flw[q] = fl;
   mf[q * 3u] = vec4<f32>(a4, a5, a6, a7);
   mf[q * 3u + 1u] = vec4<f32>(a8, a9, a10, a11);
   mf[q * 3u + 2u] = vec4<f32>(a12, 0.0, 0.0, 0.0);
 }\n`;
-    return { src, grid: [Math.ceil(s.PW / 8), Math.ceil(s.PH / 8), s.N] };
+    return { src, grid: [Math.ceil(s.PW / 8), Math.ceil(s.PH / 8), 1] };
   }
 
-  // ---- финал: warp кадров потоком, mask=sigmoid, смешение, clamp
-  function genFinalR(s, hdr) {
-    const P = s.PW * s.PH;
-    const src = hdr + `@group(0) @binding(1) var<storage, read> img: array<vec4<T>>;
-@group(0) @binding(3) var<storage, read> flw: array<vec4<f32>>;
-@group(0) @binding(5) var<storage, read> mf: array<vec4<f32>>;
-@group(0) @binding(4) var<storage, read_write> outb: array<vec4<f32>>;
-const PW=${u(s.PW)}; const PH=${u(s.PH)}; const P=${u(P)};
-fn simg(n: u32, fr: u32, px: f32, py: f32) -> vec4<f32> {
-  let cx = clamp(px, 0.0, f32(PW - 1u)); let cy = clamp(py, 0.0, f32(PH - 1u));
-  let x0f = floor(cx); let y0f = floor(cy); let wx = cx - x0f; let wy = cy - y0f;
-  let x0 = u32(x0f); let y0 = u32(y0f); let x1 = min(x0 + 1u, PW - 1u); let y1 = min(y0 + 1u, PH - 1u);
-  let b = (n * 2u + fr) * P;
-  return mix(mix(vec4<f32>(img[b + y0 * PW + x0]), vec4<f32>(img[b + y0 * PW + x1]), wx), mix(vec4<f32>(img[b + y1 * PW + x0]), vec4<f32>(img[b + y1 * PW + x1]), wx), wy);
-}
-@compute @workgroup_size(8,8,1)
-fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_id) wid: vec3<u32>) {
-  let x = gid.x; let y = gid.y; if (x >= PW || y >= PH) { return; }
-  let n = wid.z; let q = n * P + y * PW + x;
-  let fl = flw[q]; let mk = 1.0 / (1.0 + exp(-mf[q * 3u].x));
-  let w0 = simg(n, 0u, f32(x) + fl.x, f32(y) + fl.y); let w1 = simg(n, 1u, f32(x) + fl.z, f32(y) + fl.w);
-  outb[q] = vec4<f32>(clamp(w0.xyz * mk + w1.xyz * (1.0 - mk), vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
-}\n`;
-    return { src, grid: [Math.ceil(s.PW / 8), Math.ceil(s.PH / 8), s.N] };
-  }
-
-  async function create(dev, o) {   // o: {N, f16, weights | wbuf, layout, PW, PH, scale, nT, pipeCache, noFinal}
-    const { N, f16, weights, layout } = o;
-    const scale = o.scale || 1, nT = o.nT || 2, accF32 = o.accF32 !== false;
-    const mult = padMult(scale);
-    const PW = o.PW, PH = o.PH;   // уже дополненный размер
-    if (PW % mult || PH % mult) throw new Error(`PW,PH кратны ${mult}`);
-    const P = PW * PH;
-    const hdr = hdrOf(f16, accF32);
-    const TB = f16 ? 8 : 16, L = layout.layers;
-    const mk = (n4, f32) => dev.createBuffer({ size: Math.max(16, n4 * (f32 ? 16 : TB)), usage: SB() });
-    let wbuf = o.wbuf;
-    if (!wbuf) { wbuf = dev.createBuffer({ size: weights.byteLength, usage: SB() }); dev.queue.writeBuffer(wbuf, 0, weights); }
-    const planar = !!o.planar;
-    const D = (Pn, C4) => (planar ? { ps: 1, cs: Pn, bs: Pn * C4 } : { ps: C4, cs: 1, bs: Pn * C4 });
-    const OCB = Object.assign({ head: 2, blk: 2 }, o.ocb || {});
-    const TL = Object.assign({ px: 1, py: 1 }, o.tile || {});
-    const tile = (w) => (w >= 8 ? [8, 8] : [4, 4]);
-    const B = {};
-    B.img = mk(N * 2 * P);
-    B.hx0 = mk(2 * N * (P / 4) * 4); B.hx1 = mk(2 * N * (P / 4) * 4); B.hf = mk(2 * N * P);
-    B.flw = mk(N * P, true); B.mf = mk(N * P * 3, true);
-    B.out = []; B.tb = [];
-    for (let i = 0; i < nT; i++) {
-      if (!o.noFinal) B.out.push(dev.createBuffer({ size: N * P * 16, usage: SB() }));
-      B.tb.push(dev.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
-    }
-    const CS = o.CS || [192, 128, 96, 64, 32];
-    const Ss = [16, 8, 4, 2, 1].map((v) => Math.round(v / scale));
-    const blk = CS.map((c, b) => {
-      const S = Ss[b], h0 = PH / S, w0 = PW / S, h1 = h0 / 2, w1 = w0 / 2, h2 = h0 / 4, w2 = w0 / 4;
-      const g = { c, S, h0, w0, h1, w1, h2, w2, cin4: b === 0 ? 4 : 7 };
-      g.inb = mk(N * h0 * w0 * g.cin4); g.a1 = mk(N * h1 * w1 * (c / 8)); g.a2 = mk(N * h2 * w2 * (c / 4));
-      g.r0 = mk(N * h2 * w2 * (c / 4)); g.r1 = mk(N * h2 * w2 * (c / 4)); g.tmp = mk(N * h1 * w1 * 13);
-      return g;
-    });
-    const jobsHead = [], jobsT = Array.from({ length: nT }, () => []);
-    function conv(list, name, lay, p) {
-      const ly = L[lay], [tx, ty] = tile(p.OW);
-      const s = Object.assign({ name, cin4: ly.cin4, cout4: ly.cout4, wo: ly.w, bo: ly.b, ao: ly.a, prelu: true, ocb: p.ocb || OCB.blk, tx, ty, px: p.OW >= 16 ? TL.px : 1, py: p.OW >= 16 ? TL.py : 1 }, p);
-      const g = genConv(s, hdr);
-      list.push({ name, src: g.src, grid: g.grid, bind: p.bind });
-    }
-    function convT(list, name, lay, p) {
-      const ly = L[lay], [tx, ty] = tile(p.WIN);
-      const s = Object.assign({ cin4: ly.cin4, cout4: ly.cout4, wo: ly.w, bo: ly.b, ocb: OCB.blk, tx, ty, plain: true }, p);
-      const g = genConvT(s, hdr);
-      list.push({ name, src: g.src, grid: g.grid, bind: p.bind });
-    }
-    const T = (o2) => Object.assign({ ty: 'T', bo: 0, c4: 0 }, o2);
-    // ---- Head (оба кадра: батч 2N поверх IMG [n][fr][P])
-    {
-      const hw = PW / 2, hh = PH / 2, Ph = hw * hh, nb = 2 * N;
-      conv(jobsHead, 'h0', 'h0', { OW: hw, OH: hh, WIN: PW, HIN: PH, stride: 2, nb, ocb: OCB.head, segs: [Object.assign({ bi: 0, ty: 'T', nv: 1, bo: 0, c4: 0 }, D(P, 1))], outA: T(D(Ph, 4)), bind: { 0: wbuf, 1: B.img, 4: B.hx0 } });
-      conv(jobsHead, 'h1', 'h1', { OW: hw, OH: hh, WIN: hw, HIN: hh, stride: 1, nb, ocb: OCB.head, segs: [Object.assign({ bi: 0, ty: 'T', nv: 4, bo: 0, c4: 0 }, D(Ph, 4))], outA: T(D(Ph, 4)), bind: { 0: wbuf, 1: B.hx0, 4: B.hx1 } });
-      conv(jobsHead, 'h2', 'h2', { OW: hw, OH: hh, WIN: hw, HIN: hh, stride: 1, nb, ocb: OCB.head, segs: [Object.assign({ bi: 0, ty: 'T', nv: 4, bo: 0, c4: 0 }, D(Ph, 4))], outA: T(D(Ph, 4)), bind: { 0: wbuf, 1: B.hx1, 4: B.hx0 } });
-      convT(jobsHead, 'h3', 'h3', { WIN: hw, HIN: hh, nb, seg: T(D(Ph, 4)), outX: T(D(P, 1)), bind: { 0: wbuf, 1: B.hx0, 5: B.hf } });
-    }
+  // o: {f16, wbuf, layout, PW, PH (кратны 64), pipeCache}. Вход B.img [кадр][PW·PH] vec4<T>, выход B.flw (поток в A и в B, в точках входа) и B.mf.
+  // jobs: {pipe, bg, grid} по порядку; buffers: всё созданное здесь
+  async function create(dev, o) {
+    const { f16, wbuf, PW, PH } = o, L = o.layout.layers, P = PW * PH;
+    const hdr = (f16 ? 'enable f16;\n' : '') + `alias T = ${f16 ? 'f16' : 'f32'};\nalias A = f32;\n`;
+    const buffers = [], jobs = [];
+    const mk = (n4, f32) => {
+      const b = dev.createBuffer({ size: Math.max(16, n4 * (f32 || !f16 ? 16 : 8)), usage: GPUBufferUsage.STORAGE });
+      buffers.push(b);
+      return b;
+    };
+    const add = (g, bind) => jobs.push({ ...g, bind });
+    const weights = (lay) => { const l = L[lay]; return { cin4: l.cin4, cout4: l.cout4, wo: l.w, bo: l.b, ao: l.a }; };
+    const conv = (lay, s, inp, out) => add(genConv({ ...weights(lay), nb: 1, ...s }, hdr), { 0: wbuf, 1: inp, 4: out });
+    const convT = (lay, s, inp, out) => add(genConvT({ ...weights(lay), nb: 1, ...s }, hdr), { 0: wbuf, 1: inp, 4: out });
+    const B = { img: mk(2 * P), flw: mk(P, true), mf: mk(P * 3, true) };
+    // ---- Head: признаки обоих кадров
+    const hx0 = mk(2 * P), hx1 = mk(2 * P), hf = mk(2 * P), half = { OW: PW / 2, OH: PH / 2, WIN: PW / 2, HIN: PH / 2, stride: 1, nb: 2 };
+    conv('h0', { ...half, WIN: PW, HIN: PH, stride: 2 }, B.img, hx0);
+    conv('h1', half, hx0, hx1);
+    conv('h2', half, hx1, hx0);
+    convT('h3', { WIN: PW / 2, HIN: PH / 2, nb: 2 }, hx0, hf);
     // ---- блоки
-    for (let ti = 0; ti < nT; ti++) {
-      const jobs = jobsT[ti];
-      blk.forEach((g, b) => {
-        const { c, S, h0, w0, h1, w1, h2, w2 } = g;
-        // вход
-        const inb = D(h0 * w0, g.cin4);
-        if (b === 0) {
-          const p = genPrep0({ PW, PH, OW: w0, OH: h0, S, N, inb }, hdr);
-          jobs.push({ name: 'b0prep', src: p.src, grid: p.grid, bind: { 1: B.img, 2: B.hf, 4: g.inb, 6: B.tb[ti] } });
-        } else {
-          const p = genPrep({ PW, PH, OW: w0, OH: h0, S, N, inb }, hdr);
-          jobs.push({ name: `b${b}prep`, src: p.src, grid: p.grid, bind: { 1: B.img, 2: B.hf, 3: B.flw, 5: B.mf, 4: g.inb, 6: B.tb[ti] } });
-        }
-        const c4a = c / 8, c4b = c / 4;
-        conv(jobs, `b${b}a`, `b${b}a`, { OW: w1, OH: h1, WIN: w0, HIN: h0, stride: 2, nb: N, segs: [Object.assign({ bi: 0, ty: 'T', nv: g.cin4 }, T(inb))], outA: T(D(h1 * w1, c4a)), bind: { 0: wbuf, 1: g.inb, 4: g.a1 } });
-        conv(jobs, `b${b}b`, `b${b}b`, { OW: w2, OH: h2, WIN: w1, HIN: h1, stride: 2, nb: N, segs: [Object.assign({ bi: 0, ty: 'T', nv: c4a }, T(D(h1 * w1, c4a)))], outA: T(D(h2 * w2, c4b)), bind: { 0: wbuf, 1: g.a1, 4: g.a2 } });
-        const rd = T(D(h2 * w2, c4b));
-        for (let k = 0; k < 8; k++) {
-          const ib = k === 0 ? g.a2 : (k % 2 ? g.r0 : g.r1), ob = k % 2 ? g.r1 : g.r0;
-          conv(jobs, `b${b}r${k}`, `b${b}r${k}`, { OW: w2, OH: h2, WIN: w2, HIN: h2, stride: 1, nb: N, segs: [Object.assign({ bi: 0, nv: c4b }, rd)], res: rd, outA: rd, bind: { 0: wbuf, 1: ib, 3: ib, 4: ob } });
-        }
-        const tmpd = T(D(h1 * w1, 13));
-        convT(jobs, `b${b}t`, `b${b}t`, { WIN: w2, HIN: h2, nb: N, seg: rd, outX: tmpd, bind: { 0: wbuf, 1: g.r1, 5: g.tmp } });
-        const po = genPost({ PW, PH, S, N, tmp: tmpd, first: b === 0 }, hdr);
-        jobs.push({ name: `b${b}post`, src: po.src, grid: po.grid, bind: { 1: g.tmp, 2: B.flw, 4: B.mf } });
-      });
-      if (!o.noFinal) {
-        const fg = genFinalR({ PW, PH, N }, hdr);
-        jobs.push({ name: 'final', src: fg.src, grid: fg.grid, bind: { 1: B.img, 3: B.flw, 5: B.mf, 4: B.out[ti] } });
-      }
-    }
-    const cache = o.pipeCache || new Map(), errs = [];
-    const all = [...jobsHead, ...jobsT.flat()];
-    for (const j of all) if (!cache.has(j.src)) {
-      const mod = dev.createShaderModule({ code: j.src });
-      cache.set(j.src, { mod, p: null });
-      mod.getCompilationInfo().then((ci) => { for (const m of ci.messages) if (m.type === 'error') errs.push(`${j.name}: ${m.message} @${m.lineNum}`); });
-    }
-    await Promise.all([...cache.values()].filter((c) => !c.p).map(async (c) => { c.p = await dev.createComputePipelineAsync({ layout: 'auto', compute: { module: c.mod, entryPoint: 'main' } }); }));
-    for (const j of all) {
-      j.pipe = cache.get(j.src).p;
-      j.bg = dev.createBindGroup({ layout: j.pipe.getBindGroupLayout(0), entries: Object.entries(j.bind).map(([b, buf]) => ({ binding: +b, resource: { buffer: buf } })) });
-    }
-    const run = (enc, jobs, pass, nUse) => {
-      if (nUse === 0) return;
-      const ps = pass || enc.beginComputePass();
-      for (const j of jobs) {
-        ps.setPipeline(j.pipe); ps.setBindGroup(0, j.bg);
-        ps.dispatchWorkgroups(j.grid[0], j.grid[1], nUse && nUse < N ? Math.ceil(j.grid[2] * nUse / N) : j.grid[2]);
-      }
-      if (!pass) ps.end();
-    };
-    return {
-      PW, PH, N, f16, scale, B, errs, jobsHead, jobsT, nPipes: cache.size, blk, wbuf,
-      setT(ti, t) { dev.queue.writeBuffer(B.tb[ti], 0, new Float32Array([t, 0, 0, 0])); },
-      encodeHead(enc, pass, n) { run(enc, jobsHead, pass, n); },
-      encodeT(enc, ti, pass, n) { run(enc, jobsT[ti], pass, n); },
-      runJobs: run, out: B.out,
-    };
+    CHANNELS.forEach((c, b) => {
+      const S = SCALES[b], h0 = PH / S, w0 = PW / S, h1 = h0 / 2, w1 = w0 / 2, h2 = h0 / 4, w2 = w0 / 4;
+      const c4a = c / 8, c4b = c / 4;
+      const inb = mk(h0 * w0 * (b ? 7 : 4)), a1 = mk(h1 * w1 * c4a), a2 = mk(h2 * w2 * c4b), r0 = mk(h2 * w2 * c4b), r1 = mk(h2 * w2 * c4b), tmp = mk(h1 * w1 * 13);
+      const dim = { PW, PH, OW: w0, OH: h0, S };
+      if (b) add(genPrep(dim, hdr), { 1: B.img, 2: hf, 3: B.flw, 5: B.mf, 4: inb });
+      else add(genPrep0(dim, hdr), { 1: B.img, 2: hf, 4: inb });
+      conv(`b${b}a`, { OW: w1, OH: h1, WIN: w0, HIN: h0, stride: 2 }, inb, a1);
+      conv(`b${b}b`, { OW: w2, OH: h2, WIN: w1, HIN: h1, stride: 2 }, a1, a2);
+      for (let k = 0; k < 8; k++)
+        conv(`b${b}r${k}`, { OW: w2, OH: h2, WIN: w2, HIN: h2, stride: 1, res: true }, k === 0 ? a2 : k % 2 ? r0 : r1, k % 2 ? r1 : r0);
+      convT(`b${b}t`, { WIN: w2, HIN: h2 }, r1, tmp);
+      add(genPost({ PW, PH, S, first: b === 0 }, hdr), { 1: tmp, 2: B.flw, 4: B.mf });
+    });
+    const cache = o.pipeCache;
+    for (const j of jobs) if (!cache.has(j.src)) cache.set(j.src, dev.createComputePipelineAsync({ layout: 'auto', compute: { module: dev.createShaderModule({ code: j.src }), entryPoint: 'main' } }));
+    await Promise.all(jobs.map(async (j) => {
+      j.pipe = await cache.get(j.src);
+      j.bg = dev.createBindGroup({ layout: j.pipe.getBindGroupLayout(0), entries: Object.entries(j.bind).map(([b, buffer]) => ({ binding: +b, resource: { buffer } })) });
+    }));
+    return { B, jobs, buffers };
   }
-    return { create, padMult };
+    return { create };
   })();
 
   // ======================================================================
-  // Куски RIFE (0.12.0): плавность «С нейросетью» (уровень 6). Классика с уточнением и маскировкой считает всё; нейросеть RIFE 4.25 (hzwer/Practical-RIFE, MIT)
-  // считается только на самых трудных тайлах и вклеивается поверх (в FS_WARP_TL). Своё устройство WebGPU vx, не ORT: WGSL-порт сети (WG выше) на кропах.
-  // ----------------------------------------------------------------------
-  // На каждую новую пару кадров: (1) проход FS_WARP_TL в режиме 6 на 1/4 кадра при t=½ даёт «трудность» (расхождение сдвинутых кадров), CS_TLS усредняет по тайлам
-  // 64 px, значения читаются на CPU (~400 float); (2) tlPlan выбирает top-N% тайлов с трудностью > 0,02 (N = 10, при облегчении 5 и 2; гистерезис: вес тайла вверх за 2 пары,
-  // вниз за 3), покрывает их квадратными блоками 1×1, 2×2 или 3×3 тайла (кроп = блок + поле 32 px, размеры 128/192/256, повтор края кадра) под бюджет по площади,
-  // кладёт внутренности блоков в атлас своего кадра очереди; (3) одним батчем на размер: вход (tlXSrc) → Head → IFBlock'и → выход (tlESrc) в атлас
-  // (поток в A и в B, маска). Один прогон на пару, t = ½; для показа поток масштабируется линейно (F_t→0 = 2t·F_½→0, F_t→1 = 2(1−t)·F_½→1).
-  // Показ (frcWarp → tlWarp) идёт на каждый кадр экрана; пока результат пары не готов (onSubmittedWorkDone), в кусках стоит классика. Перо 8 px по краю блока и по тайлам (веса).
+  // На каждую новую пару кадров очереди: вход сети из двух полных кадров (ширина 768) → RIFE при t = ½ → поток в A и в B и маска в текстуры
+  // кадра B. Там же видеокарта решает судьбу пары: движение, повтор (сеть не считается) или склейка. Показ (FS_NET) берёт цвет из полных кадров.
+  // Что пара движется, решается один раз, перед её первой промежуточной фазой: не успела, значит вся пара без движения.
   // ======================================================================
-  const TL_LAYOUT = {"layers":{"h0":{"cin4":1,"cout4":4,"w":0,"b":144,"a":148},"h1":{"cin4":4,"cout4":4,"w":152,"b":728,"a":732},"h2":{"cin4":4,"cout4":4,"w":736,"b":1312,"a":1316},"h3":{"cin4":4,"cout4":1,"w":1320,"b":1576,"a":1577},"b0a":{"cin4":4,"cout4":24,"w":1578,"b":5034,"a":5058},"b0b":{"cin4":24,"cout4":48,"w":5082,"b":46554,"a":46602},"b0r0":{"cin4":48,"cout4":48,"w":46650,"b":129594,"a":129642},"b0r1":{"cin4":48,"cout4":48,"w":129690,"b":212634,"a":212682},"b0r2":{"cin4":48,"cout4":48,"w":212730,"b":295674,"a":295722},"b0r3":{"cin4":48,"cout4":48,"w":295770,"b":378714,"a":378762},"b0r4":{"cin4":48,"cout4":48,"w":378810,"b":461754,"a":461802},"b0r5":{"cin4":48,"cout4":48,"w":461850,"b":544794,"a":544842},"b0r6":{"cin4":48,"cout4":48,"w":544890,"b":627834,"a":627882},"b0r7":{"cin4":48,"cout4":48,"w":627930,"b":710874,"a":710922},"b0t":{"cin4":48,"cout4":13,"w":710970,"b":750906,"a":750919},"b1a":{"cin4":7,"cout4":16,"w":750932,"b":754964,"a":754980},"b1b":{"cin4":16,"cout4":32,"w":754996,"b":773428,"a":773460},"b1r0":{"cin4":32,"cout4":32,"w":773492,"b":810356,"a":810388},"b1r1":{"cin4":32,"cout4":32,"w":810420,"b":847284,"a":847316},"b1r2":{"cin4":32,"cout4":32,"w":847348,"b":884212,"a":884244},"b1r3":{"cin4":32,"cout4":32,"w":884276,"b":921140,"a":921172},"b1r4":{"cin4":32,"cout4":32,"w":921204,"b":958068,"a":958100},"b1r5":{"cin4":32,"cout4":32,"w":958132,"b":994996,"a":995028},"b1r6":{"cin4":32,"cout4":32,"w":995060,"b":1031924,"a":1031956},"b1r7":{"cin4":32,"cout4":32,"w":1031988,"b":1068852,"a":1068884},"b1t":{"cin4":32,"cout4":13,"w":1068916,"b":1095540,"a":1095553},"b2a":{"cin4":7,"cout4":12,"w":1095566,"b":1098590,"a":1098602},"b2b":{"cin4":12,"cout4":24,"w":1098614,"b":1108982,"a":1109006},"b2r0":{"cin4":24,"cout4":24,"w":1109030,"b":1129766,"a":1129790},"b2r1":{"cin4":24,"cout4":24,"w":1129814,"b":1150550,"a":1150574},"b2r2":{"cin4":24,"cout4":24,"w":1150598,"b":1171334,"a":1171358},"b2r3":{"cin4":24,"cout4":24,"w":1171382,"b":1192118,"a":1192142},"b2r4":{"cin4":24,"cout4":24,"w":1192166,"b":1212902,"a":1212926},"b2r5":{"cin4":24,"cout4":24,"w":1212950,"b":1233686,"a":1233710},"b2r6":{"cin4":24,"cout4":24,"w":1233734,"b":1254470,"a":1254494},"b2r7":{"cin4":24,"cout4":24,"w":1254518,"b":1275254,"a":1275278},"b2t":{"cin4":24,"cout4":13,"w":1275302,"b":1295270,"a":1295283},"b3a":{"cin4":7,"cout4":8,"w":1295296,"b":1297312,"a":1297320},"b3b":{"cin4":8,"cout4":16,"w":1297328,"b":1301936,"a":1301952},"b3r0":{"cin4":16,"cout4":16,"w":1301968,"b":1311184,"a":1311200},"b3r1":{"cin4":16,"cout4":16,"w":1311216,"b":1320432,"a":1320448},"b3r2":{"cin4":16,"cout4":16,"w":1320464,"b":1329680,"a":1329696},"b3r3":{"cin4":16,"cout4":16,"w":1329712,"b":1338928,"a":1338944},"b3r4":{"cin4":16,"cout4":16,"w":1338960,"b":1348176,"a":1348192},"b3r5":{"cin4":16,"cout4":16,"w":1348208,"b":1357424,"a":1357440},"b3r6":{"cin4":16,"cout4":16,"w":1357456,"b":1366672,"a":1366688},"b3r7":{"cin4":16,"cout4":16,"w":1366704,"b":1375920,"a":1375936},"b3t":{"cin4":16,"cout4":13,"w":1375952,"b":1389264,"a":1389277},"b4a":{"cin4":7,"cout4":4,"w":1389290,"b":1390298,"a":1390302},"b4b":{"cin4":4,"cout4":8,"w":1390306,"b":1391458,"a":1391466},"b4r0":{"cin4":8,"cout4":8,"w":1391474,"b":1393778,"a":1393786},"b4r1":{"cin4":8,"cout4":8,"w":1393794,"b":1396098,"a":1396106},"b4r2":{"cin4":8,"cout4":8,"w":1396114,"b":1398418,"a":1398426},"b4r3":{"cin4":8,"cout4":8,"w":1398434,"b":1400738,"a":1400746},"b4r4":{"cin4":8,"cout4":8,"w":1400754,"b":1403058,"a":1403066},"b4r5":{"cin4":8,"cout4":8,"w":1403074,"b":1405378,"a":1405386},"b4r6":{"cin4":8,"cout4":8,"w":1405394,"b":1407698,"a":1407706},"b4r7":{"cin4":8,"cout4":8,"w":1407714,"b":1410018,"a":1410026},"b4t":{"cin4":8,"cout4":13,"w":1410034,"b":1416690,"a":1416703}},"vec4":1416716};
-  const TL_CLS = [128, 192, 256];                   // размер кропа = 64·k + 64, k = 1..3 (блок k×k тайлов с полем 32 px)
-  const TL_STEPS = [5, 2];                          // доля тайлов, %: обычная и при облегчении
-  const TL_NEED = { 1: 1, 2: 3, 3: 5 };             // минимум трудных тайлов в блоке k×k (иначе дешевле несколько мелких)
-  const TL_MAXB = 96;
-  const TL_GRID = 510;                                 // тайлов в кадре 1920×1080: выше кусков не больше, чем на нём, и сеть не дорожает
-  const tlCount = (nt, pct) => Math.max(1, Math.round(pct / 100 * Math.min(nt, TL_GRID)));
-  const TL_HYST = 0.08;                                // добавка к трудности тайла, который уже выбран (против мигания)
-  const TL_FLY = 2;                                    // пар сети в очереди GPU: колбэк о готовности приходит позже кадра, ждать его до следующей пары нельзя
-  // вторая пара встаёт в очередь, только пока сеть укладывается в интервал кадра: иначе очередь отнимает видеокарту у показа
-  const tlFull = (s) => TL.fly >= (TL.ms > 0.85 * s.fi ? 1 : TL_FLY);
-  const TL_FADE = 30;                                  // мс: плавное появление кусков, если результат пришёл посреди пары
-  const TL = {
+  const NET_LAYOUT = {"layers":{"h0":{"cin4":1,"cout4":4,"w":0,"b":144,"a":148},"h1":{"cin4":4,"cout4":4,"w":152,"b":728,"a":732},"h2":{"cin4":4,"cout4":4,"w":736,"b":1312,"a":1316},"h3":{"cin4":4,"cout4":1,"w":1320,"b":1576,"a":1577},"b0a":{"cin4":4,"cout4":24,"w":1578,"b":5034,"a":5058},"b0b":{"cin4":24,"cout4":48,"w":5082,"b":46554,"a":46602},"b0r0":{"cin4":48,"cout4":48,"w":46650,"b":129594,"a":129642},"b0r1":{"cin4":48,"cout4":48,"w":129690,"b":212634,"a":212682},"b0r2":{"cin4":48,"cout4":48,"w":212730,"b":295674,"a":295722},"b0r3":{"cin4":48,"cout4":48,"w":295770,"b":378714,"a":378762},"b0r4":{"cin4":48,"cout4":48,"w":378810,"b":461754,"a":461802},"b0r5":{"cin4":48,"cout4":48,"w":461850,"b":544794,"a":544842},"b0r6":{"cin4":48,"cout4":48,"w":544890,"b":627834,"a":627882},"b0r7":{"cin4":48,"cout4":48,"w":627930,"b":710874,"a":710922},"b0t":{"cin4":48,"cout4":13,"w":710970,"b":750906,"a":750919},"b1a":{"cin4":7,"cout4":16,"w":750932,"b":754964,"a":754980},"b1b":{"cin4":16,"cout4":32,"w":754996,"b":773428,"a":773460},"b1r0":{"cin4":32,"cout4":32,"w":773492,"b":810356,"a":810388},"b1r1":{"cin4":32,"cout4":32,"w":810420,"b":847284,"a":847316},"b1r2":{"cin4":32,"cout4":32,"w":847348,"b":884212,"a":884244},"b1r3":{"cin4":32,"cout4":32,"w":884276,"b":921140,"a":921172},"b1r4":{"cin4":32,"cout4":32,"w":921204,"b":958068,"a":958100},"b1r5":{"cin4":32,"cout4":32,"w":958132,"b":994996,"a":995028},"b1r6":{"cin4":32,"cout4":32,"w":995060,"b":1031924,"a":1031956},"b1r7":{"cin4":32,"cout4":32,"w":1031988,"b":1068852,"a":1068884},"b1t":{"cin4":32,"cout4":13,"w":1068916,"b":1095540,"a":1095553},"b2a":{"cin4":7,"cout4":12,"w":1095566,"b":1098590,"a":1098602},"b2b":{"cin4":12,"cout4":24,"w":1098614,"b":1108982,"a":1109006},"b2r0":{"cin4":24,"cout4":24,"w":1109030,"b":1129766,"a":1129790},"b2r1":{"cin4":24,"cout4":24,"w":1129814,"b":1150550,"a":1150574},"b2r2":{"cin4":24,"cout4":24,"w":1150598,"b":1171334,"a":1171358},"b2r3":{"cin4":24,"cout4":24,"w":1171382,"b":1192118,"a":1192142},"b2r4":{"cin4":24,"cout4":24,"w":1192166,"b":1212902,"a":1212926},"b2r5":{"cin4":24,"cout4":24,"w":1212950,"b":1233686,"a":1233710},"b2r6":{"cin4":24,"cout4":24,"w":1233734,"b":1254470,"a":1254494},"b2r7":{"cin4":24,"cout4":24,"w":1254518,"b":1275254,"a":1275278},"b2t":{"cin4":24,"cout4":13,"w":1275302,"b":1295270,"a":1295283},"b3a":{"cin4":7,"cout4":8,"w":1295296,"b":1297312,"a":1297320},"b3b":{"cin4":8,"cout4":16,"w":1297328,"b":1301936,"a":1301952},"b3r0":{"cin4":16,"cout4":16,"w":1301968,"b":1311184,"a":1311200},"b3r1":{"cin4":16,"cout4":16,"w":1311216,"b":1320432,"a":1320448},"b3r2":{"cin4":16,"cout4":16,"w":1320464,"b":1329680,"a":1329696},"b3r3":{"cin4":16,"cout4":16,"w":1329712,"b":1338928,"a":1338944},"b3r4":{"cin4":16,"cout4":16,"w":1338960,"b":1348176,"a":1348192},"b3r5":{"cin4":16,"cout4":16,"w":1348208,"b":1357424,"a":1357440},"b3r6":{"cin4":16,"cout4":16,"w":1357456,"b":1366672,"a":1366688},"b3r7":{"cin4":16,"cout4":16,"w":1366704,"b":1375920,"a":1375936},"b3t":{"cin4":16,"cout4":13,"w":1375952,"b":1389264,"a":1389277},"b4a":{"cin4":7,"cout4":4,"w":1389290,"b":1390298,"a":1390302},"b4b":{"cin4":4,"cout4":8,"w":1390306,"b":1391458,"a":1391466},"b4r0":{"cin4":8,"cout4":8,"w":1391474,"b":1393778,"a":1393786},"b4r1":{"cin4":8,"cout4":8,"w":1393794,"b":1396098,"a":1396106},"b4r2":{"cin4":8,"cout4":8,"w":1396114,"b":1398418,"a":1398426},"b4r3":{"cin4":8,"cout4":8,"w":1398434,"b":1400738,"a":1400746},"b4r4":{"cin4":8,"cout4":8,"w":1400754,"b":1403058,"a":1403066},"b4r5":{"cin4":8,"cout4":8,"w":1403074,"b":1405378,"a":1405386},"b4r6":{"cin4":8,"cout4":8,"w":1405394,"b":1407698,"a":1407706},"b4r7":{"cin4":8,"cout4":8,"w":1407714,"b":1410018,"a":1410026},"b4t":{"cin4":8,"cout4":13,"w":1410034,"b":1416690,"a":1416703}},"vec4":1416716};
+  const NET_SIZES = { full: [768, 768 * 432], low: [640, 640 * 360] };      // [ширина, площадь] не больше; low = облегчение
+  const NET = {
     status: 'idle',            // idle | loading | ready | none (нет весов) | error
-    err: '', key: '', errKey: '', preparing: false, noneChecked: false,
-    nets: null, pipeCache: new Map(), wbuf: null, wbufF16: false, wname: '', mem: 0,
-    fly: 0, doneAt: 0, from: 0, jobs: 0, skipped: 0, cuts: 0, ms: 0, latRead: 0, latDone: 0, hitN: 0, hitOk: 0, drawN: 0, drawOn: 0, drawWin: [],
-    last: { tiles: 0, blocks: 0, cls: [0, 0, 0], area: 0, share: 0 },
+    err: '', errKey: '', preparing: false, epoch: 0,
+    net: null, pipeCache: new Map(), wbuf: null, wbufF16: false,
+    fly: 0, doneAt: 0, from: 0, ms: 0, jobs: 0, skipped: 0, late: 0, repeats: 0, cuts: 0,
   };
-  const tlGrid = (s) => { const ntx = Math.ceil(s.pw / 64), nty = Math.ceil(s.ph / 64); return { ntx, nty, nt: ntx * nty }; };
-  // ёмкость под обычную долю (сети и атлас под неё, при облегчении используется меньше)
-  function tlCaps(s) {
-    const g = tlGrid(s);
-    const nSel = tlCount(g.nt, TL_STEPS[0]);
-    const A = nSel * 4096 * 2.2;
-    const N = {};
-    TL_CLS.forEach((c, i) => { N[c] = Math.min([48, 24, 12][i], Math.max(1, Math.ceil(A / (c * c)))); });
-    return { ...g, nSel, A, N };
-  }
-  const tlF16 = () => !!(gpu && gpu.f16);
-  const tlKey = (caps) => [tlF16() ? 16 : 32, caps.N[128], caps.N[192], caps.N[256]].join('/');
 
-  // конвейеры карты трудности и вклейки, один раз на устройство (как frcInit)
-  function tlInitGpu() {
-    const g = gpu;
-    if (g.tlP) return g.tlP;
-    if (g.tlBuilding || g.tlErr) return null;
-    g.tlBuilding = true;
-    const { device, mk, mod } = g;
-    device.pushErrorScope('validation');
-    const p = { warp: mk(FS_WARP_TL, FRC_FMT), scs: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_TLS), entryPoint: 'cs' } }) };
-    device.popErrorScope().then((e) => {
-      g.tlBuilding = false;
-      if (e) { g.tlErr = e.message; TL.status = 'error'; TL.err = 'шейдер: ' + e.message; console.error('[vx] куски RIFE: шейдеры:', e.message); } else g.tlP = p;
-      frcSyncUi(); kick();
-    });
-    return null;
+  // вертикальное и узкое видео ограничивает площадь, широкое ширина
+  function netSize(pw, ph, low) {
+    const [width, area] = NET_SIZES[low ? 'low' : 'full'];
+    const k = Math.min(1, width / pw, Math.sqrt(area / (pw * ph)));
+    const W = Math.max(8, Math.round(pw * k)), H = Math.max(8, Math.round(ph * k));
+    return { W, H, PW: Math.ceil(W / 64) * 64, PH: Math.ceil(H / 64) * 64, N: Math.max(1, Math.ceil(pw / W / 2)) };
   }
 
-  function tlBufs(net) {
-    const out = [];
-    const add = (b) => { if (b && typeof b.destroy === 'function') out.push(b); };
-    for (const v of Object.values(net.B)) { if (Array.isArray(v)) v.forEach(add); else add(v); }
-    for (const g of net.blk) for (const v of Object.values(g)) add(v);
-    return out;
-  }
-  function tlDropNets(nets) {
-    for (const c of TL_CLS) {
-      const n = nets[c];
-      if (!n) continue;
-      for (const b of tlBufs(n.net)) b.destroy();
-      n.orgBuf.destroy(); n.dstBuf.destroy();
+  const netDrop = (net) => { for (const b of net.buffers) b.destroy(); };
+
+  // веса: файл rife425_wgsl_f16.bin (export_rife.py), лежит в IndexedDB страницы под ключом «wgsl:имя»
+  async function netWeights(f16, stale) {
+    if (NET.wbuf && NET.wbufF16 === f16) return;
+    const m = (await STORE.list()).find((x) => x.key.startsWith('wgsl:'));
+    if (!m) return;
+    const need = NET_LAYOUT.vec4 * 8, raw = await STORE.get(m.key);
+    if (stale()) return;
+    if (!raw || raw.byteLength !== need) throw new Error(`файл весов «${m.key.slice(5)}» не подходит: ${raw ? raw.byteLength : 0} байт, нужно ${need} (rife425_wgsl_f16.bin)`);
+    let data = new Uint16Array(raw);
+    if (!f16) {
+      const lut = new Float32Array(65536), h = data;
+      for (let i = 0; i < 65536; i++) lut[i] = h2f(i);
+      data = new Float32Array(h.length);
+      for (let i = 0; i < h.length; i++) data[i] = lut[h[i]];
     }
-  }
-  function tlFreeNets() {
-    if (!TL.nets) return;
-    tlDropNets(TL.nets);
-    TL.nets = null; TL.key = ''; TL.mem = 0;
-  }
-
-  // веса: файл rife425_wgsl_f16.bin (export_rife.py), лежит в IndexedDB страницы под ключом «wgsl:имя»; сети и конвейеры строятся один раз
-  async function tlPrepare(s, caps, key) {
-    if (TL.preparing) return;
-    TL.preparing = true; TL.status = 'loading'; TL.err = '';
-    const epoch = TL.epoch | 0, nets = {}, stale = () => epoch !== (TL.epoch | 0);
-    frcSyncUi();
-    const dev = gpu.device, f16 = tlF16();
-    let scoped = true;
-    dev.pushErrorScope('validation');
-    try {
-      const m = (await STORE.list()).find((x) => x.key.startsWith('wgsl:'));
-      if (!m) { TL.status = 'none'; return; }
-      const need = TL_LAYOUT.vec4 * 8;
-      if (!TL.wbuf || TL.wbufF16 !== f16 || TL.wname !== m.key) {
-        const raw = await STORE.get(m.key);
-        if (stale()) return;
-        if (!raw || raw.byteLength !== need) throw new Error(`файл весов «${m.key.slice(5)}» не подходит: ${raw ? raw.byteLength : 0} байт, нужно ${need} (rife425_wgsl_f16.bin)`);
-        const h = new Uint16Array(raw);
-        let data = h;
-        if (!f16) {
-          const lut = new Float32Array(65536);
-          for (let i = 0; i < 65536; i++) lut[i] = h2f(i);
-          data = new Float32Array(h.length);
-          for (let i = 0; i < h.length; i++) data[i] = lut[h[i]];
-        }
-        if (TL.wbuf) TL.wbuf.destroy();
-        TL.wbuf = dev.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-        dev.queue.writeBuffer(TL.wbuf, 0, data);
-        TL.wbufF16 = f16; TL.wname = m.key;
-      }
-      if (stale()) return;
-      tlFreeNets();
-      let mem = 0;
-      const U = GPUBufferUsage;
-      for (const c of TL_CLS) {
-        const N = caps.N[c];
-        const net = await WG.create(dev, { N, f16, wbuf: TL.wbuf, layout: TL_LAYOUT, PW: c, PH: c, scale: 1, nT: 1, noFinal: true, pipeCache: TL.pipeCache });
-        if (net.errs.length) throw new Error('шейдер сети ' + c + ': ' + net.errs[0]);
-        const mkp = (code) => dev.createComputePipelineAsync({ layout: 'auto', compute: { module: dev.createShaderModule({ code }), entryPoint: 'main' } });
-        const [xp, ep] = await Promise.all([mkp(tlXSrc(c, f16)), mkp(tlESrc(c))]);
-        nets[c] = {
-          c, N, net, xp, ep,
-          orgBuf: dev.createBuffer({ size: Math.max(16, N * 8), usage: U.STORAGE | U.COPY_DST }),
-          dstBuf: dev.createBuffer({ size: Math.max(16, N * 16), usage: U.STORAGE | U.COPY_DST }),
-        };
-        for (const b of tlBufs(net)) mem += b.size;
-      }
-      const err = await dev.popErrorScope();
-      scoped = false;
-      if (err) throw new Error(err.message);
-      if (stale()) { tlDropNets(nets); return; }
-      TL.nets = nets; TL.key = key; TL.mem = mem; TL.status = 'ready';
-    } catch (e) {
-      if (stale()) { try { tlDropNets(nets); } catch (x) { /* не всё успело создаться *∕ } return; }
-      TL.status = 'error'; TL.err = String(e && e.message || e).slice(0, 300); TL.errKey = key;
-      console.error('[vx] куски RIFE:', e);
-    } finally {
-      if (scoped) { try { await dev.popErrorScope(); } catch (e) { /* ок *∕ } }
-      TL.preparing = false;
-      frcSyncUi();
-      kick();
-    }
+    NET.wbuf?.destroy();
+    NET.wbuf = gpu.device.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    gpu.device.queue.writeBuffer(NET.wbuf, 0, data);
+    NET.wbufF16 = f16;
   }
 
-  // готово ли всё для кусков на этом кадре (иначе идёт одна классика)
-  function tlReady(s) {
-    if (!tlInitGpu()) return false;
-    const caps = tlCaps(s), key = tlKey(caps);
-    if (TL.status === 'ready' && TL.key === key) return true;
-    if (TL.preparing) return false;
-    if (TL.status === 'error' && TL.errKey === key) return false;
-    if (TL.status === 'none' && TL.noneChecked) return false;
-    TL.noneChecked = true;
-    tlPrepare(s, caps, key);
-    return false;
-  }
-
-  // ресурсы под размер кадра: карта трудности, оценка по тайлам; атлас и таблицы свои у каждого кадра очереди: пока сеть считает
-  // новую пару, на экране ещё две прежние
-  function tlEnsureFrame(s) {
-    const fr = s.frc, r = fr.res;
-    const caps = tlCaps(s);
-    const AW = 1024;
-    const AH = Math.min(4096, Math.max(256, Math.ceil(caps.A * 0.56 * 1.5 / AW / 64) * 64 + 192));
-    const cw = Math.ceil(s.pw / 4), ch = Math.ceil(s.ph / 4);
-    const key = [s.pw, s.ph, AH].join();
-    if (fr.tl && fr.tl.key === key && fr.tl.res === r) return fr.tl;
-    tlFreeFrame(fr);
-    const { device } = gpu, P = gpu.tlP, U = GPUBufferUsage, TU = GPUTextureUsage;
-    const nt = caps.nt;
-    const buf = (size, usage) => device.createBuffer({ size: Math.max(16, size), usage });
-    const tl = {
-      key, res: r, ntx: caps.ntx, nty: caps.nty, nt, cw, ch, AW, AH,
-      cm: device.createTexture({ size: [cw, ch], format: FRC_FMT, usage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING }),
-      tsBuf: buf(nt * 4, U.STORAGE | U.COPY_SRC),
-      tsRb: buf(nt * 4, U.MAP_READ | U.COPY_DST),
-      su: buf(16, U.UNIFORM | U.COPY_DST),
-      ubConf: buf(48, U.UNIFORM | U.COPY_DST),
-      W: new Float32Array(nt), u: new Float32Array(8), bg0: new Map(),
-      pairId: 0, rbBusy: false,
+  // сеть и проходы вокруг неё под один размер
+  async function netBuild(size, f16) {
+    const dev = gpu.device, U = GPUBufferUsage;
+    const rife = await RIFE.create(dev, { f16, wbuf: NET.wbuf, layout: NET_LAYOUT, PW: size.PW, PH: size.PH, pipeCache: NET.pipeCache });
+    const module = dev.createShaderModule({ code: netPairSrc(size, f16) });
+    const names = ['input', 'diff', 'gate', 'output', 'warped', 'hist', 'decide'];
+    const made = await Promise.all(names.map((entryPoint) => dev.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint } })));
+    const buf = (bytes, usage) => { const b = dev.createBuffer({ size: bytes, usage }); rife.buffers.push(b); return b; };
+    const over = [Math.ceil(size.W / 8), Math.ceil(size.H / 8), 1];
+    const grids = new Uint32Array([...rife.jobs.map((j) => j.grid), over, over, over, [1, 1, 1]].flat());      // что идёт после решения о повторе
+    const net = {
+      ...size, jobs: rife.jobs, img: rife.B.img, flw: rife.B.flw, mf: rife.B.mf, buffers: rife.buffers, over,
+      pipes: Object.fromEntries(names.map((n, i) => [n, made[i]])),
+      acc: buf(257 * 4, U.STORAGE | U.COPY_DST),
+      err: buf(size.W * size.H * 4, U.STORAGE),
+      grids: buf(grids.byteLength, U.STORAGE | U.COPY_DST),
+      ind: buf(grids.byteLength, U.STORAGE | U.INDIRECT),
     };
-    tl.slot = r.slot.map(() => {
-      const x = {
-        aF: device.createTexture({ size: [AW, AH], format: 'rgba16float', usage: TU.STORAGE_BINDING | TU.TEXTURE_BINDING }),
-        aM: device.createTexture({ size: [AW, AH], format: 'rgba16float', usage: TU.STORAGE_BINDING | TU.TEXTURE_BINDING }),
-        tT: buf(nt * 4, U.STORAGE | U.COPY_DST),
-        tW: buf(nt * 4, U.STORAGE | U.COPY_DST),
-        tB: buf(TL_MAXB * 32, U.UNIFORM | U.COPY_DST),
-        tU: buf(32, U.UNIFORM | U.COPY_DST),
-        id: 0, ready: false, readyAt: 0, nBlocks: 0,
-      };
-      x.bg1 = device.createBindGroup({ layout: P.warp.getBindGroupLayout(1), entries: [x.aF.createView(), x.aM.createView(), { buffer: x.tT }, { buffer: x.tW }, { buffer: x.tB }, { buffer: x.tU }]
-        .map((resource, binding) => ({ binding, resource })) });
-      return x;
-    });
-    device.queue.writeBuffer(tl.su, 0, new Uint32Array([caps.ntx, caps.nty, 0, 0]));
-    tl.bgS = device.createBindGroup({ layout: P.scs.getBindGroupLayout(0), entries: [
-      { binding: 0, resource: tl.cm.createView() }, { binding: 1, resource: { buffer: tl.tsBuf } }, { binding: 2, resource: { buffer: tl.su } }] });
-    fr.tl = tl;
-    return tl;
-  }
-  function tlFreeFrame(fr) {
-    const tl = fr.tl;
-    if (!tl) return;
-    tl.dead = true;
-    for (const t of [tl.cm, tl.tsBuf, tl.tsRb, tl.su, tl.ubConf, ...tl.slot.flatMap((x) => [x.aF, x.aM, x.tT, x.tW, x.tB, x.tU])]) t.destroy();
-    fr.tl = null;
-  }
-  // очередь кадров начата заново: прежние куски и веса тайлов не годятся
-  function tlReset(fr) {
-    const tl = fr.tl;
-    if (!tl) return;
-    tl.pairId++;
-    for (const x of tl.slot) { x.id = 0; x.ready = false; x.nBlocks = 0; }
-    tl.W.fill(0);
+    dev.queue.writeBuffer(net.grids, 0, grids);
+    return net;
   }
 
-  function tlBg0(s, tl, ub, a, b) {
-    const k = a * FRC_QUEUE + b + (ub === tl.ubConf ? ':score' : '');
-    let bg = tl.bg0.get(k);
-    if (!bg) tl.bg0.set(k, bg = frcWarpBind(s, gpu.tlP.warp, ub, a, b));
-    return bg;
-  }
-  function passTL(enc, pipe, bg0, bg1, target, ts) {
-    const desc = { colorAttachments: [{ view: target.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] };
-    if (ts) desc.timestampWrites = ts;
-    const p = enc.beginRenderPass(desc);
-    p.setPipeline(pipe);
-    p.setBindGroup(0, bg0);
-    p.setBindGroup(1, bg1);
-    p.draw(3);
-    p.end();
-  }
-
-  // доля тайлов с учётом облегчения; когда ступени кончились, кусков нет совсем
-  const tlPct = (fr) => TL_STEPS[Math.min(fr.tlStep | 0, TL_STEPS.length - 1)];
-  function tlEaseNext(fr) {
-    if (++fr.tlStep >= TL_STEPS.length) fr.cap = 3;
-  }
-
-  // новая пара (кадры очереди a → b): карта трудности (1/4 кадра) → тайлы → чтение на CPU; в кодировщике кадра vx после потока и статистики
-  function tlFrame(enc, s, a, b) {
-    const fr = s.frc, P = gpu.tlP;
-    const tl = tlEnsureFrame(s);
-    const pair = { a, b, id: ++tl.pairId, slot: tl.slot[b], t0: performance.now() };
-    pair.slot.id = pair.id; pair.slot.ready = false; pair.slot.nBlocks = 0;
-    // карта этой пары читается, если буфер свободен; прошлая годится, пока отстала не больше чем на две пары
-    const read = !tl.rbBusy, pred = tl.lastSc && tl.lastSc.length === tl.nt && tl.lastId >= pair.id - 2;
-    if (tlFull(s) || (!read && !pred)) { TL.skipped++; return; }
-    if (read) {
-      gpu.device.queue.writeBuffer(tl.ubConf, 0, frcWarpU(s, 0.5, 1, true));
-      passTL(enc, P.warp, tlBg0(s, tl, tl.ubConf, a, b), pair.slot.bg1, tl.cm);
-      const cp = enc.beginComputePass();
-      cp.setPipeline(P.scs);
-      cp.setBindGroup(0, tl.bgS);
-      cp.dispatchWorkgroups(tl.ntx, tl.nty);
-      cp.end();
-      enc.copyBufferToBuffer(tl.tsBuf, 0, tl.tsRb, 0, tl.nt * 4);
-      tl.rbBusy = true;
-    }
-    const id = pair.id;
-    // выбор тайлов по карте ПРЕДЫДУЩЕЙ пары: сеть стартует сразу после кадра, не ждёт чтения карты (~10 мс из ~40 мс пары);
-    // карта этой пары читается параллельно и пойдёт на следующую
-    if (pred) fr.post.push(() => {
-      if (s.dead || tl.dead || id !== tl.pairId || !fr.tlOn || !TL.nets || tlFull(s)) { TL.skipped++; return; }
-      tl.predId = id;
-      tlGo(s, tl, tl.lastSc, pair);
-    });
-    if (read) fr.post.push(() => {
-      tl.tsRb.mapAsync(GPUMapMode.READ).then(() => {
-        const sc = new Float32Array(tl.tsRb.getMappedRange().slice(0));
-        tl.tsRb.unmap();
-        tl.rbBusy = false;
-        if (s.dead || tl.dead || !fr.tlOn || !TL.nets) { return; }
-        const lr = performance.now() - pair.t0;
-        TL.latRead = TL.latRead ? TL.latRead * 0.9 + lr * 0.1 : lr;
-        if (tl.predId === id) {                                 // совпадение выбранного по прошлой карте с трудными тайлами этой пары (в статусе «попадание»)
-          let sum = 0; for (let i = 0; i < tl.nt; i++) sum += sc[i];
-          if (sum / tl.nt <= 0.6 && tl.W) {
-            const nSel = tlCount(tl.nt, tlPct(fr));
-            const ord = Array.from({ length: tl.nt }, (_, i) => i).sort((a, b) => sc[b] - sc[a]).slice(0, nSel).filter((i) => sc[i] > 0.02);
-            let hit = 0; for (const i of ord) if (tl.W[i] > 0.03) hit++;
-            if (ord.length) { TL.hitN += ord.length; TL.hitOk += hit; }
-          }
-        }
-        tl.lastSc = sc; tl.lastId = id;
-        if (pred) return;                                      // этой парой уже занята сеть по прошлой карте
-        if (id !== tl.pairId) { TL.skipped++; return; }
-        tlGo(s, tl, sc, pair);
-      }).catch(() => { tl.rbBusy = false; });
-    });
+  async function netPrepare(size, key) {
+    NET.preparing = true; NET.status = 'loading'; NET.err = '';
+    const epoch = NET.epoch, stale = () => epoch !== NET.epoch, dev = gpu.device, f16 = !!gpu.f16;
+    frcSyncUi();
+    dev.pushErrorScope('validation');
+    let net = null, fail = null;
+    try {
+      await netWeights(f16, stale);
+      if (NET.wbuf && !stale()) net = await netBuild(size, f16);
+    } catch (e) { fail = e; }
+    const invalid = await dev.popErrorScope().catch(() => null);
+    NET.preparing = false;
+    fail ||= invalid && new Error(invalid.message);
+    if (stale()) { if (net) netDrop(net); return; }
+    if (fail) {
+      if (net) netDrop(net);
+      NET.status = 'error'; NET.err = String(fail.message || fail).slice(0, 300); NET.errKey = key;
+      console.error('[vx] нейросеть плавности:', fail);
+    } else if (net) {
+      if (NET.net) netDrop(NET.net);
+      NET.net = { ...net, key }; NET.status = 'ready';
+    } else NET.status = 'none';
+    frcSyncUi();
+    kick();
   }
 
-  // выбор тайлов, блоки, атлас
-  function tlPlan(s, tl, sc, pct) {
-    const { ntx, nty, nt, W } = tl;
-    let sum = 0;
-    for (let i = 0; i < nt; i++) sum += sc[i];
-    if (sum / nt > 0.6) return null;                             // склейка: всё «трудное», пара не считается
-    const nSel = tlCount(nt, pct);
-    const key = (i) => sc[i] + (W[i] > 0.4 ? TL_HYST : 0);
-    const order = Array.from({ length: nt }, (_, i) => i).sort((a, b) => key(b) - key(a));
-    const sel = new Uint8Array(nt);
-    let ns = 0;
-    for (let k = 0; k < nt && ns < nSel; k++) { const i = order[k]; if (sc[i] > 0.02) { sel[i] = 1; ns++; } }
-    for (let i = 0; i < nt; i++) W[i] = sel[i] ? Math.min(1, W[i] + 0.5) : Math.max(0, W[i] - 0.34);
-    const seeds = [];
-    for (let i = 0; i < nt; i++) if (W[i] > 0.03) seeds.push(i);
-    seeds.sort((a, b) => W[b] * (0.3 + sc[b]) - W[a] * (0.3 + sc[a]));
-    const Acap = nSel * 4096 * 2.2 + 16384;
-    const asg = new Uint8Array(nt), blocks = [], cnt = [0, 0, 0];
-    let area = 0;
-    for (const sd of seeds) {
-      if (asg[sd] || blocks.length >= TL_MAXB) continue;
-      const sx = sd % ntx, sy = (sd / ntx) | 0;
-      for (const k of [3, 2, 1]) {
-        const C = k * 64 + 64, ci = k - 1;
-        if (cnt[ci] >= TL.nets[C].N || area + C * C > Acap) continue;
-        let best = null, bc = 0;
-        for (let oy = 0; oy < k; oy++) for (let ox = 0; ox < k; ox++) {
-          const x0 = sx - ox, y0 = sy - oy;
-          if (x0 < 0 || y0 < 0 || x0 + k > ntx || y0 + k > nty) continue;
-          let c = 0, bad = false;
-          for (let yy = 0; yy < k && !bad; yy++) for (let xx = 0; xx < k; xx++) {
-            const i = (y0 + yy) * ntx + x0 + xx;
-            if (asg[i]) { bad = true; break; }
-            if (W[i] > 0.03) c++;
-          }
-          if (!bad && c > bc) { bc = c; best = [x0, y0]; }
-        }
-        if (best && bc >= TL_NEED[k]) {
-          const [x0, y0] = best;
-          for (let yy = 0; yy < k; yy++) for (let xx = 0; xx < k; xx++) asg[(y0 + yy) * ntx + x0 + xx] = 1;
-          blocks.push({ x0, y0, k, C, ci });
-          cnt[ci]++; area += C * C;
-          break;
-        }
-      }
-    }
-    // атлас: полки по убыванию размера
-    blocks.sort((a, b) => b.k - a.k);
-    const placed = [];
-    let px = 0, py = 0, rowH = 0;
-    for (const b of blocks) {
-      const x = b.x0 * 64, y = b.y0 * 64;
-      b.rx = x; b.ry = y; b.rw = Math.min(b.k * 64, s.pw - x); b.rh = Math.min(b.k * 64, s.ph - y);
-      if (px + b.rw > tl.AW) { px = 0; py += rowH; rowH = 0; }
-      if (py + b.rh > tl.AH) continue;                        // в атлас не влез: блок отбрасывается
-      b.ax = px; b.ay = py; px += b.rw; rowH = Math.max(rowH, b.rh);
-      placed.push(b);
-    }
-    return { blocks: placed, sel, ns, nSel };
+  // есть ли чем считать. Нужный размер строится в стороне: пока он не готов, работает прежний
+  function netReady(s) {
+    const size = netSize(s.pw, s.ph, s.frc.netLow), key = [size.W, size.H, size.N, !!gpu.f16].join();
+    if (NET.net?.key !== key && !NET.preparing && NET.status !== 'none' && !(NET.status === 'error' && NET.errKey === key)) netPrepare(size, key);
+    return !!NET.net;
   }
 
-  function tlGo(s, tl, sc, pair) {
-    const fr = s.frc, { device } = gpu, slot = pair.slot;
-    const plan = tlPlan(s, tl, sc, tlPct(fr));
-    if (!plan) { tl.W.fill(0); TL.cuts++; return; }
-    const { blocks } = plan;
-    const nt = tl.nt;
-    const tT = new Uint32Array(nt), tW = new Float32Array(nt), tB = new Float32Array(TL_MAXB * 8);
-    const per = { 128: { org: [], dst: [] }, 192: { org: [], dst: [] }, 256: { org: [], dst: [] } };
-    let tiles = 0;
-    blocks.forEach((b, bi) => {
-      for (let yy = 0; yy < b.k; yy++) for (let xx = 0; xx < b.k; xx++) {
-        const i = (b.y0 + yy) * tl.ntx + b.x0 + xx;
-        tT[i] = bi + 1; tW[i] = tl.W[i]; if (tl.W[i] > 0.03) tiles++;
-      }
-      tB.set([b.rx, b.ry, b.rw, b.rh, b.ax, b.ay, b.C, b.k], bi * 8);
-      per[b.C].org.push(b.rx - 32, b.ry - 32);
-      per[b.C].dst.push(b.ax, b.ay, b.rw, b.rh);
-    });
-    device.queue.writeBuffer(slot.tT, 0, tT);
-    device.queue.writeBuffer(slot.tW, 0, tW);
-    device.queue.writeBuffer(slot.tB, 0, tB);
-    slot.nBlocks = blocks.length;
-    if (!blocks.length) {
-      TL.last = { tiles: 0, blocks: 0, cls: [0, 0, 0], area: 0, share: 0 };
-      slot.ready = true;                                       // кусков нет: показывается классика, считать нечего
-      return;
-    }
-    const A = fr.res.slot[pair.a].R, B = fr.res.slot[pair.b].R;
+  // пара кадров очереди a → b (e = запись пары): отдельной отправкой после кадра, чтобы метки цепочки не считали сеть
+  function netRun(s, e, a, b) {
+    const fr = s.frc, r = fr.res, net = r.net, A = r.slot[a], B = r.slot[b], { device, sampler } = gpu;
+    if (NET.fly >= (NET.ms > 0.85 * s.fi ? 1 : 2)) { NET.skipped++; e.gate = 0; return; }      // вторая пара в очередь, только пока сеть укладывается
+    const res = [sampler, A.R.createView(), B.R.createView(), { buffer: net.img }, { buffer: net.acc }, { buffer: net.grids }, { buffer: net.ind },
+      { buffer: net.flw }, { buffer: net.mf }, B.F.createView(), B.M.createView(), { buffer: net.err }, { buffer: B.st }];
+    const uses = { input: [0, 1, 2, 3], diff: [3, 4], gate: [4, 5, 6, 12], output: [7, 8, 9, 10], warped: [3, 7, 11], hist: [4, 11], decide: [4, 12] };
+    const job = (name, grid) => ({ pipe: net.pipes[name], grid, bg: device.createBindGroup({ layout: net.pipes[name].getBindGroupLayout(0), entries: uses[name].map((binding) => ({ binding, resource: res[binding] })) }) });
     const enc = device.createCommandEncoder();
+    enc.clearBuffer(net.acc);
     const ps = enc.beginComputePass();
-    let area = 0;
-    const cls = [0, 0, 0];
-    TL_CLS.forEach((c, ci) => {
-      const n = per[c].org.length / 2;
-      if (!n) return;
-      cls[ci] = n; area += n * c * c;
-      const cn = TL.nets[c], net = cn.net;
-      device.queue.writeBuffer(cn.orgBuf, 0, new Int32Array(per[c].org));
-      device.queue.writeBuffer(cn.dstBuf, 0, new Int32Array(per[c].dst));
-      net.setT(0, 0.5);
-      const xbg = device.createBindGroup({ layout: cn.xp.getBindGroupLayout(0), entries: [
-        { binding: 0, resource: A.createView() }, { binding: 1, resource: B.createView() },
-        { binding: 2, resource: { buffer: cn.orgBuf } }, { binding: 3, resource: { buffer: net.B.img } }] });
-      ps.setPipeline(cn.xp); ps.setBindGroup(0, xbg); ps.dispatchWorkgroups(c / 8, c / 8, n);
-      net.encodeHead(enc, ps, n);
-      net.encodeT(enc, 0, ps, n);
-      const ebg = device.createBindGroup({ layout: cn.ep.getBindGroupLayout(0), entries: [
-        { binding: 0, resource: { buffer: net.B.flw } }, { binding: 1, resource: { buffer: net.B.mf } }, { binding: 2, resource: { buffer: cn.dstBuf } },
-        { binding: 3, resource: slot.aF.createView() }, { binding: 4, resource: slot.aM.createView() }] });
-      ps.setPipeline(cn.ep); ps.setBindGroup(0, ebg); ps.dispatchWorkgroups((c - 64) / 8, (c - 64) / 8, n);
-    });
+    const set = (j) => { ps.setPipeline(j.pipe); ps.setBindGroup(0, j.bg); };
+    for (const j of [job('input', [net.PW / 8, net.PH / 8]), job('diff', net.over), job('gate', [1])]) { set(j); ps.dispatchWorkgroups(...j.grid); }
+    [...net.jobs, job('output'), job('warped'), job('hist'), job('decide')].forEach((j, i) => { set(j); ps.dispatchWorkgroupsIndirect(net.ind, i * 12); });
     ps.end();
-    TL.fly++;
+    const read = !B.rbBusy;
+    if (read) enc.copyBufferToBuffer(B.st, 0, B.rb, 0, 16);
     const t0 = performance.now();
     device.queue.submit([enc.finish()]);
-    TL.last = { tiles, blocks: blocks.length, cls, area, share: area / (s.pw * s.ph) };
+    NET.fly++;
     device.queue.onSubmittedWorkDone().then(() => {
-      const now = performance.now(), ms = now - Math.max(t0, TL.doneAt);   // без ожидания предыдущей пары
-      TL.doneAt = now;
-      if (t0 >= TL.from) TL.ms = TL.ms ? TL.ms * 0.8 + ms * 0.2 : ms;   // пары, отправленные до смены ступени, не в счёт
-      const ld = now - pair.t0;
-      TL.latDone = TL.latDone ? TL.latDone * 0.9 + ld * 0.1 : ld;
-      TL.fly--; TL.jobs++;
-      if (!tl.dead && slot.id === pair.id) { slot.ready = true; slot.readyAt = performance.now(); }
-    }).catch(() => { TL.fly--; });
+      const now = performance.now(), ms = now - Math.max(t0, NET.doneAt);      // без ожидания предыдущей пары
+      NET.doneAt = now; NET.fly--; NET.jobs++;
+      if (t0 >= NET.from) NET.ms = NET.ms ? NET.ms * 0.8 + ms * 0.2 : ms;      // пары, отправленные до смены ступени, не в счёт
+      e.ready = true;
+    }).catch(() => { NET.fly--; });
+    if (!read) return;
+    B.rbBusy = true;
+    B.rb.mapAsync(GPUMapMode.READ).then(() => {                                // только для счётчика и панели: показ читает решение на видеокарте
+      const kind = new Uint32Array(B.rb.getMappedRange())[0];
+      B.rb.unmap();
+      B.rbBusy = false;
+      e.gate = kind ? 0 : 1;
+      if (kind === 1) NET.repeats++; else if (kind === 2) NET.cuts++;
+    }).catch(() => { B.rbBusy = false; });
   }
 
-  // кадр экрана: классика + куски (если результат пары готов)
-  function tlWarp(enc, s, pos, pairOK, ts) {
-    const fr = s.frc, tl = fr.tl, slot = tl.slot[pos.b.n], { device } = gpu;
-    device.queue.writeBuffer(fr.res.ubWarp, 0, frcWarpU(s, pos.x, 0, pairOK));
-    const state = pairOK && slot.ready && slot.nBlocks ? 1 : 0;
-    const fade = state ? Math.min(1, (performance.now() - slot.readyAt) / TL_FADE) : 1;   // результат пришёл посреди пары: куски вплывают за ~30 мс, а не выскакивают
-    tl.u.set([state, tl.ntx, tl.nty, fade * fade * (3 - 2 * fade), s.pw, s.ph, 0, 0]);
-    device.queue.writeBuffer(slot.tU, 0, tl.u);
-    TL.drawN++; if (state) TL.drawOn++;
-    passTL(enc, gpu.tlP.warp, tlBg0(s, tl, fr.res.ubWarp, pos.a.n, pos.b.n), slot.bg1, fr.res.out, ts);
-  }
-
-  function tlStatLines(fr) {
-    const L = [];
-    const mb = (n) => (n / 1048576).toFixed(0);
-    if (!fr.tlOn) {
-      if (TL.status === 'none') L.push('Куски RIFE: модель не скачана (кнопка «Скачать» в «Плавности»): пока без нейросети');
-      else if (TL.status === 'loading') L.push('Куски RIFE: строю сеть…');
-      else if (TL.status === 'error') L.push('Куски RIFE: ошибка ' + TL.err + ' (пока без нейросети)');
-      else L.push('Куски RIFE: ждём кадры…');
-      return L;
+  function netStatLines(fr) {
+    if (!fr.netOn) {
+      if (NET.status === 'none') return ['Нейросеть не скачана (кнопка «Скачать» в «Плавности»): пока без неё'];
+      if (NET.status === 'error') return ['Нейросеть: ошибка ' + NET.err + ' (пока без неё)'];
+      return [NET.status === 'loading' ? 'Нейросеть: строю…' : 'Нейросеть: ждём кадры…'];
     }
-    const pct = tlPct(fr), l = TL.last;
-    L.push(`куски RIFE: ${pct}% тайлов · ${l.tiles} тайлов в ${l.blocks} блоках (1×1: ${l.cls[0]}, 2×2: ${l.cls[1]}, 3×3: ${l.cls[2]}), кроп ${(l.share * 100).toFixed(1)}% кадра · ${tlF16() ? 'f16' : 'f32'}, память ${mb(TL.mem)} МБ`);
-    const dw = TL.drawWin.length ? TL.drawWin.reduce((a, b) => a + b[1], 0) / Math.max(1, TL.drawWin.reduce((a, b) => a + b[0], 0)) : 0;
-    L.push(`RIFE ${TL.ms.toFixed(1)} мс на пару (с ожиданием очереди) · результат готов через ${TL.latDone.toFixed(0)} мс после кадра (карта тайлов ${TL.latRead.toFixed(0)}), пар посчитано ${TL.jobs}, пропущено ${TL.skipped}, склеек ${TL.cuts}${TL.hitN ? ', тайлы по прошлой карте попали в трудные ' + Math.round(100 * TL.hitOk / TL.hitN) + '%' : ''} · кусками показано ${(dw * 100).toFixed(0)}% кадров экрана`);
-    if (fr.tlStep) L.push(`облегчено: ${pct}% тайлов`);
-    return L;
+    const n = NET.net;
+    return [`сеть ${n.W}×${n.H}, ${NET.ms.toFixed(0)} мс на пару${gpu.f16 ? '' : ' (без f16)'}`,
+      `пар ${NET.jobs} · повторов ${NET.repeats} · склеек ${NET.cuts} · без движения (не успели) ${NET.late + NET.skipped}`];
   }
 
-  // «Плавность» убрали или модель в хранилище сменилась: буферы сетей и веса освобождаем, при нужде загрузятся из IndexedDB заново
-  function tlStop() {
-    TL.epoch = (TL.epoch | 0) + 1;
-    tlFreeNets();
-    TL.wbuf?.destroy();
-    TL.wbuf = null; TL.wname = ''; TL.status = 'idle'; TL.err = ''; TL.errKey = ''; TL.noneChecked = false;
+  // «Плавность» убрали или модель в хранилище сменилась: буферы сети и веса освобождаем, при нужде загрузятся из IndexedDB заново
+  function netStop() {
+    NET.epoch++;
+    if (NET.net) netDrop(NET.net);
+    NET.wbuf?.destroy();
+    Object.assign(NET, { net: null, wbuf: null, status: 'idle', err: '', errKey: '' });
   }
 
   // ---------------------------------------------------------------------------------------------------------------------------
