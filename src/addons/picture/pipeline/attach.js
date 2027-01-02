@@ -45,8 +45,8 @@
       qsBuf: g.ts ? device.createBuffer({ size: 256, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC }) : null,
       dropped0: video.getVideoPlaybackQuality?.().droppedVideoFrames || 0,
       ro: new ResizeObserver(() => kick()),
-      pilot: null, pilotMem: null,      // «Авто»: замер и память фильма
-      frc: frcNew(), frcHard: false,
+      bars: null,      // замер рамки без чёрных полос (bars.js)
+      frc: frcNew(), frcHard: false, frameShown: 0,
     };
     st.ro.observe(prov);
     easeTell();
@@ -59,7 +59,7 @@
       const nowp = performance.now();
       let tB = shown;
       if (!(tB > 0) || Math.abs(tB - nowp) > 250) tB = nowp;
-      st.frc.tB = tB;
+      st.frameShown = tB;
       if (mt != null && !video.paused) {
         const rate = video.playbackRate || 1, dm = mt - st.lastMT, wall = (nowp - st.lastW) / 1000 * rate, was = st.lastMT >= 0 && !st.jump;
         st.lastW = nowp; st.jump = false;
@@ -69,12 +69,11 @@
         }
         else if (was && dm > 0.004 && dm < 0.2) {
           learnFi(st, dm * 1000 / rate);
-          st.frc.pairDt = Math.min(120, Math.max(8, dm * 1000 / (video.playbackRate || 1)));
         } else {
           // перемотка, пауза, скачок: потерянные кадры вокруг этого не считаем. Но если время фильма ушло на столько же, сколько прошло по часам,
-          // это пропущенные кадры, та самая просадка: замеры не стираем. Пара кольца недействительна в обоих случаях
+          // это пропущенные кадры, та самая просадка: замеры не стираем. Очередь плавности начинается заново в обоих случаях
           if (!(was && dm >= 0 && dm < 3 && (dm <= 0.004 || Math.abs(dm - wall) < Math.max(0.35, wall * 0.3)))) quiet(st);
-          st.frcHard = true; st.frc.pairDt = st.fi;
+          st.frcHard = true;
         }
         st.lastMT = mt;
       } else { st.lastMT = -1; quiet(st); st.frcHard = true; }
@@ -161,7 +160,8 @@
     r4Free(s);
     gpuTimerFree(s.anT); s.anT = null;
     s.probeTex?.destroy();
-    pilotFree(s);
+    barsFree(s);
+    LOOK.free(s);
   }
 
   // всё, что осталось у <video> на видеокарте: буферы, текстуры, замеры времени. Без этого каждое выключение допа оставляло ~45 буферов
@@ -214,11 +214,11 @@
   }
 
   const JUMP_EV = ['seeking', 'pause', 'emptied'];
-  function jumpEvent(e) { if (st) { st.jump = true; if (e.type === 'pause' && st.dg && st.dg.set && st.dg.set.behind) kick(); if (e.type === 'emptied') { DEPTH.free(); anEyeFree(st); r4Free(st); pilotReset(st, true); if (st.dg && st.dg.set) st.dg.set.have = false; dgWake(st, 'новый фильм', false); if (st.an) { st.an.quit = false; st.an.vkey = ''; st.an.want = ''; st.an.token++; }st.fi = 1000 / 24; st.fiLog.length = 0; st.base = 0; st.waitQ = 0; st.relieved = false; st.vh = 0; } } }
+  function jumpEvent(e) { if (st) { st.jump = true; if (e.type === 'pause' && st.dg && st.dg.set && st.dg.set.behind) kick(); if (e.type === 'emptied') { DEPTH.free(); anEyeFree(st); r4Free(st); barsReset(st, true); LOOK.reset(st); if (st.dg && st.dg.set) st.dg.set.have = false; dgWake(st, 'новый фильм', false); if (st.an) { st.an.quit = false; st.an.vkey = ''; st.an.want = ''; st.an.token++; }st.fi = 1000 / 24; st.fiLog.length = 0; st.base = 0; st.waitQ = 0; st.relieved = false; st.vh = 0; } } }
 
   // кадр сменился не по rVFC (перемотка, новый файл, смена размера): карту HDR считаем заново, без сглаживания с прошлым
   function vidEvent(e) {
-    if (st) { if (e.type === 'seeked') { pilotReset(st); dgWake(st, 'перемотка', false); } easeVideo(st); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; if (st.an && st.an.set) st.an.set.have = false; if (st.dg && st.dg.set) st.dg.set.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
+    if (st) { if (e.type === 'seeked') { barsReset(st); LOOK.reset(st); dgWake(st, 'перемотка', false); } easeVideo(st); st.hdrHave = false; st.snap.ring.length = 0; st.frc.have = false; if (st.an && st.an.set) st.an.set.have = false; if (st.dg && st.dg.set) st.dg.set.have = false; }       // перемотка или новый файл: старый буфер пометок к новому месту не относится
     kick();
   }
 
@@ -331,17 +331,17 @@
     s.hMA = mkTex(s.qw, s.qh, 'r16float');
     s.hMB = mkTex(s.qw, s.qh, 'r16float');
     s.hDA = mkTex(s.qw, s.qh, 'r16float');          // купол: расстояние до не яркого блока вдоль x
-    s.hD = mkTex(s.qw, s.qh, 'r16float');           // купол: глубина внутри яркого пятна (блоки)
-    s.hE = [mkTex(s.qw, s.qh, 'rgba16float'), mkTex(s.qw, s.qh, 'rgba16float')];
+    s.hD = mkTex(s.qw, s.qh, 'r16float', GPUTextureUsage.COPY_SRC);           // купол: глубина внутри яркого пятна (блоки)
+    s.hE = [0, 1].map(() => mkTex(s.qw, s.qh, 'rgba16float', GPUTextureUsage.COPY_SRC));
     s.hEView = s.hE.map((t) => t.createView());
     s.hS = [mkTex(s.qw, s.qh, 'rgba16float'), mkTex(s.qw, s.qh, 'rgba16float')];   // медленный фон (рост яркости) и средняя яркость блока, по кадрам
     s.hSView = s.hS.map((t) => t.createView());
     s.hGs = mkTex(s.qw, s.qh, 'rgba16float');       // источник свечения (избыточная энергия) и усиление блока в альфе
     s.hGA = mkTex(s.q16w, s.qh, 'rgba16float');
-    s.hG = mkTex(s.q16w, s.q16h, 'rgba16float');    // размытое свечение
+    s.hG = mkTex(s.q16w, s.q16h, 'rgba16float', GPUTextureUsage.COPY_SRC);    // размытое свечение
     s.hGView = s.hG.createView();
     s.hCA = mkTex(s.q16w, s.q16h, 'r16float');     // противотень: поле подъёма вокруг (по x, затем по y)
-    s.hCs = [mkTex(s.q16w, s.q16h, 'r16float'), mkTex(s.q16w, s.q16h, 'r16float')];   // по кругу: прошлое поле сглаживается с новым
+    s.hCs = [0, 1].map(() => mkTex(s.q16w, s.q16h, 'r16float', GPUTextureUsage.COPY_SRC));   // по кругу: прошлое поле сглаживается с новым
     s.hCi = 0;
     s.hCViews = s.hCs.map((t) => t.createView());
     device.queue.writeBuffer(s.ubCs[0], 0, new Float32Array([1, 0, 1, 1]));

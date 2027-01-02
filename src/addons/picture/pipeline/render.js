@@ -4,14 +4,17 @@
     if (!st || st.dead || !gpu) return;
     const v = st.video;
     real4kSample(newFrame);                         // и при выключенной «Картинке»
+    // идёт перемотка: <video> держит прежний кадр, холст тоже; спрятать его значило бы мигнуть кадром без обработки
+    if (S.on && v.seeking && v.readyState < 2) return;
     if (!S.on || v.readyState < 2 || !v.videoWidth) {
       if (st.dg && !dgWanted(st)) dgIdle(st);       // заодно снимает задержку звука от «Пыли и царапин»
       if (!S.on) anEyeFree(st);
       setVisible(false);
       return;
     }
-    // «Авто» меряет сцену и тогда, когда играет само видео (всё по нулям, отдых HDR, облегчение)
-    if (S.pilot) pilotSample(newFrame); else if (st.pilot) pilotFree(st);
+    // рамку без чёрных полос меряем и тогда, когда играет само видео (всё по нулям, отдых HDR, облегчение)
+    const veil = xtStylePick()?.look.veil.some((x, i) => i < 3 && x);   // вуали нужна рамка без чёрных полос
+    if (S.pilot || veil) barsSample(newFrame); else if (st.bars) barsFree(st);
 
     const away = st.eased.includes('canvas');       // облегчение убрало холст: играет само видео
     anWatch(st, newFrame);
@@ -73,7 +76,7 @@
       P.detail, P.sharp, P.grain, st.frame % 61,
       S.split ? 0.5 : -1, P.shadowK, P.blackPt, P.debandThr,
       1 / st.vw, 1 / st.vh, debandRange, P.chromaK,
-      P.vibr, P.fine, P.coarse, dhOmega,
+      P.vibr, 0, P.coarse, dhOmega,
       dhA[0], dhA[1], dhA[2], 0.25,
       P.bgamma, P.bcontrast, P.bsat, 0,
       P.scaler, 0, st.outW, st.outH,
@@ -97,12 +100,15 @@
     const toneOn = P.bgamma !== 0 || P.bcontrast !== 0 || P.bsat !== 0;
     const xt = P.xt;
     if (xt) xtEnsure(st);
-    let xtB = [];                                      // привязки «Экстра» (их даёт xtEncode ниже)
-    const mainP = gpu.mainPipe(toneOn, !!pre, !!xt);
+    let xtB = [];                                      // привязки «Экстра» или «Авто» (их дают xtEncode и LOOK.encode ниже)
+    // зерно стиля: при чистке зерна с «Зерном» зрителя не складывается
+    const styGrain = P.style && P.style.look.grain && !(dgWanted(st) && S.grain > 0) ? 1 : 0;
+    const styB = P.style ? [xtStyleBind(st, xtStyleData(P.style, styGrain, xtBox(XT_NONE)))] : [];
+    const mainP = gpu.mainPipe(toneOn, !!pre, !!xt, P.look > 0, !!P.style);
     const mkBgMain = () => device.createBindGroup({
       layout: mainP.getBindGroupLayout(0),
       entries: [{ binding: 0, resource: sampler }, { binding: 1, resource: pre ? pre.outView : ext }, { binding: 2, resource: st.qMView }, { binding: 3, resource: { buffer: st.ubP } },
-        { binding: 4, resource: st.dhABView || dhNone() }, { binding: 5, resource: st.q16View }].concat(xtB),
+        { binding: 4, resource: st.dhABView || dhNone() }, { binding: 5, resource: st.q16View }].concat(xtB, styB),
     });
     const dhP = dhOn ? (late ? gpu.lateDhDown() : pipes.dhDown) : null;
     const bgDhDown = dhOn ? device.createBindGroup({
@@ -125,7 +131,7 @@
     if (!xAny && st.xp) st.xp.active = false;
     const xpx = xAny ? xpEnsure(st) : null;
     const scaler = effScaler(frcPlan(st) > 0);
-    const finalP = gpu.finalPipe(scaler, hdr, xm, !!(xt && xt.grain));
+    const finalP = gpu.finalPipe(scaler, hdr, xm, !!(xt && xt.grain), P.look > 0 && !hdr, !!styGrain);      // дизеринг только у «Нового»
     st.srcView = sharpOn ? st.shView : st.midView;     // что видит итоговый проход (для снимков пометок и отладки под курсором)
 
     // HDR-карта считается на каждый новый кадр; перерисовка без нового кадра (ползунок, размер) берёт готовую
@@ -171,8 +177,9 @@
       finalEntries.push({ binding: 10, resource: st.rv.createView() });
     } else if (st.rv && S.scaler !== 4) { st.rv.destroy(); st.rv = null; }
     if (xt && xt.grain) finalEntries.push({ binding: 14, resource: { buffer: st.xtU } });
+    if (styGrain) finalEntries.push(...styB);
     const bgFinal = device.createBindGroup({ layout: finalP.getBindGroupLayout(0), entries: finalEntries });
-    if (frcR) st.frc.fin = { pipe: finalP, entries: finalEntries };
+    if (frcR) st.frc.fin = { pipe: finalP, entries: finalEntries, hdr: hdr ? [st.hE[st.hI], st.hG, st.hD, st.hCs[st.hCi]] : null };
     if (xpx) {                                      // параметры «Экспериментов» (каждый прогон: ползунки действуют и без нового кадра)
       const fiK = (t) => 1 - Math.exp(-st.fi / t);
       const rst = hdrDo && (xReset || !xpx.active);
@@ -296,6 +303,9 @@
     }
     st.xtBlur = !!(xt && xt.blur);
     if (xt) xtB = xtEncode(enc, st, seenSrc, late, xt, newFrame, hdrC);      // «Экстра»: числа плана и кадр 240 px
+    // «Авто»: разбор кадра, который возьмёт главный проход, и числа плана
+    if (P.look > 0) xtB = LOOK.encode(enc, st, pre ? pre.outView : ext, !!pre, newFrame, take());
+    else LOOK.free(st);
     // «Глубина»: главный проход рисует в запасную текстуру, краска по глубине перекладывает в mid
     const dp = dpW ? DEPTH.encode(enc, st, seenSrc, late, newFrame || caught) : null;
     if (dp && (!st.dpPre || st.dpPre.width !== st.pw || st.dpPre.height !== st.ph)) { st.dpPre?.destroy(); st.dpPre = mkTex(st.pw, st.ph, 'rgba16float'); }
@@ -305,17 +315,20 @@
     const tsEnd = ts ? { querySet: st.qs, endOfPassWriteIndex: 1 } : null;
     if (sharpOn) pass(enc, pipes.rcas, st.bgRcas, st.sh, null, cutP);   // резкость в разрешении обработки
     if (xpx) pass(enc, gpu.xpPipes().comp, xpx.bgComp[xpx.agI], xpx.xC);   // слой света «Экспериментов»
-    if (frcR) {                                    // плавность: кольцо A/B, поток (на новый кадр), варп в фазе t по времени показа
+    const own = !!frcR && frcOwns(st);             // плавность уже идёт: холст рисует только цикл экрана
+    if (frcR) {                                    // плавность: очередь кадров, поток (на новый кадр), варп по своим часам
       const srcTex = sharpOn ? st.sh : st.mid;
       const hardF = newFrame && st.frcHard;
       st.frcHard = false;
       if (newFrame || !st.frc.have) frcFrame(enc, st, srcTex, ext, hardF); else frcRefresh(enc, st, srcTex);
-      frcWarp(enc, st, frcT(st));
+      if (!own) frcWarp(enc, st, performance.now());
     }
     if (ravu) pass(enc, ravu.pipe, ravu.bg, st.rv, null, cutP);
-    pass(enc, finalP, bgFinal, st.ctx.getCurrentTexture(), tsEnd, cutO);   // к размеру экрана + зерно + шторка
-    if (frcR) frcDrawn(st.frc);
-    if (st.vis && (newFrame || frcR)) canvasFrames++;
+    if (own) { if (tsEnd) tinyPass(enc, st, tsEnd); } else {
+      pass(enc, finalP, bgFinal, st.ctx.getCurrentTexture(), tsEnd, cutO);   // к размеру экрана + зерно + шторка
+      if (frcR) frcDrawn(st);
+      if (st.vis && (newFrame || frcR)) canvasFrames++;
+    }
     // кольцевой буфер пометок: маленькая копия кадра + маски в тот же кадр, чтение с GPU асинхронно (кадр пропускается, если все буферы чтения заняты)
     let snapJob = null;
     if (hdr && hdrDo && newFrame && S.hdrRing && st.frame % SNAP_EVERY === 2 && st.hdrHave

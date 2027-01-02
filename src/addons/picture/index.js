@@ -54,7 +54,7 @@
 
   /*@include scene.js*/
 
-  /*@include auto.js*/
+  /*@include bars.js*/
 
   /*@include extra.js*/
 
@@ -63,6 +63,10 @@
   /*@include depth/shaders.js*/
   /*@include depth/own.js*/
   /*@include depth/engine.js*/
+  })();
+
+  const LOOK = (() => {
+  /*@include look/engine.js*/
   })();
 
   /*@include pipeline/attach.js*/
@@ -101,6 +105,8 @@
   /*@include hfx-panel.js*/
 
   /*@include dbg.js*/
+
+  /*@include smooth/clock.js*/
 
   /*@include smooth/engine.js*/
 

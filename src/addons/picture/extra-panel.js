@@ -19,12 +19,6 @@
     el.hidden = !(xtPlans() && MD.depth.state === 'ready' && !DEPTH.ready());
     el.textContent = 'Готовится карта глубины';
   }
-  function xtAutoNote(pop) {
-    const el = pop.querySelector('[data-auto]');
-    el.hidden = !xtAutoOn();
-    el.textContent = el.hidden ? '' : 'Сейчас ставит «Авто»: ' + XT_AUTO.map(([k, n]) => `${n} ${Math.round(xtAutoV(k))}`).join(' · ');
-  }
-
   PANELS.extra = {
     btn: 'a-vxx', index: 12.05, title: 'Экстра', see: 'extra', icon: rkIcon('extra'),
     reset: [...XT_KEYS, 'eGrabC', 'eSaved'],
@@ -44,15 +38,14 @@
     build: () => `${headHtml('Экстра', 'eOn')}
       <div class="vx-body rk-cols vx-cols">
         <div>
-        <div class="vx-note" data-auto hidden></div>
         ${xtStripHtml()}
-        ${mdSlider('depth', 'ePlans', 'Глубина')}
+        <div data-knobs>${mdSlider('depth', 'ePlans', 'Глубина')}</div>
         <div class="vx-note" data-planes hidden></div>
         <button type="button" class="vx-before" data-before${tip('eBefore')}>Было</button>
-        <div class="vx-presets">${XT_PRESETS.map(([n], i) => `<button type="button" data-preset="${i}">${n}</button>`).join('')}</div>
+        <div class="vx-presets" data-knobs>${XT_PRESETS.map(([n], i) => `<button type="button" data-preset="${i}">${n}</button>`).join('')}</div>
         <button type="button" class="vx-reset" data-restore hidden>Вернуть моё</button>
         </div>
-        <div class="vx-side" data-see-box>${sect('extra', 'Свои ручки', `
+        <div class="vx-side" data-see-box data-knobs>${sect('extra', 'Свои ручки', `
           ${slider('eEye', 'Глаз')}${slider('eHdr', 'HDR из кадра')}${slider('eDense', 'Плотность')}
           ${slider('eApart', 'Цвет врозь')}${slider('eTone', 'Тонирование')}${slider('eGrab', 'Забрать цвет', { dep: 'eGrabC' })}
           <button type="button" class="vx-btn2" data-remember ${seeAttr('eGrab')}${tip('eRemember')}>Запомнить цвет этого кадра</button>`,
@@ -61,16 +54,15 @@
       ${footHtml()}`,
     sync(pop) {
       pop.querySelector('.vx-body').classList.toggle('vx-off', !S.on || !S.eOn);
-      pop.querySelector('[data-restore]').hidden = !S.eSaved;
+      pop.querySelectorAll('[data-knobs]').forEach((el) => { el.hidden = LOOK.on(); });
+      pop.querySelector('[data-restore]').hidden = !S.eSaved || LOOK.on();
       mdSync(pop);
       xtDepthNote(pop);
-      xtAutoNote(pop);
       xtStripSync(pop);
     },
     tick(pop) {
       mdSync(pop);
       xtDepthNote(pop);
-      xtAutoNote(pop);
       setStat(pop, stateLines() || [], lastError);
     },
   };

@@ -4,7 +4,7 @@ import re
 import rikilib as L
 from rikilib import read, rep, ver, js
 
-VERSION = '1.8.1'
+VERSION = '1.8.2'
 NAME = 'Плеер: картинка'
 UPDATE_URL = DOWNLOAD_URL = L.update_url('player-picture.user.js')
 
@@ -40,10 +40,9 @@ stored = lambda k, **kw: it(k, '', hidden=True, **kw)
 # раздел = страница окна настроек (page); разделы с одним page ложатся на одну страницу под своими заголовками
 sec = lambda sid, title, page, rows, fold=False, quiet=False: "      { id: '%s', title: %s, page: %s,%s items: [\n%s\n      ] },\n" % (sid, js(title), js({'id': page[0], 'title': page[1]}), (' fold: true,' if fold else '') + (' quiet: true, more: true,' if quiet else ''), '\n'.join(rows))
 both = lambda *a: '[%s]' % ', '.join(["{ on: 'on' }", *a])
-# условие, без которого строки нет вовсе; or: исключение из него
-only = lambda k, eq=None, alt='': "{ on: '%s',%s hide: true%s }" % (k, '' if eq is None else ' eq: %d,' % eq, alt)
-# ручной бегунок: при «Авто» его нет, пока зритель не забрал этот параметр себе
-manual = lambda name='': only('pilot', 0, ", or: { on: 'pilotOff', has: '%s' }" % name if name else '')
+# условие, без которого строки нет вовсе
+only = lambda k, eq=None: "{ on: '%s',%s hide: true }" % (k, '' if eq is None else ' eq: %d,' % eq)
+manual = only('pilot', 0)      # ручной бегунок: при «Авто» его нет
 gate = lambda *keys: both(*map(only, keys))
 SIGNED = dict(min=-100, max=100, unit='')
 FRC = [[0, 'Выключена'], [2, 'Обычная'], [6, 'С нейросетью']]
@@ -52,6 +51,7 @@ SMOOTH = ('gSmooth', 'frc')
 HDR = ('gHdr', 'hdr')
 HFX = (*HDR, 'gHfx')
 EXTRA = ('gExtra', 'eOn')
+KNOB = both(*map(only, EXTRA), manual)      # при «Авто» ручки «Экстра» не действуют
 # строка эффекта с его силой и прочим: они видны, пока он включён
 fx = lambda gates, k, label, hint, *parts: [it(k, label, gate(*gates), hint=hint)] + [it(pk, pl, gate(*gates, k)) for pk, pl in parts]
 PAGES = dict(main=('main', 'Основное'), color=('color', 'Свет и цвет'), clean=('clean', 'Зерно'), smooth=('smooth', 'Плавность'),
@@ -62,16 +62,14 @@ sections = ''.join([
     it('on', 'Улучшать картинку', key='pic', main=True),
     it('pilot', 'Настройка картинки', hint='«Авто» само ставит чёткость, тени, цвет, свет и объём.', type='choice', options=[[0, 'Вручную'], [1, 'Авто']]),
     it('pilotK', 'Авто: сила', both(only('pilot', 1)), max=150, step=5),
-    it('pilotLook', 'Авто: характер', both(only('pilot', 1)), hint='«Кино»: под каждую сцену свой вид. «Дерзко»: заметно сильнее.', type='choice', options=[[0, 'Чисто'], [1, 'Кино'], [2, 'Дерзко']]),
-    it('detail', 'Чёткость', both(manual('detail')), hint='Крупные детали и контуры.'),
-    it('sharp', 'Резкость', both(manual('sharp')), hint='Мелкие детали: волосы, ткань, буквы.'),
-    it('shadows', 'Тени', both(manual('shadows'))),
-    it('vibrance', 'Живые цвета', both(manual('vibrance'))),
-    it('auto', 'Учитывать сцену', both(manual()), hint='Тени и чёткость подстраиваются под тёмные и светлые кадры.'),
-    stored('pilotOff', type='list')]),
+    it('detail', 'Чёткость', both(manual), hint='Крупные детали и контуры.'),
+    it('sharp', 'Резкость', both(manual), hint='Мелкие детали: волосы, ткань, буквы.'),
+    it('shadows', 'Тени', both(manual)),
+    it('vibrance', 'Живые цвета', both(manual)),
+    it('auto', 'Учитывать сцену', both(manual), hint='Тени и чёткость подстраиваются под тёмные и светлые кадры.')]),
   sec('color', 'Свет и цвет', PAGES['color'], [
-    it('bgamma', 'Яркость', both(manual('bgamma')), **SIGNED), it('bcontrast', 'Контраст', both(manual('bcontrast')), **SIGNED), it('bsat', 'Насыщенность', both(manual('bsat')), **SIGNED),
-    it('volume', 'Объём', both(manual('volume')), hint='Кадр выглядит объёмнее.'),
+    it('bgamma', 'Яркость', both(manual), **SIGNED), it('bcontrast', 'Контраст', both(manual), **SIGNED), it('bsat', 'Насыщенность', both(manual), **SIGNED),
+    it('volume', 'Объём', both(manual), hint='Кадр выглядит объёмнее.'),
     it('dehaze', 'Убирать дымку', hint='Для тумана и дымки. Сильно меняет картинку.')]),
   sec('clean', 'Зерно', PAGES['clean'], [
     it('degrain', 'Убирать зерно', hint='Для старых зернистых фильмов. Тяжело для видеокарты.'),
@@ -108,12 +106,12 @@ sections = ''.join([
   sec('extra', 'Экстра', PAGES['extra'], [
     it('gExtra', 'Экстра', see=False, hint='Киношные стили, глубина и цвет поверх ваших настроек.', sets=dict(key='eOn')),
     stored('eOn'), stored('eGrabHas'),
-    it('eStyle', 'Стиль', gate(*EXTRA), type='choice', options=[[i, n] for i, n in enumerate(['Нет'] + re.findall(r"\{ name: '([^']+)'", read('addons/picture/styles-data.js')))]),
+    it('eStyle', 'Стиль', gate(*EXTRA), type='choice', options=[[0, 'Без стиля']] + [[int(i), n] for i, n in re.findall(r"\{ id: (\d+), name: '([^']+)'", read('addons/picture/styles-data.js'))]),
     it('eStyleK', 'Сила стиля', gate(*EXTRA, 'eStyle')),
-    it('ePlans', 'Глубина', gate(*EXTRA), hint='Ближнее ярче, дальнее спокойнее. Сначала скачайте модель в панели «Экстра».'), it('eEye', 'Глаз', gate(*EXTRA), hint='Плотнее контраст, живее цвет.'),
-    it('eHdr', 'HDR из кадра', gate(*EXTRA), hint='Тени выше, света мягче. HDR-экран не нужен.'), it('eDense', 'Плотность', gate(*EXTRA), hint='Яркие цвета плотнее.'),
-    it('eApart', 'Цвет врозь', gate(*EXTRA), hint='Разные цвета расходятся дальше.'), it('eTone', 'Тонирование', gate(*EXTRA), hint='Тени в холодный, света в тёплый.'),
-    it('eGrab', 'Забрать цвет', gate(*EXTRA, 'eGrabHas'), hint='Тянет фильм к запомненному кадру.')]),
+    it('ePlans', 'Глубина', KNOB, hint='Ближнее ярче, дальнее спокойнее. Сначала скачайте модель в панели «Экстра».'), it('eEye', 'Глаз', KNOB, hint='Плотнее контраст, живее цвет.'),
+    it('eHdr', 'HDR из кадра', KNOB, hint='Тени выше, света мягче. HDR-экран не нужен.'), it('eDense', 'Плотность', KNOB, hint='Яркие цвета плотнее.'),
+    it('eApart', 'Цвет врозь', KNOB, hint='Разные цвета расходятся дальше.'), it('eTone', 'Тонирование', KNOB, hint='Тени в холодный, света в тёплый.'),
+    it('eGrab', 'Забрать цвет', both(*map(only, EXTRA), manual, only('eGrabHas')), hint='Тянет фильм к запомненному кадру.')]),
   sec('other', 'Прочее', PAGES['menu'], [
     it('scaler', 'Увеличение', hint='Для экрана больше видео. Чем резче, тем тяжелее.', type='choice', options=[[0, 'Обычное'], [2, 'Чёткое'], [4, 'Резкое']]),
     it('split', 'Шторка: слева оригинал'),

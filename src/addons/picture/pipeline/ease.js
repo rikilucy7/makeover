@@ -8,7 +8,7 @@
     ['degrain', () => dgRuns(st), 'без чистки зерна'],             // самое дорогое из добавленного поверх
     ['depthRare', () => DEPTH.on(), 'карта глубины реже'],
     ['scaler', () => scalerNow() === 4, 'увеличение проще'],          // на глаз заметно меньше всего остального
-    ['xt', () => !!st && st.xtBlur, 'без «Цвета врозь» и ореола стиля'],
+    ['xt', () => !!st && st.xtBlur, 'без «Цвета врозь»'],
     ['dehaze', () => S.dehaze > 0, 'без дымки'],
     ['depth', () => DEPTH.on(), 'без «Глубины»', true],
     ['hdr', () => hdrWant(), 'без HDR', true],
@@ -58,7 +58,7 @@
   const QUALITY_WAIT = 15000;       // столько ждём эффекта от 1080p, прежде чем снимать видимое
   const easeQ = () => UW.__uniplayer?.quality;      // у старого Плеера его нет: всё как без договора
   // кадры уже сейчас опаздывают, хоть и не так, чтобы что-то снимать: на 4K не хватит точно
-  const tight = (s) => s.lagLog.length >= LAG_MIN && performance.now() - s.lagLog[s.lagLog.length - 1][0] < LAG_WINDOW && lagShare(s, lagLimit(s)) > CALM_SHARE;
+  const tight = (s) => !tilesOn(s) && s.lagLog.length >= LAG_MIN && performance.now() - s.lagLog[s.lagLog.length - 1][0] < LAG_WINDOW && lagShare(s, lagLimit(s)) > CALM_SHARE;
   // true / false = слежу за нагрузкой, тяжело / справляюсь; null = не слежу, за потерями на 4K смотрит сам Плеер
   function easeTell() {
     const Q = easeQ();
@@ -192,7 +192,6 @@
     }
     if (frcPlan(s) <= 0) return false;
     frcLower(s);
-    easeFresh(s, performance.now());
     return true;
   }
 
@@ -226,6 +225,8 @@
     }
     // видимые шаги ждут, пока Плеер уходит с 4K; до harder, чтобы ожидание не удваивало паузу возврата. Тяжёлая просадка не ждёт
     const seen = steps.some((x) => x[3]);
+    // с «Плавностью» одно отставание при свободной видеокарте и без потерь не повод: ни её, ни 4K это не вернёт
+    if (seen && !isHeavy && S.frc > 0 && !dn && gpuFree(cur)) return;
     if (seen && easeOwn(cur)) return;
     if (seen && !isHeavy && now < cur.waitQ) return;
     let relieved = false;
@@ -328,7 +329,7 @@
       ['дымка', S.dehaze > 0, 'dehaze', 'dehaze'],
     ].filter(([, , key, step]) => keyLive(key) && !eased(step));
     const names = (want) => list.filter((x) => !!x[1] === want).map((x) => x[0]);
-    const base = s.vis ? (S.pilot ? 'Авто «' + ['Чисто', 'Кино', 'Дерзко'][S.pilotLook] + '»' : 'Картинка') + took(g ? g.chain : 0) : 'исходное видео';
+    const base = s.vis ? (S.pilot ? 'Авто' : 'Картинка') + took(g ? g.chain : 0) : 'исходное видео';
     return { on: [base, ...names(true)].join(' · '), off: names(false).join(' · ') };
   }
   // строка журнала: зовёт Плеер раз в 10 секунд
@@ -338,5 +339,5 @@
     if (!s || s.dead) return { вкл: false };
     const l = s.lagLog.map((x) => x[1]).sort((a, b) => a - b), at = (p) => (l.length ? Math.round(l[Math.min(l.length - 1, Math.floor(l.length * p))]) : 0);
     const g = gpuLoad(s), now = workNow(s, g);
-    return { вкл: S.on, холст: s.vis, HDR: !!s.hdrCfg && s.vis, кадров_холста: canvasFrames, gpu: s.vis ? +s.ms.toFixed(1) : 0, gpu_кадр: g ? +g.ms.toFixed(1) : 0, gpu_доля: g ? +g.load.toFixed(3) : 0, задержка: at(0.5), задержка95: at(0.95), облегчено: easeText(s), повод: s.eased.length ? s.easeWhy : '', мешает: S.on && s.dustWhy ? 'пыль: ' + s.dustWhy : '', работает: now.on, выключено: now.off, нейро: neuroLine(s) };
+    return { вкл: S.on, холст: s.vis, HDR: !!s.hdrCfg && s.vis, кадров_холста: canvasFrames, плавность_кс: frcShownFps(s), gpu: s.vis ? +s.ms.toFixed(1) : 0, gpu_кадр: g ? +g.ms.toFixed(1) : 0, gpu_доля: g ? +g.load.toFixed(3) : 0, задержка: at(0.5), задержка95: at(0.95), облегчено: easeText(s), повод: s.eased.length ? s.easeWhy : '', мешает: S.on && s.dustWhy ? 'пыль: ' + s.dustWhy : '', работает: now.on, выключено: now.off, нейро: neuroLine(s) };
   }

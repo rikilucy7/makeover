@@ -58,16 +58,22 @@
         return pipe;
       };
       // xt: вариант с «Экстра» (без него текст шейдера прежний)
-      const mainPipe = (tone, an, xt = false) => variant((tone ? 'main-t' : 'main') + (an ? 'a' : '') + (xt ? 'x' : ''), () => {
+      // look: проявка «Авто» вместо цепочки света и цвета
+      // sty: стиль «Экстра» поверх результата
+      const mainPipe = (tone, an, xt = false, look = false, sty = false) => variant((tone ? 'main-t' : 'main') + (an ? 'a' : '') + (xt ? 'x' : '') + (look ? 'l' : '') + (sty ? 's' : ''), () => {
         let src = FS_MAIN;
+        if (look) src = LOOK.patch(src);
         if (xt) src = xtPatchMain(src);
+        if (sty) src = xtStyleMain(src);
         if (an) src = texPatchMain(src);       // последним: меняет все чтения кадра, в том числе добавленные выше
         return mk(src.replace('const TONE: bool = false;', `const TONE: bool = ${tone};`), 'rgba16float');
       });
       // итоговый проход: вариант под масштабирование и под HDR (холст rgba16float + extended; без HDR код прежний)
       // xm: биты «Экспериментов» (1 = слой света xC, 2 = «жар» ядра); при 0 код и привязки ровно прежние
       // xg: зерно «Экстра»
-      const finalPipe = (scaler, hdr, xm = 0, xg = false) => variant('final' + scaler + (hdr ? 'h' + xm : '') + (xg ? 'g' : ''), () => {
+      // dith: треугольный шум перед 8 битами (чёрное не трогает)
+      // sg: зерно стиля
+      const finalPipe = (scaler, hdr, xm = 0, xg = false, dith = false, sg = false) => variant('final' + scaler + (hdr ? 'h' + xm : '') + (xg ? 'g' : '') + (dith ? 'd' : '') + (sg ? 's' : ''), () => {
         const fn = !hdr ? HDR_STUB : HDR_FN
           .replace('//@XDECL', (xm & 1 ? '@group(0) @binding(7) var xC: texture_2d<f32>;\n' : '') + (xm & 2 ? '@group(0) @binding(8) var hwx: texture_2d<f32>;' : ''))
           .replace('//@XL', xm & 1 ? 'xl = textureSampleLevel(xC, samp, uv, 0.0).rgb * w.zone * smoothstep(0.10, 0.25, luma(c));' : '')
@@ -79,6 +85,9 @@
           src = src.slice(0, i) + SC_RAVU + src.slice(src.indexOf('\n}', i) + 2);
         }
         if (xg) src = xtPatchFinal(src);
+        if (dith) src = rep1(src, 'return vec4f(addGrain(c, vin.pos.xy, p.grain, p.frame, 1.0), 1.0);',
+          'let o = addGrain(c, vin.pos.xy, p.grain, p.frame, 1.0);\n  let tri = hash(vin.pos.xy) + hash(vin.pos.yx + vec2f(17.0, 41.0)) - 1.0;\n  return vec4f(o + tri / 255.0 * clamp(max(o.r, max(o.g, o.b)) * 255.0, 0.0, 1.0), 1.0);');
+        if (sg) src = xtStyleGrain(src);
         return mk(src.replace('const SCALER: f32 = 0.0;', `const SCALER: f32 = ${scaler}.0;`)
           .replace('const HDR: bool = false;', `const HDR: bool = ${!!hdr};`)
           .replace('//@HDR_FN', fn), hdr ? 'rgba16float' : format);

@@ -95,15 +95,15 @@ fn chromaFix(c: vec3f, uv: vec2f) -> vec3f {
     }
   }
 
-  // коэффициент a guided filter ≈ «рядом есть перепады яркости»: на ровных местах (небо, стены) чёткий цвет и «Фактура»
-  // не нужны, и 4+4 выборки кадра не тратим
+  // коэффициент a guided filter ≈ «рядом есть перепады яркости»: на ровных местах (небо, стены) чёткий цвет
+  // не нужен, и 4 выборки кадра не тратим
   let ab = textureSampleLevel(gab, samp, vin.uv, 0.0).rg;
   if (p.chromaK > 0.0 && ab.x > 0.02) { c = chromaFix(c, vin.uv); }
   // внешняя текстура отдаёт RGB без обрезания: у насыщенных цветов бывают отрицательные значения, дальше они вредны
   c = clamp(c, vec3f(0.0), vec3f(1.0));
 
   // всё по нулям: цвет и яркость остаются как есть (без круга через OKLab и без дымки), экономим работу и ошибки округления
-  if (p.detail <= 0.0 && p.shadowK <= 0.0 && p.blackPt <= 0.0 && p.vibr <= 0.0 && p.fine <= 0.0 && p.coarse <= 0.0 && p.dhOmega <= 0.0 && p.sharp <= 0.0) {
+  if (p.detail <= 0.0 && p.shadowK <= 0.0 && p.blackPt <= 0.0 && p.vibr <= 0.0 && p.coarse <= 0.0 && p.dhOmega <= 0.0 && p.sharp <= 0.0) {
     return vec4f(baseTone(c), 0.0);
   }
 
@@ -127,14 +127,7 @@ fn chromaFix(c: vec3f, uv: vec2f) -> vec3f {
   let gain = p.detail * core * (1.0 - 0.8 * skin) * range;
   var yn = b2 + detail * (1.0 + gain) / (1.0 - bp);
 
-  // многослойность: «Фактура» (3×3 на полном размере) и «Объём» (крупная яркость из кадра 1/16)
-  if (p.fine > 0.0 && ab.x > 0.01) {
-    let o = 0.5 * p.texel;
-    let b3 = 0.25 * (luma(px(vin.uv + vec2f(-o.x, -o.y))) + luma(px(vin.uv + vec2f(o.x, -o.y)))
-                   + luma(px(vin.uv + vec2f(-o.x, o.y))) + luma(px(vin.uv + vec2f(o.x, o.y))));
-    let d1 = luma(craw) - b3;
-    yn += p.fine * d1 * smoothstep(0.004, 0.02, abs(d1)) * (1.0 - 0.9 * skin) * range;
-  }
+  // «Объём»: крупная яркость из кадра 1/16
   if (p.coarse > 0.0) {
     let band = base - textureSampleLevel(big, samp, vin.uv, 0.0).r;
     // большие перепады не трогаем: там у гаусса были бы ореолы
@@ -150,15 +143,7 @@ fn chromaFix(c: vec3f, uv: vec2f) -> vec3f {
     let amt = p.vibr * (1.0 - smoothstep(0.06, 0.26, chroma)) * smoothstep(0.003, 0.03, chroma) * (1.0 - skin);
     ab2 = ab2 * (1.0 + amt);
   }
-  var lin = fromOklab(vec3f(l2, ab2));
-  // не выходим из гаммы жёстким обрезанием: сжимаем цвет к серому той же яркости
-  let yl = clamp(luma(lin), 0.0, 1.0);
-  let lo = min(lin.r, min(lin.g, lin.b));
-  let hi = max(lin.r, max(lin.g, lin.b));
-  var kc = 1.0;
-  if (lo < 0.0) { kc = min(kc, yl / max(yl - lo, 1e-5)); }
-  if (hi > 1.0) { kc = min(kc, (1.0 - yl) / max(hi - yl, 1e-5)); }
-  lin = vec3f(yl) + (lin - vec3f(yl)) * kc;
+  let lin = toGamut(fromOklab(vec3f(l2, ab2)));
   c = toSrgb(max(lin, vec3f(0.0)));
 
   // дымка: J = (I − A) / max(t, t0) + A. t = 1 − ω·D/A по тёмному каналу, уточнённому guided filter (гайд Y)

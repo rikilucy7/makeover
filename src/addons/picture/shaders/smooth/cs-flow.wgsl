@@ -30,6 +30,7 @@ fn red(tid: u32, v: vec4f) -> vec4f {
   let ac = cell * stride + vec2i(stride / 2);
   let p = ac + vec2i(lid.xy) - vec2i(4);
   let t = T(p);
+  let lim = fp.lv.x * 0.12;      // предел вектора: 12 % ширины кадра на этом уровне
   let pc = vec2f(p) + vec2f(0.5);
   if (tid == 0u) {
     var c = vec4f(0.0);
@@ -56,7 +57,7 @@ fn red(tid: u32, v: vec4f) -> vec4f {
       if (c < W * W + select(0, 1, fp.c.x > 0.5)) {
         var uu = vec2f(f32(c % W - R), f32(c / W - R));
         // предсказатель: поток этой ячейки в прошлой паре (постоянное движение): лишний кандидат без штрафа за длину, дальше радиуса перебора
-        if (c == W * W) { uu = clamp(textureLoad(cf, cell, 0).xy, vec2f(-40.0), vec2f(40.0)); }
+        if (c == W * W) { uu = clamp(textureLoad(cf, cell, 0).xy, vec2f(-lim), vec2f(lim)); }
         var s = 0.0;
         for (var j = 0; j < 8; j++) {
           for (var i = 0; i < 8; i++) {
@@ -93,7 +94,7 @@ fn red(tid: u32, v: vec4f) -> vec4f {
     if (m > 1.5) { d = d * (1.5 / m); }
     u = u - d;
   }
-  u = clamp(u, vec2f(-40.0), vec2f(40.0));
+  u = clamp(u, vec2f(-lim), vec2f(lim));
   let fin = red(tid, vec4f(abs(G(pc + u) - t.r), 0.0, 0.0, 0.0));
   if (tid == 0u) { textureStore(outT, cell, vec4f(u, fin.x * (1.0 / 64.0), hh.x + hh.z)); }
 }

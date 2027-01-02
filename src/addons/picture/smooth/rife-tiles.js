@@ -3,10 +3,10 @@
   // Куски RIFE (0.12.0): плавность «С нейросетью» (уровень 6). Классика с уточнением и маскировкой считает всё; нейросеть RIFE 4.25 (hzwer/Practical-RIFE, MIT)
   // считается только на самых трудных тайлах и вклеивается поверх (в FS_WARP_TL). Своё устройство WebGPU vx, не ORT: WGSL-порт сети (WG выше) на кропах.
   // ----------------------------------------------------------------------
-  // На каждую новую пару кадров: (1) проход FS_WARP_TL в режиме 6 на 1/4 кадра при t=½ даёт «трудность» (1 − доверие до ворот), CS_TLS усредняет по тайлам
-  // 64 px, значения читаются на CPU (~400 float); (2) tlPlan выбирает top-N% тайлов с трудностью > 0,02 (N = 5, при облегчении 2; гистерезис: вес тайла вверх за 2 пары,
+  // На каждую новую пару кадров: (1) проход FS_WARP_TL в режиме 6 на 1/4 кадра при t=½ даёт «трудность» (расхождение сдвинутых кадров), CS_TLS усредняет по тайлам
+  // 64 px, значения читаются на CPU (~400 float); (2) tlPlan выбирает top-N% тайлов с трудностью > 0,02 (N = 10, при облегчении 5 и 2; гистерезис: вес тайла вверх за 2 пары,
   // вниз за 3), покрывает их квадратными блоками 1×1, 2×2 или 3×3 тайла (кроп = блок + поле 32 px, размеры 128/192/256, повтор края кадра) под бюджет по площади,
-  // кладёт внутренности блоков в атлас; (3) одним батчем на размер: вход (tlXSrc) → Head → IFBlock'и → выход (tlESrc) в атлас
+  // кладёт внутренности блоков в атлас своего кадра очереди; (3) одним батчем на размер: вход (tlXSrc) → Head → IFBlock'и → выход (tlESrc) в атлас
   // (поток в A и в B, маска). Один прогон на пару, t = ½; для показа поток масштабируется линейно (F_t→0 = 2t·F_½→0, F_t→1 = 2(1−t)·F_½→1).
   // Показ (frcWarp → tlWarp) идёт на каждый кадр экрана; пока результат пары не готов (onSubmittedWorkDone), в кусках стоит классика. Перо 8 px по краю блока и по тайлам (веса).
   // ======================================================================
@@ -15,20 +15,25 @@
   const TL_STEPS = [5, 2];                          // доля тайлов, %: обычная и при облегчении
   const TL_NEED = { 1: 1, 2: 3, 3: 5 };             // минимум трудных тайлов в блоке k×k (иначе дешевле несколько мелких)
   const TL_MAXB = 96;
-  const TL_HYST = 0.08;
-  const TL_FADE = 30;                                  // мс: плавное появление кусков, если результат пришёл посреди пары                             // добавка к трудности тайла, который уже выбран (против мигания)
+  const TL_GRID = 510;                                 // тайлов в кадре 1920×1080: выше кусков не больше, чем на нём, и сеть не дорожает
+  const tlCount = (nt, pct) => Math.max(1, Math.round(pct / 100 * Math.min(nt, TL_GRID)));
+  const TL_HYST = 0.08;                                // добавка к трудности тайла, который уже выбран (против мигания)
+  const TL_FLY = 2;                                    // пар сети в очереди GPU: колбэк о готовности приходит позже кадра, ждать его до следующей пары нельзя
+  // вторая пара встаёт в очередь, только пока сеть укладывается в интервал кадра: иначе очередь отнимает видеокарту у показа
+  const tlFull = (s) => TL.fly >= (TL.ms > 0.85 * s.fi ? 1 : TL_FLY);
+  const TL_FADE = 30;                                  // мс: плавное появление кусков, если результат пришёл посреди пары
   const TL = {
     status: 'idle',            // idle | loading | ready | none (нет весов) | error
     err: '', key: '', errKey: '', preparing: false, noneChecked: false,
     nets: null, pipeCache: new Map(), wbuf: null, wbufF16: false, wname: '', mem: 0,
-    busy: false, jobs: 0, skipped: 0, cuts: 0, ms: 0, latRead: 0, latDone: 0, hitN: 0, hitOk: 0, drawN: 0, drawOn: 0, drawWin: [],
+    fly: 0, doneAt: 0, from: 0, jobs: 0, skipped: 0, cuts: 0, ms: 0, latRead: 0, latDone: 0, hitN: 0, hitOk: 0, drawN: 0, drawOn: 0, drawWin: [],
     last: { tiles: 0, blocks: 0, cls: [0, 0, 0], area: 0, share: 0 },
   };
   const tlGrid = (s) => { const ntx = Math.ceil(s.pw / 64), nty = Math.ceil(s.ph / 64); return { ntx, nty, nt: ntx * nty }; };
   // ёмкость под обычную долю (сети и атлас под неё, при облегчении используется меньше)
   function tlCaps(s) {
     const g = tlGrid(s);
-    const nSel = Math.max(1, Math.round(TL_STEPS[0] / 100 * g.nt));
+    const nSel = tlCount(g.nt, TL_STEPS[0]);
     const A = nSel * 4096 * 2.2;
     const N = {};
     TL_CLS.forEach((c, i) => { N[c] = Math.min([48, 24, 12][i], Math.max(1, Math.ceil(A / (c * c)))); });
@@ -45,7 +50,7 @@
     g.tlBuilding = true;
     const { device, mk, mod } = g;
     device.pushErrorScope('validation');
-    const p = { warp: mk(FS_WARP_TL, 'rgba16float'), scs: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_TLS), entryPoint: 'cs' } }) };
+    const p = { warp: mk(FS_WARP_TL, FRC_FMT), scs: device.createComputePipeline({ layout: 'auto', compute: { module: mod(CS_TLS), entryPoint: 'cs' } }) };
     device.popErrorScope().then((e) => {
       g.tlBuilding = false;
       if (e) { g.tlErr = e.message; TL.status = 'error'; TL.err = 'шейдер: ' + e.message; console.error('[vx] куски RIFE: шейдеры:', e.message); } else g.tlP = p;
@@ -152,7 +157,8 @@
     return false;
   }
 
-  // ресурсы под размер кадра: карта трудности, оценка по тайлам, атлас, таблицы для шейдера
+  // ресурсы под размер кадра: карта трудности, оценка по тайлам; атлас и таблицы свои у каждого кадра очереди: пока сеть считает
+  // новую пару, на экране ещё две прежние
   function tlEnsureFrame(s) {
     const fr = s.frc, r = fr.res;
     const caps = tlCaps(s);
@@ -164,28 +170,34 @@
     tlFreeFrame(fr);
     const { device } = gpu, P = gpu.tlP, U = GPUBufferUsage, TU = GPUTextureUsage;
     const nt = caps.nt;
+    const buf = (size, usage) => device.createBuffer({ size: Math.max(16, size), usage });
     const tl = {
       key, res: r, ntx: caps.ntx, nty: caps.nty, nt, cw, ch, AW, AH,
-      cm: device.createTexture({ size: [cw, ch], format: 'rgba16float', usage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING }),
-      tsBuf: device.createBuffer({ size: Math.max(16, nt * 4), usage: U.STORAGE | U.COPY_SRC }),
-      tsRb: device.createBuffer({ size: Math.max(16, nt * 4), usage: U.MAP_READ | U.COPY_DST }),
-      su: device.createBuffer({ size: 16, usage: U.UNIFORM | U.COPY_DST }),
-      ubConf: device.createBuffer({ size: 80, usage: U.UNIFORM | U.COPY_DST }),
-      aF: device.createTexture({ size: [AW, AH], format: 'rgba16float', usage: TU.STORAGE_BINDING | TU.TEXTURE_BINDING }),
-      aM: device.createTexture({ size: [AW, AH], format: 'rgba16float', usage: TU.STORAGE_BINDING | TU.TEXTURE_BINDING }),
-      tT: device.createBuffer({ size: Math.max(16, nt * 4), usage: U.STORAGE | U.COPY_DST }),
-      tW: device.createBuffer({ size: Math.max(16, nt * 4), usage: U.STORAGE | U.COPY_DST }),
-      tB: device.createBuffer({ size: TL_MAXB * 32, usage: U.UNIFORM | U.COPY_DST }),
-      tU: device.createBuffer({ size: 32, usage: U.UNIFORM | U.COPY_DST }),
+      cm: device.createTexture({ size: [cw, ch], format: FRC_FMT, usage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING }),
+      tsBuf: buf(nt * 4, U.STORAGE | U.COPY_SRC),
+      tsRb: buf(nt * 4, U.MAP_READ | U.COPY_DST),
+      su: buf(16, U.UNIFORM | U.COPY_DST),
+      ubConf: buf(48, U.UNIFORM | U.COPY_DST),
       W: new Float32Array(nt), u: new Float32Array(8), bg0: new Map(),
-      pairId: 0, ready: false, rbBusy: false, nBlocks: 0,
+      pairId: 0, rbBusy: false,
     };
+    tl.slot = r.slot.map(() => {
+      const x = {
+        aF: device.createTexture({ size: [AW, AH], format: 'rgba16float', usage: TU.STORAGE_BINDING | TU.TEXTURE_BINDING }),
+        aM: device.createTexture({ size: [AW, AH], format: 'rgba16float', usage: TU.STORAGE_BINDING | TU.TEXTURE_BINDING }),
+        tT: buf(nt * 4, U.STORAGE | U.COPY_DST),
+        tW: buf(nt * 4, U.STORAGE | U.COPY_DST),
+        tB: buf(TL_MAXB * 32, U.UNIFORM | U.COPY_DST),
+        tU: buf(32, U.UNIFORM | U.COPY_DST),
+        id: 0, ready: false, readyAt: 0, nBlocks: 0,
+      };
+      x.bg1 = device.createBindGroup({ layout: P.warp.getBindGroupLayout(1), entries: [x.aF.createView(), x.aM.createView(), { buffer: x.tT }, { buffer: x.tW }, { buffer: x.tB }, { buffer: x.tU }]
+        .map((resource, binding) => ({ binding, resource })) });
+      return x;
+    });
     device.queue.writeBuffer(tl.su, 0, new Uint32Array([caps.ntx, caps.nty, 0, 0]));
     tl.bgS = device.createBindGroup({ layout: P.scs.getBindGroupLayout(0), entries: [
       { binding: 0, resource: tl.cm.createView() }, { binding: 1, resource: { buffer: tl.tsBuf } }, { binding: 2, resource: { buffer: tl.su } }] });
-    tl.bg1 = device.createBindGroup({ layout: P.warp.getBindGroupLayout(1), entries: [
-      { binding: 0, resource: tl.aF.createView() }, { binding: 1, resource: tl.aM.createView() },
-      { binding: 2, resource: { buffer: tl.tT } }, { binding: 3, resource: { buffer: tl.tW } }, { binding: 4, resource: { buffer: tl.tB } }, { binding: 5, resource: { buffer: tl.tU } }] });
     fr.tl = tl;
     return tl;
   }
@@ -193,33 +205,22 @@
     const tl = fr.tl;
     if (!tl) return;
     tl.dead = true;
-    for (const t of [tl.cm, tl.aF, tl.aM, tl.tsBuf, tl.tsRb, tl.su, tl.ubConf, tl.tT, tl.tW, tl.tB, tl.tU]) t.destroy();
+    for (const t of [tl.cm, tl.tsBuf, tl.tsRb, tl.su, tl.ubConf, ...tl.slot.flatMap((x) => [x.aF, x.aM, x.tT, x.tW, x.tB, x.tU])]) t.destroy();
     fr.tl = null;
   }
-
-  // uniform FS_WARP (раскладка как в frcWarp)
-  // score: не кадр, а карта трудности
-  function tlWarpU(s, t, score) {
-    const fr = s.frc, r = fr.res, L0 = r.L[0];
-    return new Float32Array([
-      t, frcEff(s), score, fr.pairOK,
-      1 / L0.w, 1 / L0.h, L0.w / (L0.cw * L0.stride), L0.h / (L0.ch * L0.stride),
-      1 / s.pw, 1 / s.ph, FRC_THR[0], FRC_THR[1],
-      ...frcWeights(),
-    ]);
+  // очередь кадров начата заново: прежние куски и веса тайлов не годятся
+  function tlReset(fr) {
+    const tl = fr.tl;
+    if (!tl) return;
+    tl.pairId++;
+    for (const x of tl.slot) { x.id = 0; x.ready = false; x.nBlocks = 0; }
+    tl.W.fill(0);
   }
-  function tlBg0(s, tl, ub, tag) {
-    const fr = s.frc, r = fr.res, b = fr.iB;
-    const k = tag + b;
+
+  function tlBg0(s, tl, ub, a, b) {
+    const k = a * FRC_QUEUE + b + (ub === tl.ubConf ? ':score' : '');
     let bg = tl.bg0.get(k);
-    if (!bg) {
-      const V = (t) => t.createView();
-      bg = gpu.device.createBindGroup({ layout: gpu.tlP.warp.getBindGroupLayout(0), entries: [
-        { binding: 0, resource: gpu.sampler }, { binding: 1, resource: V(r.R[1 - b]) }, { binding: 2, resource: V(r.R[b]) },
-        { binding: 3, resource: V(r.M[0]) }, { binding: 4, resource: V(r.M[1]) },
-        { binding: 5, resource: { buffer: ub } }, { binding: 6, resource: { buffer: r.fst } }] });
-      tl.bg0.set(k, bg);
-    }
+    if (!bg) tl.bg0.set(k, bg = frcWarpBind(s, gpu.tlP.warp, ub, a, b));
     return bg;
   }
   function passTL(enc, pipe, bg0, bg1, target, ts) {
@@ -239,43 +240,46 @@
     if (++fr.tlStep >= TL_STEPS.length) fr.cap = 3;
   }
 
-  // новая пара: карта трудности (1/4 кадра) → тайлы → чтение на CPU; в кодировщике кадра vx после потока и статистики
-  function tlFrame(enc, s) {
-    const fr = s.frc, r = fr.res, P = gpu.tlP;
+  // новая пара (кадры очереди a → b): карта трудности (1/4 кадра) → тайлы → чтение на CPU; в кодировщике кадра vx после потока и статистики
+  function tlFrame(enc, s, a, b) {
+    const fr = s.frc, P = gpu.tlP;
     const tl = tlEnsureFrame(s);
-    tl.pairId++; tl.ready = false;
-    if (TL.busy || tl.rbBusy) { TL.skipped++; return; }
-    tl.rbBusy = true;
-    tl.t0 = performance.now();
-    gpu.device.queue.writeBuffer(tl.ubConf, 0, tlWarpU(s, 0.5, 1));
-    passTL(enc, P.warp, tlBg0(s, tl, tl.ubConf, 'c'), tl.bg1, tl.cm);
-    const cp = enc.beginComputePass();
-    cp.setPipeline(P.scs);
-    cp.setBindGroup(0, tl.bgS);
-    cp.dispatchWorkgroups(tl.ntx, tl.nty);
-    cp.end();
-    enc.copyBufferToBuffer(tl.tsBuf, 0, tl.tsRb, 0, tl.nt * 4);
-    const id = tl.pairId;
+    const pair = { a, b, id: ++tl.pairId, slot: tl.slot[b], t0: performance.now() };
+    pair.slot.id = pair.id; pair.slot.ready = false; pair.slot.nBlocks = 0;
+    // карта этой пары читается, если буфер свободен; прошлая годится, пока отстала не больше чем на две пары
+    const read = !tl.rbBusy, pred = tl.lastSc && tl.lastSc.length === tl.nt && tl.lastId >= pair.id - 2;
+    if (tlFull(s) || (!read && !pred)) { TL.skipped++; return; }
+    if (read) {
+      gpu.device.queue.writeBuffer(tl.ubConf, 0, frcWarpU(s, 0.5, 1, true));
+      passTL(enc, P.warp, tlBg0(s, tl, tl.ubConf, a, b), pair.slot.bg1, tl.cm);
+      const cp = enc.beginComputePass();
+      cp.setPipeline(P.scs);
+      cp.setBindGroup(0, tl.bgS);
+      cp.dispatchWorkgroups(tl.ntx, tl.nty);
+      cp.end();
+      enc.copyBufferToBuffer(tl.tsBuf, 0, tl.tsRb, 0, tl.nt * 4);
+      tl.rbBusy = true;
+    }
+    const id = pair.id;
     // выбор тайлов по карте ПРЕДЫДУЩЕЙ пары: сеть стартует сразу после кадра, не ждёт чтения карты (~10 мс из ~40 мс пары);
     // карта этой пары читается параллельно и пойдёт на следующую
-    const pred = tl.lastSc && tl.lastSc.length === tl.nt && tl.lastId === id - 1;
     if (pred) fr.post.push(() => {
-      if (s.dead || tl.dead || id !== tl.pairId || !fr.tlOn || !TL.nets || TL.busy) { TL.skipped++; return; }
+      if (s.dead || tl.dead || id !== tl.pairId || !fr.tlOn || !TL.nets || tlFull(s)) { TL.skipped++; return; }
       tl.predId = id;
-      tlGo(s, tl, tl.lastSc, id);
+      tlGo(s, tl, tl.lastSc, pair);
     });
-    fr.post.push(() => {
+    if (read) fr.post.push(() => {
       tl.tsRb.mapAsync(GPUMapMode.READ).then(() => {
         const sc = new Float32Array(tl.tsRb.getMappedRange().slice(0));
         tl.tsRb.unmap();
         tl.rbBusy = false;
         if (s.dead || tl.dead || !fr.tlOn || !TL.nets) { return; }
-        const lr = performance.now() - tl.t0;
+        const lr = performance.now() - pair.t0;
         TL.latRead = TL.latRead ? TL.latRead * 0.9 + lr * 0.1 : lr;
         if (tl.predId === id) {                                 // совпадение выбранного по прошлой карте с трудными тайлами этой пары (в статусе «попадание»)
           let sum = 0; for (let i = 0; i < tl.nt; i++) sum += sc[i];
           if (sum / tl.nt <= 0.6 && tl.W) {
-            const nSel = Math.max(1, Math.round(tlPct(fr) / 100 * tl.nt));
+            const nSel = tlCount(tl.nt, tlPct(fr));
             const ord = Array.from({ length: tl.nt }, (_, i) => i).sort((a, b) => sc[b] - sc[a]).slice(0, nSel).filter((i) => sc[i] > 0.02);
             let hit = 0; for (const i of ord) if (tl.W[i] > 0.03) hit++;
             if (ord.length) { TL.hitN += ord.length; TL.hitOk += hit; }
@@ -284,7 +288,7 @@
         tl.lastSc = sc; tl.lastId = id;
         if (pred) return;                                      // этой парой уже занята сеть по прошлой карте
         if (id !== tl.pairId) { TL.skipped++; return; }
-        tlGo(s, tl, sc, id);
+        tlGo(s, tl, sc, pair);
       }).catch(() => { tl.rbBusy = false; });
     });
   }
@@ -295,7 +299,7 @@
     let sum = 0;
     for (let i = 0; i < nt; i++) sum += sc[i];
     if (sum / nt > 0.6) return null;                             // склейка: всё «трудное», пара не считается
-    const nSel = Math.max(1, Math.round(pct / 100 * nt));
+    const nSel = tlCount(nt, pct);
     const key = (i) => sc[i] + (W[i] > 0.4 ? TL_HYST : 0);
     const order = Array.from({ length: nt }, (_, i) => i).sort((a, b) => key(b) - key(a));
     const sel = new Uint8Array(nt);
@@ -350,10 +354,10 @@
     return { blocks: placed, sel, ns, nSel };
   }
 
-  function tlGo(s, tl, sc, id) {
-    const fr = s.frc, { device } = gpu;
+  function tlGo(s, tl, sc, pair) {
+    const fr = s.frc, { device } = gpu, slot = pair.slot;
     const plan = tlPlan(s, tl, sc, tlPct(fr));
-    if (!plan) { tl.W.fill(0); tl.nBlocks = 0; TL.cuts++; return; }
+    if (!plan) { tl.W.fill(0); TL.cuts++; return; }
     const { blocks } = plan;
     const nt = tl.nt;
     const tT = new Uint32Array(nt), tW = new Float32Array(nt), tB = new Float32Array(TL_MAXB * 8);
@@ -368,16 +372,16 @@
       per[b.C].org.push(b.rx - 32, b.ry - 32);
       per[b.C].dst.push(b.ax, b.ay, b.rw, b.rh);
     });
-    device.queue.writeBuffer(tl.tT, 0, tT);
-    device.queue.writeBuffer(tl.tW, 0, tW);
-    device.queue.writeBuffer(tl.tB, 0, tB);
-    tl.nBlocks = blocks.length; tl.blocks = blocks;
+    device.queue.writeBuffer(slot.tT, 0, tT);
+    device.queue.writeBuffer(slot.tW, 0, tW);
+    device.queue.writeBuffer(slot.tB, 0, tB);
+    slot.nBlocks = blocks.length;
     if (!blocks.length) {
       TL.last = { tiles: 0, blocks: 0, cls: [0, 0, 0], area: 0, share: 0 };
-      tl.ready = true;                                         // кусков нет: показывается классика, считать нечего
+      slot.ready = true;                                       // кусков нет: показывается классика, считать нечего
       return;
     }
-    const r = fr.res, A = r.R[1 - fr.iB], B = r.R[fr.iB];
+    const A = fr.res.slot[pair.a].R, B = fr.res.slot[pair.b].R;
     const enc = device.createCommandEncoder();
     const ps = enc.beginComputePass();
     let area = 0;
@@ -398,34 +402,35 @@
       net.encodeT(enc, 0, ps, n);
       const ebg = device.createBindGroup({ layout: cn.ep.getBindGroupLayout(0), entries: [
         { binding: 0, resource: { buffer: net.B.flw } }, { binding: 1, resource: { buffer: net.B.mf } }, { binding: 2, resource: { buffer: cn.dstBuf } },
-        { binding: 3, resource: tl.aF.createView() }, { binding: 4, resource: tl.aM.createView() }] });
+        { binding: 3, resource: slot.aF.createView() }, { binding: 4, resource: slot.aM.createView() }] });
       ps.setPipeline(cn.ep); ps.setBindGroup(0, ebg); ps.dispatchWorkgroups((c - 64) / 8, (c - 64) / 8, n);
     });
     ps.end();
-    TL.busy = true;
+    TL.fly++;
     const t0 = performance.now();
     device.queue.submit([enc.finish()]);
     TL.last = { tiles, blocks: blocks.length, cls, area, share: area / (s.pw * s.ph) };
     device.queue.onSubmittedWorkDone().then(() => {
-      const ms = performance.now() - t0;
-      TL.ms = TL.ms ? TL.ms * 0.8 + ms * 0.2 : ms;
-      const ld = performance.now() - tl.t0;
+      const now = performance.now(), ms = now - Math.max(t0, TL.doneAt);   // без ожидания предыдущей пары
+      TL.doneAt = now;
+      if (t0 >= TL.from) TL.ms = TL.ms ? TL.ms * 0.8 + ms * 0.2 : ms;   // пары, отправленные до смены ступени, не в счёт
+      const ld = now - pair.t0;
       TL.latDone = TL.latDone ? TL.latDone * 0.9 + ld * 0.1 : ld;
-      TL.busy = false; TL.jobs++;
-      if (!tl.dead && id === tl.pairId) { tl.ready = true; tl.readyAt = performance.now(); }
-    }).catch(() => { TL.busy = false; });
+      TL.fly--; TL.jobs++;
+      if (!tl.dead && slot.id === pair.id) { slot.ready = true; slot.readyAt = performance.now(); }
+    }).catch(() => { TL.fly--; });
   }
 
   // кадр экрана: классика + куски (если результат пары готов)
-  function tlWarp(enc, s, t, ts) {
-    const fr = s.frc, r = fr.res, tl = fr.tl, { device } = gpu;
-    device.queue.writeBuffer(r.ubWarp, 0, tlWarpU(s, t, 0));
-    const state = tl.ready && tl.nBlocks ? 1 : 0;
-    const fade = state ? Math.min(1, (performance.now() - (tl.readyAt || 0)) / TL_FADE) : 1;   // результат пришёл посреди пары: куски вплывают за ~30 мс, а не выскакивают
+  function tlWarp(enc, s, pos, pairOK, ts) {
+    const fr = s.frc, tl = fr.tl, slot = tl.slot[pos.b.n], { device } = gpu;
+    device.queue.writeBuffer(fr.res.ubWarp, 0, frcWarpU(s, pos.x, 0, pairOK));
+    const state = pairOK && slot.ready && slot.nBlocks ? 1 : 0;
+    const fade = state ? Math.min(1, (performance.now() - slot.readyAt) / TL_FADE) : 1;   // результат пришёл посреди пары: куски вплывают за ~30 мс, а не выскакивают
     tl.u.set([state, tl.ntx, tl.nty, fade * fade * (3 - 2 * fade), s.pw, s.ph, 0, 0]);
-    device.queue.writeBuffer(tl.tU, 0, tl.u);
+    device.queue.writeBuffer(slot.tU, 0, tl.u);
     TL.drawN++; if (state) TL.drawOn++;
-    passTL(enc, gpu.tlP.warp, tlBg0(s, tl, r.ubWarp, 'w'), tl.bg1, r.out, ts);
+    passTL(enc, gpu.tlP.warp, tlBg0(s, tl, fr.res.ubWarp, pos.a.n, pos.b.n), slot.bg1, fr.res.out, ts);
   }
 
   function tlStatLines(fr) {

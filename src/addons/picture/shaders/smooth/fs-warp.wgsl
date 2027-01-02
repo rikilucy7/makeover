@@ -1,5 +1,5 @@
-//! FS_WARP: варп: кадр между A и B в фазе t
-struct WU { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f };
+//! FS_WARP: кадр между A и B в положении x: ближайший настоящий кадр, сдвинутый по своему потоку; второй там, где фон закрыт, и частично там, где оба сошлись
+struct WU { a: vec4f, b: vec4f, c: vec4f };      // a: x, -, карта трудности, поток пары годен; b: пиксель уровня потока в uv, uv в поток; c: пиксель кадра в uv
 @group(0) @binding(0) var samp: sampler;
 @group(0) @binding(1) var ta: texture_2d<f32>;
 @group(0) @binding(2) var tb: texture_2d<f32>;
@@ -7,82 +7,72 @@ struct WU { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f };
 @group(0) @binding(4) var fba: texture_2d<f32>;
 @group(0) @binding(5) var<uniform> w: WU;
 @group(0) @binding(6) var<storage, read> fst: array<f32, 16>;
+@group(0) @binding(7) var cnf: texture_2d<f32>;
 fn cA(uv: vec2f) -> vec3f { return textureSampleLevel(ta, samp, uv, 0.0).rgb; }
 fn cB(uv: vec2f) -> vec3f { return textureSampleLevel(tb, samp, uv, 0.0).rgb; }
+fn cF(uv: vec2f, back: bool) -> vec3f { if (back) { return cB(uv); } return cA(uv); }
 fn dist(a: vec3f, b: vec3f) -> f32 { return dot(abs(a - b), vec3f(0.3333)); }
-fn cost(uv: vec2f, v: vec2f, t: f32) -> f32 {
-  let o = w.c.xy * 2.0;
-  let pa = -t * v;
-  let pb = (1.0 - t) * v;
-  var e = dist(cA(uv + pa), cB(uv + pb));
-  e += dist(cA(uv + pa + vec2f(o.x, 0.0)), cB(uv + pb + vec2f(o.x, 0.0)));
-  e += dist(cA(uv + pa - vec2f(o.x, 0.0)), cB(uv + pb - vec2f(o.x, 0.0)));
-  return e * 0.3333;
+// поток в долях кадра: от A к B, при back от B к A
+fn flowAt(uv: vec2f, back: bool) -> vec2f {
+  if (back) { return textureSampleLevel(fba, samp, uv * w.b.zw, 0.0).xy * w.b.xy; }
+  return textureSampleLevel(fab, samp, uv * w.b.zw, 0.0).xy * w.b.xy;
 }
-fn cellV(c: vec2i, dm: vec2i) -> vec2f { return textureLoad(fab, clamp(c, vec2i(0), dm - vec2i(1)), 0).xy; }
-// несогласие потока вперёд и назад (пиксели уровня потока): по f1 пришли в точку, обратный поток там должен вернуть назад
-fn fbErr(fuv: vec2f, f1: vec2f) -> f32 {
-  let bk = textureSampleLevel(fba, samp, fuv + (f1 * w.b.xy) * w.b.zw, 0.0).xy;
-  return length(f1 + bk);
+// (годен поток от A, годен поток от B, насколько сдвигать)
+fn conf(uv: vec2f) -> vec3f { return textureSampleLevel(cnf, samp, uv * w.b.zw, 0.0).xyz; }
+// неподвижная надпись: в обоих кадрах тут одно и то же, и это край, а не ровное место
+fn still(uv: vec2f) -> f32 {
+  let o = w.c.xy * 1.5;
+  let a = cA(uv);
+  let edge = dist(cA(uv + vec2f(o.x, 0.0)), cA(uv - vec2f(o.x, 0.0))) + dist(cA(uv + vec2f(0.0, o.y)), cA(uv - vec2f(0.0, o.y)));
+  return (1.0 - smoothstep(0.008, 0.03, dist(a, cB(uv)))) * smoothstep(0.12, 0.3, edge);
 }
-// шероховатость поля: наибольшая разница вектора с четырьмя соседними ячейками (край движущегося предмета, окклюзия)
-fn rough(fuv: vec2f) -> f32 {
-  let dm = vec2i(textureDimensions(fab));
-  let c = clamp(vec2i(floor(fuv * vec2f(dm))), vec2i(0), dm - vec2i(1));
-  let v = cellV(c, dm);
-  return max(max(length(cellV(c + vec2i(1, 0), dm) - v), length(cellV(c - vec2i(1, 0), dm) - v)), max(length(cellV(c + vec2i(0, 1), dm) - v), length(cellV(c - vec2i(0, 1), dm) - v)));
+// откуда брать цвет в точке uv на расстоянии s (в долях пары) от своего кадра: два шага по собственному потоку кадра
+fn pick(uv: vec2f, s: f32, back: bool) -> vec2f {
+  var v = flowAt(uv, back);
+  v = flowAt(uv - s * v, back);
+  v = flowAt(uv - s * v, back);
+  return uv - s * v;
 }
-// итог: цвет кадра между A и B. Здесь сегодня просто смешение «ближайший настоящий кадр» ↔ «варп»; сюда же подключается нейро-доработка
-fn frcFinal(uv: vec2f, t: f32, fb: vec3f, bl: vec3f, conf: f32, vv: vec2f) -> vec3f {
-  return mix(fb, bl, conf);
-}
-@fragment fn fs(vin: VO) -> @location(0) vec4f {
-  let uv = vin.uv;
-  let t = w.a.x;
-  let a0 = cA(uv);
-  let b0 = cB(uv);
-  let fb = select(a0, b0, t >= 0.5);
+// rgb: кадр, a: насколько здесь можно верить паре (для карты трудности)
+fn warpAt(uv: vec2f) -> vec4f {
+  let x = w.a.x;
+  let back = x >= 0.5;
   let gate = w.a.w * fst[1] * (1.0 - fst[11]);
-  var o = fb;
-  var moved = false;
-  var vv = vec2f(0.0);
-  if (gate > 0.001) {
-    let fuv = uv * w.b.zw;
-    let f1 = textureSampleLevel(fab, samp, fuv, 0.0).xy;
-    let v0 = vec2f(0.0);
-    let v1 = f1 * w.b.xy;
-    let v2 = -textureSampleLevel(fba, samp, fuv, 0.0).xy * w.b.xy;
-    let e0 = cost(uv, v0, t) * 0.9;
-    let e1 = cost(uv, v1, t);
-    let e2 = cost(uv, v2, t);
-    var eb = e0;
-    vv = v0;
-    if (e1 < eb) { eb = e1; vv = v1; moved = true; }
-    if (e2 < eb) { eb = e2; vv = v2; moved = true; }
-    // уточнение: векторы четырёх ближайших ячеек по отдельности (на краю предмета смесь двух движений даёт ложный вектор, а один из соседей верный)
-    if (w.a.y > 2.5) {
-      let dm = vec2f(textureDimensions(fab));
-      let cp = fuv * dm - vec2f(0.5);
-      let c0 = vec2i(floor(cp));
-      for (var kk = 0; kk < 4; kk++) {
-        let cc = clamp(c0 + vec2i(kk % 2, kk / 2), vec2i(0), vec2i(dm) - vec2i(1));
-        let va = textureLoad(fab, cc, 0).xy * w.b.xy;
-        let vb = -textureLoad(fba, cc, 0).xy * w.b.xy;
-        let ea = cost(uv, va, t);
-        if (ea < eb) { eb = ea; vv = va; moved = true; }
-        let ec = cost(uv, vb, t);
-        if (ec < eb) { eb = ec; vv = vb; moved = true; }
-      }
-    }
-    var cq = 1.0 - smoothstep(w.c.z * (1.0 - 0.5 * w.d.z), w.c.w * (1.0 - 0.4 * w.d.z), eb);
-    if (moved) {
-      let vm = length(f1);
-      cq = cq * mix(1.0, 1.0 - smoothstep(w.e.x + 0.1 * vm, w.e.y + 0.1 * vm, fbErr(fuv, f1)), w.d.x);
-      cq = cq * mix(1.0, 1.0 - smoothstep(w.e.z + 0.1 * vm, w.e.w + 0.1 * vm, rough(fuv)), w.d.y);
-    }
-    let conf = cq * gate;
-    let bl = mix(cA(uv - t * vv), cB(uv + (1.0 - t) * vv), t);
-    o = frcFinal(uv, t, fb, bl, conf, vv);
+  if (w.a.z > 0.5) {
+    // карта трудности: насколько в середине пары расходятся сдвинутые кадры (квадрат расхождения ≈ ошибка классики); a = 1 − трудность
+    let y = pick(uv, 0.5, false);
+    let n = pick(uv, 0.5, true);
+    let o = vec2f(w.c.x * 2.0, 0.0);
+    let e = (dist(cA(y), cB(n)) + dist(cA(y + o), cB(n + o)) + dist(cA(y - o), cB(n - o))) * 0.3333;
+    return vec4f(0.0, 0.0, 0.0, 1.0 - min(1.0, e * e * 60.0));
   }
-  return vec4f(o, 1.0);
+  if (gate <= 0.001) { return vec4f(cF(uv, back), 1.0); }
+  let d = select(x, 1.0 - x, back);
+  let stl = still(uv);
+  let q = conf(uv).z * gate;
+  // сомневаемся: меньше сдвиг, а не смесь двух кадров
+  let s = d * q * (1.0 - stl);
+  let y = pick(uv, s, back);
+  var col = cF(y, back);
+  if (s > 0.001) {
+    let cy = conf(y);
+    var okC = select(cy.x, cy.y, back);
+    // в своём кадре под вектором надпись, а здесь её нет: не тащим букву за фоном
+    if (length((y - uv) / w.c.xy) > 2.0) { okC *= 1.0 - still(y) * (1.0 - stl); }
+    if (okC < 0.995) {
+      // точка своего кадра пропадает в соседнем или вектор ложный: берём соседний, если там поток годен
+      let n = pick(uv, 1.0 - s, !back);
+      let cn = conf(n);
+      col = mix(col, cF(n, !back), (1.0 - okC) * select(cn.x, cn.y, !back) * q);
+    }
+  }
+  // оба сдвинутых кадра сошлись по цвету: подмешиваем второй (не больше половины среднего с весом по x), меньше шума и дрожания
+  if (s > 0.001) {
+    let m = pick(uv, (1.0 - d) * q * (1.0 - stl), !back);
+    let cm = conf(m);
+    let o = cF(m, !back);
+    let agree = (1.0 - smoothstep(0.02, 0.06, dist(col, o))) * select(cm.x, cm.y, !back) * q;
+    col = mix(col, o, d * agree * 0.5);
+  }
+  return vec4f(col, 1.0);
 }

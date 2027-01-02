@@ -46,8 +46,7 @@
     real4k: [],                          // настоящий ли 4K, по фильмам: [[ключ, код ответа], …], новые в конце
     aPick: [],                           // выключатель «Аниме» решает за один фильм или сериал: [[ключ, 0 | 1], …], новые в конце
     aSeen: [],                           // «Само на аниме»: что узнано по кадрам, того же вида
-    pilot: 0, pilotK: 100, pilotLook: 1,  // 0 = вручную, 1 = «Авто»: бегунки ✦ ставит auto.js; сила 0..150 %; характер: 0 Чисто, 1 Кино, 2 Дерзко
-    pilotOff: [], pilotOpen: false,      // что «Авто» не трогает; раскрыт ли список
+    pilot: 0, pilotK: 100,               // 0 = вручную, 1 = «Авто» (look/); его сила 0..150 %
     // «Экстра» (поверх ручных настроек или «Авто»; на нулях картинка не меняется)
     eOn: true, eWin: 0,                  // выключатель раздела; eWin («Окно») спрятан и не действует
     ePlans: 0, eEye: 0,                  // «Глубина» (по своей карте, depth/), «Глаз»
@@ -88,15 +87,19 @@
   const VERSION = '0.11.2';
   const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌥' : 'Alt+';
 
-  // чего в сохранённом больше не бывает (убранные нейросети и опыты «Плавности») стирается, убранные качества и частота переходят в оставшиеся.
+  // чего в сохранённом больше не бывает (убранные нейросети, опыты «Плавности», виды «Авто») стирается, убранные качества и частота переходят в оставшиеся.
   // Правит o на месте, говорит, изменилось ли что-то
   function plainSaved(o) {
-    const gone = Object.keys(o).filter((k) => /^(sr|still|nn)|^(rfDs|tlPred|tlPct|tlMode|tlF32|frcVec|frcChaos|frcHalf|frcDbg|gSmoothX|zn|znStr|znDbg|zb|zbStr|gNets)$/.test(k));
+    const gone = Object.keys(o).filter((k) => /^(sr|still|nn)|^(rfDs|tlPred|tlPct|tlMode|tlF32|frcVec|frcChaos|frcHalf|frcDbg|gSmoothX|zn|znStr|znDbg|zb|zbStr|gNets|pilotLook|pilotOff|pilotOpen)$/.test(k));
     gone.forEach((k) => delete o[k]);
     let changed = gone.length > 0;
     const to = (k, v) => { o[k] = v; changed = true; };
     for (const k of ['frc', 'frcLast']) { if (o[k] === 1 || o[k] === 3) to(k, 2); else if (o[k] === 4 || o[k] === 5) to(k, 6); }
     if (o.frcFps === 48) to('frcFps', 0);
+    // 24 стиля «Экстра» стали пятью (25–29): выбранный и тот, что лежит под «Вернуть моё»
+    const style = (id) => ({ 1: 25, 12: 25, 19: 25, 22: 25, 5: 26, 9: 26, 13: 26, 15: 26, 18: 26, 2: 27, 10: 27, 11: 27, 16: 27, 17: 27, 7: 28, 8: 29, 23: 29, 24: 29, 3: 0, 4: 0, 6: 0, 14: 0, 20: 0, 21: 0 })[id];
+    if (style(o.eStyle) !== undefined) to('eStyle', style(o.eStyle));
+    if (o.eSaved && style(o.eSaved.eStyle) !== undefined) to('eSaved', { ...o.eSaved, eStyle: style(o.eSaved.eStyle) });
     return changed;
   }
   const saved = { ...GM_getValue('settings3', {}) };

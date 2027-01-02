@@ -1,6 +1,7 @@
-//! «Экстра»: ручки и стили поверх ручных настроек или «Авто»: параметры, шейдеры и ресурсы
+//! «Экстра»: ручки (только «Вручную») и стили (всегда): параметры, шейдеры и ресурсы
   const XT_WGSL = /* wgsl */ `
-/*@include shaders/picture/extra.wgsl*/
+/*@include shaders/picture/extra.wgsl*/`;
+  const STYLE_WGSL = /* wgsl */ `
 /*@include shaders/picture/style.wgsl*/`;
   const XT_STAT = /* wgsl */ `
 /*@include shaders/picture/xt-stat.wgsl*/`;
@@ -18,43 +19,18 @@
   // готовые наборы: ставят только ключи «Экстра»
   const XT_KEYS = ['eWin', 'ePlans', 'eEye', 'eHdr', 'eDense', 'eApart', 'eTone', 'eGrab', 'eStyle', 'eStyleK'];
   const XT_PRESETS = [
-    ['Кино', { ePlans: 50, eEye: 35, eStyle: 1, eStyleK: 60 }],
+    ['Кино', { ePlans: 50, eEye: 35, eStyle: 25, eStyleK: 60 }],
     ['Старый рип', { eEye: 25, eHdr: 35, eDense: 35, eApart: 50 }],
     ['Ночь', { eEye: 30, eHdr: 45, eApart: 30 }],
     ['Максимум', { ePlans: 90, eEye: 60, eHdr: 70, eDense: 60, eApart: 60 }],
   ];
   // сколько просит «Глубина» (depth/): 0..1
-  const xtPlans = () => (S.on && S.eOn ? S.ePlans / 100 : 0);
-  // «Авто» ставит и ручки «Экстра»: действует большее из своей ручки и подобранного
-  const XT_AUTO = [['eEye', 'глаз'], ['eHdr', 'hdr'], ['eDense', 'плотность'], ['eApart', 'цвет врозь']];
-  const PILOT_LOOK = [0, 0.65, 1.3];                     // Чисто, Кино, Дерзко: сколько от смеси стилей
-  const xtAutoOn = () => !!(S.pilot && S.eOn);
-  const xtAutoV = (key) => (xtAutoOn() && pilotOn(key) && st && st.pilotMem ? st.pilotMem.cur[key] * S.pilotK / 100 * (S.pilotLook === 2 ? 1.3 : 1) : 0);
-  // смесь стилей и добавки сцены; null при «Чисто» и «Вручную». Свой стиль человека главнее: тогда без смеси стилей
-  function xtMix() {
-    const F = xtAutoOn() && S.pilotLook && st && st.pilotMem && st.pilotMem.F;
-    return F ? PILOT.mix(F, S.pilotOff, XT_STYLES[S.eStyle] && S.eStyleK > 0) : null;
-  }
-
+  const xtPlans = () => (S.on && S.eOn && !LOOK.on() ? S.ePlans / 100 : 0);
   // дополняет итоговые параметры шейдера; на нулях возвращает их как есть
   function extraParams(P) {
     P.xt = null;
     if (!S.eOn || xtBefore) return P;
-    const m = xtMix(), mk = m ? PILOT_LOOK[S.pilotLook] * S.pilotK / 100 : 0;
-    // смесь «Авто» действует, пока стиль не выбран руками (xtStyleNow)
-    if (st && xtHover === null) {
-      st.xtMix = mk ? Object.entries(m.w).filter(([, w]) => w > 0.01).map(([n, w]) => [XT_STYLES.findIndex((x) => x && x.name === n), w]) : null;
-      st.xtMixK = mk;
-    }
-    const { s, k } = xtStyleNow();
-    const of = (name, own = 0) => Math.max(own, (s[name] || 0) * k) / 100;
-    const add = (name, key = name) => (m && pilotOn(key) ? Math.min(100, m[name] * mk) / 100 : 0);      // доля 0..1 из смеси
-    const tint = (name, key) => [0, 1].map((i) => (s[name] || [0, 0])[i] * k + (m && pilotOn(key) ? m[name][i] * mk : 0));
-    // при «Авто» свои ручки тоже смотрят на сцену: ночью HDR из кадра слабее, в ч/б и сепии цвет не трогаем (выключенный параметр — ровно ручной)
-    const q = xtAutoOn() && st && st.pilot, dim = q && pilotOn('eHdr') ? 1 - 0.4 * q.night : 1;
-    const colour = (key) => (q && pilotOn(key) ? (1 - q.bw) * (1 - q.mono) : 1);
-    const eye = Math.min(1, Math.max(of('eye', S.eEye), xtAutoV('eEye') / 100 + 0.5 * add('eye', 'eEye')));
-    const hdr = Math.min(1, Math.max(S.eHdr * dim, xtAutoV('eHdr')) / 100);
+    const eye = S.eEye / 100, hdr = S.eHdr / 100, dense = S.eDense / 100, tone = S.eTone / 100;
     // связи «ручка → ручка»: одно и то же дважды не усиливаем
     P.detail *= 1 - 0.5 * eye;
     P.vibr *= 1 - 0.5 * eye;
@@ -62,34 +38,46 @@
     P.shadowK *= 1 - 0.7 * hdr;                                   // «Тени» и «HDR из кадра» поднимают одно и то же
     if (DEPTH.ready()) P.coarse *= 1 - 0.6 * xtPlans();           // «Глубина» уже даёт объём
 
-    const near = st && st.eased.includes('xt');                   // не успеваем: без кадра 240 px («Цвет врозь» и халация)
-    const grab = S.eGrabC ? S.eGrab / 100 * colour('toneS') : 0;
-    const x = {
-      dense: Math.min(1, Math.max(of('dense', S.eDense * colour('eDense')), xtAutoV('eDense') / 100 + add('dense', 'eDense'))),
-      sep: near ? 0 : Math.min(1, Math.max(of('sep', S.eApart * colour('eApart')), xtAutoV('eApart') / 100 + add('sep', 'eApart'))),
-      hal: near ? 0 : Math.max(of('hal'), add('hal')),
-      film: Math.max(of('film'), add('film')), clean: Math.max(of('clean'), add('clean')), nature: Math.max(of('nature'), add('nature')),
-      grain: Math.max(of('grain'), add('grain')) * 0.055,
-      con: (s.con || 0) * k + (m && pilotOn('con') ? m.con * mk : 0), sat: (s.sat || 0) * k + (m && pilotOn('sat') ? m.sat * mk : 0),
-      bw: (s.bw || 0) * Math.min(1, 1.4 * k), fade: (s.fade || 0) * k,
-    };
-    const tS = tint('tS', 'toneS'), tL = tint('tL', 'toneL');
-    const tone2 = S.eTone / 100;
-    const calm = add('calm'), guard = xtAutoOn() && [...PILOT.KEYS, ...PILOT.XKEYS].some(pilotOn);
-    if (st && xtHover === null) Object.assign(st.now || (st.now = {}), { eEye: eye * 100, eHdr: hdr * 100, eDense: x.dense * 100, eApart: x.sep * 100, film: x.film * 100, clean: x.clean * 100,
-      con: x.con * 100, nature: x.nature * 100, sat: x.sat * 100, toneS: Math.hypot(...tS) * 1000, toneL: Math.hypot(...tL) * 1000, hal: x.hal * 100, grain: x.grain / 0.055 * 100, calm: calm * 100 });
-    const mixed = !!m && (calm > 0 || [x.film, x.clean, x.nature, x.hal, x.grain, x.con, x.sat, ...tS, ...tL].some((v) => v !== 0));
-    if (!(hdr || tone2 || grab || eye || (k && Object.keys(s).length) || x.dense || x.sep || mixed)) return P;
+    const near = st && st.eased.includes('xt');                   // не успеваем: без кадра 240 px («Цвет врозь»)
+    const sep = near ? 0 : S.eApart / 100;
+    const grab = S.eGrabC ? S.eGrab / 100 : 0;
+    if (!(hdr || tone || grab || eye || dense || sep)) return P;
     const want = grab ? S.eGrabC : [0, 0, 0, 0];
     P.xt = {
-      u: new Float32Array([hdr, x.dense, x.sep, tone2, grab, x.hal, x.film, x.clean, eye, x.nature, x.con, x.sat,
-        x.bw, x.fade, 0, hdr, tS[0], tS[1], tL[0], tL[1], want[0], want[1], want[2], want[3], x.grain, guard ? 1 : 0, calm, 0]),
-      xs: xtStyleU(s, k),                               // оттенки, кривые, виньетка (style.wgsl)
-      stats: !!(eye || grab || x.con),                  // нужны числа плана
-      blur: !!(x.sep || x.hal),                         // нужен кадр 240 px
-      grain: x.grain > 0 || (hdr > 0 && P.grain > 0),   // нужен свой вариант зерна в итоговом проходе
+      u: new Float32Array([hdr, dense, sep, tone, grab, eye, 0, 0, ...want]),
+      stats: !!(eye || grab),                          // нужны числа плана
+      blur: !!sep,                                     // нужен кадр 240 px
+      grain: hdr > 0 && P.grain > 0,                   // нужен свой вариант зерна в итоговом проходе
     };
     return P;
+  }
+
+  // ---- стиль ------------------------------------------------------------------------------------------------------------------------
+  const FS_HEAD = '@fragment fn fs(vin: VO) -> @location(0) vec4f {';
+  // стиль ложится поверх всего, что сделал проход: прежний fs становится функцией inner
+  const xtWrap = (src, inner, body) => rep1(src, FS_HEAD, STYLE_WGSL + `\nfn ${inner}(vin: VO) -> vec4f {`) + `\n${FS_HEAD}\n${body}\n}`;
+  const xtStyleMain = (src) => xtWrap(src, 'mainColor', `  let o = mainColor(vin);
+  if (vin.uv.x < p.split && p.hdr.w < 0.5) { return o; }
+  return vec4f(styleApply(o.rgb, vin.uv), o.a);`);
+  const xtStyleGrain = (src) => xtWrap(src, 'finalColor', `  let o = finalColor(vin);
+  if (vin.uv.x < p.split && p.hdr.w < 0.5) { return o; }
+  return vec4f(styleGrain(o.rgb, vin.pos.xy, p.frame), 1.0);`);
+  // рамка кадра без вшитых чёрных полос в долях; до первого замера её нет, и вуали тоже.
+  // Сторона без полосы уходит далеко за кадр: у неё чёрное вуаль получает, как везде
+  const XT_ALL = [-1, -1, 2, 2], XT_NONE = [2, 2, -1, -1];
+  const xtBox = (none) => {
+    const p = st && st.bars;
+    return p && p.found ? p.rect.map((v, i) => { const full = i % 2 ? BARS_H : BARS_W; return v === 0 ? -1 : v === full ? 2 : v / full; }) : none;
+  };
+  // числа стиля для шейдера; grain: 0..1, доля его зерна
+  function xtStyleData({ look, k }, grain, box) {
+    return new Float32Array([...look.ch, ...look.li, ...look.tint, ...look.veil, k, k * look.grain * grain, 0, 0, ...box]);
+  }
+  // буфер стиля этого видео и привязка 17 для главного и итогового проходов
+  function xtStyleBind(s, data) {
+    s.styU ||= gpu.device.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    gpu.device.queue.writeBuffer(s.styU, 0, data);
+    return { binding: 17, resource: { buffer: s.styU } };
   }
 
   // ---- шейдеры ----------------------------------------------------------------------------------------------------------------------
@@ -108,7 +96,7 @@
     const input = late ? texInput : (code) => code;
     const cs = (module, entryPoint) => device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint } });
     const stat = mod(input(XT_STAT));
-    return { sum: cs(stat, 'sum'), end: cs(stat, 'end'), down: mk(input(XT_DOWN), 'rgba16float'), blur: mk(XT_BLUR, ['rgba16float', 'rgba16float']) };
+    return { sum: cs(stat, 'sum'), end: cs(stat, 'end'), down: mk(input(XT_DOWN), 'rgba16float'), blur: mk(XT_BLUR, 'rgba16float') };
   }
 
   // ---- ресурсы и проходы ------------------------------------------------------------------------------------------------------------
@@ -117,43 +105,41 @@
     if (s.xtU) return;
     const { device } = gpu;
     const buf = (size, usage) => device.createBuffer({ size, usage });
-    s.xtU = buf(112, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+    s.xtU = buf(48, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
     s.xtDt = buf(16, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
     s.xtAcc = buf(68 * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
     s.xtSv = buf(80 * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST);
-    s.xtXs = buf(96, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
     s.xtNo = mkTex(1, 1, 'rgba16float');                // пока кадр 240 px не нужен
     s.xtKey = '';
   }
-  // перед главным проходом: числа плана и кадр 240 px. Возвращает привязки 12..16 главного шейдера
+  // перед главным проходом: числа плана и кадр 240 px. Возвращает привязки 12, 13, 15 главного шейдера
   // src: кадр <video> или, с late, готовая текстура
   function xtEncode(enc, s, src, late, xt, newFrame, hdrOn) {
     const { device, sampler } = gpu;
     const pipes = gpu.xtPipes(late);
-    xt.u[14] = hdrOn ? 1 : 0;
+    xt.u[6] = hdrOn ? 1 : 0;
     device.queue.writeBuffer(s.xtU, 0, xt.u);
-    device.queue.writeBuffer(s.xtXs, 0, xt.xs);
     if (xt.stats) xtStat(enc, s, src, pipes, newFrame ? s.fi : 0);
-    let wide = s.xtNo, near = s.xtNo;
+    let wide = s.xtNo;
     if (xt.blur) {
       const w = 240, h = Math.max(1, Math.round(240 * s.vh / s.vw));
       if (s.xtKey !== w + 'x' + h) {
         s.xtKey = w + 'x' + h;
         for (const t of s.xtTex || []) t.destroy();
-        s.xtTex = [0, 1, 2, 3, 4].map(() => mkTex(w, h, 'rgba16float'));    // кадр, широкий и узкий по x, затем по y
-        s.xtUb = [[1, 0, 1, 0], [0, 1, 0, 0]].map((v) => {
+        s.xtTex = [0, 1, 2].map(() => mkTex(w, h, 'rgba16float'));    // кадр, размытый по x, затем по y
+        s.xtUb = [[1, 0, 0, 0], [0, 1, 0, 0]].map((v) => {
           const b = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
           device.queue.writeBuffer(b, 0, new Float32Array(v));
           return b;
         });
       }
-      const [d, w1, n1, w2, n2] = s.xtTex;
+      const [d, w1, w2] = s.xtTex;
       pass(enc, pipes.down, bindOf(pipes.down, [sampler, src]), d);
-      pass(enc, pipes.blur, bindOf(pipes.blur, [d.createView(), d.createView(), { buffer: s.xtUb[0] }]), [w1, n1]);
-      pass(enc, pipes.blur, bindOf(pipes.blur, [w1.createView(), n1.createView(), { buffer: s.xtUb[1] }]), [w2, n2]);
-      wide = w2; near = n2;
+      pass(enc, pipes.blur, bindOf(pipes.blur, [d.createView(), { buffer: s.xtUb[0] }]), w1);
+      pass(enc, pipes.blur, bindOf(pipes.blur, [w1.createView(), { buffer: s.xtUb[1] }]), w2);
+      wide = w2;
     }
-    return [{ binding: 12, resource: { buffer: s.xtU } }, { binding: 13, resource: wide.createView() }, { binding: 14, resource: near.createView() }, { binding: 15, resource: { buffer: s.xtSv } }, { binding: 16, resource: { buffer: s.xtXs } }];
+    return [{ binding: 12, resource: { buffer: s.xtU } }, { binding: 13, resource: wide.createView() }, { binding: 15, resource: { buffer: s.xtSv } }];
   }
   function xtStat(enc, s, src, pipes, dt) {
     const { device, sampler } = gpu;

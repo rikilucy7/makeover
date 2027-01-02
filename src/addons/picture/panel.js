@@ -17,8 +17,9 @@
   const seeAttr = (k, dep) => `data-see="${dep ? k + ' ' + dep : k}"`;
   const depAttr = (dep) => (dep ? ` data-dep="${dep}"` : '');
 
-  const slider = (k, name, { dep, min = 0, max = 100, step = 1 } = {}) =>
-    `<div class="vx-s" ${seeAttr(k, dep)}${depAttr(dep)}${tip(k)}><span>${name}</span><input type="range" min="${min}" max="${max}" step="${step}" data-k="${k}"><b data-val="${k}"></b></div>`;
+  // mark: значение, отмеченное риской на ходу ручки (чтобы конец шкалы не путали с этим значением)
+  const slider = (k, name, { dep, min = 0, max = 100, step = 1, mark } = {}) =>
+    `<div class="vx-s${mark ? ` vx-mark" style="--vx-mark:${(mark - min) / (max - min)}` : ''}" ${seeAttr(k, dep)}${depAttr(dep)}${tip(k)}><span>${name}</span><input type="range" min="${min}" max="${max}" step="${step}" data-k="${k}"><b data-val="${k}"></b></div>`;
   const sw = (k, name, { dep, tipKey = k } = {}) =>
     `<div class="vx-line" ${seeAttr(k, dep)}${depAttr(dep)}${tip(tipKey)}><span>${name}</span><label class="vx-switch"><input type="checkbox" data-k="${k}"><i></i></label></div>`;
   const seg = (k, name, opts, { dep, tipKey = k } = {}) =>
@@ -192,72 +193,17 @@
     return `Сейчас: видео ${st.vw}×${st.vh}, вывод ${st.outW}×${st.outH}${rest}`;
   }
 
-  const PILOT_NAMES = [['detail', 'чёткость'], ['sharp', 'резкость'], ['shadows', 'тени'], ['vibrance', 'цвет'], ['volume', 'объём'], ['bgamma', 'яркость'], ['bcontrast', 'контраст']];
-  // «Что крутит «Авто»»: [имя, подпись, ручной бегунок (если есть)]
-  const PILOT_LIST = [
-    ['Свет', [['bgamma', 'Яркость', 'bgamma', -50], ['bcontrast', 'Контраст', 'bcontrast', -50], ['shadows', 'Тени', 'shadows'], ['black', 'Чёрная точка'], ['eHdr', 'HDR из кадра', 'eHdr'],
-      ['eEye', 'Глаз', 'eEye'], ['film', 'Мягкие света'], ['clean', 'Чистые тени'], ['con', 'Контраст сцены']]],
-    ['Цвет', [['vibrance', 'Живые цвета', 'vibrance'], ['bsat', 'Насыщенность', 'bsat', -50], ['eDense', 'Плотность', 'eDense'], ['eApart', 'Цвет врозь', 'eApart'], ['nature', 'Память цвета'],
-      ['sat', 'Цветность'], ['toneS', 'Цвет теней', 'eTone'], ['toneL', 'Цвет светов', 'eTone']]],
-    ['Детали', [['detail', 'Чёткость', 'detail'], ['sharp', 'Резкость', 'sharp'], ['volume', 'Объём', 'volume'], ['fine', 'Фактура'], ['calm', 'Спокойный фон'], ['deband', 'Ступеньки']]],
-    ['Плёнка', [['grain', 'Добавить зерно', 'grain'], ['hal', 'Ореол у ламп']]],
-    ['Стили', ['Плёнка', 'Серебро', 'Огонь и лёд', 'Золотой час', 'Пустынный зной', 'Трёхцветка', 'Лунный холод', 'Холодный триллер', 'Северный холод', 'Неон', 'Ночной город'].map((n) => [n, n])],
-  ];
-  const pilotListHtml = () => PILOT_LIST.map(([group, rows], g) => `<label class="vx-pg"><input type="checkbox" data-pgroup="${g}"> <b>${group}</b></label>`
-    + rows.map(([k, n, own, min = 0]) => `<div class="vx-pr"><label><input type="checkbox" data-pp="${k}"> ${n}</label><b data-pv="${k}"></b>${own ? `<input type="range" min="${min}" max="${min ? 50 : 100}" data-pown="${own}" hidden>` : ''}</div>`).join('')).join('');
-  function pilotSetOff(off) {
-    set('pilotOff', off);
-    if (st && st.pilot) { pilotReset(st); if (st.video.paused) st.pilotMem.have = false; }
-    kick();
-  }
-  function pilotBind(pop) {
-    pop.querySelectorAll('[data-pp]').forEach((c) => c.addEventListener('change', () => pilotSetOff(S.pilotOff.filter((n) => n !== c.dataset.pp).concat(c.checked ? [] : [c.dataset.pp]))));
-    pop.querySelectorAll('[data-pgroup]').forEach((c) => c.addEventListener('change', () => {
-      const names = PILOT_LIST[+c.dataset.pgroup][1].map((r) => r[0]);
-      pilotSetOff(S.pilotOff.filter((n) => !names.includes(n)).concat(c.checked ? [] : names));
-    }));
-    pop.querySelector('[data-pall]').addEventListener('click', () => pilotSetOff([]));
-    pop.querySelectorAll('[data-pown]').forEach((r) => r.addEventListener('input', () => { set(r.dataset.pown, +r.value); if (st && st.pilot) pilotReset(st); kick(); }));
-  }
-  function pilotListShow(pop) {
-    const w = (xtMix() || {}).w || {}, now = (st && st.now) || {};
-    pop.querySelectorAll('[data-pp]').forEach((c) => {
-      const k = c.dataset.pp, row = c.closest('.vx-pr'), on = pilotOn(k), own = row.querySelector('[data-pown]');
-      c.checked = on;
-      row.querySelector('[data-pv]').textContent = own && !on && keyLive(own.dataset.pown) ? S[own.dataset.pown] : k in now ? Math.round(now[k]) : k in w ? Math.round(w[k] * 100) + ' %' : '';
-      if (own) { own.hidden = on || !keyLive(own.dataset.pown); if (!on) own.value = S[own.dataset.pown]; }
-    });
-    pop.querySelectorAll('[data-pgroup]').forEach((c) => { c.checked = PILOT_LIST[+c.dataset.pgroup][1].every((r) => pilotOn(r[0])); });
-  }
-  const pilotSceneText = () => {
-    const F = st && st.pilotMem && st.pilotMem.F;
-    if (!F) return '';
-    const w = (xtMix() || {}).w || {};
-    const list = Object.entries(w).filter(([, x]) => x >= 0.05).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([n, x]) => `${n} ${Math.round(x * 100)} %`);
-    return 'Сейчас: ' + PILOT.label(F) + (list.length ? ' · ' + list.join(', ') : '');
-  };
-  let pilotShown = 0;
-  function pilotShow(pop) {
-    const V = pilotNow(st);
-    pilotShown = performance.now();
-    pop.querySelector('[data-pilotscene]').textContent = S.pilot ? pilotSceneText() : '';
-    if (S.pilot) pilotListShow(pop);
-    pop.querySelector('[data-pilotnow]').textContent = !S.pilot ? '' : PILOT_NAMES.map(([k, n]) => `${n} ${(k[0] === 'b' ? signed : String)(Math.round(V[k]))}`)
-      .concat(xtAutoOn() ? XT_AUTO.map(([k, n]) => `${n} ${Math.round((st && st.now && st.now[k]) || 0)}`) : []).join(' · ');
-  }
-
   PANELS.main = {
     btn: 'a-vx', index: 12, title: 'Картинка', key: 'E', see: 'main', toggle: toggleMain,
     icon: rkIcon('picture'),
     // в «Авто» ручные бегунки спрятаны, и «Сбросить» их не трогает
     get reset() {
-      const own = S.pilot ? ['pilotK', 'pilotLook', 'pilotOff'] : ['pilotK', 'auto', 'detail', 'sharp', 'shadows', 'vibrance', 'volume', 'bgamma', 'bcontrast', 'bsat'];
+      const own = S.pilot ? ['pilotK'] : ['pilotK', 'auto', 'detail', 'sharp', 'shadows', 'vibrance', 'volume', 'bgamma', 'bcontrast', 'bsat'];
       return own.concat('dehaze', 'grain', 'degrain', 'degrainK', 'degrainDust', 'scaler');
     },
     lit: () => S.on && !lastError,
     err: () => !!lastError,
     bind(pop) {
-      pilotBind(pop);
       pop.querySelector('[data-side-btn]').addEventListener('click', () => set('more', !S.more));
     },
     build: () => `${headHtml('Картинка', 'on')}
@@ -265,11 +211,7 @@
         <div>
         ${seg('pilot', '', [[0, 'Вручную'], [1, 'Авто']])}
         <div data-dep="pilot">
-          ${slider('pilotK', 'Сила', { max: 150 })}
-          ${seg('pilotLook', '', [[0, 'Чисто'], [1, 'Кино'], [2, 'Дерзко']])}
-          <div class="vx-note" data-pilotscene ${seeAttr('pilot')}></div>
-          <div class="vx-note" data-pilotnow ${seeAttr('pilot')}></div>
-          ${sect('pilot', 'Что крутит «Авто»', `<div class="vx-plist" ${seeAttr('pilot')}${tip('pilotList')}>${pilotListHtml()}</div><button type="button" class="vx-btn2" data-pall>Включить всё</button>`, { open: S.pilotOpen, flag: 'pilotOpen' })}
+          ${slider('pilotK', 'Сила', { max: 150, mark: 100 })}
         </div>
         <div data-manual>
         ${sw('auto', 'Учитывать сцену')}
@@ -299,10 +241,8 @@
       pop.querySelector('[data-side-btn]').textContent = S.more ? 'Свернуть' : 'Ещё';
       pop.querySelector('[data-scnow]').textContent = scalerText();
       pop.querySelectorAll('[data-manual]').forEach((el) => { el.hidden = !!S.pilot; });
-      pilotShow(pop);
     },
     tick(pop) {
-      if (performance.now() - pilotShown >= 990) pilotShow(pop);
       pop.querySelector('[data-scnow]').textContent = scalerText();
       const lines = [...(stateLines() || []), dgStatus()].filter(Boolean);
       if (!S.nums || lastError || !st || !S.on) return setStat(pop, lines, lastError);

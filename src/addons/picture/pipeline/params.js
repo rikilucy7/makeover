@@ -11,40 +11,31 @@
     p.end();
   }
 
-  // итоговые параметры шейдера = ползунки (или «Авто») × автоподстройка, сверху «Экстра»
-  function fields(V, A, blackPt) {
-    return {
-      detail: V.detail / 100 * 1.5 * A.detailMul,
-      shadowK: V.shadows / 100 * A.shadowMul,
-      blackPt,
-      sharp: V.sharp / 100 * A.sharpMul,
+  // P.style: стиль «Экстра» поверх всей цепочки, какой бы она ни была
+  function params() {
+    const P = tune();
+    P.style = xtStylePick();
+    return P;
+  }
+  // итоговые параметры шейдера = ползунки × автоподстройка, сверху «Экстра»; при «Авто» всё это заменяет проявка (look/)
+  function tune() {
+    const A = S.auto ? st.A : MANUAL;
+    const P = {
+      detail: S.detail / 100 * 1.5 * A.detailMul,
+      shadowK: S.shadows / 100 * A.shadowMul,
+      blackPt: S.auto ? st.A.blackPt * Math.min(1, S.detail / 40) : 0,
+      sharp: S.sharp / 100 * A.sharpMul,
       debandThr: 0.010 * A.debandMul,
       grain: S.grain / 100 * 0.08,
       chromaK: 1,                                  // чёткий цвет; готовому кадру сетей не нужен (render.js)
-      vibr: V.vibrance / 100 * 0.8,
-      fine: 0,                                     // «Фактуру» добавляют только стили «Авто»
-      coarse: V.volume / 100 * 0.8,
-      bgamma: V.bgamma / 100,
-      bcontrast: V.bcontrast / 100,
-      bsat: V.bsat / 100,
+      vibr: S.vibrance / 100 * 0.8,
+      coarse: S.volume / 100 * 0.8,
+      bgamma: S.bgamma / 100,
+      bcontrast: S.bcontrast / 100,
+      bsat: S.bsat / 100,
       scaler: scalerNow(),
     };
-  }
-  // поле шейдера → имя параметра в «Что крутит «Авто»»
-  const PILOT_FIELDS = { detail: 'detail', shadowK: 'shadows', blackPt: 'black', sharp: 'sharp', vibr: 'vibrance', coarse: 'volume', bgamma: 'bgamma', bcontrast: 'bcontrast', bsat: 'bsat' };
-  function params() {
-    const P = fields(S, S.auto ? st.A : MANUAL, manualBlack(st));
-    if (S.pilot) {
-      // включённое берём из расчёта «Авто», выключенное остаётся ровно как вручную
-      const V = pilotNow(st), au = fields(V, PILOT_A, V.black);
-      for (const f in PILOT_FIELDS) if (pilotOn(PILOT_FIELDS[f])) P[f] = au[f];
-      const m = xtMix();
-      if (m && pilotOn('fine')) P.fine = Math.max(P.fine, Math.min(1, m.fine * PILOT_LOOK[S.pilotLook] * S.pilotK / 10000));
-      if (m && S.pilotK > 0 && pilotOn('deband') && m.deband) P.debandThr = Math.max(P.debandThr, 0.010);
-      st.now = { bgamma: P.bgamma * 100, bcontrast: P.bcontrast * 100, bsat: P.bsat * 100, shadows: P.shadowK * 100, black: P.blackPt * 1000, detail: P.detail / 0.015,
-        sharp: P.sharp * 100, vibrance: P.vibr / 0.008, volume: P.coarse / 0.008, fine: P.fine * 100, deband: P.debandThr > 0 ? 100 : 0 };
-    }
-    return extraParams(P);
+    return LOOK.on() ? LOOK.params(P) : extraParams(P);
   }
 
   // увеличивать нечего (видео не меньше экрана) — способ не действует; до первого кадра размер холста ещё не известен
@@ -53,4 +44,4 @@
   const effScaler = (other) => (scalerNow() === 4 && (other || st.eased.includes('scaler')) ? 2 : scalerNow());
 
   // ни один эффект обработки не включён: guided filter и прозрачность дымки не нужны
-  const noEffects = (P, dhOn) => P.detail <= 0 && P.shadowK <= 0 && P.blackPt <= 0 && P.vibr <= 0 && P.fine <= 0 && P.coarse <= 0 && P.sharp <= 0 && !dhOn && !P.xt;
+  const noEffects = (P, dhOn) => P.detail <= 0 && P.shadowK <= 0 && P.blackPt <= 0 && P.vibr <= 0 && P.coarse <= 0 && P.sharp <= 0 && !dhOn && !P.xt;
